@@ -1,32 +1,28 @@
-import { describe, it, expect } from 'vitest';
-import { initialState, startJob, endTurn, cancelJob, blocked, income, influence, tileById, serialize, deserialize, power } from '../src/game';
-describe('investment economy', () => {
- it('charges exactly once and only increases output after completion', () => { const s = initialState(); const next = startJob(s, 'factory'); expect(next.stock.materials).toBe(300); expect(s.stock.materials).toBe(480); expect(startJob(next, 'factory')).toBe(next); const t2 = endTurn(next); expect(t2.factory).toBe(1); const t3 = endTurn(t2); expect(t3.factory).toBe(2); expect(t3.stock.materials).toBe(410); expect(income(t3).materials).toBe(75); });
- it('reserves civilians, adds upkeep on completion, refunds cancellation', () => { const s = startJob(initialState(), 'recruit'); expect(s.civilians).toBe(700); expect(s.troops).toBe(100); const complete = endTurn(endTurn(s)); expect(complete.troops).toBe(200); expect(income(complete).supplies).toBe(45); const cancelled = cancelJob(s, s.jobs[0].id); expect(cancelled.stock).toEqual(initialState().stock); expect(cancelled.civilians).toBe(800); });
- it('rejects unaffordable projects and limits simultaneous crews', () => { let s = initialState(); s.stock.materials = 0; expect(startJob(s, 'factory')).toBe(s); s = initialState(); s.stock = {materials: 5000, supplies: 5000, data: 5000}; for (let i = 0; i < 4; i++) s = startJob(s, 'recruit'); expect(s.jobs).toHaveLength(4); expect(blocked(s, 'generator')).toMatch(/crews/); });
- it('reserves power for pending construction', () => { const s = initialState(); s.factory = 3; s.extractors = ['1,4', '2,3']; expect(power(s).used).toBe(75); expect(blocked(s, 'factory')).toMatch(/power/); const queued = startJob(s, 'extractor', '3,4'); expect(queued.jobs).toHaveLength(1); });
+import { describe,it,expect } from 'vitest';
+import { initialState,world,tileById,CAPITAL,distance,visibleTiles,moveScout,scoutBlocked,startJob,endTurn,cancelJob,blocked,income,serialize,deserialize,influence,type State } from '../src/game';
+const localDeposit=(s:State,type='materials')=>world(s).find(t=>t.resource===type&&influence(s,t))!.id;
+describe('seeded worlds',()=>{
+ it('creates exactly 50 by 50 unique hexes',()=>{const s=initialState(42),map=world(s);expect(map).toHaveLength(2500);expect(new Set(map.map(t=>t.id)).size).toBe(2500);expect(tileById('49,49',s)).toBeDefined();expect(tileById('50,0',s)).toBeUndefined();expect(tileById('-1,0',s)).toBeUndefined();});
+ it('reproduces a seed and varies different seeds',()=>{expect(world(initialState(42))).toEqual(world(initialState(42)));expect(world(initialState(42))).not.toEqual(world(initialState(43)));expect(initialState().seed).not.toBe(initialState().seed);});
+ it('guarantees a viable village and accessible opening resources across 50 seeds',()=>{for(let seed=0;seed<50;seed++){const s=initialState(seed);expect(s.civilians).toBe(180);expect(s.troops).toBe(20);expect(tileById(CAPITAL,s)?.terrain).toBe('waste');for(const k of ['materials','supplies','data'])expect(blocked(s,'extractor',localDeposit(s,k))).toBeNull();}});
 });
-describe('territorial expansion', () => {
- it('extends influence only after completion and then permits extraction', () => { let s = initialState(); expect(influence(s, tileById('4,4'))).toBe(false); expect(blocked(s, 'extractor', '4,4')).toMatch(/influence/); s = startJob(s, 'outpost', '4,4'); expect(influence(s, tileById('4,4'))).toBe(false); s = endTurn(endTurn(s)); expect(s.outposts).toEqual(['4,4']); expect(influence(s, tileById('5,4'))).toBe(true); s = endTurn(startJob(s, 'extractor', '4,4')); expect(income(s).materials).toBe(80); expect(income(s).supplies).toBe(50); });
- it('rejects duplicate sites, mountains, water, enemies, and distant sites', () => { const s = initialState(); for (const id of ['4,0', '0,7', '9,2', '7,4', '2,4']) expect(blocked(s, 'outpost', id)).toBeTruthy(); expect(blocked(startJob(s, 'outpost', '4,4'), 'outpost', '4,4')).toMatch(/underway/); });
- it('research improves all operating extractors', () => { let s = endTurn(startJob(initialState(), 'extractor', '3,4')); s = startJob(s, 'research'); s = endTurn(endTurn(endTurn(s))); expect(s.tech).toBe(1); expect(income(s).materials).toBe(90); });
+describe('fog and exploration',()=>{
+ it('reveals only the starting perimeter',()=>{const s=initialState(42);expect(s.explored).toHaveLength(37);expect(visibleTiles(s).size).toBe(37);expect(s.explored).not.toContain('5,7');});
+ it('spends flight range and remembers all surveyed terrain',()=>{const s=initialState(42),n=moveScout(s,'29,25');expect(n.scout.moves).toBe(0);expect(n.explored.length).toBeGreaterThan(s.explored.length);expect(n.explored).toContain('27,25');expect(moveScout(n,'30,25')).toBe(n);const far=moveScout(endTurn(n),'33,25');expect(far.explored).toContain('29,25');expect(visibleTiles(far).has('29,25')).toBe(false);});
+ it('restores movement each turn and refuses invalid moves',()=>{const s=initialState(42);expect(scoutBlocked(s,'0,0')).toMatch(/range/);expect(moveScout(s,'50,0')).toBe(s);expect(endTurn(moveScout(s,'29,25')).scout.moves).toBe(4);});
+ it('allows the airship to cross impassable ground without claiming it',()=>{let s=initialState(5);s=moveScout(s,'29,25');expect(s.scout.tile).toBe('29,25');expect(influence(s,tileById('29,25',s)!)).toBe(false);});
+ it('blocks remote construction before exposing terrain or deposit information',()=>{const s=initialState(42);expect(blocked(s,'outpost','0,0')).toMatch(/Scout/);expect(blocked(s,'extractor','5,7')).toMatch(/Scout/);});
+ it('outposts reveal territory only after completion',()=>{let s=initialState(42);const target='27,25';const before=s.explored.length;s=startJob(s,'outpost',target);expect(s.explored.length).toBe(before);s=endTurn(endTurn(s));expect(s.outposts).toContain(target);expect(visibleTiles(s).has('29,25')).toBe(true);expect(s.explored.length).toBeGreaterThan(before);});
 });
-describe('campaign persistence', () => {
- it('round-trips queued and completed projects', () => { const s = endTurn(startJob(initialState(), 'outpost', '4,4')); expect(deserialize(serialize(s))).toEqual(s); expect(endTurn(deserialize(serialize(s)))).toEqual(endTurn(s)); });
- it('rejects invalid versions, malformed projects, and invalid map references', () => { expect(() => deserialize('{}')).toThrow(); expect(() => deserialize('invalid')).toThrow(); const s = initialState(); expect(() => deserialize(JSON.stringify({...s, version: 2}))).toThrow(); expect(() => deserialize(JSON.stringify({...s, outposts: ['99,99']}))).toThrow(); expect(() => deserialize(JSON.stringify({...s, jobs: [{kind: 'outpost'}]}))).toThrow(); });
- it('never produces negative reserves over a long campaign', () => { const s = initialState(); s.troops = 2000; s.stock.supplies = 0; let n = s; for (let i = 0; i < 100; i++) n = endTurn(n); expect(n.stock.supplies).toBe(0); expect(n.turn).toBe(101); });
+describe('village investments',()=>{
+ it('charges once and applies production only after completion',()=>{const s=initialState(42),q=startJob(s,'factory');expect(q.stock.materials).toBe(140);expect(startJob(q,'factory')).toBe(q);const n=endTurn(endTurn(q));expect(n.factory).toBe(2);expect(n.stock.materials).toBe(250);expect(income(n).materials).toBe(75);});
+ it('reserves villagers and refunds cancelled troop training',()=>{const s=initialState(42),q=startJob(s,'recruit');expect(q.civilians).toBe(155);expect(q.troops).toBe(20);expect(endTurn(endTurn(q)).troops).toBe(45);expect(cancelJob(q,q.jobs[0].id).stock).toEqual(s.stock);expect(cancelJob(q,q.jobs[0].id).civilians).toBe(180);});
+ it('requires resources, spare power, population and crews',()=>{const s=initialState(42);s.stock.materials=0;expect(startJob(s,'factory')).toBe(s);s.stock.materials=5000;s.stock.supplies=5000;s.civilians=0;expect(blocked(s,'recruit')).toMatch(/villagers|civilians/);s.civilians=200;let q=s;for(let i=0;i<4;i++)q=startJob(q,'recruit');expect(blocked(q,'generator')).toMatch(/crews/);s.factory=4;expect(blocked(s,'extractor',localDeposit(s))).toMatch(/power/);});
+ it('research increases resource yields',()=>{let s=initialState(42);s=endTurn(startJob(s,'extractor',localDeposit(s)));s=startJob(s,'research');s=endTurn(endTurn(endTurn(s)));expect(s.tech).toBe(1);expect(income(s).materials).toBe(90);});
+ it('completes all opening investments using ordinary income',()=>{let s=initialState(42);s=startJob(s,'factory');s=startJob(s,'research');s=startJob(s,'recruit');s=endTurn(endTurn(endTurn(s)));s=startJob(s,'outpost','27,25');s=endTurn(endTurn(s));s=endTurn(startJob(s,'extractor',localDeposit(s)));expect([s.factory,s.tech,s.troops,s.outposts.length,s.extractors.length]).toEqual([2,1,45,1,1]);});
 });
-
-describe('first foothold campaign', () => {
- it('completes all five introductory goals with shared starting resources and normal income', () => {
-   let s = initialState();
-   s = startJob(s, 'factory'); s = startJob(s, 'research'); s = startJob(s, 'recruit');
-   s = endTurn(endTurn(endTurn(s)));
-   s = startJob(s, 'outpost', '4,4'); s = endTurn(endTurn(s));
-   s = endTurn(startJob(s, 'extractor', '4,4'));
-   expect(s.factory).toBe(2); expect(s.tech).toBe(1); expect(s.troops).toBe(200);
-   expect(s.outposts).toEqual(['4,4']); expect(s.extractors).toEqual(['4,4']);
-   expect(deserialize(serialize(s))).toEqual(s);
-   expect(income(s)).toEqual({materials: 110, supplies: 40, data: 12});
- });
+describe('world persistence',()=>{
+ it('restores the same map, discoveries, flight range and work orders',()=>{let s=moveScout(initialState(90210),'28,25');s=startJob(s,'factory');const n=deserialize(serialize(s));expect(n).toEqual(s);expect(world(n)).toEqual(world(s));expect(endTurn(n)).toEqual(endTurn(s));});
+ it('rejects legacy saves, invalid seeds and bad exploration state',()=>{const s=initialState(42);for(const patch of [{version:1},{seed:-1},{seed:1.1},{explored:['99,99']},{scout:{tile:'25,25',moves:9}},{explored:[]}])expect(()=>deserialize(JSON.stringify({...s,...patch}))).toThrow();});
+ it('keeps exploration in bounds across a long journey',()=>{let s=initialState(12);for(let i=0;i<30;i++){const t=tileById(s.scout.tile,s)!;const dest=`${Math.min(49,t.q+2)},${Math.min(49,t.r+2)}`;s=endTurn(moveScout(s,dest));expect(deserialize(serialize(s))).toEqual(s);}expect(s.explored.every(id=>!!tileById(id,s))).toBe(true);expect(distance(tileById(CAPITAL,s)!,tileById(s.scout.tile,s)!)).toBeGreaterThan(20);});
 });

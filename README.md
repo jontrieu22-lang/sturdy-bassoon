@@ -28,30 +28,37 @@ npm run build
 
 Production files are emitted to `dist/` and can be served by any static host.
 
-## Play the first slice
+## Play the frontier update
 
-1. Commission a foundry upgrade, extraction research, troops, or a generator from the city panel. Costs are charged immediately; at most four projects run simultaneously.
-2. Select map hexes by clicking them or using the accessible sector selector.
-3. Construct extractors on controlled deposits for materials, supplies, or data.
-4. Establish outposts within three hexes of your capital or a completed outpost. They claim adjacent hexes. Outposts never become cities.
-5. End turns to collect production and advance projects. Completed projects begin contributing income on the following turn.
-6. Complete the five “First Foothold” objectives, then continue developing the region.
+Every new campaign generates a seeded 50 × 50 hex map (2,500 tiles). The village starts at the center with 180 villagers, 20 militia, a basic workshop and a scouting airship. Nearby resources are guaranteed, while the rest of the world varies with the seed.
 
-Recruitment reserves 100 civilians at commissioning and adds 100 troops at completion. Every 100 troops consumes 10 supplies per turn; each outpost consumes 5. Power is operating capacity, with pending construction reserving its future requirements. Cancelling a project refunds its full cost and reserved civilians. Local browser storage autosaves every action; the save button explicitly saves, and New Campaign asks before replacing it.
+1. Open **Manage village** or click the village on the map. The council window has Construction, Troops, and Research & Development tabs.
+2. Commission investments using shared reserves and four project crews. Train 25 villagers per recruitment project.
+3. Drag the world to pan; scroll or use the buttons to zoom. Use Home, Airship, or the coordinate fields to navigate without dragging.
+4. Select a destination within the outlined flight range and choose **Scout selected sector**, or use the six directional controls. The airship flies up to four hexes per turn over any terrain and reveals two hexes around its entire route.
+5. Unknown tiles conceal terrain, deposits, and rivals. Previously explored tiles remain charted but dim outside current sight. The village reveals a radius of three; outposts reveal two.
+6. Construct extractors on visible, controlled resource deposits. Build outposts within three hexes of a completed settlement to extend influence. Outposts never become cities.
+7. End turns to collect income, progress projects and restore airship range. Completed projects start producing on the following turn.
+
+Costs are charged immediately. Troop training reserves villagers and adds supply upkeep on completion. Cancelling a project refunds costs and reserved villagers. Power is capacity; pending projects reserve their operating requirements.
+
+## Saves and new worlds
+
+The world seed, explored hexes, airship position and remaining movement, economy, and work orders autosave under `ashfall-save-v2`. Reloading preserves the same world. **New random world** asks before replacing the current campaign. Version 1 prototype saves remain under their original key and are not silently overwritten; they cannot be loaded into the new map rules.
 
 ## Current scope
 
-Implemented milestones 1–2: handcrafted hex map, terrain and resource deposits, one capital, outposts and influence, extraction, investments, research levels, recruitment, power capacity, work orders, production forecasts, event log, introductory objectives, and local save/load.
+Implemented: seeded world generation, fog of war, airship reconnaissance, pan/zoom, coordinate navigation, village council, investments, research, recruitment, outposts and influence, extraction, power, work orders, event updates and local saves.
 
-The Redridge empire is a static map landmark in this slice. Army movement and customization, tactical battles, enemy AI, conquest, city integration, and victory/defeat are **not implemented yet**. The code does not allow founding additional cities; future cities will only come from conquest.
+Rival enclaves are static and hidden until discovered. Field armies, army customization, tactical battles, rival AI, conquest and victory/defeat are still future milestones. Additional cities will come from conquest, not outpost upgrades.
 
-No account, backend, analytics, external font service, or server-side save is required. All artwork is procedural Canvas/CSS; typography is bundled locally. The visual implementation is a stylized map rather than the detailed 3D concept art.
+All artwork is procedural Canvas/CSS. Fonts are bundled locally. There is no backend, account, analytics, or external font service.
 
 ## Architecture
 
-- `src/game.ts`: pure simulation rules and versioned save serialization. No rendering dependencies.
-- `src/Map.tsx`: Phaser world-map presentation and selection events.
-- `src/main.tsx`: React management interface, commands, and local persistence.
+- `src/game.ts`: deterministic seeded terrain, visibility, exploration, investment rules, and versioned saves. No rendering dependencies.
+- `src/Map.tsx`: camera-culling Phaser map, fog rendering, pan/zoom, and selection.
+- `src/main.tsx`: village council, exploration controls, accessible dialogs, and local persistence.
 - `src/style.css`: responsive industrial visual system.
 - `tests/game.test.ts`: economic, territorial, and persistence tests.
 
@@ -59,9 +66,7 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 ## Validation
 
-`npm test` verifies resource accounting, construction timing, power reservations, troop upkeep, cancellation refunds, influence/extraction rules, research yields, long-run nonnegative balances, and save round trips. `npm run build` includes strict TypeScript checking.
-
-Browser interaction and visual QA remain unverified in the initial delivery: the managed preview relay timed out before serving a browser URL. The production build succeeds; Phaser emits a bundle-size advisory (~340 KB gzip for the engine).
+`npm test` covers 2,500-tile generation, seeded reproducibility, viable openings across 50 seeds, visibility and remembered terrain, flight limits and reset, hidden construction rejection, outpost sight, investment accounting, recruitment, refunds, power, the opening loop, and exact world/save restoration. `npm run build` performs strict TypeScript checking and a production build. Phaser emits the expected engine bundle-size advisory.
 
 ## Next milestones
 

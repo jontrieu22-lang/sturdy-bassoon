@@ -1,88 +1,76 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import { CAPITAL, RIVAL, tiles, influence, type State, type Tile } from './game';
-const W = 1120, H = 740, SIZE = 45;
-const point = (t: Tile) => ({ x: 70 + t.q * 78 + t.r * 39, y: 110 + t.r * 67.5 });
-const corners = (x: number, y: number, s = SIZE) => Array.from({ length: 6 }, (_, i) => new Phaser.Math.Vector2(x + Math.cos((60 * i - 30) * Math.PI / 180) * s, y + Math.sin((60 * i - 30) * Math.PI / 180) * s));
-export function WorldMap({ state, selected, onSelect }: { state: State; selected: string; onSelect: (id: string) => void }) {
-  const host = useRef<HTMLDivElement>(null), scene = useRef<Phaser.Scene | null>(null);
-  const current = useRef({ state, selected, onSelect }); current.current = { state, selected, onSelect };
-  useEffect(() => {
-    class Frontier extends Phaser.Scene {
-      create() { scene.current = this; this.renderWorld(); }
-      renderWorld() {
-        this.children.removeAll(true);
-        const { state: s, selected: sel } = current.current;
-        const g = this.add.graphics(); g.fillStyle(0x172020); g.fillRect(0, 0, W, H);
-        // Restrained survey-grid background.
-        g.lineStyle(1, 0x829088, .045);
-        for (let x = 0; x < W; x += 24) g.lineBetween(x, 0, x, H);
-        for (let y = 0; y < H; y += 24) g.lineBetween(0, y, W, y);
-        const label = (x: number, y: number, text: string, size = 12, color = '#b5b5a0') => this.add.text(x, y, text, { fontFamily: 'Georgia, serif', fontSize: size, color, letterSpacing: 2 }).setOrigin(.5);
-        label(240, 35, 'T H E   C I N D E R   E X P A N S E', 13, '#64746b');
-        label(820, 690, 'S O U T H E R N   A S H L A N D S', 12, '#64746b');
-        for (const t of tiles) {
-          const { x, y } = point(t), owned = influence(s, t);
-          const base = t.terrain === 'water' ? 0x1a3438 : t.terrain === 'ridge' ? 0x303836 : ((t.q * 3 + t.r) % 3 === 0 ? 0x343b32 : 0x30372f);
-          g.fillStyle(base); g.fillPoints(corners(x, y), true);
-          g.lineStyle(1, 0x6c7863, .23); g.strokePoints(corners(x, y), true);
-          if (owned || t.rival) { g.fillStyle(owned ? 0xc6a15b : 0xa9584b, owned ? .12 : .12); g.fillPoints(corners(x, y), true); g.lineStyle(1.5, owned ? 0xc9ab69 : 0xa66857, .45); g.strokePoints(corners(x, y), true); }
-          // Fixed terrain marks make the board read as an illustrated survey map.
-          for (let k = 0; k < 6; k++) {
-            const dx = ((t.q * 17 + k * 19 + t.r * 3) % 54) - 27, dy = ((k * 13 + t.r * 17) % 46) - 23;
-            g.lineStyle(1, 0xb0ab7d, .13); g.lineBetween(x + dx, y + dy, x + dx + 4, y + dy - 2);
-          }
-          if (t.terrain === 'ridge') {
-            for (let k = 0; k < 3; k++) { const mx = x - 20 + k * 17, my = y + 12 - k % 2 * 10; g.fillStyle(0x4f574b); g.fillTriangle(mx - 17, my + 10, mx, my - 27, mx + 19, my + 10); g.fillStyle(0x252e2c); g.fillTriangle(mx, my - 27, mx + 4, my + 10, mx + 19, my + 10); g.lineStyle(1, 0x94957b, .5); g.lineBetween(mx - 17, my + 10, mx, my - 27); }
-          }
-          if (t.terrain === 'water') { g.lineStyle(1, 0x6d9794, .3); for (let k = 0; k < 4; k++) g.lineBetween(x - 20, y - 15 + k * 10, x + 20, y - 15 + k * 10); }
+import { CAPITAL, SIZE, world, tileById, visibleTiles, influence, distance, type State, type Tile } from './game';
+export type MapCommand = { action: 'home' | 'scout' | 'in' | 'out' | 'selection'; sequence: number };
+const R = 36, DX = Math.sqrt(3)*R, DY = R*1.5, PAD = 100;
+const position = (t: Tile) => ({ x: PAD + DX*(t.q+t.r/2), y: PAD+DY*t.r });
+function hexAt(x: number, y: number) {
+  const q=((x-PAD)*Math.sqrt(3)/3-(y-PAD)/3)/R, r=(y-PAD)*2/3/R;
+  let rx=Math.round(q), rz=Math.round(r); const ry=Math.round(-q-r);
+  const dx=Math.abs(rx-q), dz=Math.abs(rz-r), dy=Math.abs(ry+q+r);
+  if(dx>dy && dx>dz) rx=-ry-rz; else if(dz>dy) rz=-rx-ry;
+  return `${rx},${rz}`;
+}
+const polygon = (x: number,y: number,r=R) => Array.from({length:6},(_,i)=>new Phaser.Math.Vector2(x+Math.cos((i*60-30)*Math.PI/180)*r,y+Math.sin((i*60-30)*Math.PI/180)*r));
+export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {state:State;selected:string;onSelect:(id:string)=>void;onManage:()=>void;command:MapCommand;disabled:boolean}) {
+  const host=useRef<HTMLDivElement>(null), scene=useRef<Frontier|null>(null);
+  const latest=useRef({state,selected,onSelect,onManage,disabled}); latest.current={state,selected,onSelect,onManage,disabled};
+  class Frontier extends Phaser.Scene {
+    ink!:Phaser.GameObjects.Graphics;
+    labels:Phaser.GameObjects.Text[]=[];
+    dragStart={x:0,y:0,scrollX:0,scrollY:0}; dragging=false; lastSeed=-1; dirty=true;
+    create() {
+      scene.current=this; this.ink=this.add.graphics();
+      this.cameras.main.setBounds(0,0,DX*SIZE*1.5+PAD*2,DY*SIZE+PAD*2);
+      this.cameras.main.setZoom(1); this.focus(CAPITAL); this.paint();
+      this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{ if(latest.current.disabled)return; this.dragging=true; this.dragStart={x:p.x,y:p.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY}; });
+      this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{ if(!this.dragging || latest.current.disabled)return; const c=this.cameras.main; c.setScroll(this.dragStart.scrollX-(p.x-this.dragStart.x)/c.zoom,this.dragStart.scrollY-(p.y-this.dragStart.y)/c.zoom); this.dirty=true; });
+      this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{const was=this.dragging;this.dragging=false;if(!was || latest.current.disabled)return;if(Math.hypot(p.x-this.dragStart.x,p.y-this.dragStart.y)>7)return;const pos=this.cameras.main.getWorldPoint(p.x,p.y);const id=hexAt(pos.x,pos.y);if(tileById(id,latest.current.state)){latest.current.onSelect(id);if(id===CAPITAL)latest.current.onManage();}});
+      this.input.on('gameout',()=>{this.dragging=false;});
+      this.input.on('wheel',(_p:Phaser.Input.Pointer,_o:unknown,_dx:number,dy:number)=>{if(!latest.current.disabled)this.zoom(dy>0?-.15:.15);});
+      this.scale.on('resize',()=>{this.dirty=true;});
+    }
+    focus(id:string) {const t=tileById(id,latest.current.state);if(t){const p=position(t);this.cameras.main.centerOn(p.x,p.y);this.dirty=true;}}
+    zoom(delta:number) {const c=this.cameras.main; const p=c.getWorldPoint(c.width/2,c.height/2);c.setZoom(Phaser.Math.Clamp(c.zoom+delta,.35,1.8));c.centerOn(p.x,p.y);this.dirty=true;}
+    update(){if(this.dirty){this.dirty=false;this.paint();}}
+    paint() {
+      const {state:s,selected}=latest.current;
+      if(this.lastSeed!==s.seed){this.lastSeed=s.seed;this.focus(CAPITAL);}
+      const g=this.ink,c=this.cameras.main;g.clear();for(const l of this.labels)l.destroy();this.labels=[];
+      const visible=visibleTiles(s),explored=new Set(s.explored);
+      const width=c.width/c.zoom,height=c.height/c.zoom;
+      // Camera scroll is measured before zoom; convert screen corners explicitly.
+      const top=c.getWorldPoint(0,0),bottom=c.getWorldPoint(c.width,c.height);
+      const left=Math.min(top.x,bottom.x)-R*2,right=left+width+R*4,up=Math.min(top.y,bottom.y)-R*2,down=up+height+R*4;
+      const text=(x:number,y:number,label:string,color='#ded0ab')=>{this.labels.push(this.add.text(x,y,label,{fontFamily:'Barlow, sans-serif',fontSize:'12px',color,backgroundColor:'#15201d',padding:{x:5,y:3}}).setOrigin(.5));};
+      for(const t of world(s)) {
+        const {x,y}=position(t);if(x<left||x>right||y<up||y>down)continue;
+        const known=explored.has(t.id),live=visible.has(t.id);
+        if(!known){g.fillStyle(0x101b1b);g.fillPoints(polygon(x,y),true);g.lineStyle(1,0x273733,.45);g.strokePoints(polygon(x,y),true);}
+        else {
+          const owned=influence(s,t);
+          g.fillStyle(t.terrain==='water'?0x23454a:t.terrain==='ridge'?0x454c3f:t.terrain==='ruins'?0x43443b:0x343e30);g.fillPoints(polygon(x,y),true);
+          g.lineStyle(1,0x6b7861,.4);g.strokePoints(polygon(x,y),true);
+          if(owned||t.rival){g.fillStyle(owned?0xd3ae61:0xb56a59,.14);g.fillPoints(polygon(x,y),true);g.lineStyle(1.5,owned?0xc5a969:0xb16c5a,.7);g.strokePoints(polygon(x,y,R-1),true);}
+          if(t.terrain==='ridge'){g.fillStyle(0x79816a);g.fillTriangle(x-19,y+12,x-4,y-20,x+8,y+12);g.fillStyle(0x222e27);g.fillTriangle(x-4,y-20,x+8,y+12,x+18,y+12);}
+          if(t.terrain==='water'){g.lineStyle(1,0x8aafaa,.4);for(let k=-1;k<=1;k++)g.lineBetween(x-13,y+k*8,x+13,y+k*8);}
+          if(t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x17201d);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
+          if(t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}if(c.zoom>.55)text(x,y+25,t.id===CAPITAL?'IRONHAVEN · VILLAGE':t.name||'OUTPOST');}
+          if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
+          const job=s.jobs.find(j=>j.tile===t.id);if(job&&c.zoom>.65)text(x,y+21,`${job.remaining}T · BUILDING`);
+          if(!live){g.fillStyle(0x071111,.62);g.fillPoints(polygon(x,y),true);}
         }
-        // Railway links from the capital to commissioned outposts.
-        const cap = point(tiles.find(t => t.id === CAPITAL)!);
-        for (const id of s.outposts) { const dest = point(tiles.find(t => t.id === id)!); g.lineStyle(5, 0x171e1b, .8); g.lineBetween(cap.x, cap.y, dest.x, dest.y); g.lineStyle(1.5, 0xb39c6a, .65); g.lineBetween(cap.x, cap.y, dest.x, dest.y); }
-        for (const t of tiles) {
-          const { x, y } = point(t);
-          if (t.resource && t.id !== CAPITAL) {
-            const col = t.resource === 'materials' ? 0xcba877 : t.resource === 'supplies' ? 0x91b9b0 : 0x9da6ca;
-            g.fillStyle(0x17201d, .9); g.fillCircle(x, y, 14); g.lineStyle(1, col, .7); g.strokeCircle(x, y, 14);
-            if (t.resource === 'materials') { g.fillStyle(col); g.fillPoints([{ x: x - 7, y: y - 2 }, { x, y: y - 8 }, { x: x + 7, y: y - 2 }, { x: x + 7, y: y + 6 }, { x: x - 7, y: y + 6 }], true); }
-            else if (t.resource === 'supplies') { g.fillStyle(col); g.fillTriangle(x, y - 9, x - 6, y + 3, x + 6, y + 3); g.fillCircle(x, y + 3, 6); }
-            else { g.lineStyle(2, col); g.strokeRect(x - 6, y - 6, 12, 12); g.lineBetween(x - 10, y, x + 10, y); g.lineBetween(x, y - 10, x, y + 10); }
-            if (s.extractors.includes(t.id)) { g.fillStyle(0xaec58f); g.fillCircle(x + 15, y - 12, 4); }
-          }
-          if (t.id === CAPITAL || t.id === RIVAL || s.outposts.includes(t.id)) {
-            const capital = t.id === CAPITAL || t.id === RIVAL, enemy = t.id === RIVAL;
-            this.city(g, x, y - 4, capital, enemy);
-            const name = t.name || `OUTPOST ${s.outposts.indexOf(t.id) + 1}`;
-            this.add.rectangle(x, y + 36, capital ? 132 : 112, 25, 0x101817, .95).setStrokeStyle(1, enemy ? 0x9b6252 : 0xa68b51);
-            label(x, y + 36, name.toUpperCase(), capital ? 15 : 11, enemy ? '#d79d88' : '#e0c58d');
-          }
-          const pending = s.jobs.find(j => j.tile === t.id);
-          if (pending) label(x, y + 24, `${pending.remaining}T · BUILDING`, 10, '#e6c486');
-          if (t.id === sel) { g.lineStyle(3, 0xf0cb80); g.strokePoints(corners(x, y, SIZE - 3), true); }
-          const hit = this.add.zone(x, y, 70, 68).setInteractive({ useHandCursor: true });
-          hit.on('pointerdown', () => current.current.onSelect(t.id));
-          hit.on('pointerover', () => { this.game.canvas.title = `${t.name || `Sector ${t.id}`} · ${t.resource || t.terrain}`; });
-        }
-        // Cartographer's compass.
-        g.lineStyle(1, 0xc5b481, .6); g.strokeCircle(73, 650, 25); g.lineBetween(73, 620, 73, 680); g.lineBetween(43, 650, 103, 650); g.fillStyle(0xc5b481); g.fillTriangle(73, 625, 68, 652, 78, 652); label(73, 606, 'N', 13, '#c5b481');
-      }
-      city(g: Phaser.GameObjects.Graphics, x: number, y: number, large: boolean, enemy: boolean) {
-        g.fillStyle(0x0d1613, .4); g.fillEllipse(x + 5, y + 12, large ? 100 : 57, 34);
-        const count = large ? 7 : 3;
-        for (let i = 0; i < count; i++) {
-          const bx = x - count * 6 + i * 12, bh = 18 + (i * 13 % 29), by = y + (i % 2) * 8;
-          g.fillStyle(i % 2 ? 0x626559 : 0x4a5149); g.fillRect(bx, by - bh, 13, bh);
-          g.fillStyle(0x282f2b); g.fillTriangle(bx + 13, by - bh, bx + 20, by - bh - 5, bx + 13, by); g.fillRect(bx + 13, by - bh + 2, 6, bh - 2);
-          g.lineStyle(1, 0xa8986a, .7); g.lineBetween(bx, by - bh, bx + 13, by - bh);
-          g.fillStyle(enemy ? 0xc77d60 : 0xe7b35c); for (let j = 0; j < Math.floor(bh / 10); j++) g.fillRect(bx + 3, by - bh + 5 + j * 9, 4, 3);
-          if (i % 2 === 0) { g.fillStyle(0x909080); g.fillRect(bx + 3, by - bh - 16, 4, 17); g.fillStyle(0x8c968c, .13); g.fillEllipse(bx + 6, by - bh - 23, 13, 18); g.fillEllipse(bx + 13, by - bh - 37, 22, 20); }
-        }
+        if(distance(tileById(s.scout.tile,s)!,t)<=s.scout.moves){g.lineStyle(1,0x8cbbb4,.38);g.strokePoints(polygon(x,y,R-5),true);}
+        if(t.id===selected){g.lineStyle(3,0xedcc83);g.strokePoints(polygon(x,y,R-3),true);}
+        if(t.id===s.scout.tile){g.fillStyle(0x102322);g.fillEllipse(x,y-23,33,19);g.lineStyle(2,0xb3dbcd);g.strokeEllipse(x,y-23,33,19);g.lineBetween(x-7,y-14,x-4,y-8);g.lineBetween(x+7,y-14,x+4,y-8);g.fillStyle(0xc5b57d);g.fillRect(x-5,y-10,10,4);}
       }
     }
-    const game = new Phaser.Game({ type: Phaser.AUTO, parent: host.current!, width: W, height: H, backgroundColor: '#172020', scene: Frontier, scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, banner: false, audio: { noAudio: true } });
-    return () => { scene.current = null; game.destroy(true); };
-  }, []);
-  useEffect(() => { (scene.current as (Phaser.Scene & { renderWorld: () => void }) | null)?.renderWorld(); }, [state, selected]);
-  return <div ref={host} className="map-canvas" role="img" aria-label="Hex map of the Cinder Expanse. Use the sector selector to inspect and build on map tiles." />;
+  }
+  useEffect(()=>{
+    const game=new Phaser.Game({type:Phaser.AUTO,parent:host.current!,backgroundColor:'#0e1918',scale:{mode:Phaser.Scale.RESIZE,width:host.current!.clientWidth,height:host.current!.clientHeight},scene:Frontier,render:{antialias:true},banner:false,audio:{noAudio:true}});
+    return()=>{scene.current=null;game.destroy(true);};
+  },[]);
+  useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected]);
+  useEffect(()=>{const sc=scene.current;if(!sc)return;if(command.action==='home')sc.focus(CAPITAL);if(command.action==='scout')sc.focus(latest.current.state.scout.tile);if(command.action==='selection')sc.focus(latest.current.selected);if(command.action==='in')sc.zoom(.2);if(command.action==='out')sc.zoom(-.2);},[command]);
+  return <div className="map-canvas" ref={host} role="img" aria-label="Scrollable 50 by 50 hex world with fog of war. Drag to pan and scroll to zoom. Use sector coordinates and the scout controls for keyboard navigation."/>;
 }
