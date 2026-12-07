@@ -39,9 +39,8 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
       const g=this.ink,c=this.cameras.main;g.clear();for(const l of this.labels)l.destroy();this.labels=[];
       const visible=visibleTiles(s),explored=new Set(s.explored);
       const width=c.width/c.zoom,height=c.height/c.zoom;
-      // Camera scroll is measured before zoom; convert screen corners explicitly.
-      const top=c.getWorldPoint(0,0),bottom=c.getWorldPoint(c.width,c.height);
-      const left=Math.min(top.x,bottom.x)-R*2,right=left+width+R*4,up=Math.min(top.y,bottom.y)-R*2,down=up+height+R*4;
+      // Calculate bounds directly: the camera matrix updates after the scene update.
+      const left=c.scrollX+(c.width-width)/2-R*2,right=left+width+R*4,up=c.scrollY+(c.height-height)/2-R*2,down=up+height+R*4;
       const text=(x:number,y:number,label:string,color='#ded0ab')=>{this.labels.push(this.add.text(x,y,label,{fontFamily:'Barlow, sans-serif',fontSize:'12px',color,backgroundColor:'#15201d',padding:{x:5,y:3}}).setOrigin(.5));};
       for(const t of world(s)) {
         const {x,y}=position(t);if(x<left||x>right||y<up||y>down)continue;
