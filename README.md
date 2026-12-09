@@ -42,6 +42,20 @@ Every new campaign generates a seeded 50 × 50 hex map (2,500 tiles). The villag
 
 Costs are charged immediately. Troop training reserves villagers and adds supply upkeep on completion. Cancelling a project refunds costs and reserved villagers. Power is capacity; pending projects reserve their operating requirements.
 
+## Council and delegation
+
+Open **Council & delegation** beside Manage village. Every leader starts **Off**. **Advise** proposes a project without spending; **Approve current advice** executes it immediately. **Automate** carries out one eligible order at turn end. You can skip a leader for one turn or switch them off at any time.
+
+- **Mara Voss, Marshal:** explores nearby or toward a chosen direction using the airship's remaining movement. Pathfinder reduces delegated flight cost from 8 to 4 supplies. Known rival territory is avoided; unseen terrain/resources are not used to choose routes. Manual flying remains free.
+- **Ivo Calder, Steward:** prioritizes balanced development, materials, supplies, or power. Salvage Engineer saves 10% of materials on delegated construction. Only visible, controlled deposits are eligible. The Steward does not recruit troops or found outposts.
+- **Dr. Elara Quill, Scholar:** advances extraction research or conserves knowledge. Archive Specialist reduces delegated research by one turn, to a minimum of one.
+
+Set separate material, supply, and data spending caps and reserves for each leader. Orders resolve in **Steward → Scholar → Marshal** order **before production income**, using the same validation and forecast as the displayed plan. Each leader can act once per turn, including approved advice. Cancelling a commissioned project refunds resources but does not restore that council action or allowance during the same turn. Reports retain the most recent eight turns and explain executions, advice, and blocked orders.
+
+Personal command has 5 proficiency in every discipline, represented by a 5% resource discount on manual projects in one chosen focus. Choose Development, Military training, or Research before commissioning a manual project. The focus locks on that first manual project and unlocks next turn. Council perks apply only to delegated orders, not to every project in the village.
+
+Existing world saves automatically gain the council with all positions Off; their maps, resources, exploration, and jobs are preserved. Combat automation and army command remain future work.
+
 ## Saves and new worlds
 
 The world seed, explored hexes, airship position and remaining movement, economy, and work orders autosave under `ashfall-save-v2`. Reloading preserves the same world. **New random world** asks before replacing the current campaign. Version 1 prototype saves remain under their original key and are not silently overwritten; they cannot be loaded into the new map rules.
@@ -61,6 +75,8 @@ All artwork is procedural Canvas/CSS. Fonts are bundled locally. There is no bac
 - `src/main.tsx`: village council, exploration controls, accessible dialogs, and local persistence.
 - `src/style.css`: responsive industrial visual system.
 - `tests/game.test.ts`: economic, territorial, and persistence tests.
+- `src/CouncilPanel.tsx`: council assignments, budgets, order previews, and reports.
+- `tests/council.test.ts`: delegation, reserves, perks, overrides, migration, and sustained automation tests.
 
 UI commands call the simulation's validation rules; the same rules determine whether an action is available. The React state is the source of truth, with Phaser only rendering it and sending selection events.
 

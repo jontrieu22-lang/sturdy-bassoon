@@ -3,7 +3,22 @@ export type Stock = Record<Resource, number>;
 export type JobKind = 'factory' | 'research' | 'recruit' | 'generator' | 'outpost' | 'extractor';
 export type Tile = { id: string; q: number; r: number; terrain: 'waste' | 'ridge' | 'ruins' | 'water'; resource?: Resource; name?: string; rival?: boolean };
 export type Job = { id: number; kind: JobKind; tile?: string; remaining: number; total: number; cost: Stock };
-export type State = { version: 2; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type CouncilRole = 'marshal' | 'steward' | 'scholar';
+export type CouncilMode = 'off' | 'advise' | 'automate';
+export type CouncilOrder = { mode: CouncilMode; priority: string; budget: Stock; reserve: Stock; spent: Stock; acted: boolean; skip: boolean; completed?: string };
+export type Council = Record<CouncilRole, CouncilOrder>;
+export const councilRoles: CouncilRole[] = ['steward', 'scholar', 'marshal'];
+export const leaders = {
+  marshal: { name: 'Mara Voss', title: 'Marshal', perk: 'Pathfinder', description: 'Delegated scouting costs 4 supplies instead of 8. Avoids known rival territory.', priorities: { nearby: 'Chart the frontier', east: 'Explore east', west: 'Explore west', north: 'Explore north', south: 'Explore south' } },
+  steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Never founds outposts or recruits troops.', priorities: { balanced: 'Balanced development', materials: 'Increase materials', supplies: 'Increase supplies', power: 'Expand power capacity' } },
+  scholar: { name: 'Dr. Elara Quill', title: 'Scholar', perk: 'Archive specialist', description: 'Delegated extraction research takes one fewer turn (minimum one).', priorities: { extraction: 'Improve extraction', conserve: 'Conserve research reserves' } },
+} as const;
+const emptyStock = (): Stock => ({ materials: 0, supplies: 0, data: 0 });
+export function initialCouncil(): Council {
+  const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
+  return { marshal: order('nearby', {materials:0,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('extraction', {materials:80,supplies:0,data:160}) };
+}
+export type State = { version: 2; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 4;
@@ -49,7 +64,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { version: 2, seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { version: 2, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
@@ -75,9 +90,14 @@ export function moveScout(s: State, id: string): State {
   n.log=[`Airship surveyed sector ${id}. ${n.explored.length} of 2,500 hexes charted.`,...n.log].slice(0,30); return n;
 }
 export const titles: Record<JobKind, string> = { factory: 'Upgrade workshop', research: 'Research extraction', recruit: 'Train 25 troops', generator: 'Build generator', outpost: 'Establish outpost', extractor: 'Build extractor' };
-export function quote(s: State, kind: JobKind): { cost: Stock; turns: number } {
+export function quote(s: State, kind: JobKind, actor?: CouncilRole): { cost: Stock; turns: number } {
   const amounts: Record<JobKind, [number, number, number, number]> = { factory: [180 + (s.factory - 1) * 90, 0, 0, 2], research: [60, 0, 80 + s.tech * 40, 3], recruit: [40, 60, 0, 2], generator: [160, 30, 0, 2], outpost: [140, 70, 0, 2], extractor: [90, 0, 0, 1] };
-  const [materials, supplies, data, turns] = amounts[kind]; return { cost: { materials, supplies, data }, turns };
+  let [materials, supplies, data, turns] = amounts[kind];
+  const role = kind === 'recruit' ? 'marshal' : kind === 'research' ? 'scholar' : 'steward';
+  if (actor === 'steward' && role === actor) materials = Math.ceil(materials * .9);
+  if (actor === 'scholar' && kind === 'research') turns = Math.max(1, turns - 1);
+  if (!actor && s.personalFocus === role) { materials = Math.ceil(materials * .95); supplies = Math.ceil(supplies * .95); data = Math.ceil(data * .95); }
+  return { cost: { materials, supplies, data }, turns };
 }
 export const power = (s: State) => ({ used: 20 + s.factory * 15 + s.extractors.length * 5, capacity: s.generators * 80 });
 export function income(s: State): Stock {
@@ -85,8 +105,8 @@ export function income(s: State): Stock {
   for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && t.resource) rate[t.resource] += 25 + s.tech * 10; }
   return rate;
 }
-export function blocked(s: State, kind: JobKind, id?: string): string | null {
-  const { cost } = quote(s, kind);
+export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRole): string | null {
+  const { cost } = quote(s, kind, actor);
   if (s.jobs.length >= 4) return 'All four project crews are occupied.';
   if (kind !== 'recruit' && kind !== 'outpost' && kind !== 'extractor' && s.jobs.some(j => j.kind === kind)) return 'This project is already underway.';
   if (kind === 'factory' && s.factory >= 4) return 'Foundry is at maximum level.';
@@ -113,9 +133,10 @@ export function blocked(s: State, kind: JobKind, id?: string): string | null {
   for (const key of Object.keys(cost) as Resource[]) if (s.stock[key] < cost[key]) return `Requires ${cost[key]} ${key}.`;
   return null;
 }
-export function startJob(s: State, kind: JobKind, tile?: string): State {
-  if (blocked(s, kind, tile)) return s;
-  const next = structuredClone(s), { cost, turns } = quote(s, kind);
+export function startJob(s: State, kind: JobKind, tile?: string, actor?: CouncilRole): State {
+  if (blocked(s, kind, tile, actor)) return s;
+  const next = structuredClone(s), { cost, turns } = quote(s, kind, actor);
+  if (!actor) next.focusLocked = true;
   for (const key of Object.keys(cost) as Resource[]) next.stock[key] -= cost[key];
   if (kind === 'recruit') next.civilians -= 25;
   next.jobs.push({ id: next.nextId++, kind, tile, remaining: turns, total: turns, cost });
@@ -130,10 +151,14 @@ export function cancelJob(s: State, id: number): State {
   n.log = [`${titles[job.kind]} cancelled. Resources refunded.`, ...n.log].slice(0, 30); return n;
 }
 export function endTurn(s: State): State {
-  const n = structuredClone(s), rate = income(s), messages: string[] = [];
+  const resolution = councilPreview(s);
+  const n = resolution.state, rate = income(n), messages: string[] = [];
+  n.councilReports = [{turn:s.turn, entries:resolution.plans.map(p => `${leaders[p.role].title}: ${p.status === 'done' ? 'Executed earlier' : p.status === 'ready' ? s.council[p.role].mode === 'automate' ? 'Executed' : 'Advice only' : 'Held'} — ${p.summary}. ${p.reason}${p.status === 'done' || (p.status === 'ready' && s.council[p.role].mode === 'automate') ? ` Spent: ${Object.entries(p.cost).filter(([,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(', ') || 'none'}.` : ''}`)}, ...n.councilReports].slice(0, 8);
+  for (const role of councilRoles) { n.council[role].acted = false; n.council[role].completed = undefined; n.council[role].skip = false; n.council[role].spent = emptyStock(); }
+  n.focusLocked = false;
   n.turn++; n.scout.moves = SCOUT_MOVES;
   for (const key of Object.keys(rate) as Resource[]) n.stock[key] = Math.max(0, n.stock[key] + rate[key]);
-  if (s.stock.supplies + rate.supplies < 0) messages.push('Supply shortage: recruitment is constrained until reserves recover.');
+  if (n.stock.supplies + rate.supplies < 0) messages.push('Supply shortage: recruitment is constrained until reserves recover.');
   for (const job of n.jobs) {
     job.remaining--;
     if (job.remaining > 0) continue;
@@ -154,11 +179,110 @@ export function serialize(s: State) { return JSON.stringify(s); }
 export function deserialize(raw: string): State {
   const s = JSON.parse(raw) as State;
   if (!s || s.version !== 2 || !Number.isInteger(s.seed) || s.seed < 0 || s.seed > 4294967295) throw new Error('This save needs a new-world campaign.');
+  if (!Object.hasOwn(s, 'council')) { s.council = initialCouncil(); s.personalFocus = 'none'; s.focusLocked = false; s.councilReports = []; }
   const tiles = world(s);
   const integer = (n: unknown, min = 0) => Number.isSafeInteger(n) && (n as number) >= min;
   const ids = (a: unknown) => Array.isArray(a) && new Set(a).size === a.length && a.every(id => typeof id === 'string' && tiles.some(t => t.id === id && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge'));
   if (!s || s.version !== 2 || !integer(s.turn, 1) || !s.stock || !['materials', 'supplies', 'data'].every(k => integer(s.stock[k as Resource])) || !integer(s.factory, 1) || s.factory > 4 || !integer(s.tech) || s.tech > 3 || !integer(s.generators, 1) || !integer(s.civilians) || !integer(s.troops) || !integer(s.nextId, 1) || !ids(s.outposts) || s.outposts.includes(CAPITAL) || !ids(s.extractors) || !s.extractors.every(id => tileById(id,s)!.resource && influence(s, tileById(id,s)!)) || !Array.isArray(s.jobs) || s.jobs.length > 4 || !Array.isArray(s.log) || !s.log.every(x => typeof x === 'string')) throw new Error('This save is incompatible or damaged.');
   if (!s.jobs.every(j => j && Object.hasOwn(titles, j.kind) && integer(j.id, 1) && j.id < s.nextId && integer(j.total, 1) && integer(j.remaining, 1) && j.remaining <= j.total && j.cost && ['materials', 'supplies', 'data'].every(k => integer(j.cost[k as Resource])) && (!['outpost', 'extractor'].includes(j.kind) || typeof j.tile === 'string' && tiles.some(t => t.id === j.tile && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge')))) throw new Error('This save contains invalid projects.');
   if (!s.scout || !tileById(s.scout.tile,s) || !integer(s.scout.moves) || s.scout.moves > SCOUT_MOVES || !Array.isArray(s.explored) || s.explored.length > SIZE * SIZE || new Set(s.explored).size !== s.explored.length || !s.explored.every(id => typeof id === 'string' && tileById(id,s)) || ![...visibleTiles(s)].every(id=>s.explored.includes(id))) throw new Error('Invalid exploration data.');
+  validateCouncil(s);
   return s;
+}
+
+export type CouncilPlan = { role: CouncilRole; status: 'ready' | 'held' | 'done'; summary: string; reason: string; cost: Stock; kind?: JobKind; tile?: string; flight?: string };
+export function setCouncilOrder(s: State, role: CouncilRole, patch: Partial<Pick<CouncilOrder,'mode'|'priority'|'budget'|'reserve'|'skip'>>): State {
+  const n = structuredClone(s); n.council[role] = {...n.council[role],...patch}; validateCouncil(n); return n;
+}
+export function setPersonalFocus(s: State, focus: State['personalFocus']): State {
+  if(s.focusLocked) return s;
+  if(focus!=='none'&&!councilRoles.includes(focus)) return s;
+  return {...s,personalFocus:focus};
+}
+function validateCouncil(s: State) {
+  const stock=(v: Stock)=>v && ['materials','supplies','data'].every(k=>Number.isSafeInteger(v[k as Resource])&&v[k as Resource]>=0&&v[k as Resource]<=1000000);
+  if(!s.council||!councilRoles.every(role=>{const c=s.council[role];return c&&['off','advise','automate'].includes(c.mode)&&Object.hasOwn(leaders[role].priorities,c.priority)&&stock(c.budget)&&stock(c.reserve)&&stock(c.spent)&&typeof c.acted==='boolean'&&typeof c.skip==='boolean'&&(c.completed===undefined||typeof c.completed==='string');}) || !['none',...councilRoles].includes(s.personalFocus)||typeof s.focusLocked!=='boolean'||!Array.isArray(s.councilReports)||s.councilReports.length>8||!s.councilReports.every(r=>r&&Number.isSafeInteger(r.turn)&&r.turn>=1&&Array.isArray(r.entries)&&r.entries.length<=20&&r.entries.every(e=>typeof e==='string'))) throw new Error('Invalid council orders.');
+}
+function allowance(s: State, role: CouncilRole, cost: Stock): string | null {
+  const c=s.council[role];
+  for(const k of ['materials','supplies','data'] as Resource[]) {
+    if(c.spent[k]+cost[k]>c.budget[k]) return `${k} spending would exceed this turn's allowance.`;
+    if(s.stock[k]-cost[k]<c.reserve[k]) return `Preserving at least ${c.reserve[k]} ${k}.`;
+  }
+  return null;
+}
+// Coordinates alone determine scouting value; the planner never reads unseen terrain/resources.
+function scoutDestination(s: State, priority: string): string | undefined {
+  const from=tileById(s.scout.tile,s)!, known=new Set(s.explored);
+  let best:string|undefined, bestScore=-Infinity;
+  const routeSafe=(to:Tile)=>{
+    const steps=distance(from,to);
+    for(let i=1;i<=steps;i++) {
+      const q=from.q+(to.q-from.q)*i/steps,r=from.r+(to.r-from.r)*i/steps;
+      let x=Math.round(q),z=Math.round(r);const y=Math.round(-q-r),dx=Math.abs(x-q),dz=Math.abs(z-r),dy=Math.abs(y+q+r);
+      if(dx>dy&&dx>dz)x=-y-z;else if(dz>dy)z=-x-y;
+      const id=`${x},${z}`; if(known.has(id)&&tileById(id,s)?.rival)return false;
+    }
+    return true;
+  };
+  for(const t of world(s)) {
+    const steps=distance(from,t); if(steps===0||steps>s.scout.moves||!routeSafe(t))continue;
+    let fresh=0;
+    for(let dq=-2;dq<=2;dq++)for(let dr=-2;dr<=2;dr++){const q=t.q+dq,r=t.r+dr;if(q>=0&&r>=0&&q<SIZE&&r<SIZE&&distance(t,{q,r})<=2&&!known.has(`${q},${r}`))fresh++;}
+    const direction=priority==='east'?t.q-from.q:priority==='west'?from.q-t.q:priority==='north'?from.r-t.r:priority==='south'?t.r-from.r:0;
+    if(priority!=='nearby'&&direction<0)continue;
+    const score=fresh*10+direction*3-steps;
+    if(fresh>0&&score>bestScore){best=t.id;bestScore=score;}
+  }
+  return best;
+}
+export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
+  const c=s.council[role];
+  const held=(summary:string,reason:string):CouncilPlan=>({role,status:'held',summary,reason,cost:emptyStock()});
+  if(c.acted)return {...held(c.completed || 'Order carried out', 'Executed earlier this turn. One council action per position per turn.'),status:'done',cost:{...c.spent}};
+  if(c.mode==='off')return held('Off','Direct player control.');
+  if(c.skip)return held('Skipped this turn','Your override takes priority.');
+  if(role==='marshal') {
+    if(!s.scout.moves)return held('Airship awaiting next turn','You already used its remaining flight range.');
+    const cost={materials:0,supplies:4,data:0},limit=allowance(s,role,cost);if(limit)return held('Flight held',limit);
+    const flight=scoutDestination(s,c.priority);if(!flight)return held('No safe unexplored route','Change direction or take manual control. Known rival territory is avoided.');
+    return {role,status:'ready',summary:`Scout sector ${flight}`,reason:'Chart unknown ground using remaining flight range. Pathfinder halves the 8-supply expedition cost.',cost,flight};
+  }
+  if(role==='scholar'&&c.priority==='conserve')return held('Conserving knowledge','Research spending is paused by your priority.');
+  const candidates:{kind:JobKind;tile?:string;reason:string}[]=[];
+  if(role==='scholar')candidates.push({kind:'research',reason:'Improve every extractor. Archive specialist reduces research by one turn.'});
+  else {
+    const p=power(s),reserved=s.jobs.reduce((sum,j)=>sum+(j.kind==='factory'?15:j.kind==='extractor'?5:0),0);
+    if(c.priority==='power'||p.capacity-p.used-reserved<15)candidates.push({kind:'generator',reason:'Provide capacity for future industry and extraction.'});
+    if(c.priority!=='power'){
+      const visible=visibleTiles(s), target:Resource=c.priority==='supplies'||(c.priority==='balanced'&&income(s).supplies<30)?'supplies':'materials';
+      const deposits=world(s).filter(t=>visible.has(t.id)&&t.resource===target&&influence(s,t)&&!s.extractors.includes(t.id)&&!s.jobs.some(j=>j.tile===t.id));
+      for(const t of deposits)candidates.push({kind:'extractor',tile:t.id,reason:`Develop a visible ${target} deposit inside your influence.`});
+      if(target==='materials')candidates.push({kind:'factory',reason:'Increase materials production for future investments.'});
+    }
+  }
+  let lastReason='No eligible project matches this priority.';
+  for(const candidate of candidates){const cost=quote(s,candidate.kind,role).cost;const reason=blocked(s,candidate.kind,candidate.tile,role)||allowance(s,role,cost);if(reason){lastReason=reason;continue;}return {role,status:'ready',summary:`${titles[candidate.kind]}${candidate.tile?` at ${candidate.tile}`:''}`,reason:candidate.reason,cost,kind:candidate.kind,tile:candidate.tile};}
+  return held('Waiting for an eligible project',lastReason);
+}
+function enact(s: State, p: CouncilPlan): State {
+  if(p.status!=='ready')return s;
+  let n:State;
+  if(p.flight){n=moveScout(s,p.flight);if(n===s)return s;for(const k of ['materials','supplies','data'] as Resource[])n.stock[k]-=p.cost[k];}
+  else if(p.kind){n=startJob(s,p.kind,p.tile,p.role);if(n===s)return s;}
+  else return s;
+  n.council[p.role].acted=true;
+  n.council[p.role].completed=p.summary;
+  for(const k of ['materials','supplies','data'] as Resource[])n.council[p.role].spent[k]+=p.cost[k];
+  n.log=[`${leaders[p.role].name}: ${p.summary}. ${p.reason}`,...n.log].slice(0,30);
+  return n;
+}
+export function councilPreview(s: State): {state: State; plans: CouncilPlan[]} {
+  let state=structuredClone(s);const plans:CouncilPlan[]=[];
+  for(const role of councilRoles){const p=councilPlan(state,role);plans.push(p);if(s.council[role].mode==='automate')state=enact(state,p);}
+  return {state,plans};
+}
+export function approveAdvice(s: State, role: CouncilRole): State {
+  if(s.council[role].mode!=='advise')return s;
+  return enact(s,councilPlan(s,role));
 }

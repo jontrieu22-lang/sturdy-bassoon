@@ -1,0 +1,27 @@
+import { useMemo } from 'react';
+import { Shield, Factory, Cpu, Check, Pause, UserRound } from 'lucide-react';
+import { councilRoles, leaders, councilPreview, councilPlan, setCouncilOrder, setPersonalFocus, approveAdvice, type State, type CouncilRole, type Resource, type CouncilMode } from './game';
+const roleIcons = {marshal:Shield,steward:Factory,scholar:Cpu};
+export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>void}) {
+  const preview=useMemo(()=>councilPreview(state),[state]);
+  return <div className="council-delegation">
+    <p>Set the direction. Let your council handle the routine. Automated orders resolve when you end the turn, before production is collected.</p>
+    <section className="personal-command"><div><h3><UserRound size={18}/> Your personal command</h3><p>Military 5 · Development 5 · Science 5. Choose one focus for a 5% resource discount on manual projects in that discipline. Your focus locks after your first manual project until the next turn.</p></div><label>Personal focus<select aria-label="Personal focus" value={state.personalFocus} disabled={state.focusLocked} onChange={e=>onChange(setPersonalFocus(state,e.target.value as State['personalFocus']))}><option value="none">No assignment</option><option value="marshal">Military training</option><option value="steward">Development</option><option value="scholar">Research</option></select><small>{state.focusLocked?'Assignment locked this turn':'Choose before commissioning projects'}</small></label></section>
+    <p className="council-explainer">Order: Steward → Scholar → Marshal. The preview accounts for earlier automated spending. Each position takes at most one action per turn. Manual orders remain under your control.</p>
+    <div className="leader-grid">{councilRoles.map(role=>{
+      const leader=leaders[role],order=state.council[role],Icon=roleIcons[role],plan=order.mode==='advise'?councilPlan(state,role):preview.plans.find(p=>p.role===role)!;
+      // Advice is approved now, before any deferred automation; use the current state for that action.
+      const advice=councilPlan(state,role);
+      const update=(patch:Parameters<typeof setCouncilOrder>[2])=>onChange(setCouncilOrder(state,role,patch));
+      return <section className="leader-card" key={role} aria-label={`${leader.title} orders`}><header><div className={`leader-emblem ${role}`}><Icon size={28} strokeWidth={1.3}/></div><div><small>{leader.title.toUpperCase()}</small><h3>{leader.name}</h3></div></header><div className="leader-perk"><strong>{leader.perk}</strong><p>{leader.description}</p></div><label>Control mode<select aria-label={`${leader.title} mode`} value={order.mode} onChange={e=>update({mode:e.target.value as CouncilMode})}><option value="off">Off — direct control</option><option value="advise">Advise — suggest only</option><option value="automate">Automate — execute on End Turn</option></select></label><label>Priority<select aria-label={`${leader.title} priority`} value={order.priority} onChange={e=>update({priority:e.target.value})}>{Object.entries(leader.priorities).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+      <div className="budget-grid"><span>Resource</span><span>Turn cap</span><span>Keep at least</span>{(['materials','supplies','data'] as Resource[]).map(resource=><div className="budget-row" key={resource}><span>{resource}</span>{(['budget','reserve'] as const).map(field=><input key={field} type="number" min="0" max="1000000" step="1" aria-label={`${leader.title} ${resource} ${field}`} value={order[field][resource]} onChange={e=>{const amount=Number(e.target.value);if(Number.isSafeInteger(amount)&&amount>=0&&amount<=1000000)update({[field]:{...order[field],[resource]:amount}});}}/>)}</div>)}</div>
+      <div className={`leader-plan ${plan.status}`}><small>{order.mode==='advise'?'ADVICE FOR TURN END':'NEXT TURN-END ORDER'}</small><strong>{plan.summary}</strong><p>{plan.reason}</p>{plan.status==='ready'&&<p className="plan-cost">Cost: {Object.entries(plan.cost).filter(([,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(' · ')||'None'}</p>}</div>
+      {order.mode==='advise'&&<button className="manage-button" disabled={advice.status!=='ready'} title={advice.status!=='ready'?advice.reason:'Rechecks current resources before executing'} onClick={()=>onChange(approveAdvice(state,role))}><Check size={16}/> Approve current advice</button>}
+      {order.mode!=='off'&&!order.acted&&<button className="quiet-button" onClick={()=>update({skip:!order.skip})}><Pause size={14}/> {order.skip?'Resume this turn':'Skip this turn'}</button>}
+      {order.acted&&<small className="leader-spent">Order already carried out. Used this turn: {Object.entries(order.spent).filter(([,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(' · ')}. Cancelling its project refunds resources but does not restore this council action.</small>}
+      </section>;
+    })}</div>
+    <section className="council-reports"><h3>Turn reports</h3>{state.councilReports.length?state.councilReports.map(report=><article key={report.turn}><h4>Turn {report.turn}</h4><ul>{report.entries.map((entry,i)=><li key={i}>{entry}</li>)}</ul></article>):<p>End a turn to see each leader’s actions and reasons here.</p>}</section>
+    <p className="muted">The Marshal currently delegates scouting only. Army orders, battles, leader recruitment, and ruin expeditions arrive with those systems.</p>
+  </div>;
+}
