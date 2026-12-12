@@ -1,0 +1,57 @@
+import type {Village} from './realm'
+import type {State} from './game'
+
+export const townBuildings=[
+ ['Granary',24,'+12 food per turn'],
+ ['Workshop',32,'+8 materials and +3 production per turn'],
+ ['Archive',36,'+8 knowledge per turn'],
+ ['Exchange',44,'+10 gold per turn']
+] as const
+export const focuses=['Balanced','Growth','Construction','Discovery'] as const
+export function newTown(){
+ return {population:60,growth:0,focus:0,active:-1,progress:townBuildings.map(()=>0)}
+}
+export type TownCity=ReturnType<typeof newTown>
+
+export function localEconomy(v:Village){
+ const c=v.city??newTown(),level=v.level??0
+ const done=(i:number)=>c.progress[i]>=townBuildings[i][1]
+ const workers=Math.floor(c.population/60)
+ const boost=v.road?1.25:1
+ return {
+   food:(12+8*level+(done(0)?12:0)+(c.focus===1?8:0))*boost,
+   materials:(8*level+(done(1)?8:0))*boost,
+   gold:done(3)?10:0,
+   knowledge:(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
+   production:2+workers+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),
+   threshold:120+workers*60
+ }
+}
+export function manageTown(s:State,id:string,action:'focus'|'active',index:number){
+ const v=s.realm.villages[id]
+ if(s.battle||v?.status!=='Claimed'||!v.level||!Number.isInteger(index))return s
+ const city=v.city??newTown()
+ if(action==='focus'?!focuses[index]:!townBuildings[index]||city.progress[index]>=townBuildings[index][1])return s
+ const n=structuredClone(s),town=n.realm.villages[id]
+ town.city??=newTown()
+ town.city[action]=index
+ return n
+}
+export function advanceTown(v:Village,messages:string[]){
+ if(v.status!=='Claimed'||!v.level)return
+ const c=v.city??=newTown(),d=localEconomy(v)
+ c.growth+=d.food
+ if(c.growth>=d.threshold){
+   c.growth-=d.threshold
+   c.population+=60
+   messages.push(v.name+' grew by 60 residents.')
+ }
+ const i=c.active
+ if(i<0)return
+ const [name,cost]=townBuildings[i]
+ c.progress[i]=Math.min(cost,c.progress[i]+d.production)
+ if(c.progress[i]===cost){
+   c.active=-1
+   messages.push(v.name+' completed its '+name+'.')
+ }
+}

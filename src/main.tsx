@@ -1,3 +1,4 @@
+import {TownPanel} from './TownPanel'
 import {townNames} from './towns'
 import {VillageTraining} from './VillageTraining'
 import {Assembler} from './Assembler'
@@ -37,7 +38,7 @@ function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:s
 function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose:()=>void;wide?:boolean}){
   const ref=useRef<HTMLElement>(null);
   useEffect(()=>{const prior=document.activeElement as HTMLElement|null;ref.current?.querySelector<HTMLButtonElement>('button')?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();if(e.key==='Tab'){const nodes=Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select,input,[tabindex="0"]')||[]);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};document.addEventListener('keydown',handler);return()=>{document.removeEventListener('keydown',handler);prior?.focus();};},[]);
-  return <div className="modal-backdrop"><section ref={ref} className={`modal ${wide?'village-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title"><button className="close-modal" onClick={onClose} aria-label="Close window"><X/></button><small>IRONHAVEN · COUNCIL CHAMBERS</small><h2 id="dialog-title">{title}</h2>{children}</section></div>;
+  return <div className="modal-backdrop"><section ref={ref} className={`modal ${wide?'village-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title"><button className="close-modal" onClick={onClose} aria-label="Close window"><X/></button><small>STEEL AND ALLOY · COUNCIL CHAMBERS</small><h2 id="dialog-title">{title}</h2>{children}</section></div>;
 }
 import {canRecover,branches,stage,stages,study,goldRate,march,mobility,pace,speed,strength,reserve} from './realm'
 import {Coins,Wheat,Book,Menu,Castle,Swords} from 'lucide-react'
@@ -148,7 +149,7 @@ function App(){
  {village&&<section className="relic">
  <b>◇ {townNames[village.level??0]} · {village.status}</b>
  {village.status==='Neutral'&&<p>Claim this village to grow a town and connect it by road.</p>}
- <VillageTraining s={s} id={id} commit={commit}/>
+ <VillageTraining s={s} id={id} commit={commit} manage={()=>open("Town")}/>
  {village.status==='Neutral'?<>
  <p>Village defense · {village.defense} troops</p>
  {engage}
@@ -192,7 +193,8 @@ function App(){
  <strong>{idle?'Choose production →':active>=0?civicPlans[active][0]+' · '+turns(active)+' turns':'Manage Ironhaven'}</strong>
  {idle?'Ironhaven has idle builders':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
- {windowOpen&&<Modal title={panel} wide onClose={close}>
+ {windowOpen&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
+ {panel==='Town'&&village&&<TownPanel s={s} id={id} commit={commit}/>}
  {panel==='Ironhaven'&&<><div className="panorama"><div className="sun"/><div className="skyline">{Array.from({length:4+stage(s)*3},(_,i)=><i key={i} style={{height:25+i*23%65+'%'}}/>)}</div><strong>{stages[stage(s)]} · {s.civilians} villagers · {s.troops} troops</strong></div>
  <div className="council-tabs">{['City','Buildings','Army Assembler','Economy'].map(k=><button className={tab===k?'active':''} key={k} onClick={()=>show(k)}>{k}</button>)}</div>
  {tab==='City'?<div className="civic">
@@ -209,13 +211,14 @@ function App(){
  <span><b>{name}</b> · {c.progress[i]}/{cost}<br/>{benefit}</span><b>{built(s,i)?'Built':(active===i?'Building · ':'')+turns(i)+' turns'}</b></button>)}
  <p>Switching preserves progress. Build checkpoints to claim more tiles, then improve deposits with extractors.</p>
  <details><summary>Worked tiles</summary>{d.worked.map(p=><button key={p.t.id} onClick={()=>center(p.t.id)}>{p.t.id} · {p.food} food · {p.production} production · {p.knowledge} knowledge</button>)}</details>
+  {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level).map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
  <button onClick={()=>open('Orders')}>Work orders & turn history</button></div>:tab==='Buildings'?<>{project('factory')}{project('generator')}<div className="line">Farmland {r.farm}/4 · +15 food per turn<button disabled={r.farm>=4||r.gold<40} onClick={()=>mutate(n=>{n.realm.gold-=40;n.realm.farm++})}>Improve · 40 gold</button></div>
  <div className="line">Market · +15 gold per turn<button disabled={r.market||r.levels[0]<3||r.gold<80} onClick={()=>mutate(n=>{n.realm.gold-=80;n.realm.market=true})}>{r.market?'Built':r.levels[0]<3?'Requires Steam power':'Build · 80 gold'}</button></div></>:tab==='Army Assembler'?assembler:<>{header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}<p>Power used {power(s).used}/{power(s).capacity} · {s.outposts.length} checkpoints · {r.cities.length} captured cities</p></>}
  {orders}</>}
  {panel==='Research'&&<><p>{s.stock.data} knowledge · {r.gold} gold. Each discovery costs 10 gold plus the knowledge shown. Study from top to bottom.</p><div className="tree">{branches.map((branch,b)=><section key={b}><h3>{['Industry','Military','Science'][b]}</h3>{branch.map(([title,desc],i)=><button key={title} className={i<r.levels[b]?'learned':''} disabled={i!==r.levels[b]||s.stock.data<40+i*30||r.gold<10} onClick={()=>commit(study(s,b))}>{title} · {i<r.levels[b]?'✓':40+i*30}<small>{desc}</small></button>)}</section>)}</div>{project('research')}{orders}</>}
  {panel==='Armies'&&<>{assembler}
  {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {Math.ceil(u.count/5)} squads · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
- {!!u.casualties?.length&&<p>{u.casualties.length} casualties · {canRecover(s,u)?'Recover one random troop at turn end':'Rest in a friendly city or claimed village to recover one troop per turn'}</p>}
+ {!!u.casualties?.length&&<p>{u.casualties.length} casualties · {canRecover(s,u)?'Heal one random troop at turn end':'Rest in a friendly city or claimed village to heal one troop per turn'}</p>}
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+u.roster!.filter(role=>role===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
  <button disabled={!!u.spent} onClick={()=>mutate(n=>{n.realm.armies.find(v=>v.id===u.id)!.heavy=!u.heavy})}>{u.heavy?'Switch to light':'Heavy kit · +35% strength, slower march'}</button>

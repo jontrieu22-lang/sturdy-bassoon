@@ -1,3 +1,4 @@
+import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import {kinds,companyRoster,recordLosses} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
@@ -11,7 +12,7 @@ export type Army={casualties?:import("./battle").Role[],marchCredit?:number,rost
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
-export const goldRate=(s:State)=>16+6*Object.values(s.realm.villages).filter(v=>v.status==='Subjugated').length+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(s.realm.levels[0]>=5)+40*Number(s.realm.levels[2]>=5)-Math.ceil(s.troops/25)-maintenance*s.outposts.length
+export const goldRate=(s:State)=>16+Object.values(s.realm.villages).reduce((sum,v)=>sum+(v.status==="Claimed"&&v.level?localEconomy(v).gold:0),0)+6*Object.values(s.realm.villages).filter(v=>v.status==='Subjugated').length+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(s.realm.levels[0]>=5)+40*Number(s.realm.levels[2]>=5)-Math.ceil(s.troops/25)-maintenance*s.outposts.length
 export const reserve=(s:State)=>s.troops-s.realm.armies.reduce((n,a)=>n+a.count,0)
 // Sixth-AP ticks represent half and third turns without floating-point drift.
 export function marchRate(s:State,a:Pick<Army,'count'|'heavy'>){
@@ -64,7 +65,7 @@ export function march(s:State,a:Army,id:string){
  return n
 }
 
-export type Village={road?:string[],level?:number,raidTurns?:number,specialty?:import("./battle").Role,recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
+export type Village={city?:import("./townCity").TownCity,road?:string[],level?:number,raidTurns?:number,specialty?:import("./battle").Role,recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
 export function populate(s:State){
  const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
  const home=tileById(CAPITAL,s)!

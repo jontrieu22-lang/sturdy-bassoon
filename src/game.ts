@@ -1,4 +1,5 @@
-import {yields,townQuote,buildTown,roads,type TownWork} from './towns'
+import {localEconomy,advanceTown} from './townCity'
+import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
 import {recoverTroops,refreshMarch,populate,realm,goldRate,type Realm} from './realm'
 export type Resource = 'materials' | 'supplies' | 'data';
@@ -112,7 +113,8 @@ export function income(s: State): Stock {
   for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && t.resource) rate[t.resource] += 25 + s.tech * 10; }
   const [industry,,science]=s.realm.levels
   for(const v of Object.values(s.realm.villages))if(v.status==='Claimed'){
-    const output=yields(v)
+    const output=localEconomy(v)
+    rate.data+=output.knowledge
     rate.supplies+=output.food
     rate.materials+=output.materials
   }
@@ -195,6 +197,7 @@ export function endTurn(s: State): State {
     if(built(n,i)){messages.push(civicPlans[i][0]+' complete.');c.active=-1}
   }
   for(const v of Object.values(n.realm.villages)){
+    advanceTown(v,messages)
     if(v.status!=='Raided')continue
     v.raidTurns=(v.raidTurns??10)-1
     if(v.raidTurns<=0){
@@ -331,8 +334,8 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
       for(const [tile,v] of sites){
         const q=townQuote(s,tile,work,true)
         if(!q){if(!v.road)reason='Scout a land route to the network.';continue}
-        const cost={...emptyStock(),materials:q.materials},limit=allowance(s,role,cost)
-        if(limit){reason=limit;continue}
+        const cost={...emptyStock(),materials:q.materials,supplies:q.supplies},limit=allowance(s,role,cost)
+        if(limit){reason=v.name+' needs '+q.materials+' materials and '+q.supplies+' food. '+limit;continue}
         return {role,status:'ready',town:work,tile,summary:v.name+' · '+q.title,reason:q.benefit,cost}
       }
     }

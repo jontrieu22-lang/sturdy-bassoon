@@ -4,17 +4,17 @@ import {roles} from './battle'
 import {Miniature} from './Battlefield'
 import {specialty,localMaterials,localPrice,improve,improvements,reinforce,type Improvement} from './localRecruits'
 
-export function VillageTraining({s,id,commit}:{s:State,id:string,commit:(n:State)=>void}){
+export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,id:string,commit:(n:State)=>void}){
  const v=s.realm.villages[id],kind=specialty(s,id),price=localPrice(v,kind),materials=localMaterials(kind)
  const available=v.recruits??5,companies=s.realm.armies.filter(u=>u.tile===id)
  if(v.status!=='Claimed'&&v.status!=='Neutral')return null
  return <section className="local-training">
  {v.status==='Claimed'&&<>
  <p>+{yields(v).food} food · +{yields(v).materials} materials / turn<br/>{v.road?'Road connected · +25% included':'No road'} · Radius {v.level??0}</p>
- {(['grow','road'] as const).map(work=>{
+ {manage&&!!v.level?<button className="crop" onClick={manage}>Manage {v.name} →<small>Local production, growth and buildings</small></button>:(['grow','road'] as const).map(work=>{
    const q=townQuote(s,id,work)
    if(!q)return work==='road'&&!v.road?<p key={work}>Scout a land route to Ironhaven or a connected town.</p>:null
-   return <button key={work} className="crop" disabled={s.stock.materials<q.materials} onClick={()=>commit(buildTown(s,id,work))}>{q.title} · {q.materials} materials<small>{q.benefit}</small></button>
+   return <button key={work} className="crop" disabled={s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {q.materials} materials{q.supplies>0&&' · '+q.supplies+' food'}<small>{work==='grow'&&!v.level?'Unlock city management · ':''}{q.benefit}</small></button>
  })}
  </>}
  <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'?'Claim to unlock training':available+'/5 ready · +'+(v.yard?2:1)+' per turn'}</small></b></div>

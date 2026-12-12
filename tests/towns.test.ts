@@ -1,3 +1,5 @@
+import {manageTown,localEconomy} from "../src/townCity"
+import {goldRate} from "../src/realm"
 import {it,expect} from 'vitest'
 import {initialState,serialize,deserialize,influence,tileById,world,distance,income,endTurn,setCouncilOrder,councilPreview,approveAdvice} from '../src/game'
 import {buildTown,townQuote,yields} from '../src/towns'
@@ -5,7 +7,7 @@ import {buildTown,townQuote,yields} from '../src/towns'
 function setup(){
  const s=initialState(42),id=Object.keys(s.realm.villages)[0]
  s.realm.villages[id].status='Claimed'
- s.stock.materials=1000
+ s.stock.materials=2000;s.stock.supplies=1000
  return {s,id}
 }
 it('grows borders in two stages and applies the network multiplier once',()=>{
@@ -45,4 +47,43 @@ it('respects advisor caps and approval for town projects',()=>{
  auto.council.steward.budget.materials=0
  expect(councilPreview(auto).plans[0].status).toBe('held')
  expect(endTurn(auto).realm.villages[id].road).toBeUndefined()
+})
+it('requires the full founding price and respects both steward limits',()=>{
+ const {s,id}=setup()
+ expect(townQuote(s,id,'grow')).toMatchObject({materials:600,supplies:180})
+ s.stock.supplies=179
+ expect(buildTown(s,id,'grow')).toBe(s)
+ s.stock.supplies=180;s.stock.materials=599
+ expect(buildTown(s,id,'grow')).toBe(s)
+ s.stock.materials=600
+ const founded=buildTown(s,id,'grow')
+ expect(founded.stock).toMatchObject({materials:0,supplies:0})
+ expect(founded.realm.villages[id].city?.population).toBe(60)
+ s.stock.materials=1200;s.stock.supplies=500
+ const auto=setCouncilOrder(buildTown(s,id,'road'),'steward',{priority:'towns',mode:'automate'})
+ expect(councilPreview(auto).plans[0].status).toBe('held')
+ auto.council.steward.budget.materials=540
+ expect(councilPreview(auto).plans[0].status).toBe('held')
+ auto.council.steward.budget.supplies=180
+ expect(councilPreview(auto).state.realm.villages[id].level).toBe(1)
+})
+it('runs independent town production, growth, treasury income and upgrades',()=>{
+ const {s,id}=setup()
+ expect(manageTown(s,id,'active',0)).toBe(s)
+ s.city.active=0
+ let n=buildTown(s,id,'grow')
+ n=manageTown(n,id,'focus',2)
+ n=endTurn(manageTown(n,id,'active',1))
+ expect(n.city.progress[0]).toBeGreaterThan(0)
+ expect(n.realm.villages[id].city?.progress[1]).toBe(7)
+ n=deserialize(serialize(endTurn(manageTown(n,id,'active',3))))
+ expect(n.realm.villages[id].city?.progress).toEqual([0,7,0,7])
+ const before=goldRate(n)
+ for(let i=0;i<8;i++)n=endTurn(n)
+ expect(goldRate(n)).toBe(before+10)
+ expect(n.realm.villages[id].city?.population).toBe(120)
+ const next=buildTown(n,id,'grow')
+ expect(next.realm.villages[id].level).toBe(2)
+ expect(next.realm.villages[id].city).toEqual(n.realm.villages[id].city)
+ expect(localEconomy(next.realm.villages[id]).gold).toBe(10)
 })

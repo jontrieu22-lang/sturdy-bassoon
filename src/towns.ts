@@ -1,10 +1,11 @@
+import {localEconomy,newTown} from './townCity'
 import {CAPITAL,tileById,visibleTiles,rivalLand,type State} from './game'
 import type {Village} from './realm'
 
 export const townNames=['Village','Township','Trade town']
 export function yields(v:Village){
- const level=v.level??0,boost=v.road?1.25:1
- return {food:(12+8*level)*boost,materials:8*level*boost}
+ const {food,materials}=localEconomy(v)
+ return {food,materials}
 }
 export function roads(s:State){
  return Object.values(s.realm.villages).flatMap(v=>v.road?[v.road]:[])
@@ -34,19 +35,21 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  if(work==='road'&&!road)return
  const end=road?.at(-1)
  const title=end?'Road to '+(s.realm.villages[end]?.name??tileById(end,s)?.name??'Ironhaven'):'Develop into '+townNames[level+1]
- const base=road?20*(road.length-1):level?200:120
+ const base=road?20*(road.length-1):level?800:600
  const materials=Math.ceil(base*(delegated?.9:s.personalFocus==='steward'?.95:1))
+ const supplies=road?0:Math.ceil((level?240:180)*(!delegated&&s.personalFocus==="steward"?.95:1))
  const before=yields(v),after=yields(road?{...v,road}:{...v,level:level+1})
  const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'
- return {title,benefit,materials,road}
+ return {title,benefit,materials,supplies,road}
 }
 export function buildTown(s:State,id:string,work:TownWork,delegated=false){
  const q=townQuote(s,id,work,delegated)
- if(!q||s.battle||q.materials>s.stock.materials)return s
+ if(!q||s.battle||q.materials>s.stock.materials||q.supplies>s.stock.supplies)return s
  const n=structuredClone(s),v=n.realm.villages[id]
  n.stock.materials-=q.materials
+ n.stock.supplies-=q.supplies
  if(q.road)v.road=q.road
- else v.level=(v.level??0)+1
+ else {v.level=(v.level??0)+1;v.city??=newTown()}
  if(!delegated)n.focusLocked=true
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  return n
