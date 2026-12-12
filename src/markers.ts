@@ -12,7 +12,7 @@ export function markers(s:State,t:Tile){
   const site=facility(t),post=s.outposts.includes(t.id),job=s.jobs.find(j=>j.tile===t.id)
   const deposit=t.resource&&{data:'Knowledge',supplies:'',materials:'Materials'}[t.resource]
   const village=s.realm.villages[t.id]
-  const name=village?village.name:site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
+  const name=village?village.name+(village.level?' ✦'.repeat(village.level):'')+(village.road?' ⇄':''):site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
   const state=village?({Neutral:'◇',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
   const base=[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
   const army=companies.length?'⚔'+companies.length:''

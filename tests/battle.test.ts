@@ -159,10 +159,10 @@ it('scales both sides including charge and angle bonuses before cover',()=>{
    const v=b.squads.find(x=>x.enemy!==enemy)!
    u.pos=33;v.role='line';v.face='W'
    for(const kind of ['line','rider','battery'] as const){
-     u.role=kind;v.pos=kind==='rider'?34:36
+     u.role=kind;v.pos=kind==='rider'?34:37
      v.face=kind==='rider'?'E':'W'
      const hits=[1,2,3,4,5].map(hp=>damage(b,{...u,hp},v))
-     expect(hits).toEqual({line:[1,2,2,3,3],rider:[2,3,3,4,5],battery:[1,2,3,3,4]}[kind])
+     expect(hits).toEqual({line:[1,2,2,3,3],rider:[2,3,3,4,5],battery:[1,2,2,3,3]}[kind])
    }
  }
 })
@@ -207,4 +207,15 @@ it('charges a full extra AP for entering a trough and animates cheaper detours',
  expect(beats[0].path).not.toContain(46)
  u.ap=1
  expect(act(b,u.id,46)).toBe(b)
+})
+it('limits artillery at close range and reduces long shots on both sides',()=>{
+ const b=demo().battle!
+ b.bonus=1;b.cover=[];b.hills=[]
+ for(const enemy of [true,false]){
+   const u={...b.squads[0],enemy,role:'battery' as const,pos:44},v={...b.squads[1],enemy:!enemy,pos:48}
+   expect(inRange(b,u,47)).toBe(false)
+   expect(inRange(b,u,48)).toBe(true)
+   expect(damage(b,u,v)).toBe(3)
+   expect(damage(b,u,{...v,pos:51})).toBe(2)
+ }
 })

@@ -86,7 +86,7 @@ export type Facing='N'|'E'|'S'|'W'
 export const roles={
  line:{name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles. Set facing to guard your front.'},
  rider:{name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Mechanical cavalry. Strike once for 1 AP, then move again. Extra damage against musketeers from the side or rear.'},
- battery:{name:'Arc artillery',symbol:'A',min:3,max:8,ap:2,move:1,tip:'Arc over ruins from 3–8 tiles. Firing takes both AP, so moving delays fire until next round.'}
+ battery:{name:'Arc artillery',symbol:'A',min:4,max:8,ap:2,move:1,tip:'Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
 }
 export const arrows:Record<Facing,string>={N:'↑',E:'→',S:'↓',W:'←'}
 export const rotation:Role[]=['line','line','rider','battery']
@@ -124,10 +124,10 @@ export function attackPercent(hp:number){
 }
 export function forecast(b:Battle,u:Squad,v:Squad){
  const kind=role(u),angle=aspect(u,v),d=range(u.pos,v.pos)
- const base=Math.ceil((kind==='battery'?4:kind==='rider'?2:3)*(u.enemy?1:b.bonus))
+ const base=Math.ceil((kind==='battery'?3:kind==='rider'?2:3)*(u.enemy?1:b.bonus))
  const flank=kind==='battery'?0:angle==='Rear'?2:angle==='Flank'?1:0
  const charge=kind==='rider'&&role(v)==='line'&&flank?1:0
- const drop=kind==='line'&&d>=5?1:0
+ const drop=(kind==='line'&&d>=5)||(kind==='battery'&&d>=7)?1:0
  const cover=Number(b.cover.includes(v.pos))
  const percent=attackPercent(u.hp)
  const power=Math.round((base+flank+charge)*percent/100)

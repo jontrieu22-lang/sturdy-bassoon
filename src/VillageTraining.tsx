@@ -1,3 +1,4 @@
+import {townQuote,buildTown,yields} from './towns'
 import type {State} from './game'
 import {roles} from './battle'
 import {Miniature} from './Battlefield'
@@ -8,6 +9,14 @@ export function VillageTraining({s,id,commit}:{s:State,id:string,commit:(n:State
  const available=v.recruits??5,companies=s.realm.armies.filter(u=>u.tile===id)
  if(v.status!=='Claimed'&&v.status!=='Neutral')return null
  return <section className="local-training">
+ {v.status==='Claimed'&&<>
+ <p>+{yields(v).food} food · +{yields(v).materials} materials / turn<br/>{v.road?'Road connected · +25% included':'No road'} · Radius {v.level??0}</p>
+ {(['grow','road'] as const).map(work=>{
+   const q=townQuote(s,id,work)
+   if(!q)return work==='road'&&!v.road?<p key={work}>Scout a land route to Ironhaven or a connected town.</p>:null
+   return <button key={work} className="crop" disabled={s.stock.materials<q.materials} onClick={()=>commit(buildTown(s,id,work))}>{q.title} · {q.materials} materials<small>{q.benefit}</small></button>
+ })}
+ </>}
  <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'?'Claim to unlock training':available+'/5 ready · +'+(v.yard?2:1)+' per turn'}</small></b></div>
  {v.status==='Claimed'&&<>
  <p>{price} gold · {materials} materials per troop<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>

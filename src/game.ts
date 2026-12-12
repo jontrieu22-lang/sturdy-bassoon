@@ -1,3 +1,4 @@
+import {yields,townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
 import {refreshMarch,populate,realm,goldRate,type Realm} from './realm'
 export type Resource = 'materials' | 'supplies' | 'data';
@@ -12,7 +13,7 @@ export type Council = Record<CouncilRole, CouncilOrder>;
 export const councilRoles: CouncilRole[] = ['steward', 'scholar', 'marshal'];
 export const leaders = {
   marshal: { name: 'Mara Voss', title: 'Marshal', perk: 'Pathfinder', description: 'Delegated scouting costs 4 supplies instead of 8. Avoids known rival territory.', priorities: { nearby: 'Chart the frontier', east: 'Explore east', west: 'Explore west', north: 'Explore north', south: 'Explore south' } },
-  steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Never builds checkpoints or recruits troops.', priorities: { balanced: 'Balanced development', materials: 'Increase materials', supplies: 'Increase supplies', power: 'Expand power capacity' } },
+  steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Develops claimed towns and links roads.', priorities: { balanced: 'Balanced development', towns:'Towns & roads', materials: 'Increase materials', supplies: 'Increase supplies', power: 'Expand power capacity' } },
   scholar: { name: 'Dr. Elara Quill', title: 'Scholar', perk: 'Archive specialist', description: 'Delegated extraction research takes one fewer turn (minimum one).', priorities: { extraction: 'Improve extraction', conserve: 'Conserve research reserves' } },
 } as const;
 const emptyStock = (): Stock => ({ materials: 0, supplies: 0, data: 0 });
@@ -61,10 +62,11 @@ export function influence(s: State, t: Tile) {
   const v=s.realm.villages[t.id]
   if(v)return v.status==='Claimed'
   if(s.realm.frontier[t.id])return false
+  if(!t.rival&&Object.entries(s.realm.villages).some(([key,v])=>v.status==='Claimed'&&v.level&&distance(tileById(key,s)!,t)<=v.level))return true
   return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= (id===CAPITAL&&built(s,3)?2:1)); }
 export function visibleTiles(s: State): Set<string> {
   const seen = new Set<string>();
-  for (const [id, radius] of [[CAPITAL,3], ...Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed').map(([id])=>[id,0]), ...s.realm.cities.map(id=>[id,3]), ...s.realm.armies.map(a=>[a.tile,1]), ...s.outposts.map(id => [id,2]), [s.scout.tile,2]] as [string,number][]) {
+  for (const [id, radius] of [[CAPITAL,3], ...Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed').map(([id,v])=>[id,v.level??0]), ...s.realm.cities.map(id=>[id,3]), ...s.realm.armies.map(a=>[a.tile,1]), ...s.outposts.map(id => [id,2]), [s.scout.tile,2]] as [string,number][]) {
     const center = tileById(id,s)!;
     for(let dq=-radius; dq<=radius; dq++) for(let dr=-radius; dr<=radius; dr++) {
       const t=tileById(`${center.q+dq},${center.r+dr}`,s); if(t && distance(center,t)<=radius) seen.add(t.id);
@@ -107,7 +109,11 @@ export function income(s: State): Stock {
   const rate: Stock = { materials: 35 + s.factory * 20, supplies: 65 - Math.ceil(s.troops / 10), data: 12 };
   for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && t.resource) rate[t.resource] += 25 + s.tech * 10; }
   const [industry,,science]=s.realm.levels
-  rate.supplies+=12*Object.values(s.realm.villages).filter(v=>v.status==='Claimed').length
+  for(const v of Object.values(s.realm.villages))if(v.status==='Claimed'){
+    const output=yields(v)
+    rate.supplies+=output.food
+    rate.materials+=output.materials
+  }
   rate.supplies+=s.realm.farm*15+(industry>=1?15:0)+(science>=2?15:0)
   rate.materials+=(industry>=2?12:0)+(industry>=4?25:0)
   rate.data+=(science>=1?8:0)+(science>=4?20:0)
@@ -246,7 +252,7 @@ export function deserialize(raw: string): State {
   return s;
 }
 
-export type CouncilPlan = { role: CouncilRole; status: 'ready' | 'held' | 'done'; summary: string; reason: string; cost: Stock; kind?: JobKind; tile?: string; flight?: string };
+export type CouncilPlan = { town?:TownWork; role: CouncilRole; status: 'ready' | 'held' | 'done'; summary: string; reason: string; cost: Stock; kind?: JobKind; tile?: string; flight?: string };
 export function setCouncilOrder(s: State, role: CouncilRole, patch: Partial<Pick<CouncilOrder,'mode'|'priority'|'budget'|'reserve'|'skip'>>): State {
   const n = structuredClone(s); n.council[role] = {...n.council[role],...patch}; validateCouncil(n); return n;
 }
@@ -296,6 +302,20 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
     const flight=scoutDestination(s,c.priority);if(!flight)return held('No safe unexplored route','Change direction or take manual control. Known rival territory is avoided.');
     return {role,status:'ready',summary:`Scout sector ${flight}`,reason:'Chart unknown ground using remaining walking range. Pathfinder halves the 8-supply expedition cost.',cost,flight};
   }
+  if(role==='steward'&&(c.priority==='towns'||c.priority==='balanced')){
+    let reason='Claim a village to begin development.'
+    const sites=Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed')
+    for(const work of ['road','grow'] as const){
+      for(const [tile,v] of sites){
+        const q=townQuote(s,tile,work,true)
+        if(!q){if(!v.road)reason='Scout a land route to the network.';continue}
+        const cost={...emptyStock(),materials:q.materials},limit=allowance(s,role,cost)
+        if(limit){reason=limit;continue}
+        return {role,status:'ready',town:work,tile,summary:v.name+' · '+q.title,reason:q.benefit,cost}
+      }
+    }
+    if(c.priority==='towns')return held('No town project available',sites.length&&sites.every(([,v])=>v.road&&v.level===2)?'All towns fully developed.':reason)
+  }
   if(role==='scholar'&&c.priority==='conserve')return held('Conserving knowledge','Research spending is paused by your priority.');
   const candidates:{kind:JobKind;tile?:string;reason:string}[]=[];
   if(role==='scholar')candidates.push({kind:'research',reason:'Improve every extractor. Archive specialist reduces research by one turn.'});
@@ -317,6 +337,7 @@ function enact(s: State, p: CouncilPlan): State {
   if(p.status!=='ready')return s;
   let n:State;
   if(p.flight){n=moveScout(s,p.flight);if(n===s)return s;for(const k of ['materials','supplies','data'] as Resource[])n.stock[k]-=p.cost[k];}
+  else if(p.town&&p.tile){n=buildTown(s,p.tile,p.town,true);if(n===s)return s;}
   else if(p.kind){n=startJob(s,p.kind,p.tile,p.role);if(n===s)return s;}
   else return s;
   n.council[p.role].acted=true;
@@ -438,6 +459,7 @@ export function cultivate(s:State,id:string,use:Cultivation){
 
 // Rival borders advance from their own connected land. Neutral villages never enter this list.
 function expandRivals(s:State){
+ const protectedRoads=new Set(roads(s).flat())
  const tiles=world(s)
  for(const home of tiles.filter(t=>t.rival&&t.name&&!s.realm.cities.includes(t.id))){
    const border=tiles.filter(t=>distance(t,home)<=1||s.realm.frontier[t.id]===home.id)
@@ -445,7 +467,7 @@ function expandRivals(s:State){
    for(const {q,r} of border){
      for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]]){
        const t=tileById(`${q+x},${r+y}`,s)
-       if(!t||t.terrain==='water'||rivalLand(s,t)||s.realm.villages[t.id]||influence(s,t))continue
+       if(!t||protectedRoads.has(t.id)||t.terrain==='water'||rivalLand(s,t)||s.realm.villages[t.id]||influence(s,t))continue
        if(s.jobs.some(j=>j.tile===t.id)||s.scout.tile===t.id||s.realm.armies.some(a=>a.tile===t.id))continue
        options.add(t)
      }

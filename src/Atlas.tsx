@@ -1,3 +1,4 @@
+import {roads} from './towns'
 import {borderLayer} from './territory'
 import {rivalLand} from './game'
 import {landscape} from './game'
@@ -123,7 +124,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
               for(const dx of [-10,9]){g.fillStyle(0xfff2cb);g.fillRect(x+dx-6,y+9,12,7);g.fillStyle(ink);g.fillRect(x+dx+4,y+7,5,6)}
             }
           }else if(!site&&t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
-          if(s.realm.villages[t.id]||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
+          if(s.realm.villages[t.id]||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2+(s.realm.villages[t.id]?.level??0);for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
           const marks=markers(s,t)
           if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
@@ -152,6 +153,11 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
         }
         if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
 
+      }
+      for(const path of roads(s))for(let i=1;i<path.length;i++){
+        const a=position(tileById(path[i-1],s)!),b=position(tileById(path[i],s)!)
+        g.lineStyle(6,0x693d1e);g.lineBetween(a.x,a.y,b.x,b.y)
+        g.lineStyle(3,0xffcc75);g.lineBetween(a.x,a.y,b.x,b.y)
       }
     }
   }

@@ -1,3 +1,4 @@
+import {roads} from './towns'
 import {borderLayer} from './territory'
 import {rivalLand} from './game'
 import {landscape} from './game'
@@ -71,6 +72,12 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),ship=tileById(s.scout.tile,s)!
    meshes.forEach(m=>m.count=0);ids.length=0
    labels.splice(0).forEach(l=>l.node.remove())
+   const links=new Map<string,string[]>()
+   for(const path of roads(s))for(let i=1;i<path.length;i++){
+     const a=path[i-1],b=path[i]
+     links.set(a,[...links.get(a)??[],b])
+     links.set(b,[...links.get(b)??[],a])
+   }
    for(const t of world(s)){
      const {x,z}=pos(t),charted=known.has(t.id),live=seen.has(t.id),sea=charted&&t.terrain==='water'
      const captured=s.realm.cities.includes(t.id)
@@ -80,6 +87,12 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      const base=!charted?0xb4a37f:!live?0x958871:land==='Forest'?0x588349:land?0xb5be59:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
      ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
+       for(const key of links.get(t.id)??[]){
+         const end=pos(tileById(key,s)!),dx=end.x-x,dz=end.z-z
+         const rot=Math.atan2(-dz,dx)
+         add('beam',x+dx/4,y+.035,z+dz/4,.91,.05,.19,0x684020,rot)
+         add('beam',x+dx/4,y+.065,z+dz/4,.91,.02,.09,0xffcc75,rot)
+       }
        const site=facility(t),online=s.city.online.includes(t.id)
        const village=s.realm.villages[t.id]
        const settlement=!!village||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
@@ -90,7 +103,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          add('beam',px,y+.66,z+.22,.35,.12,.32,0xe8b454)
        }
        if(settlement&&!s.outposts.includes(t.id)){
-         for(let i=0;i<(t.id===CAPITAL?3+s.factory+Number(s.realm.market):village?2:3);i++){
+         for(let i=0;i<(t.id===CAPITAL?3+s.factory+Number(s.realm.market):village?2+(village.level??0):3);i++){
            const a=x+.49*Math.cos(i*2.4),b=z+.46*Math.sin(i*2.4),h=.28+i%3*.09
            add('beam',a,y+h/2,b,.34,h,.32,0xe8c68a,.24)
            add('roof',a,y+h+.12,b,.32,.29,.31,i%2?0xa03922:0x593632,.24)

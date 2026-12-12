@@ -1,3 +1,4 @@
+import {townNames} from './towns'
 import {VillageTraining} from './VillageTraining'
 import {Assembler} from './Assembler'
 import {assemble,kinds} from './assembly'
@@ -145,8 +146,8 @@ function App(){
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
  <h2>{known?village?.name||t.name||site||land||(s.outposts.includes(id)?'Checkpoint':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
  {village&&<section className="relic">
- <b>◇ Small village · {village.status}</b>
- <p>Always one tile. Villages never grow or expand. Rival empires can claim land every four turns.</p>
+ <b>◇ {townNames[village.level??0]} · {village.status}</b>
+ {village.status==='Neutral'&&<p>Claim this village to grow a town and connect it by road.</p>}
  <VillageTraining s={s} id={id} commit={commit}/>
  {village.status==='Neutral'?<>
  <p>Village defense · {village.defense} troops</p>
@@ -155,7 +156,7 @@ function App(){
  {attackReason(s,id,attacker)&&<p>{attackReason(s,id,attacker)}</p>}
  {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(choice=><button key={choice} className="crop" disabled={!!attackReason(s,id,attacker)} onClick={()=>{const next=confront(s,id,attacker.id,choice);commit(next);tell(next.log[0])}}>{outcomes[choice]}</button>)}
  </details>}
- </>:<p>{village.status==='Claimed'?'Provides 12 food each turn.':village.status==='Subjugated'?'Pays 6 gold each turn.':'Raided · '+(village.raidTurns??10)+' turns until recovery. Defeat the defenders again for 75 gold.'}</p>}
+ </>:<p>{village.status==='Claimed'?null:village.status==='Subjugated'?'Pays 6 gold each turn.':'Raided · '+(village.raidTurns??10)+' turns until recovery. Defeat the defenders again for 75 gold.'}</p>}
  </section>}
  {known&&!village&&<p>{land||t.terrain} · {influence(s,t)?'Your territory':rivalLand(s,t)?'Rival empire · expanding':'Frontier'} {s.extractors.includes(id)&&' · Extracting'}</p>}
  {d.worked.filter(p=>p.t.id===id).map(p=><p key={id}>Worked by Ironhaven · {p.food} food · {p.production} production · {p.knowledge} knowledge</p>)}
