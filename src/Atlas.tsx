@@ -1,3 +1,4 @@
+import {markers} from './markers'
 import {stage,stages} from './realm'
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
@@ -23,7 +24,7 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
     create() {
       scene.current=this; this.ink=this.add.graphics();
       this.cameras.main.setBounds(0,0,DX*SIZE*1.5+PAD*2,DY*SIZE+PAD*2);
-      this.cameras.main.setZoom(.94); this.focus(CAPITAL); this.paint();
+      this.cameras.main.setZoom(1.34); this.focus(CAPITAL); this.paint();
       this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{ if(latest.current.disabled)return; this.dragging=true; this.dragStart={x:p.x,y:p.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY}; });
       this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{ if(!this.dragging || latest.current.disabled)return; const c=this.cameras.main; c.setScroll(this.dragStart.scrollX-(p.x-this.dragStart.x)/c.zoom,this.dragStart.scrollY-(p.y-this.dragStart.y)/c.zoom); this.dirty=true; });
       this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{const was=this.dragging;this.dragging=false;if(!was || latest.current.disabled)return;if(Math.hypot(p.x-this.dragStart.x,p.y-this.dragStart.y)>7)return;const pos=this.cameras.main.getWorldPoint(p.x,p.y);const id=hexAt(pos.x,pos.y);if(tileById(id,latest.current.state)){latest.current.onSelect(id);if(id===CAPITAL)latest.current.onManage();}});
@@ -42,7 +43,11 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
       const width=c.width/c.zoom,height=c.height/c.zoom;
       // Calculate bounds directly: the camera matrix updates after the scene update.
       const left=c.scrollX+(c.width-width)/2-R*2,right=left+width+R*4,up=c.scrollY+(c.height-height)/2-R*2,down=up+height+R*4;
-      const text=(x:number,y:number,label:string,color='#382618')=>{this.labels.push(this.add.text(x,y,label,{fontFamily:'Georgia, serif',fontSize:'12px',color,backgroundColor:'#f6dfab',padding:{x:5,y:3}}).setOrigin(.5));};
+      const text=(x:number,y:number,label:string,units=false)=>{
+        const tag=this.add.text(x,y,label,{fontFamily:'Barlow, sans-serif',fontSize:'10px',fontStyle:'bold',color:units?'#fff5cb':'#ffedc4',backgroundColor:units?'#833928':'#193633',padding:{x:3,y:1}}).setOrigin(.5)
+        tag.setScale(Math.min(1,48/tag.width))
+        this.labels.push(tag)
+      }
       const routes=groundRoutes(s)
       for(const t of world(s)) {
         const {x,y}=position(t);if(x<left||x>right||y<up||y>down)continue;
@@ -93,23 +98,18 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
           }
           if(t.terrain==='water'){g.lineStyle(1,0x244c45,.4);for(let k=-1;k<=1;k++)g.lineBetween(x-13,y+k*8,x+13,y+k*8);}
           const site=facility(t)
-          if(site&&c.zoom>.55)text(x,y-10,(s.city.online.includes(t.id)?'✓ ':'○ ')+(site==='Laboratory'?'Lab':'Foundry'))
+
           if(!site&&t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
-          if(t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}if(c.zoom>.55)text(x,y+25,t.id===CAPITAL?'IRONHAVEN · '+stages[stage(s)]:(s.realm.cities.includes(t.id)?'⚑ ':'')+(t.name||'Checkpoint'));}
+          if(t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
-          const troops=s.realm.armies.filter(a=>a.tile===t.id).reduce((sum,a)=>sum+a.count,0);if(troops)text(x,y-25,'⚑ '+troops);
-          const job=s.jobs.find(j=>j.tile===t.id);if(job&&c.zoom>.65)text(x,y+21,`${job.remaining}T · BUILDING`);
+          const marks=markers(s,t)
+          if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
+          if(marks.units)text(x,y-18,marks.units,true)
           if(!live){g.fillStyle(0x564a37,.4);g.fillPoints(polygon(x,y),true);}
         }
         if(routes.has(t.id)){g.lineStyle(1,0x24585a,.58);g.strokePoints(polygon(x,y,R-5),true);}
         if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
-        if(t.id===s.scout.tile){
-          const u=x+15,v=y-16
-          g.fillStyle(0x163732);g.fillCircle(u,v,9)
-          g.lineStyle(1,0xf5d395);g.strokeCircle(u,v,9)
-          g.fillStyle(0xffe4a5);g.fillRect(u-1,v-4,2,10)
-          g.fillStyle(0xc9603e);g.fillRect(u-5,v-5,10,4)
-        }
+
       }
     }
   }

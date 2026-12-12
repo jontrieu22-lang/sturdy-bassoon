@@ -1,3 +1,4 @@
+import {markers} from './markers'
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps} from 'react'
 import * as T from 'three'
 import {facility,groundRoutes,CAPITAL,world,tileById,distance,influence,visibleTiles,type Tile} from './game'
@@ -28,7 +29,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
  const meshes=new Map<Shape,T.InstancedMesh>()
  const dummy=new T.Object3D(),color=new T.Color()
  const ids:string[]=[],labels:{node:HTMLElement;at:T.Vector3}[]=[]
- let scale=47,tilt=.76
+ let scale=58,tilt=.94
  function add(k:Shape,x:number,y:number,z:number,w:number,h:number,d:number,tint:number,rot=0,lean=0){
    let mesh=meshes.get(k)
    if(!mesh||mesh.count===mesh.instanceMatrix.count){
@@ -48,9 +49,11 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    camera.position.copy(target).add(new T.Vector3(0,100*Math.sin(tilt),100*Math.cos(tilt)))
    camera.lookAt(target);camera.updateProjectionMatrix()
    renderer.render(scene,camera)
+   host.style.setProperty('--mark-size',Math.min(14,scale*.218)+'px')
+   host.dataset.detail=scale<32?'far':scale<48?'mid':'near'
    for(const {node,at} of labels){
      const p=at.clone().project(camera)
-     node.style.display=scale<26 && node.className==='place-name'?'none':'block'
+     node.hidden=Math.abs(p.x)>1.2||Math.abs(p.y)>1.2
      node.style.left=(p.x+1)*50+'%';node.style.top=(1-p.y)*50+'%'
    }
  }
@@ -145,22 +148,35 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
              add('beam',a,y+.98,z-.22,.22,.12,.22,0xc89951)
            }
          }
-         const soldiers=s.realm.armies.filter(a=>a.tile===t.id).reduce((v,a)=>v+a.count,0)
-         if(site||soldiers||t.resource||settlement||s.jobs.some(j=>j.tile===t.id)){
-         const node=document.createElement('span'),job=s.jobs.find(j=>j.tile===t.id)
-         node.className='place-name'+(settlement?' town':'')
-         node.textContent=[soldiers?'⚑ '+soldiers:'',site?(s.outposts.includes(t.id)?'⚑ ':'')+(online?'✓ ':'○ ')+(site==='Laboratory'?'Lab':site):settlement?t.name||'Checkpoint':'',site?'':t.resource==='supplies'?'Food':t.resource==='data'?'Knowledge':t.resource||'',s.extractors.includes(t.id)?'✓':'',job?job.remaining+'T':''].filter(Boolean).join(' · ')
-         node.style.opacity=live?'1':'.65';host.append(node);labels.push({node,at:new T.Vector3(x,y+.03,z+.48)})
+       const marks=markers(s,t)
+       function badge(kind:string,offset:number){
+         const node=document.createElement('span')
+         node.className='hex-mark '+kind
+         host.append(node)
+         labels.push({node,at:new T.Vector3(x,.33,z+offset)})
+         return node
+       }
+       if(marks.base){
+         const node=badge(marks.important?'landmark':'deposit',.51)
+         node.textContent=marks.base
+         node.style.opacity=live?'1':'.72'
+       }
+       if(marks.units){
+         const node=badge('formation',-.49)
+         for(const [key,value] of [['worker',marks.pioneer?'⚒':''],['companies',marks.army],['troops',marks.troops?String(marks.troops):'']]){
+           if(!value)continue
+           const part=document.createElement('b')
+           part.className=key
+           part.textContent=value
+           node.append(part)
+         }
+         node.setAttribute('aria-label',marks.units)
        }
        if(t.rival||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,!influence(s,t)?0xa93725:0xebaf39)
      }
      if(routes.has(t.id))add('rim',x,y+.02,z,.84,1,.84,0x66b8b0)
      if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)
      if(t.id===ship.id){
-       const node=document.createElement('span')
-       node.className='scout-pin'
-       node.setAttribute('aria-label','Pioneer position')
-       node.textContent='⚒'
        const px=x+.42,pz=z+.23
        for(const side of [-1,1])add('beam',px+side*.064,y+.1,pz,.085,.2,.11,0x25251f)
        add('beam',px,y+.29,pz,.25,.23,.16,0x1a5953)
@@ -168,8 +184,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        add('beam',px,y+.56,pz,.29,.06,.26,0xe39c39)
        add('beam',px+.17,y+.31,pz,.035,.57,.04,0x613a1c)
        add('beam',px+.17,y+.59,pz,.22,.09,.08,0x657578)
-       host.append(node)
-       labels.push({node,at:new T.Vector3(x+.42,y+.84,z+.23)})
+
      }
    }
    meshes.forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.boundingSphere=null})
@@ -200,7 +215,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    if(action==='in'||action==='out')return zoom(action==='in'?8:-8)
    const {state,selected}=latest.current
    target.copy(pos(tileById(action==='selection'?selected:action==='scout'?state.scout.tile:CAPITAL,state)!));draw()
- },angle(){tilt=tilt<1?1.32:.76;draw()},destroy(){
+ },angle(){tilt=tilt<1?1.32:.94;draw()},destroy(){
    observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
  }}
 }
