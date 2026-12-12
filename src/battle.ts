@@ -1,12 +1,12 @@
 import {distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
-import {speed,strength,outcomes} from './realm'
+import {speed,strength,outcomes,settleVillage} from './realm'
 
-export const columns=9, cells=72, squadSize=5
+export const columns=11, cells=columns*9, squadSize=5
 export type Squad={role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  waiting?:Role[],target:string,company:number,name:string,city:boolean,round:number,serial:number,
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
- walls:number[],cover:number[],stride:number,bonus:number,log:string[]
+ hills:number[],troughs:number[],walls:number[],cover:number[],stride:number,bonus:number,log:string[]
 }
 export const range=(a:number,b:number)=>Math.abs(a%columns-b%columns)+Math.abs(Math.floor(a/columns)-Math.floor(b/columns))
 const positions=Array.from({length:cells},(_,i)=>i)
@@ -18,8 +18,8 @@ export function result(b:Battle){
 }
 function deploy(b:Battle,enemy:boolean){
  const pool=enemy?'reinforcements':'reserve'
- const order=[3,4,2,5,1,6,0,7].map(row=>row*columns+(enemy?8:0))
- const spaces=[...order,...positions.filter(i=>!order.includes(i)).sort((a,c)=>enemy?c%9-a%9:a%9-c%9)]
+ const order=[3,4,2,5,1,6,0,7].map(row=>row*columns+(enemy?columns-1:0))
+ const spaces=[...order,...positions.filter(i=>!order.includes(i)).sort((a,c)=>enemy?c%columns-a%columns:a%columns-c%columns)]
  for(const pos of spaces){
    if(!b[pool]||b.squads.filter(u=>u.enemy===enemy).length>=8)break
    if(b.walls.includes(pos)||b.squads.some(u=>u.pos===pos))continue
@@ -44,10 +44,11 @@ export function beginBattle(s:State,target:string,company:number){
  if(!city&&v?.status!=='Neutral')return s
  const defense=city?60:v.defense
  const flip=(s.seed+t.q+t.r)%2
- const layout=(list:number[])=>list.map(i=>flip?71-i:i)
+ const layout=(list:number[])=>list.map(i=>flip?cells-1-i:i)
  const b:Battle={waiting:a.roster?.slice(),target,company,name:city?t.name!:v.name,city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
-   walls:layout(city?[12,14,22,39,41,49,58]:[13,21,32,39,58]),
-   cover:layout([2,6,16,19,23,29,34,37,42,47,52,56,60,65,69]),
+   walls:layout(city?[15,17,27,47,51,71,81]:[16,26,39,59,72,82]),
+   cover:layout([3,8,14,23,29,35,41,46,52,57,63,69,75,84,90,95]),
+   hills:layout([12,19,36,62,79,86]),troughs:layout([5,28,38,48,50,60,70,93]),
    stride:a.heavy?2:3,bonus:strength(s,a)/a.count,log:['Your turn. Select a blue squad, then a highlighted square.']}
  deploy(b,false);deploy(b,true)
  const n=structuredClone(s)
@@ -56,19 +57,29 @@ export function beginBattle(s:State,target:string,company:number){
  return n
 }
 // Movement follows open grid paths.
-export function reach(b:Battle,origin:number,limit:number,movement=true){
- const seen=new Map([[origin,0]])
+// A trough adds a whole AP (one stride) to the normal walking distance.
+function paths(b:Battle,origin:number,limit:number,movement=true){
+ const seen=new Map([[origin,0]]),previous=new Map<number,number>()
  const blocked=new Set(b.walls)
+ const unit=b.squads.find(u=>u.pos===origin)
+ const extra=movement&&unit?stride(b,unit):0
  if(movement)for(const u of b.squads)blocked.add(u.pos)
- for(const [p,d] of seen){
-   if(d>=limit)continue
+ const pending=new Set([origin])
+ while(pending.size){
+   const p=[...pending].reduce((a,c)=>seen.get(a)!<=seen.get(c)!?a:c)
+   pending.delete(p)
    for(const k of [p-1,p+1,p-columns,p+columns]){
-     if(k<0||k>=cells||range(k,p)!==1||blocked.has(k)||seen.has(k))continue
-     seen.set(k,d+1)
+     if(k<0||k>=cells||range(k,p)!==1||blocked.has(k))continue
+     const cost=seen.get(p)!+1+(b.troughs.includes(k)?extra:0)
+     if(cost>limit||cost>=(seen.get(k)??Infinity))continue
+     seen.set(k,cost);previous.set(k,p);pending.add(k)
    }
  }
  seen.delete(origin)
- return seen
+ return {seen,previous}
+}
+export function reach(b:Battle,origin:number,limit:number,movement=true){
+ return paths(b,origin,limit,movement).seen
 }
 export type Role='line'|'rider'|'battery'
 export type Facing='N'|'E'|'S'|'W'
@@ -83,26 +94,29 @@ export function role(u:Squad){return u.role??'line'}
 export function facing(u:Squad){return u.face??(u.enemy?'W':'E')}
 export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move-(u.enemy?0:3-b.stride))}
 function direction(p:number,q:number):Facing{
- const x=q%9-p%9,y=Math.floor(q/9)-Math.floor(p/9)
+ const x=q%columns-p%columns,y=Math.floor(q/columns)-Math.floor(p/columns)
  return Math.abs(x)>=Math.abs(y)?x>0?'E':'W':y>0?'S':'N'
 }
 export function aspect(u:Squad,v:Squad){
- const dx=u.pos%9-v.pos%9,dy=Math.floor(u.pos/9)-Math.floor(v.pos/9)
+ const dx=u.pos%columns-v.pos%columns,dy=Math.floor(u.pos/columns)-Math.floor(v.pos/columns)
  const dot={N:-dy,S:dy,E:dx,W:-dx}[facing(v)]
  return Math.abs(dot)*2<=range(u.pos,v.pos)?'Flank':dot>0?'Front':'Rear'
 }
 function clear(b:Battle,p:number,q:number){
- const dx=q%9-p%9,dy=Math.floor(q/9)-Math.floor(p/9)
+ const dx=q%columns-p%columns,dy=Math.floor(q/columns)-Math.floor(p/columns)
  const steps=Math.max(Math.abs(dx),Math.abs(dy))
  for(let i=1;i<steps;i++){
-   const x=Math.round(p%9+dx*i/steps),y=Math.round(Math.floor(p/9)+dy*i/steps)
-   if(b.walls.includes(y*9+x))return false
+   const x=Math.round(p%columns+dx*i/steps),y=Math.round(Math.floor(p/columns)+dy*i/steps)
+   if(b.walls.includes(y*columns+x))return false
  }
  return true
 }
+export function maxRange(b:Battle,u:Squad){
+ return roles[role(u)].max+Number(role(u)!=='rider'&&b.hills.includes(u.pos))
+}
 export function inRange(b:Battle,u:Squad,pos:number){
  const kind=role(u),spec=roles[kind],d=range(u.pos,pos)
- return !u.attacked&&u.ap>=(kind==='battery'?2:1)&&d>=spec.min&&d<=spec.max&&!b.walls.includes(pos)&&(kind==='battery'||clear(b,u.pos,pos))
+ return !u.attacked&&u.ap>=(kind==='battery'?2:1)&&d>=spec.min&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'||clear(b,u.pos,pos))
 }
 // One HP represents one surviving troop. Apply the same multiplier to positional bonuses.
 export function attackPercent(hp:number){
@@ -113,12 +127,12 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const base=Math.ceil((kind==='battery'?4:kind==='rider'?2:3)*(u.enemy?1:b.bonus))
  const flank=kind==='battery'?0:angle==='Rear'?2:angle==='Flank'?1:0
  const charge=kind==='rider'&&role(v)==='line'&&flank?1:0
- const drop=kind==='line'&&d===5?1:0
+ const drop=kind==='line'&&d>=5?1:0
  const cover=Number(b.cover.includes(v.pos))
  const percent=attackPercent(u.hp)
  const power=Math.round((base+flank+charge)*percent/100)
  const loss=percent?Math.min(v.hp,Math.max(1,power-drop-cover)):0
- const detail=[d+' tiles',kind==='battery'?'Arc':angle,base+' base',flank&&'+'+flank+' angle',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',cover&&'−1 cover'].filter(Boolean).join(' · ')
+ const detail=[d+' tiles',kind==='battery'?'Arc':angle,base+' base',flank&&'+'+flank+' angle',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',cover&&'−1 half cover'].filter(Boolean).join(' · ')
  return {loss,detail}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
@@ -130,15 +144,11 @@ export function turnTo(b:Battle,id:number,face:Facing){
 }
 export type Beat={before:Battle,actor:number,path:number[],loss:number}
 export function route(b:Battle,from:number,to:number){
- const costs=reach(b,from,cells)
- if(!costs.has(to))return []
+ const {previous}=paths(b,from,Infinity)
+ if(!previous.has(to))return []
  const path=[to]
- while(costs.get(path[0])!>1){
-   const prev=[...costs].find(([p,c])=>range(p,path[0])===1&&c===costs.get(path[0])!-1)
-   if(!prev)return []
-   path.unshift(prev[0])
- }
- return [from,...path]
+ while(path[0]!==from)path.unshift(previous.get(path[0])!)
+ return path
 }
 function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
  const loss=damage(b,u,v)
@@ -180,20 +190,23 @@ export function nextRound(b:Battle,beats?:Beat[]){
  for(const u of n.squads.filter(x=>x.enemy)){
    const friends=n.squads.filter(x=>!x.enemy)
    if(!friends.length)break
-   const options=[u.pos,...reach(n,u.pos,stride(n,u)).keys()]
+   const options=moveCosts(n,u)
+   options.set(u.pos,0)
    const battery=role(u)==='battery'
    let best= -Infinity,move=u.pos,target:Squad|undefined
-   for(const pos of options){
-     const probe={...u,pos,ap:u.ap-Number(pos!==u.pos)}
+   for(const [pos,cost] of options){
+     // Keep the usual one-stride approach, paying the surcharge for a trough.
+     if(cost>1&&!n.troughs.includes(pos))continue
+     const probe={...u,pos,ap:u.ap-cost}
      for(const v of friends){
        const hit=inRange(n,probe,v.pos)
        const dist=range(pos,v.pos)
-       const score=(hit?100+damage(n,probe,v)*10:0)+(n.cover.includes(pos)?2:0)
+       const score=(hit?100+damage(n,probe,v)*10:0)+(n.cover.includes(pos)?(hit?2:0.4):0)
          -(battery?Math.abs(6-dist):hit?-dist:dist)+(pos===u.pos?0.25:0)
        if(score>best){best=score;move=pos;target=hit?v:undefined}
      }
    }
-   if(move!==u.pos)walk(n,u,move,beats)
+   if(move!==u.pos)walk(n,u,move,beats,options.get(move))
    if(target){
      strike(n,u,target,beats)
      if(role(u)==='rider'&&u.ap){
@@ -225,8 +238,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
      n.realm.cities.push(b.target)
      for(const [id,owner] of Object.entries(n.realm.frontier))if(owner===b.target)delete n.realm.frontier[id]
    }else if(choice&&choice!=='Retreat'){
-     n.realm.villages[b.target].status=choice
-     if(choice==='Raided')n.realm.gold+=75
+     settleVillage(n,b.target,choice)
    }
    if(b.city||choice==='Claimed')a.tile=b.target
  }
@@ -249,9 +261,11 @@ export function exercise(s:State,ironbridge=false){
  village.defense=20
  const scenario=beginBattle(n,target,1)
  const b=scenario.battle!
- b.walls=[4,12,14,30,41,57,59,67]
- b.cover=[2,7,19,22,25,29,34,37,42,46,49,52,64,69]
- const starts=[29,46,10,36,42,25,61,35]
+ b.walls=[5,15,17,37,61,81,83,93]
+ b.cover=[2,8,23,27,31,35,41,45,53,57,63,67,71,75,90,96]
+ b.hills=[13,19,47,51,79,85]
+ b.troughs=[16,28,38,48,50,60,70,82]
+ const starts=[35,57,12,44,63,41,86,54]
  b.squads.forEach((u,i)=>{u.pos=starts[i]})
  return scenario
 }

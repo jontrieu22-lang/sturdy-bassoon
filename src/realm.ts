@@ -64,7 +64,7 @@ export function march(s:State,a:Army,id:string){
  return n
 }
 
-export type Village={specialty?:import("./battle").Role,recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
+export type Village={raidTurns?:number,specialty?:import("./battle").Role,recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
 export function populate(s:State){
  const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
  const home=tileById(CAPITAL,s)!
@@ -84,8 +84,16 @@ export function populate(s:State){
 export const outcomes={
  Claimed:'Claim · local recruits, +12 food per turn and permanent control',
  Subjugated:'Subjugate · +6 gold per turn in tribute',
- Raided:'Raid · take 75 gold once, leave the village independent'
+ Raided:'Raid · 75 gold now, recover in 10 turns'
 } as const
+export function settleVillage(s:State,id:string,choice:keyof typeof outcomes){
+ const village=s.realm.villages[id]
+ village.status=choice
+ if(choice==='Raided'){
+   s.realm.gold+=75
+   village.raidTurns=10
+ }
+}
 export function attackReason(s:State,id:string,a?:Army){
  const v=s.realm.villages[id]
  if(!v||v.status!=='Neutral'||!s.explored.includes(id))return 'Unavailable'
@@ -99,8 +107,7 @@ export function confront(s:State,id:string,unit:number,choice:keyof typeof outco
  if(!a||attackReason(s,id,a))return s
  const n=structuredClone(s),v=n.realm.villages[id],company=n.realm.armies.find(u=>u.id===unit)!
  company.count-=3;company.roster?.splice(company.count);n.troops-=3;company.spent++
- v.status=choice
- if(choice==='Raided')n.realm.gold+=75
+ settleVillage(n,id,choice)
  if(choice==='Claimed')company.tile=id
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  n.log=[v.name+' · '+choice+' · 3 troops lost',...n.log].slice(0,30)

@@ -105,3 +105,16 @@ it('rolls specialties independently from the army roster once per world',()=>{
  expect(types).toEqual(rolls(deserialize(serialize(endTurn(s)))))
  expect(types.some((t,i)=>i>0&&t===types[i-1])).toBe(true)
 })
+it('restores village defenses for a second raid after exactly ten turns',()=>{
+ const {s,id}=setup()
+ let n=confront(s,id,1,'Raided')
+ for(let left=10;left>0;left--){
+   expect(n.realm.villages[id].raidTurns).toBe(left)
+   expect(confront(n,id,1,'Raided')).toBe(n)
+   n=endTurn(deserialize(serialize(n)))
+ }
+ expect(n.realm.villages[id].status).toBe('Neutral')
+ const again=confront(n,id,1,'Raided')
+ expect(again.realm.gold).toBe(n.realm.gold+75)
+ expect(again.realm.villages[id].raidTurns).toBe(10)
+})

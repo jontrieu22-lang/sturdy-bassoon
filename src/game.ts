@@ -184,6 +184,15 @@ export function endTurn(s: State): State {
     c.progress[i]=Math.min(civicPlans[i][1],c.progress[i]+d.production)
     if(built(n,i)){messages.push(civicPlans[i][0]+' complete.');c.active=-1}
   }
+  for(const v of Object.values(n.realm.villages)){
+    if(v.status!=='Raided')continue
+    v.raidTurns=(v.raidTurns??10)-1
+    if(v.raidTurns<=0){
+      delete v.raidTurns
+      v.status='Neutral'
+      messages.push(v.name+' recovered and can be raided again.')
+    }
+  }
   n.turn++; n.scout.moves = SCOUT_MOVES;
   for (const key of Object.keys(rate) as Resource[]) n.stock[key] = Math.max(0, n.stock[key] + rate[key]);
   if (n.stock.supplies + rate.supplies < 0) messages.push('Supply shortage: recruitment is constrained until reserves recover.');
@@ -209,6 +218,14 @@ export function deserialize(raw: string): State {
   const s = JSON.parse(raw) as State;
   if (!s || s.version !== 2 || !Number.isInteger(s.seed) || s.seed < 0 || s.seed > 4294967295) throw new Error('This save needs a new-world campaign.');
   if (!Object.hasOwn(s, 'council')) { s.council = initialCouncil(); s.personalFocus = 'none'; s.focusLocked = false; s.councilReports = []; }
+  // Preserve the layout of pre-expansion battles inside the wider grid.
+  if(s.battle&&!s.battle.hills){
+    const widen=(p:number)=>Math.floor(p/9)*11+p%9+1
+    for(const u of s.battle.squads)u.pos=widen(u.pos)
+    s.battle.walls=s.battle.walls.map(widen)
+    s.battle.cover=s.battle.cover.map(widen)
+    s.battle.hills=[];s.battle.troughs=[]
+  }
   s.realm ??= realm();
   s.realm.frontier ??= {}
   if(!s.realm.villages){s.realm.villages={};populate(s)}
