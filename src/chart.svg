@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 125">
+<defs>
+<g id="wing" stroke="#412c1e" stroke-width="1.6" stroke-linejoin="round">
+<path fill="#376568" d="M172 26C139 6 110 35 83 17S24 4 24 31Q5 40 26 68Q6 102 42 106L89 96Q136 118 172 93Z"/>
+<path fill="#a34532" d="M40 81Q10 89 17 105Q25 89 54 102Q77 110 81 93L58 78Q48 92 34 90Q8 74 25 45Q5 39 11 18Q21 -3 45 13T79 16Q72 38 53 32Q34 13 26 25T40 38Z"/>
+<path fill="#ca913e" d="M49 40Q28 43 37 62Q43 74 31 81Q49 82 54 67Q42 54 54 49ZM86 24Q94 4 111 16T149 20Q140 36 118 26T86 24Z"/>
+<path fill="none" d="M21 39C-3 1 62 8 36 30Q25 35 27 22M36 74Q20 58 35 42M46 96Q61 102 65 90M86 98Q115 84 125 105"/>
+<path fill="#376568" d="M127 86Q140 106 159 99T173 115Q165 105 151 111Q129 116 114 93Z"/>
+<circle cx="28" cy="57" r="5" fill="#e4b74e"/>
+</g></defs>
+<use href="#wing"/><use href="#wing" transform="translate(360) scale(-1 1)"/>
+<path d="M52 31H308Q298 62 309 89H51Q62 62 52 31Z" fill="#efd79c" stroke="#4b3021" stroke-width="3"/>
+<path d="M60 36H300Q292 62 301 84H59Q68 62 60 36Z" fill="none" stroke="#9a693b"/>
+<g fill="#bc8130" stroke="#492d1e" stroke-width="2"><path d="M165 28L159 11L172 19L180 4L188 19L201 11L195 28Z"/><path d="M180 88L193 100L180 120L167 100Z"/></g><circle cx="180" cy="101" r="6" fill="#963e2b"/></svg>

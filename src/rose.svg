@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200">
+<defs><g id="point" stroke="#412f21"><path d="M-11 0L0 -79L11 0Z" fill="#efd496"/><path d="M0 0V-79L11 0Z" fill="#92412e"/></g>
+<g id="star"><use href="#point"/><use href="#point" transform="rotate(90)"/><use href="#point" transform="rotate(180)"/><use href="#point" transform="rotate(270)"/></g></defs>
+<g stroke="#513b27" fill="none"><circle r="63" fill="#dbbd7d"/><circle r="60"/><circle r="54" stroke-dasharray="1 4" stroke-width="9"/><circle r="48" fill="#829987"/><circle r="42"/></g>
+<use href="#star" transform="rotate(22.5) scale(.59)"/><use href="#star" transform="rotate(67.5) scale(.59)"/><use href="#star" transform="rotate(45) scale(.84)"/><use href="#star"/><circle r="9" fill="#d59630" stroke="#523a1d" stroke-width="3"/>
+<g font-family="Georgia,serif" font-weight="bold" font-size="18" text-anchor="middle" fill="#3c2919"><text y="-82">N</text><text y="97">S</text><text x="89" y="6">E</text><text x="-89" y="6">W</text></g></svg>
