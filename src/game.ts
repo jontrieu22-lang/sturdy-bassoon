@@ -8,12 +8,13 @@ export type Tile = { id: string; q: number; r: number; terrain: 'waste' | 'ridge
 export type Job = { id: number; kind: JobKind; tile?: string; remaining: number; total: number; cost: Stock };
 export type CouncilRole = 'marshal' | 'steward' | 'scholar';
 export type CouncilMode = 'off' | 'advise' | 'automate';
-export type CouncilOrder = { mode: CouncilMode; priority: string; budget: Stock; reserve: Stock; spent: Stock; acted: boolean; skip: boolean; completed?: string };
+export type CouncilStock=Stock & {gold?:number}
+export type CouncilOrder = { mode: CouncilMode; priority: string; budget: CouncilStock; reserve: CouncilStock; spent: CouncilStock; acted: boolean; skip: boolean; completed?: string };
 export type Council = Record<CouncilRole, CouncilOrder>;
 export const councilRoles: CouncilRole[] = ['steward', 'scholar', 'marshal'];
 export const leaders = {
   marshal: { name: 'Mara Voss', title: 'Marshal', perk: 'Pathfinder', description: 'Delegated scouting costs 4 supplies instead of 8. Avoids known rival territory.', priorities: { nearby: 'Chart the frontier', east: 'Explore east', west: 'Explore west', north: 'Explore north', south: 'Explore south' } },
-  steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Develops claimed towns and links roads.', priorities: { balanced: 'Balanced development', towns:'Towns & roads', materials: 'Increase materials', supplies: 'Increase supplies', power: 'Expand power capacity' } },
+  steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Develops claimed towns and links roads.', priorities: { balanced: 'Balanced development', towns:'Towns & roads', gold:'Gold income', materials: 'Materials production', supplies: 'Food production' } },
   scholar: { name: 'Dr. Elara Quill', title: 'Scholar', perk: 'Archive specialist', description: 'Delegated extraction research takes one fewer turn (minimum one).', priorities: { extraction: 'Improve extraction', conserve: 'Conserve research reserves' } },
 } as const;
 const emptyStock = (): Stock => ({ materials: 0, supplies: 0, data: 0 });
@@ -104,6 +105,7 @@ export function quote(s: State, kind: JobKind, actor?: CouncilRole): { cost: Sto
   if (!actor && s.personalFocus === role) { materials = Math.ceil(materials * .95); supplies = Math.ceil(supplies * .95); data = Math.ceil(data * .95); }
   return { cost: { materials, supplies, data }, turns };
 }
+const powerShortage='Insufficient power. Build a generator first.'
 export const power = (s: State) => ({ used: 20 + s.factory * 15 + s.extractors.length * 5, capacity: s.generators * 80 + (s.realm.levels[2]>=3?40:0) });
 export function income(s: State): Stock {
   const rate: Stock = { materials: 35 + s.factory * 20, supplies: 65 - Math.ceil(s.troops / 10), data: 12 };
@@ -131,7 +133,7 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
   if (kind === 'research' && s.tech >= 3) return 'Extraction research is complete.';
   if (kind === 'recruit' && s.civilians < 25) return 'Requires 25 available civilians.';
   const p = power(s), reserved = s.jobs.reduce((n, j) => n + (j.kind === 'factory' ? 15 : j.kind === 'extractor' ? 5 : 0), 0);
-  if ((kind === 'factory' || kind === 'extractor') && p.used + reserved + (kind === 'factory' ? 15 : 5) > p.capacity) return 'Insufficient power. Build a generator first.';
+  if ((kind === 'factory' || kind === 'extractor') && p.used + reserved + (kind === 'factory' ? 15 : 5) > p.capacity) return powerShortage;
   if (kind === 'outpost' || kind === 'extractor') {
     const t = id ? tileById(id,s) : undefined;
     if (!t) return 'Select a map sector first.';
@@ -248,11 +250,12 @@ export function deserialize(raw: string): State {
   if (!s || s.version !== 2 || !integer(s.turn, 1) || !s.stock || !['materials', 'supplies', 'data'].every(k => integer(s.stock[k as Resource])) || !integer(s.factory, 1) || s.factory > 4 || !integer(s.tech) || s.tech > 3 || !integer(s.generators, 1) || !integer(s.civilians) || !integer(s.troops) || !integer(s.nextId, 1) || !ids(s.outposts) || s.outposts.includes(CAPITAL) || !ids(s.extractors) || !s.extractors.every(id => tileById(id,s)!.resource && influence(s, tileById(id,s)!)) || !Array.isArray(s.jobs) || s.jobs.length > 4 || !Array.isArray(s.log) || !s.log.every(x => typeof x === 'string')) throw new Error('This save is incompatible or damaged.');
   if (!s.jobs.every(j => j && Object.hasOwn(titles, j.kind) && integer(j.id, 1) && j.id < s.nextId && integer(j.total, 1) && integer(j.remaining, 1) && j.remaining <= j.total && j.cost && ['materials', 'supplies', 'data'].every(k => integer(j.cost[k as Resource])) && (!['outpost', 'extractor'].includes(j.kind) || typeof j.tile === 'string' && tiles.some(t => t.id === j.tile && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge')))) throw new Error('This save contains invalid projects.');
   if (!s.scout || !tileById(s.scout.tile,s) || !integer(s.scout.moves) || s.scout.moves > SCOUT_MOVES || !Array.isArray(s.explored) || s.explored.length > SIZE * SIZE || new Set(s.explored).size !== s.explored.length || !s.explored.every(id => typeof id === 'string' && tileById(id,s)) || ![...visibleTiles(s)].every(id=>s.explored.includes(id))) throw new Error('Invalid exploration data.');
+  if(s.council?.steward?.priority==='power')s.council.steward.priority='balanced'
   validateCouncil(s);
   return s;
 }
 
-export type CouncilPlan = { town?:TownWork; role: CouncilRole; status: 'ready' | 'held' | 'done'; summary: string; reason: string; cost: Stock; kind?: JobKind; tile?: string; flight?: string };
+export type CouncilPlan = { civic?:number; market?:boolean; town?:TownWork; role: CouncilRole; status: 'ready' | 'held' | 'done'; summary: string; reason: string; cost: CouncilStock; kind?: JobKind; tile?: string; flight?: string };
 export function setCouncilOrder(s: State, role: CouncilRole, patch: Partial<Pick<CouncilOrder,'mode'|'priority'|'budget'|'reserve'|'skip'>>): State {
   const n = structuredClone(s); n.council[role] = {...n.council[role],...patch}; validateCouncil(n); return n;
 }
@@ -262,7 +265,7 @@ export function setPersonalFocus(s: State, focus: State['personalFocus']): State
   return {...s,personalFocus:focus};
 }
 function validateCouncil(s: State) {
-  const stock=(v: Stock)=>v && ['materials','supplies','data'].every(k=>Number.isSafeInteger(v[k as Resource])&&v[k as Resource]>=0&&v[k as Resource]<=1000000);
+  const stock=(v: CouncilStock)=>v && (v.gold===undefined||Number.isSafeInteger(v.gold)&&v.gold>=0&&v.gold<=1000000) && ['materials','supplies','data'].every(k=>Number.isSafeInteger(v[k as Resource])&&v[k as Resource]>=0&&v[k as Resource]<=1000000);
   if(!s.council||!councilRoles.every(role=>{const c=s.council[role];return c&&['off','advise','automate'].includes(c.mode)&&Object.hasOwn(leaders[role].priorities,c.priority)&&stock(c.budget)&&stock(c.reserve)&&stock(c.spent)&&typeof c.acted==='boolean'&&typeof c.skip==='boolean'&&(c.completed===undefined||typeof c.completed==='string');}) || !['none',...councilRoles].includes(s.personalFocus)||typeof s.focusLocked!=='boolean'||!Array.isArray(s.councilReports)||s.councilReports.length>8||!s.councilReports.every(r=>r&&Number.isSafeInteger(r.turn)&&r.turn>=1&&Array.isArray(r.entries)&&r.entries.length<=20&&r.entries.every(e=>typeof e==='string'))) throw new Error('Invalid council orders.');
 }
 function allowance(s: State, role: CouncilRole, cost: Stock): string | null {
@@ -302,6 +305,23 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
     const flight=scoutDestination(s,c.priority);if(!flight)return held('No safe unexplored route','Change direction or take manual control. Known rival territory is avoided.');
     return {role,status:'ready',summary:`Scout sector ${flight}`,reason:'Chart unknown ground using remaining walking range. Pathfinder halves the 8-supply expedition cost.',cost,flight};
   }
+  if(role==='steward'){
+    const civic=c.priority==='gold'?4:c.priority==='supplies'?0:c.priority==='materials'?1:undefined
+    if(civic!==undefined&&!built(s,civic)&&s.city.active===-1){
+      const [name,total,benefit]=civicPlans[civic]
+      return {role,status:'ready',civic,summary:'Start '+name,reason:benefit+'. Uses '+(total-s.city.progress[civic])+' city production.',cost:emptyStock()}
+    }
+    if(c.priority==='gold'){
+      if(!built(s,4))return held(s.city.active===4?'Exchange underway':'Waiting for idle production','Exchange adds 20 gold per turn. Current production stays in place.')
+      if(!s.realm.market&&s.realm.levels[0]>=3){
+        if((c.budget.gold??80)<80)return held('Market needs 80 gold','Raise the gold turn cap to 80.')
+        const keep=c.reserve.gold??40
+        if(s.realm.gold<80+keep)return held('Saving for the Market','Need '+(80+keep)+' gold to keep '+keep+' in reserve.')
+        return {role,status:'ready',market:true,summary:'Build Market',reason:'+15 gold per turn.',cost:{...emptyStock(),gold:80}}
+      }
+      return s.realm.market?held('Gold buildings complete','Exchange and Market provide +35 gold per turn.'):held('Market locked','Research Steam power under Industry to unlock +15 gold per turn.')
+    }
+  }
   if(role==='steward'&&(c.priority==='towns'||c.priority==='balanced')){
     let reason='Claim a village to begin development.'
     const sites=Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed')
@@ -320,23 +340,42 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
   const candidates:{kind:JobKind;tile?:string;reason:string}[]=[];
   if(role==='scholar')candidates.push({kind:'research',reason:'Improve every extractor. Archive specialist reduces research by one turn.'});
   else {
-    const p=power(s),reserved=s.jobs.reduce((sum,j)=>sum+(j.kind==='factory'?15:j.kind==='extractor'?5:0),0);
-    if(c.priority==='power'||p.capacity-p.used-reserved<15)candidates.push({kind:'generator',reason:'Provide capacity for future industry and extraction.'});
-    if(c.priority!=='power'){
-      const visible=visibleTiles(s), target:Resource=c.priority==='supplies'||(c.priority==='balanced'&&income(s).supplies<30)?'supplies':'materials';
-      const deposits=world(s).filter(t=>visible.has(t.id)&&t.resource===target&&influence(s,t)&&!s.extractors.includes(t.id)&&!s.jobs.some(j=>j.tile===t.id));
-      for(const t of deposits)candidates.push({kind:'extractor',tile:t.id,reason:`Develop a visible ${target} deposit inside your influence.`});
-      if(target==='materials')candidates.push({kind:'factory',reason:'Increase materials production for future investments.'});
+    const target:Resource=c.priority==='supplies'||(c.priority==='balanced'&&income(s).supplies<30)?'supplies':'materials'
+    const visible=visibleTiles(s)
+    for(const t of world(s)){
+      if(!visible.has(t.id)||t.resource!==target||!influence(s,t)||s.extractors.includes(t.id)||s.jobs.some(j=>j.tile===t.id))continue
+      if(s.realm.villages[t.id]||t.terrain==='water'||t.terrain==='ridge'||(facility(t)&&!s.city.online.includes(t.id)))continue
+      candidates.push({kind:'extractor',tile:t.id,reason:'+'+(25+s.tech*10)+' '+(target==='supplies'?'food':'materials')+' per turn.'})
     }
+    if(target==='materials')candidates.push({kind:'factory',reason:'+20 materials per turn.'})
+    else if(!candidates.length)return held('No food deposit available','Scout or claim a food deposit, or improve farmland in Buildings.')
   }
-  let lastReason='No eligible project matches this priority.';
-  for(const candidate of candidates){const cost=quote(s,candidate.kind,role).cost;const reason=blocked(s,candidate.kind,candidate.tile,role)||allowance(s,role,cost);if(reason){lastReason=reason;continue;}return {role,status:'ready',summary:`${titles[candidate.kind]}${candidate.tile?` at ${candidate.tile}`:''}`,reason:candidate.reason,cost,kind:candidate.kind,tile:candidate.tile};}
+  let lastReason='No eligible project matches this priority.'
+  let needsPower=false
+  for(const candidate of candidates){
+    const cost=quote(s,candidate.kind,role).cost
+    const reason=blocked(s,candidate.kind,candidate.tile,role)||allowance(s,role,cost)
+    if(reason){
+      if(reason===powerShortage)needsPower=true
+      lastReason=reason
+      continue
+    }
+    return {role,status:'ready',summary:titles[candidate.kind]+(candidate.tile?' at '+candidate.tile:''),reason:candidate.reason,cost,kind:candidate.kind,tile:candidate.tile}
+  }
+  if(needsPower){
+    const cost=quote(s,'generator',role).cost
+    const reason=blocked(s,'generator',undefined,role)||allowance(s,role,cost)
+    if(reason)return held('Waiting for power',reason)
+    return {role,status:'ready',summary:'Build generator',reason:'A planned extractor or workshop needs more power.',cost,kind:'generator'}
+  }
   return held('Waiting for an eligible project',lastReason);
 }
 function enact(s: State, p: CouncilPlan): State {
   if(p.status!=='ready')return s;
   let n:State;
   if(p.flight){n=moveScout(s,p.flight);if(n===s)return s;for(const k of ['materials','supplies','data'] as Resource[])n.stock[k]-=p.cost[k];}
+  else if(p.civic!==undefined){n=structuredClone(s);n.city.active=p.civic}
+  else if(p.market){n=structuredClone(s);n.realm.gold-=80;n.realm.market=true;n.council.steward.spent.gold=80}
   else if(p.town&&p.tile){n=buildTown(s,p.tile,p.town,true);if(n===s)return s;}
   else if(p.kind){n=startJob(s,p.kind,p.tile,p.role);if(n===s)return s;}
   else return s;

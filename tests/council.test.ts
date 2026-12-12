@@ -24,3 +24,45 @@ describe('perks and personal command',()=>{
  it('rejects malformed council orders',()=>{const s=initialState(42);expect(()=>setCouncilOrder(s,'marshal',{priority:'invented'})).toThrow();expect(()=>setCouncilOrder(s,'marshal',{budget:{materials:-1,supplies:0,data:0}})).toThrow();expect(()=>deserialize(JSON.stringify({...s,council:null}))).toThrow();});
  it('runs a sustained automated campaign without invalid state or duplicate report turns',()=>{let s:State=initialState(42);for(const r of ['marshal','steward','scholar'] as CouncilRole[])s=setCouncilOrder(s,r,{mode:'automate'});for(let i=0;i<40;i++){s=endTurn(s);expect(deserialize(serialize(s))).toEqual(s);expect(s.stock.supplies).toBeGreaterThanOrEqual(0);}expect(s.councilReports).toHaveLength(8);expect(new Set(s.councilReports.map(r=>r.turn)).size).toBe(8);expect(s.explored.length).toBeGreaterThan(37);});
 });
+
+describe('economic priorities',()=>{
+ it('starts the Exchange with idle production and leaves active work alone',()=>{
+   const s=setCouncilOrder(enabled('steward'),'steward',{priority:'gold'})
+   expect(councilPreview(s).state.city.active).toBe(4)
+   s.city.active=2;s.realm.levels[0]=3
+   expect(councilPreview(s).state.city.active).toBe(2)
+   expect(councilPlan(s,'steward').status).toBe('held')
+ })
+ it('requires Steam power, respects gold limits and buys the Market only once',()=>{
+   const s=setCouncilOrder(enabled('steward'),'steward',{priority:'gold'})
+   s.city.progress[4]=36
+   expect(councilPlan(s,'steward').reason).toMatch(/Steam power/)
+   s.realm.levels[0]=3
+   s.council.steward.budget.gold=79
+   expect(councilPreview(s).state.realm.market).toBe(false)
+   s.council.steward.budget.gold=80
+   s.realm.gold=119
+   expect(councilPreview(s).state.realm.market).toBe(false)
+   s.realm.gold=120
+   const n=councilPreview(s).state
+   expect(n.realm.gold).toBe(40)
+   expect(n.realm.market).toBe(true)
+   expect(n.council.steward.spent.gold).toBe(80)
+   expect(deserialize(serialize(n))).toEqual(n)
+   expect(councilPlan(endTurn(s),'steward').status).toBe('held')
+ })
+ it('matches production to the chosen resource and migrates obsolete power orders',()=>{
+   const s=enabled('steward')
+   for(const [priority,civic] of [['supplies',0],['materials',1]] as const)
+     expect(councilPlan(setCouncilOrder(s,'steward',{priority}),'steward').civic).toBe(civic)
+   s.council.steward.priority='power'
+   expect(deserialize(serialize(s)).council.steward.priority).toBe('balanced')
+ })
+ it('adds power only when a planned project needs it',()=>{
+   const s=enabled('steward')
+   s.factory=3
+   expect(councilPlan(s,'steward').kind).toBe('extractor')
+   s.factory=4
+   expect(councilPlan(s,'steward').kind).toBe('generator')
+ })
+})
