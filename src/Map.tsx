@@ -29,7 +29,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
  const dummy=new T.Object3D(),color=new T.Color()
  const ids:string[]=[],labels:{node:HTMLElement;at:T.Vector3}[]=[]
  let scale=66,tilt=.76
- function add(k:Shape,x:number,y:number,z:number,w:number,h:number,d:number,tint:number,rot=0){
+ function add(k:Shape,x:number,y:number,z:number,w:number,h:number,d:number,tint:number,rot=0,lean=0){
    let mesh=meshes.get(k)
    if(!mesh||mesh.count===mesh.instanceMatrix.count){
      const next=new T.InstancedMesh(shapes[k],material,mesh?mesh.count*2:256)
@@ -38,7 +38,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        next.count=mesh.count;scene.remove(mesh);mesh.dispose()}
      meshes.set(k,next);scene.add(next);mesh=next
    }
-   dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,rot,0);dummy.updateMatrix()
+   dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,rot,lean);dummy.updateMatrix()
    mesh.setMatrixAt(mesh.count,dummy.matrix);mesh.setColorAt(mesh.count++,color.setHex(tint))
  }
  function draw(){
@@ -63,7 +63,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      const captured=s.realm.cities.includes(t.id)
      const n=(Math.sin(t.q*237+t.r*47+s.seed)*1271%1+1)%1
      const y=!charted?0:sea?.04:t.terrain==='ridge'?.48:.21+n*.12
-     const base=!charted?0xb4a37f:!live?0x958871:sea?0x388c99:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
+     const base=!charted?0xb4a37f:!live?0x958871:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
      ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
        const settlement=t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
@@ -85,7 +85,32 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }else if(sea){
          for(let i=-1;i<=1;i++)add('beam',x+i*.18,y+.012,z+i*.32,.44,.012,.033,0xa6ddcf,.1)
        }else if(t.terrain==='ruins'){
-         for(let i=0;i<4;i++)add('beam',x-.52+i*.25,y+.22,z-.25,.15,.32+i*.12,.18,0x84765c)
+         const iron=0x253744, shell=0xadbcb6, copper=0xb76232, light=live?0x58ffff:0x457780
+         const side=n>.5?1:-1
+         // Fractured induction ring, with a few surviving conductor strips.
+         const cx=x+.21*side
+         for(let i=0;i<20;i++){
+           if(i===3||i===4||i===5||i===12||i===13)continue
+           const angle=i*Math.PI/10
+           const px=cx+.425*Math.cos(angle),py=y+.39+.425*Math.sin(angle)
+           add('beam',px,py,z-.09,.115,.14,.15,i%4?iron:copper,0,angle)
+           if(i%3!==0)add('beam',px,py,z-.008,.034,.126,.016,light,0,angle)
+         }
+         // Split ceramic cladding exposes the dark core and a snapped mast.
+         const tx=x-.34*side,h=.72+n*.48
+         add('beam',tx,y+h/2,z-.19,.31,h,.34,iron)
+         for(const sign of [-1,1]){
+           const top=h+sign*.14
+           add('beam',tx+sign*.135,y+top/2,z-.17,.095,top,.39,shell)
+         }
+         add('beam',tx,y+h+.07,z-.2,.038,.25,.04,copper,0,side*.25)
+         for(let i=0;i<4;i++)if(i!==2)add('beam',tx,y+.2+i*.14,z,.09,.065,.04,light)
+         add('beam',tx,y+.24,z-.16,.39,.08,.41,copper)
+         add('beam',x+.18*side,y+.12,z+.22,.18,.61,.19,shell,0,side*1.23)
+         for(let i=0;i<8;i++){
+           const angle=i*2.4+n
+           add('rock',x+.6*Math.cos(angle),y+.05,z+.44*Math.sin(angle),.13,.08,.1,[iron,copper,0x566445,shell][i%4],angle)
+         }
        }else{
          for(let i=0;i<5;i++){
            const a=x+.57*Math.sin(i*1.4+n),b=z+.54*Math.cos(i*1.4+n)

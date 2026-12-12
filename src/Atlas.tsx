@@ -69,9 +69,18 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
             }
           }
           if(t.terrain==='ruins'){
-            g.lineStyle(1.2,ink);
-            for(let i=0;i<3;i++)g.strokeRect(x-16+i*12,y-13+i*4,6,24-i*4);
-            g.lineBetween(x-21,y+11,x+19,y+11);
+            g.fillStyle(0x253744);g.fillRect(x-17,y-16,11,26)
+            g.fillStyle(0xb76232);g.fillRect(x-19,y+3,15,3)
+            g.fillStyle(0x65efec);g.fillRect(x-13,y-12,2,11)
+            for(let i=0;i<16;i++){
+              if([2,3,11,12,13].includes(i))continue
+              const a=i*Math.PI/8,b=a+.36
+              for(const width of [5,1.5]){
+                g.lineStyle(width,width===5?0x253744:i%3?0x65efec:0xb76232)
+                g.lineBetween(x+6+12*Math.cos(a),y-3+12*Math.sin(a),x+6+12*Math.cos(b),y-3+12*Math.sin(b))
+              }
+            }
+            g.lineStyle(4,ink);g.lineBetween(x-6,y+9,x+3,y+5)
           }
           // Double coastline around the edge of the surveyed world.
           const points=polygon(x,y),inner=polygon(x,y,R-3);

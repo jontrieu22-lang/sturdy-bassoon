@@ -61,6 +61,7 @@ function App(){
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
  <h2>{known?t.name||(s.outposts.includes(id)?'Camp':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
  {known&&<p>{t.terrain} · {influence(s,t)?'Controlled':t.rival?'Rival lands':'Frontier'} {s.extractors.includes(id)&&' · Extracting'}</p>}
+ {known&&t.terrain==='ruins'&&<p><strong>Machine Age ruins</strong> · A broken relay still pulses. Copper coils show through its cracked ceramic shell.</p>}
  {id===CAPITAL&&<button onClick={()=>open('Ironhaven')}>Manage village</button>}
  {r.armies.filter(u=>u.tile===id).map(u=><button key={u.id} onClick={()=>{pick(u.id);open('Armies')}}>Company {u.id} · {u.count} troops</button>)}
  {a&&a.tile!==id&&<button disabled={typeof order==='string'} onClick={()=>{if(order&&typeof order!=='string'){commit(order);tell(enemy?'City captured':'Company moved')}}}>{typeof order==='string'?order:enemy?'Capture city · lose 10 troops':'March here · '+(t.terrain==='ridge'?2:1)+' movement'}</button>}
