@@ -1,4 +1,4 @@
-import {CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
+import {built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const branches=[
  [['Agriculture','+15 food per turn'],['Metallurgy','+12 materials per turn'],['Steam power','Unlock the market and faster marches'],['Mass production','+25 materials per turn'],['Automation','+30 gold per turn']],
  [['Organized militia','Unlock separate companies'],['Professional armies','Unlock veteran commanders'],['Mechanization','+1 march range'],['Armored divisions','+40% strength'],['Autonomous machinery','+50% strength']],
@@ -9,7 +9,7 @@ export type Army={id:number,tile:string,count:number,spent:number,heavy:boolean,
 export function realm(){return {gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
-export const goldRate=(s:State)=>16+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(s.realm.levels[0]>=5)+40*Number(s.realm.levels[2]>=5)-Math.ceil(s.troops/25)
+export const goldRate=(s:State)=>16+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(s.realm.levels[0]>=5)+40*Number(s.realm.levels[2]>=5)-Math.ceil(s.troops/25)
 export const reserve=(s:State)=>s.troops-s.realm.armies.reduce((n,a)=>n+a.count,0)
 export const speed=(s:State,a:Army)=>(a.heavy?2:4)+Number(s.realm.levels[0]>=3)+Number(s.realm.levels[1]>=3)
 export const strength=(s:State,a:Army)=>Math.floor(a.count*(1+.35*Number(a.heavy)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(s.realm.levels[1]>=5)))

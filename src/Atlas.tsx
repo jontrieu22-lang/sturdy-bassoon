@@ -23,7 +23,7 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
     create() {
       scene.current=this; this.ink=this.add.graphics();
       this.cameras.main.setBounds(0,0,DX*SIZE*1.5+PAD*2,DY*SIZE+PAD*2);
-      this.cameras.main.setZoom(1.2); this.focus(CAPITAL); this.paint();
+      this.cameras.main.setZoom(.94); this.focus(CAPITAL); this.paint();
       this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{ if(latest.current.disabled)return; this.dragging=true; this.dragStart={x:p.x,y:p.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY}; });
       this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{ if(!this.dragging || latest.current.disabled)return; const c=this.cameras.main; c.setScroll(this.dragStart.scrollX-(p.x-this.dragStart.x)/c.zoom,this.dragStart.scrollY-(p.y-this.dragStart.y)/c.zoom); this.dirty=true; });
       this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{const was=this.dragging;this.dragging=false;if(!was || latest.current.disabled)return;if(Math.hypot(p.x-this.dragStart.x,p.y-this.dragStart.y)>7)return;const pos=this.cameras.main.getWorldPoint(p.x,p.y);const id=hexAt(pos.x,pos.y);if(tileById(id,latest.current.state)){latest.current.onSelect(id);if(id===CAPITAL)latest.current.onManage();}});

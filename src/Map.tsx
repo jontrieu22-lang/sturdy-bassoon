@@ -28,7 +28,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
  const meshes=new Map<Shape,T.InstancedMesh>()
  const dummy=new T.Object3D(),color=new T.Color()
  const ids:string[]=[],labels:{node:HTMLElement;at:T.Vector3}[]=[]
- let scale=66,tilt=.76
+ let scale=47,tilt=.76
  function add(k:Shape,x:number,y:number,z:number,w:number,h:number,d:number,tint:number,rot=0,lean=0){
    let mesh=meshes.get(k)
    if(!mesh||mesh.count===mesh.instanceMatrix.count){

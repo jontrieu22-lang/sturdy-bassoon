@@ -37,3 +37,15 @@
 .toast{pointer-events:none;z-index:20;bottom:110px}
 @media(max-width:950px){.board header b,.people span,.stock svg{display:none}.board header,.board header button,.board nav,.board nav button{gap:4px;padding:5px}.mini{width:85px;bottom:90px}.board nav{left:10px;transform:none}.board .turn{padding:12px}.board .orders{bottom:75px}}
 @media(max-width:620px){.board header{flex-wrap:wrap}.board .stock{font-size:11px}.stock strong{font-size:14px}.board .people svg{width:23px}.board .tilt,.tools{top:114px}.board nav{bottom:8px;left:50%;transform:translateX(-50%)}.board nav button{font-size:13px;flex-direction:column}.board .turn{bottom:80px;font-size:16px}.board .orders{bottom:134px}.mini{width:70px}.tree{grid-template-columns:1fr}.context{right:2.5vw}.board header{justify-content:center}}
+.board .orders{display:grid;text-align:left;gap:4px;min-width:192px}
+.board .orders strong{font:18px Georgia;color:#ffda87}
+.civic .yieldrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.yieldrow span{display:grid;gap:4px;background:#17332f;color:#ead9ad;padding:10px;font-size:14px}
+.yieldrow strong{font:20px Georgia;color:#ffda87}
+.yieldrow progress{width:100%;accent-color:#97b75c}
+.modal .civic button.plan{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;margin:5px 0;gap:10px;background:#203b36;color:#ede4ca;line-height:1.4}
+.civic .plan b{color:#ffda87}
+.modal .civic .plan:disabled{opacity:.72}
+.modal .civic .plan:enabled:hover{background:#345c51}
+.civic summary{cursor:pointer}
+@media(max-width:620px){.civic .yieldrow span{padding:5px;font-size:12px}.modal .council-tabs{flex-wrap:wrap}.board .orders{bottom:134px}}

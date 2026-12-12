@@ -19,7 +19,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:0,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('extraction', {materials:80,supplies:0,data:160}) };
 }
-export type State = { realm: Realm; version: 2; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { city:ReturnType<typeof cityState>; realm: Realm; version: 2; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 4;
@@ -52,7 +52,7 @@ export function tileById(id: string, s: Pick<State, 'seed'>): Tile | undefined {
   const [q,r] = id.split(',').map(Number);
   return Number.isInteger(q) && Number.isInteger(r) && q >= 0 && r >= 0 && q < SIZE && r < SIZE && id === `${q},${r}` ? world(s)[r * SIZE + q] : undefined;
 }
-export function influence(s: State, t: Tile) { return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= 1); }
+export function influence(s: State, t: Tile) { return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= (id===CAPITAL&&built(s,3)?2:1)); }
 export function visibleTiles(s: State): Set<string> {
   const seen = new Set<string>();
   for (const [id, radius] of [[CAPITAL,3], ...s.realm.cities.map(id=>[id,3]), ...s.realm.armies.map(a=>[a.tile,1]), ...s.outposts.map(id => [id,2]), [s.scout.tile,2]] as [string,number][]) {
@@ -65,7 +65,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { realm: realm(), version: 2, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { city:cityState(), realm: realm(), version: 2, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
@@ -108,6 +108,10 @@ export function income(s: State): Stock {
   rate.supplies+=s.realm.farm*15+(industry>=1?15:0)+(science>=2?15:0)
   rate.materials+=(industry>=2?12:0)+(industry>=4?25:0)
   rate.data+=(science>=1?8:0)+(science>=4?20:0)
+  const city=district(s)
+  rate.supplies+=city.food+(built(s,0)?20:0)-city.workers*10
+  rate.data+=city.knowledge+(built(s,2)?12:0)
+  rate.materials+=built(s,1)?10:0
   return rate;
 }
 export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRole): string | null {
@@ -162,6 +166,17 @@ export function endTurn(s: State): State {
   for (const role of councilRoles) { n.council[role].acted = false; n.council[role].completed = undefined; n.council[role].skip = false; n.council[role].spent = emptyStock(); }
   n.focusLocked = false;
   n.realm.gold=Math.max(0,n.realm.gold+goldRate(n));n.realm.armies.forEach(a=>a.spent=0);
+  const d=district(n),c=n.city,i=c.active
+  c.growth=Math.max(0,c.growth+rate.supplies)
+  if(c.growth>=d.threshold){
+    c.growth-=d.threshold
+    n.civilians+=90
+    messages.push('Ironhaven grew by 90 villagers. Another crew can work the land.')
+  }
+  if(i>=0){
+    c.progress[i]=Math.min(civicPlans[i][1],c.progress[i]+d.production)
+    if(built(n,i)){messages.push(civicPlans[i][0]+' complete.');c.active=-1}
+  }
   n.turn++; n.scout.moves = SCOUT_MOVES;
   for (const key of Object.keys(rate) as Resource[]) n.stock[key] = Math.max(0, n.stock[key] + rate[key]);
   if (n.stock.supplies + rate.supplies < 0) messages.push('Supply shortage: recruitment is constrained until reserves recover.');
@@ -187,6 +202,9 @@ export function deserialize(raw: string): State {
   if (!s || s.version !== 2 || !Number.isInteger(s.seed) || s.seed < 0 || s.seed > 4294967295) throw new Error('This save needs a new-world campaign.');
   if (!Object.hasOwn(s, 'council')) { s.council = initialCouncil(); s.personalFocus = 'none'; s.focusLocked = false; s.councilReports = []; }
   s.realm ??= realm();
+  s.city ??= cityState();
+  const c=s.city
+  if(!Number.isInteger(c.focus)||!priorities[c.focus]||!Number.isInteger(c.active)||c.active < -1||c.active>=civicPlans.length||!Array.isArray(c.progress)||c.progress.length!==civicPlans.length||!c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<=civicPlans[i][1])||!Number.isSafeInteger(c.growth)||c.growth<0)throw Error('Invalid city data')
   const tiles = world(s);
   const integer = (n: unknown, min = 0) => Number.isSafeInteger(n) && (n as number) >= min;
   const ids = (a: unknown) => Array.isArray(a) && new Set(a).size === a.length && a.every(id => typeof id === 'string' && tiles.some(t => t.id === id && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge'));
@@ -292,4 +310,35 @@ export function councilPreview(s: State): {state: State; plans: CouncilPlan[]} {
 export function approveAdvice(s: State, role: CouncilRole): State {
   if(s.council[role].mode!=='advise')return s;
   return enact(s,councilPlan(s,role));
+}
+
+export const civicPlans = [
+  ['Granary', 20, '+20 food each turn for faster growth'],
+  ['Workshop', 26, '+4 production and +10 materials each turn'],
+  ['Archive', 22, '+12 knowledge each turn for research'],
+  ['Survey office', 30, 'Extend Ironhaven’s border to two rings'],
+  ['Exchange', 36, '+20 gold each turn'],
+] as const
+export const priorities=['Growth','Construction','Discovery'] as const
+function cityState(){
+  return {growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
+}
+export function built(s:State,i:number){
+  return s.city.progress[i]>=civicPlans[i][1]
+}
+export function district(s:State){
+  const home=tileById(CAPITAL,s)!
+  const plots=world(s).filter(t=>t.id!==CAPITAL&&t.terrain!=='water'&&influence(s,t)).map(t=>{
+    const food=t.resource==='supplies'?16:t.terrain==='waste'?5:0
+    const production=t.resource==='materials'||t.terrain==='ridge'?4:1
+    const knowledge=t.resource==='data'?9:t.terrain==='ruins'?4:0
+    return {t,food,production,knowledge,score:[food,production,knowledge][s.city.focus]}
+  })
+  plots.sort((a,b)=>b.score-a.score||distance(home,a.t)-distance(home,b.t))
+  const workers=Math.floor(s.civilians/90)
+  const worked=plots.slice(0,workers)
+  const production=4+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const food=worked.reduce((v,p)=>v+p.food,0)
+  const knowledge=worked.reduce((v,p)=>v+p.knowledge,0)
+  return {workers,worked,production,food,knowledge,threshold:120+workers*60}
 }
