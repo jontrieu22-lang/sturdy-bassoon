@@ -1,8 +1,9 @@
+import {unitDrag,type Controls} from './drag'
 import {markers} from './markers'
 import {stage,stages} from './realm'
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import { facility,groundRoutes,CAPITAL, SIZE, world, tileById, visibleTiles, influence, distance, type State, type Tile } from './game';
+import { facility,CAPITAL, SIZE, world, tileById, visibleTiles, influence, distance, type State, type Tile } from './game';
 export type MapCommand = { action: 'home' | 'scout' | 'in' | 'out' | 'selection'; sequence: number };
 const R = 36, DX = Math.sqrt(3)*R, DY = R*1.5, PAD = 100;
 const position = (t: Tile) => ({ x: PAD + DX*(t.q+t.r/2), y: PAD+DY*t.r });
@@ -14,9 +15,9 @@ function hexAt(x: number, y: number) {
   return `${rx},${rz}`;
 }
 const polygon = (x: number,y: number,r=R) => Array.from({length:6},(_,i)=>new Phaser.Math.Vector2(x+Math.cos((i*60-30)*Math.PI/180)*r,y+Math.sin((i*60-30)*Math.PI/180)*r));
-export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {state:State;selected:string;onSelect:(id:string)=>void;onManage:()=>void;command:MapCommand;disabled:boolean}) {
+export function WorldMap({state,selected,onSelect,onManage,command,disabled,...controls}: Controls & {state:State;selected:string;onSelect:(id:string)=>void;onManage:()=>void;command:MapCommand;disabled:boolean}) {
   const host=useRef<HTMLDivElement>(null), scene=useRef<Frontier|null>(null);
-  const latest=useRef({state,selected,onSelect,onManage,disabled}); latest.current={state,selected,onSelect,onManage,disabled};
+  const latest=useRef({...controls,state,selected,onSelect,onManage,disabled}); latest.current={...controls,state,selected,onSelect,onManage,disabled};
   class Frontier extends Phaser.Scene {
     ink!:Phaser.GameObjects.Graphics;
     labels:Phaser.GameObjects.Text[]=[];
@@ -48,7 +49,7 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
         tag.setScale(Math.min(1,48/tag.width))
         this.labels.push(tag)
       }
-      const routes=groundRoutes(s)
+      host.current?.querySelectorAll('.flat-handle').forEach(node=>node.remove())
       for(const t of world(s)) {
         const {x,y}=position(t);if(x<left||x>right||y<up||y>down)continue;
         const known=explored.has(t.id),live=visible.has(t.id);
@@ -104,10 +105,22 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
           const marks=markers(s,t)
           if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
-          if(marks.units)text(x,y-18,marks.units,true)
+          if(marks.units){
+            const tag=document.createElement('span')
+            tag.className='flat-handle'
+            const origin=c.getWorldPoint(0,0)
+            tag.style.left=(x-origin.x)*c.zoom+'px'
+            tag.style.top=(y-18-origin.y)*c.zoom+'px'
+            for(const [value,unit] of [['⚒','0'],[marks.army+' '+marks.troops,'army']]){
+              if(unit==='0'?!marks.pioneer:!marks.army)continue
+              const part=document.createElement('b')
+              part.dataset.tile=t.id;part.dataset.unit=unit;part.textContent=value
+              tag.append(part)
+            }
+            host.current?.append(tag)
+          }
           if(!live){g.fillStyle(0x564a37,.4);g.fillPoints(polygon(x,y),true);}
         }
-        if(routes.has(t.id)){g.lineStyle(1,0x24585a,.58);g.strokePoints(polygon(x,y,R-5),true);}
         if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
 
       }
@@ -115,7 +128,12 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
   }
   useEffect(()=>{
     const game=new Phaser.Game({type:Phaser.AUTO,parent:host.current!,backgroundColor:'#9a916d',scale:{mode:Phaser.Scale.RESIZE,width:host.current!.clientWidth,height:host.current!.clientHeight},scene:Frontier,render:{antialias:true},banner:false,audio:{noAudio:true}});
-    return()=>{scene.current=null;game.destroy(true);};
+    const detach=unitDrag(host.current!,()=>latest.current,id=>{
+      const c=scene.current!.cameras.main,origin=c.getWorldPoint(0,0)
+      const p=position(tileById(id,latest.current.state)!),box=host.current!.getBoundingClientRect()
+      return {x:box.left+(p.x-origin.x)*c.zoom,y:box.top+(p.y-origin.y)*c.zoom,rx:DX*c.zoom/2,ry:R*c.zoom}
+    })
+    return()=>{detach();scene.current=null;game.destroy(true);};
   },[]);
   useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected]);
   useEffect(()=>{const sc=scene.current;if(!sc)return;if(command.action==='home')sc.focus(CAPITAL);if(command.action==='scout')sc.focus(latest.current.state.scout.tile);if(command.action==='selection')sc.focus(latest.current.selected);if(command.action==='in')sc.zoom(.2);if(command.action==='out')sc.zoom(-.2);},[command]);

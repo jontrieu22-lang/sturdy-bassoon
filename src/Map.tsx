@@ -1,7 +1,8 @@
+import {unitDrag} from './drag'
 import {markers} from './markers'
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps} from 'react'
 import * as T from 'three'
-import {facility,groundRoutes,CAPITAL,world,tileById,distance,influence,visibleTiles,type Tile} from './game'
+import {facility,CAPITAL,world,tileById,distance,influence,visibleTiles,type Tile} from './game'
 import type {MapCommand} from './Atlas'
 export type {MapCommand}
 const Atlas=lazy(()=>import('./Atlas').then(m=>({default:m.WorldMap})))
@@ -58,7 +59,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    }
  }
  function rebuild(){
-   const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),routes=groundRoutes(s),ship=tileById(s.scout.tile,s)!
+   const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),ship=tileById(s.scout.tile,s)!
    meshes.forEach(m=>m.count=0);ids.length=0
    labels.splice(0).forEach(l=>l.node.remove())
    for(const t of world(s)){
@@ -67,7 +68,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      const n=(Math.sin(t.q*237+t.r*47+s.seed)*1271%1+1)%1
      const y=!charted?0:sea?.04:t.terrain==='ridge'?.48:.21+n*.12
      const base=!charted?0xb4a37f:!live?0x958871:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
-     ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
+     heights.set(t.id,y);ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
        const site=facility(t),online=s.city.online.includes(t.id)
        const settlement=t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
@@ -166,6 +167,9 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          for(const [key,value] of [['worker',marks.pioneer?'⚒':''],['companies',marks.army],['troops',marks.troops?String(marks.troops):'']]){
            if(!value)continue
            const part=document.createElement('b')
+           part.dataset.unit=key==='worker'?'0':'army'
+           part.dataset.tile=t.id
+           part.title=key==='worker'?'Drag Pioneer':'Drag company · tap a stack to choose'
            part.className=key
            part.textContent=value
            node.append(part)
@@ -174,7 +178,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }
        if(t.rival||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,!influence(s,t)?0xa93725:0xebaf39)
      }
-     if(routes.has(t.id))add('rim',x,y+.02,z,.84,1,.84,0x66b8b0)
+
      if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)
      if(t.id===ship.id){
        const px=x+.42,pz=z+.23
@@ -209,6 +213,14 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    if(index!==undefined){latest.current.onSelect(ids[index]);if(ids[index]===CAPITAL)latest.current.onManage()}
  }
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?-5:5)}
+ const heights=new Map<string,number>()
+ const detach=unitDrag(host,()=>latest.current,id=>{
+   const v=pos(tileById(id,latest.current.state)!)
+   v.y=heights.get(id)??0
+   v.project(camera)
+   const box=canvas.getBoundingClientRect()
+   return {x:box.left+(1+v.x)*box.width/2,y:box.top+(1-v.y)*box.height/2,rx:scale*Math.sqrt(3)/2,ry:scale*Math.sin(tilt)}
+ })
  const resize=()=>{renderer.setSize(host.clientWidth,host.clientHeight);draw()}
  const observer=new ResizeObserver(resize);observer.observe(host);resize();rebuild()
  return {rebuild,command({action}:MapCommand){
@@ -216,7 +228,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    const {state,selected}=latest.current
    target.copy(pos(tileById(action==='selection'?selected:action==='scout'?state.scout.tile:CAPITAL,state)!));draw()
  },angle(){tilt=tilt<1?1.32:.94;draw()},destroy(){
-   observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
+   detach();observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
  }}
 }
 export function WorldMap(props:Props){
