@@ -32,3 +32,14 @@ it('only converts missing reserves and blocks invalid purchases',()=>{
  s.civilians=4
  expect(assemble(s,order)).toBe(s)
 })
+it('quotes and charges materials for mixed mechanized squads only',()=>{
+ const s=initialState(42),order={line:1,rider:2,battery:1}
+ s.stock.materials=109
+ expect(quote(s,order)).toMatchObject({materials:110,cost:100})
+ expect(assemble(s,order)).toBe(s)
+ s.stock.materials=110
+ const n=assemble(s,order)
+ expect(n.stock.materials).toBe(0)
+ expect(n.realm.gold).toBe(20)
+ expect(assemble(n,{line:1,rider:0,battery:0}).realm.gold).toBe(5)
+})

@@ -1,7 +1,7 @@
 import type {State} from './game'
 import type {Village} from './realm'
 import {rotation,squadSize,type Role} from './battle'
-import {prices} from './roster'
+import {materialCosts,prices} from './roster'
 
 export const improvements={
  yard:{name:'Drill yard',benefit:'+1 recruit per turn',cost:30},
@@ -14,6 +14,7 @@ const legacy:Role[]=["line","rider","battery"]
 export function specialty(s:State,id:string){
  return s.realm.villages[id].specialty??legacy[Object.keys(s.realm.villages).indexOf(id)%legacy.length]
 }
+export const localMaterials=(k:Role)=>materialCosts[k]/squadSize
 export function localPrice(v:Village,k:Role){
  return prices[k]/squadSize-Number(!!v.depot)
 }
@@ -29,7 +30,8 @@ export function reinforce(s:State,id:string,company:number,count:number){
  const v=s.realm.villages[id],a=s.realm.armies.find(u=>u.id===company)
  if(s.battle||v?.status!=='Claimed'||!a||a.tile!==id||!Number.isInteger(count)||count<1||count>(v.recruits??5))return s
  const kind=specialty(s,id),cost=count*localPrice(v,kind)
- if(s.realm.gold<cost)return s
+ const materials=count*localMaterials(kind)
+ if(s.realm.gold<cost||s.stock.materials<materials)return s
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===company)!
  const roster=unit.roster??Array.from({length:a.count},(_,i)=>rotation[Math.floor(i/squadSize)%rotation.length])
  const at=roster.lastIndexOf(kind)
@@ -38,6 +40,7 @@ export function reinforce(s:State,id:string,company:number,count:number){
  unit.count+=count
  n.troops+=count
  n.realm.gold-=cost
+ n.stock.materials-=materials
  n.realm.villages[id].recruits=(v.recruits??5)-count
  return n
 }

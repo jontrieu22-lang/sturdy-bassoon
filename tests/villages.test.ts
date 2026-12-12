@@ -118,3 +118,16 @@ it('restores village defenses for a second raid after exactly ten turns',()=>{
  expect(again.realm.gold).toBe(n.realm.gold+75)
  expect(again.realm.villages[id].raidTurns).toBe(10)
 })
+it('charges proportional materials at villages even with a supply depot',()=>{
+ const {s,id}=setup()
+ const n=confront(s,id,1,'Claimed')
+ const v=n.realm.villages[id]
+ v.depot=true
+ for(const kind of ['battery','rider'] as const){
+   v.specialty=kind
+   const cost=kind==='battery'?10:6
+   n.stock.materials=cost*2
+   expect(reinforce(n,id,1,3)).toBe(n)
+   expect(reinforce(n,id,1,2).stock.materials).toBe(0)
+ }
+})

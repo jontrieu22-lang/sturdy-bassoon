@@ -2,23 +2,26 @@ import {CAPITAL,type State} from './game'
 import {reserve} from './realm'
 import type {Role} from './battle'
 
-import {prices,kinds} from './roster'
-export {prices,kinds}
+import {prices,kinds,materialCosts} from './roster'
+export {prices,kinds,materialCosts}
 export type Order=Record<Role,number>
 export function quote(s:State,order:Order){
  const count=kinds.reduce((sum,k)=>sum+5*order[k],0)
  const cost=kinds.reduce((sum,k)=>sum+prices[k]*order[k],0)
+ const materials=kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
  const recruits=Math.max(0,count-reserve(s))
  const error=kinds.some(k=>!Number.isSafeInteger(order[k])||order[k]<0)||!count?'Choose a squad':
    cost>s.realm.gold?'Need '+(cost-s.realm.gold)+' more gold':
+   materials>s.stock.materials?"Need "+(materials-s.stock.materials)+" more materials":
    recruits>s.civilians?'Need '+(recruits-s.civilians)+' more civilians':''
- return {count,cost,recruits,error}
+ return {count,cost,materials,recruits,error}
 }
 export function assemble(s:State,order:Order){
- const {count,cost,recruits,error}=quote(s,order)
+ const {count,cost,materials,recruits,error}=quote(s,order)
  if(error||s.battle)return s
  const n=structuredClone(s)
  n.realm.gold-=cost
+ n.stock.materials-=materials
  n.civilians-=recruits
  n.troops+=recruits
  const roster=kinds.flatMap(k=>Array<Role>(5*order[k]).fill(k))
