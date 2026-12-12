@@ -115,30 +115,44 @@ export function turnTo(b:Battle,id:number,face:Facing){
  u.face=face
  return n
 }
-function strike(b:Battle,u:Squad,v:Squad){
+export type Beat={before:Battle,actor:number,path:number[],loss:number}
+export function route(b:Battle,from:number,to:number){
+ const costs=reach(b,from,cells)
+ if(!costs.has(to))return []
+ const path=[to]
+ while(costs.get(path[0])!>1){
+   const prev=[...costs].find(([p,c])=>range(p,path[0])===1&&c===costs.get(path[0])!-1)
+   if(!prev)return []
+   path.unshift(prev[0])
+ }
+ return [from,...path]
+}
+function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
  const loss=damage(b,u,v)
  u.face=direction(u.pos,v.pos)
+ beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,v.pos],loss})
  u.ap=role(u)==='rider'?u.ap-1:0
  u.attacked=true
  v.hp-=loss
  b.log=[roles[role(u)].name+' '+u.id+' hit squad '+v.id+' for '+loss+(v.hp?'.':' · squad lost.'),...b.log].slice(0,8)
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
 }
-function walk(u:Squad,p:number){
+function walk(b:Battle,u:Squad,p:number,beats?:Beat[]){
  u.face=direction(u.pos,p)
+ beats?.push({before:structuredClone(b),actor:u.id,path:route(b,u.pos,p),loss:0})
  u.pos=p
  u.ap--
 }
-export function act(b:Battle,id:number,pos:number){
+export function act(b:Battle,id:number,pos:number,beats?:Beat[]){
  const n=structuredClone(b),u=n.squads.find(x=>x.id===id)
  if(!u||u.enemy||!u.ap||result(b))return b
  const v=n.squads.find(x=>x.pos===pos)
- if(v?.enemy&&inRange(n,u,pos))strike(n,u,v)
- else if(!v&&reach(n,u.pos,stride(n,u)).has(pos))walk(u,pos)
+ if(v?.enemy&&inRange(n,u,pos))strike(n,u,v,beats)
+ else if(!v&&reach(n,u.pos,stride(n,u)).has(pos))walk(n,u,pos,beats)
  else return b
  return n
 }
-export function nextRound(b:Battle){
+export function nextRound(b:Battle,beats?:Beat[]){
  if(result(b))return b
  const n=structuredClone(b),before=remaining(n)
  for(const u of n.squads.filter(x=>x.enemy)){
@@ -157,13 +171,13 @@ export function nextRound(b:Battle){
        if(score>best){best=score;move=pos;target=hit?v:undefined}
      }
    }
-   if(move!==u.pos)walk(u,move)
+   if(move!==u.pos)walk(n,u,move,beats)
    if(target){
-     strike(n,u,target)
+     strike(n,u,target,beats)
      if(role(u)==='rider'&&u.ap){
        const safe=(p:number)=>Math.min(...friends.map(v=>range(p,v.pos)))+Number(n.cover.includes(p))
        const back=[...reach(n,u.pos,stride(n,u)).keys()].sort((a,c)=>safe(c)-safe(a))[0]
-       if(back!==undefined)walk(u,back)
+       if(back!==undefined)walk(n,u,back,beats)
      }
    }
  }

@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>exercise(initialState(42))
@@ -109,4 +109,33 @@ it('arc artillery ignores walls but cannot fire close or after moving',()=>{
  expect(inRange(b,{...u,role:'line'},49)).toBe(false)
  const moved=act(b,u.id,46)
  expect(inRange(moved,moved.squads.find(x=>x.id===u.id)!,53)).toBe(false)
+})
+it('plays legal paths around walls and occupied squares',()=>{
+ const b=demo().battle!,beats:Beat[]=[]
+ b.walls=[28]
+ expect(route(b,27,29)).toEqual([])
+ b.squads=b.squads.filter(u=>u.pos!==18)
+ const path=route(b,27,29)
+ expect(path).toHaveLength(5)
+ for(const [i,p] of path.entries())if(i){
+   expect(range(path[i-1],p)).toBe(1)
+   expect([28,...b.squads.map(u=>u.pos)]).not.toContain(p)
+ }
+ b.walls=[]
+ const u=b.squads[0]
+ expect(act(b,u.id,29,beats)).toEqual(act(b,u.id,29))
+ expect(beats[0].path).toEqual([27,28,29])
+})
+it('shows enemy cavalry approach, attack and withdrawal in order',()=>{
+ const b=demo().battle!,beats:Beat[]=[]
+ const rider=b.squads.find(u=>u.enemy&&u.role==='rider')!
+ b.squads=[b.squads[0],rider]
+ rider.pos=31
+ b.walls=[];b.cover=[]
+ const end=nextRound(b,beats)
+ expect(end).toEqual(nextRound(b))
+ expect(beats.map(x=>!!x.loss)).toEqual([false,true,false])
+ expect(beats[0].path.at(-1)).toBe(beats[1].path[0])
+ expect(beats[2].before.squads[0].hp).toBe(5-beats[1].loss)
+ expect(beats[2].path.at(-1)).toBe(end.squads[1].pos)
 })

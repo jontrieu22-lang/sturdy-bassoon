@@ -72,3 +72,11 @@
 .battle .portrait{width:74px;aspect-ratio:1;position:relative;float:right;margin:-8px -6px 5px 6px;background:radial-gradient(#c0a47066,transparent 70%)}
 .battle .facing{clear:both}
 @media(max-width:800px){.battle h1 span{display:none}.battle .portrait{width:52px}.battle .facing{clear:none}.square strong{font-size:11px}.counter .number,.counter em{font-size:9px;padding:0 1px;letter-spacing:0}.counter .pips{gap:1px;padding:1px 2px}.pips i{height:3px}.bearing{font-size:11px}.battle .gridfield{border-width:2px}}
+.battle .square.acting{z-index:6;overflow:visible;outline:2px solid #ffeab4;outline-offset:-2px}
+.battle .square.destination{background:#ffeaa22b;box-shadow:inset 0 0 0 2px #ffeab4}
+.battle .pulse{position:absolute;inset:0;pointer-events:none}
+.battle .pulse:after{content:'';position:absolute;left:44%;top:44%;width:12%;height:12%;border-radius:50%;background:#fff;box-shadow:0 0 5px 3px #4effff,0 0 15px 6px #07dcff;animation:flash 220ms both}
+@keyframes flash{0%,100%{opacity:0}35%,90%{opacity:1}}
+.battle .square .hit-loss{top:25%;right:12%;font-size:19px;animation:loss 440ms 190ms both}
+@keyframes loss{from{opacity:0;translate:0 8px}25%{opacity:1}to{translate:0 -14px}}
+@media(prefers-reduced-motion:reduce){.battle .pulse{display:none}.battle .square .hit-loss{animation:none}}
