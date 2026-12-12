@@ -2,8 +2,8 @@ import {CAPITAL,type State} from './game'
 import {reserve} from './realm'
 import type {Role} from './battle'
 
-export const prices={line:15,rider:25,battery:35}
-export const kinds=Object.keys(prices) as Role[]
+import {prices,kinds} from './roster'
+export {prices,kinds}
 export type Order=Record<Role,number>
 export function quote(s:State,order:Order){
  const count=kinds.reduce((sum,k)=>sum+5*order[k],0)

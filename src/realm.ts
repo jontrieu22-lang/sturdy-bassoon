@@ -1,3 +1,5 @@
+import {seededRandom} from './random'
+import {kinds} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const branches=[
  [['Agriculture','+15 food per turn'],['Metallurgy','+12 materials per turn'],['Steam power','Unlock the market and faster marches'],['Mass production','+25 materials per turn'],['Automation','+30 gold per turn']],
@@ -35,7 +37,7 @@ export function march(s:State,a:Army,id:string){
  return n
 }
 
-export type Village={recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
+export type Village={specialty?:import("./battle").Role,recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
 export function populate(s:State){
  const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
  const home=tileById(CAPITAL,s)!
@@ -49,7 +51,8 @@ export function populate(s:State){
    if(distance(home,t)<6||sites.some(v=>distance(v,t)<6))continue
    sites.push(t)
  }
- sites.forEach((t,i)=>s.realm.villages[t.id]={name:names[i],defense:i?16+((s.seed+t.q+t.r)%21):15,status:'Neutral'})
+ const roll=seededRandom(s.seed ^ 0x56494c4c)
+ sites.forEach((t,i)=>s.realm.villages[t.id]={name:names[i],specialty:kinds[Math.floor(roll()*kinds.length)],defense:i?16+((s.seed+t.q+t.r)%21):15,status:'Neutral'})
 }
 export const outcomes={
  Claimed:'Claim · local recruits, +12 food per turn and permanent control',

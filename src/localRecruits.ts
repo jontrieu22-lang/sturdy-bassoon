@@ -1,7 +1,7 @@
 import type {State} from './game'
 import type {Village} from './realm'
 import {rotation,squadSize,type Role} from './battle'
-import {prices,kinds} from './assembly'
+import {prices} from './roster'
 
 export const improvements={
  yard:{name:'Drill yard',benefit:'+1 recruit per turn',cost:30},
@@ -10,8 +10,9 @@ export const improvements={
 export type Improvement=keyof typeof improvements
 
 // Village placement order is preserved in old campaign saves.
+const legacy:Role[]=["line","rider","battery"]
 export function specialty(s:State,id:string){
- return kinds[Object.keys(s.realm.villages).indexOf(id)%kinds.length]
+ return s.realm.villages[id].specialty??legacy[Object.keys(s.realm.villages).indexOf(id)%legacy.length]
 }
 export function localPrice(v:Village,k:Role){
  return prices[k]/squadSize-Number(!!v.depot)

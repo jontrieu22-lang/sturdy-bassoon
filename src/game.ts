@@ -1,3 +1,4 @@
+import {seededRandom} from './random'
 import {populate,realm,goldRate,type Realm} from './realm'
 export type Resource = 'materials' | 'supplies' | 'data';
 export type Stock = Record<Resource, number>;
@@ -27,8 +28,7 @@ export const distance = (a: Pick<Tile, 'q' | 'r'>, b: Pick<Tile, 'q' | 'r'>) => 
 const cache = new Map<number, Tile[]>();
 export function world(s: Pick<State, 'seed'>): Tile[] {
   const cached = cache.get(s.seed); if (cached) return cached;
-  let value = s.seed >>> 0;
-  const random = () => { value += 0x6D2B79F5; let t = value; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const random = seededRandom(s.seed)
   const result: Tile[] = Array.from({ length: SIZE * SIZE }, (_, i) => {
     const q = i % SIZE, r = Math.floor(i / SIZE), n = random(), deposit = random();
     const terrain: Tile['terrain'] = n < .13 ? 'water' : n < .3 ? 'ridge' : n < .38 ? 'ruins' : 'waste';

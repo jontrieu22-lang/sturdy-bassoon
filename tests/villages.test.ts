@@ -1,3 +1,4 @@
+import {kinds} from '../src/assembly'
 import {improve,reinforce,specialty} from "../src/localRecruits"
 import {reserve} from "../src/realm"
 import {expect,it} from 'vitest'
@@ -52,6 +53,7 @@ it('expands only undefeated empires and never grows villages',()=>{
 })
 it('shares local recruits across visiting companies and keeps reserves and movement intact',()=>{
  const {s,id}=setup()
+ s.realm.villages[id].specialty="line"
  const n=confront(s,id,1,'Claimed')
  n.realm.armies.push({...n.realm.armies[0],id:2,count:1,roster:['battery']})
  n.troops++;n.realm.serial++
@@ -68,6 +70,7 @@ it('shares local recruits across visiting companies and keeps reserves and movem
 })
 it('persists specialties and one-time improvements with capped replenishment',()=>{
  const {s,id}=setup()
+ for(const v of Object.values(s.realm.villages))delete v.specialty
  const n=confront(s,id,1,'Claimed')
  const upgraded=improve(improve(n,id,'yard'),id,'depot')
  expect(improve(upgraded,id,'yard')).toBe(upgraded)
@@ -92,4 +95,13 @@ it('requires a claimed village, gold and a company on the tile',()=>{
  s.realm.gold=0
  expect(reinforce(s,id,1,1)).toBe(s)
  expect(improve(s,id,'depot')).toBe(s)
+})
+it('rolls specialties independently from the army roster once per world',()=>{
+ const rolls=(s:ReturnType<typeof initialState>)=>Object.values(s.realm.villages).map(v=>v.specialty)
+ const s=initialState(42),types=rolls(s)
+ for(const type of types)expect(kinds).toContain(type)
+ expect(types).toEqual(rolls(initialState(42)))
+ expect(types).not.toEqual(rolls(initialState(43)))
+ expect(types).toEqual(rolls(deserialize(serialize(endTurn(s)))))
+ expect(types.some((t,i)=>i>0&&t===types[i-1])).toBe(true)
 })
