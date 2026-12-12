@@ -1,13 +1,15 @@
 import {hasTechnology} from './research'
+import {breakPact,removeForce,visibleForce,commander} from './campaign'
 import {distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
 import {rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize}
 export const columns=11, cells=columns*9
-export type Squad={role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
+export type Squad={xp?:number[],role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  researchAbilities?:string[];usedResearchAbilities?:string[];
+ force?:number,waitingXP?:number[],
  waiting?:Role[],target:string,company:number,name:string,city:boolean,round:number,serial:number,
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
  hills:number[],troughs:number[],walls:number[],cover:number[],stride:number,bonus:number,log:string[]
@@ -37,25 +39,29 @@ function deploy(b:Battle,enemy:boolean){
    }
    const index=b.squads.filter(u=>u.enemy===enemy).length
    const kind=next??rotation[index%rotation.length]
-   b.squads.push({id:b.serial++,pos,enemy,hp,role:kind,face:enemy?'W':'E',ap:roles[kind].ap})
+   b.squads.push({xp:enemy?undefined:b.waitingXP?.splice(0,hp),id:b.serial++,pos,enemy,hp,role:kind,face:enemy?'W':'E',ap:roles[kind].ap})
    b[pool]-=hp
  }
 }
 export function beginBattle(s:State,target:string,company:number){
  const a=s.realm.armies.find(u=>u.id===company),t=tileById(target,s),v=s.realm.villages[target]
  if(s.battle||!t||!s.explored.includes(target)||!a||a.count<1||a.spent>=speed(s,a)||distance(tileById(a.tile,s)!,t)!==1)return s
- const city=!!(t.rival&&t.name&&!s.realm.cities.includes(target))
- if(!city&&v?.status!=='Neutral')return s
- const defense=city?60:v.defense
+ const contact=visibleForce(s,target)
+ const city=!contact&&!!(t.rival&&t.name&&!s.realm.cities.includes(target))
+ if(!contact&&!city&&v?.status!=='Neutral')return s
+ const defense=contact?.count??(city?60:v.defense)
  const flip=(s.seed+t.q+t.r)%2
  const layout=(list:number[])=>list.map(i=>flip?cells-1-i:i)
- const b:Battle={waiting:companyRoster(a).slice(),target,company,name:city?t.name!:v.name,city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
+ const b:Battle={force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    walls:layout(city?[15,17,27,47,51,71,81]:[16,26,39,59,72,82]),
    cover:layout([3,8,14,23,29,35,41,46,52,57,63,69,75,84,90,95]),
    hills:layout([12,19,36,62,79,86]),troughs:layout([5,28,38,48,50,60,70,93]),
    researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a)/a.count,log:['Your turn. Select a blue squad, then a highlighted square.']}
  deploy(b,false);deploy(b,true)
+ if(commander(a)===2)b.stride=3
  const n=structuredClone(s)
+ breakPact(n,contact?.owner??v?.patron??target)
+ if(v){n.realm.villages[target].trade=false;n.realm.villages[target].protected=false;n.realm.villages[target].trust=0}
  n.battle=b
  n.realm.armies.find(u=>u.id===company)!.spent++
  return n
@@ -230,19 +236,27 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
  if(!b)return s
  const outcome=result(b)
  if(!outcome&&choice!=='Retreat')return s
- if(outcome==='Victory'&&!b.city&&(!choice||choice==='Retreat'))return s
+ if(outcome==='Victory'&&!b.force&&!b.city&&(!choice||choice==='Retreat'))return s
  const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)!
  const lost=a.count-remaining(b)
  const waiting=b.waiting??companyRoster(a).slice(a.count-b.reserve)
- const survivors=b.squads.filter(u=>!u.enemy).flatMap(u=>Array<Role>(u.hp).fill(role(u)))
- recordLosses(a,[...survivors,...waiting].sort())
+ const members=b.squads.filter(u=>!u.enemy).flatMap(u=>Array.from({length:u.hp},(_,i)=>({kind:role(u),xp:(u.xp?.[i]??0)+Number(outcome==='Victory')})))
+ members.push(...waiting.map((kind,i)=>({kind,xp:b.waitingXP?.[i]??0})))
+ members.sort((x,y)=>x.kind.localeCompare(y.kind))
+ recordLosses(a,members.map(x=>x.kind))
+ a.experience=members.map(x=>Math.min(4,x.xp))
  n.troops-=lost
  if(!a.count)n.realm.armies=n.realm.armies.filter(u=>u.id!==a.id)
+ if(b.force){
+   const f=n.campaign.forces.find(x=>x.id===b.force)
+   if(f)f.count=remaining(b,true)
+   if(outcome==='Victory')removeForce(n,b.force)
+ }
  if(outcome==='Victory'){
    if(b.city){
      n.realm.cities.push(b.target)
      for(const [id,owner] of Object.entries(n.realm.frontier))if(owner===b.target)delete n.realm.frontier[id]
-   }else if(choice&&choice!=='Retreat'){
+   }else if(!b.force&&choice&&choice!=='Retreat'){
      settleVillage(n,b.target,choice)
    }
    if(b.city||choice==='Claimed')a.tile=b.target

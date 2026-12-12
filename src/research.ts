@@ -68,6 +68,7 @@ export const researchChoices=(s:State)=>[...s.research.offers,...technologies.fi
 export const researchRate=(s:State,delegated=s.research.active?.delegated??false)=>Math.max(1,Math.floor(income(s).data*(delegated?1.25:1)))
 export function researchQuote(s:State,id:string,actor?:CouncilRole){const t=technology(id)!;return {materials:0,supplies:0,data:Math.ceil(t.points*(!actor&&s.personalFocus==='scholar'?.95:1)),gold:10}}
 export function researchBlocked(s:State,id:string,actor?:CouncilRole){
+ if(s.campaign.result)return 'This campaign has ended.'
  if(s.battle)return 'Finish the battle first.'
  if(!technology(id)||!researchChoices(s).includes(id))return 'Choose an offered discovery.'
  if(s.research.active||s.jobs.some(j=>j.kind==='research'))return 'Research is already underway.'
@@ -122,6 +123,7 @@ export const operations={
  survey:{tech:'computing',name:'Drone survey',cost:{data:30},benefit:'Reveal five hexes around the Pioneer.'},
 } as const
 export function operationReason(s:State,key:keyof typeof operations){
+ if(s.campaign.result)return 'This campaign has ended.'
  if(s.battle)return 'Finish the battle first.'
  if(!hasTechnology(s,operations[key].tech))return `Requires ${technology(operations[key].tech)!.name}.`
  if(s.research.operationTurn===s.turn)return 'One research operation per turn.'
@@ -142,10 +144,10 @@ export function runOperation(s:State,key:keyof typeof operations):State{
 }
 export function refitCompany(s:State,id:number,mode:'light'|'heavy'|'walker'|'repair'){
  const a=s.realm.armies.find(a=>a.id===id)
- if(!a||s.battle||a.spent||!([CAPITAL,...s.realm.cities].includes(a.tile)||s.realm.villages[a.tile]?.status==='Claimed'))return s
+ if(!a||s.campaign.result||s.battle||a.spent||!([CAPITAL,...s.realm.cities].includes(a.tile)||s.realm.villages[a.tile]?.status==='Claimed'))return s
  if(mode==='heavy'&&!hasTechnology(s,'ironsides')||mode==='walker'&&(!hasTechnology(s,'walkers')||s.stock.materials<100||a.walker)||mode==='repair'&&(!hasTechnology(s,'modular')||s.stock.materials<30||!a.casualties?.length))return s
  const n=structuredClone(s),unit=n.realm.armies.find(a=>a.id===id)!
- if(mode==='repair'){const restored=unit.casualties!.splice(0,2);unit.roster=[...companyRoster(unit),...restored];unit.count+=restored.length;n.troops+=restored.length;n.stock.materials-=30}
+ if(mode==='repair'){const restored=unit.casualties!.splice(0,2);unit.experience?.push(...restored.map(()=>0));unit.roster=[...companyRoster(unit),...restored];unit.count+=restored.length;n.troops+=restored.length;n.stock.materials-=30}
  else {unit.heavy=mode!=='light';unit.walker=mode==='walker';if(mode==='walker')n.stock.materials-=100}
  unit.spent=99 // Refit consumes this turn; normal march refresh restores movement.
  return n

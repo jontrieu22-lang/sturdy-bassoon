@@ -39,7 +39,7 @@ Priorities shape the next draw even with the Scholar Off. Advise proposes an aff
 | Field Artillery | Organized Militia + Metallurgy | 140 | Recruit Arc artillery squads with indirect fire. |
 | Combined Arms | Professional Armies + Mechanical Cavalry | 200 | Rally: restore 1 AP to friendly squads, once per battle. |
 | Siegecraft | Field Artillery | 260 | Breach: remove one battlefield wall, once per battle. |
-| Field Medicine | Organized Militia | 100 | Recover two casualties per company per turn in friendly settlements. |
+| Field Medicine | Organized Militia | 100 | Recover two casualties per company per turn in friendly settlements, paying the normal material repair cost for each. |
 
 ### Civilization
 

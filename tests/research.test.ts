@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest'
 import {initialState,endTurn,serialize,deserialize,startJob,blocked,income,power,setCouncilOrder,councilPlan,approveAdvice,world,facility,restart,groundRoutes,CAPITAL,distance,type State} from '../src/game'
-import {technologies,disciplines,technology,eligible,drawResearch,researchContext,discoveryWeight,researchChoices,researchRate,startDiscovery,cancelDiscovery,hasTechnology,runOperation,refitCompany} from '../src/research'
+import {advanceResearch,technologies,disciplines,technology,eligible,drawResearch,researchContext,discoveryWeight,researchChoices,researchRate,startDiscovery,cancelDiscovery,hasTechnology,runOperation,refitCompany} from '../src/research'
 import {assemble} from '../src/assembly'
 import {buildFarm,buildMarket,splitCompany,assignCommander,strength,march,recoverTroops} from '../src/realm'
 import {townQuote,buildTown} from '../src/towns'
@@ -63,7 +63,7 @@ describe('five-discipline research cycle',()=>{
   for(const seed of [1,42,8192]){
    let s=rich(seed)
    for(let i=0;i<30;i++){
-    const id=researchChoices(s)[0];expect(id).toBeTruthy();s=finish(startDiscovery(s,id))
+    const id=researchChoices(s)[0];expect(id).toBeTruthy();s=startDiscovery(s,id);for(let tick=0;s.research.active&&tick<1000;tick++){s.turn++;advanceResearch(s,[])}
     expect(s.research.active).toBeUndefined();expect(deserialize(serialize(s))).toEqual(s)
    }
    expect(s.research.completed).toHaveLength(30);expect(researchChoices(s)).toEqual([])

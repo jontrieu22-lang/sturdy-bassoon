@@ -15,6 +15,10 @@ export function recordLosses(a:Army,survivors:Role[]){
    const lost=original.filter(k=>k===kind).length-survivors.filter(k=>k===kind).length
    if(lost>0)(a.casualties??=[]).push(...Array<Role>(lost).fill(kind))
  }
+ if(a.experience){
+   const scores=new Map(kinds.map(k=>[k,a.experience!.filter((_,i)=>original[i]===k)]))
+   a.experience=survivors.map(k=>scores.get(k)?.shift()??0)
+ }
  a.roster=survivors
  a.count=survivors.length
 }

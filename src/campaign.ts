@@ -1,0 +1,346 @@
+import {hasTechnology} from './research'
+import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
+import {strength,reserve,type Army} from './realm'
+import {companyRoster,recordLosses,materialCosts} from './roster'
+import {seededRandom} from './random'
+import type {Role} from './battle'
+import {roads} from './towns'
+
+export const factions=[
+ {home:'5,7',name:'Redridge',style:'Expansionist',income:7,size:30},
+ {home:'43,12',name:'Brasswatch',style:'Mercantile',income:10,size:22},
+ {home:'37,43',name:'Cinderhold',style:'Industrial',income:8,size:36}
+]
+export type Force={id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export function campaign(){
+ return {repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>({home:f.home,gold:40,located:false,pact:0})),
+  sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
+}
+export type Campaign=ReturnType<typeof campaign>
+const hex=(s:State,id:string)=>tileById(id,s)!
+const dist=(s:State,a:string,b:string)=>distance(hex(s,a),hex(s,b))
+export const nations=(s:State)=>factions.filter(f=>!s.realm.cities.includes(f.home))
+export const ownerName=(home:string)=>factions.find(f=>f.home===home)?.name??'Wilds'
+export function forceAt(s:State,id:string){return s.campaign.forces.find(f=>f.tile===id)}
+export function connected(s:State,id:string){
+ const seen=new Set<string>()
+ let key=id
+ while(key!==CAPITAL&&!s.realm.cities.includes(key)){
+   if(seen.has(key))return false
+   seen.add(key)
+   const path=s.realm.villages[key]?.road
+   if(!path||path.some(p=>forceAt(s,p)))return false
+   key=path[path.length-1]
+ }
+ return true
+}
+export function supplied(s:State,id:string){
+ if(influence(s,hex(s,id)))return true
+ return Object.entries(s.realm.villages).some(([key,v])=>v.road&&connected(s,key)&&v.road.some(p=>dist(s,p,id)<=1))
+}
+export function expenses(s:State){
+ const villages=Object.values(s.realm.villages),towns=villages.filter(v=>v.status==='Claimed')
+ const size=towns.length+s.realm.cities.length
+ return {wages:s.realm.armies.reduce((n,a)=>n+Math.ceil(a.count/5)*(a.heavy?2:1),0),
+   administration:towns.reduce((n,v)=>n+2*(v.level??0),0)+Math.max(0,size-1)**2,
+   trade:villages.filter(v=>v.trade&&!v.patron).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?(v.specialization===3?15:3):0),0)}
+}
+export const fieldNames=['Vale · Quartermaster','Soren · Vanguard','Iris · Engineer']
+export function commander(a:Army){return a.commander??(a.id-1)%3}
+export function capacity(a:Army){return commander(a)===0?10:7}
+export function veteran(a:Army){
+ return (a.experience??[]).reduce((n,x)=>n+Math.min(2,Math.floor(x/2)),0)/Math.max(1,a.count)
+}
+export function promote(a:Army){
+ a.experience=Array.from({length:a.count},(_,i)=>Math.min(4,(a.experience?.[i]??0)+1))
+}
+export function reorganize(s:State,from:number,to:number,kind?:Role){
+ const n=structuredClone(s),units=n.realm.armies,a=units.find(u=>u.id===from),b=units.find(u=>u.id===to)
+ if(!a||!b||a===b||a.tile!==b.tile||a.spent||b.spent||s.battle)return s
+ const source=companyRoster(a),dest=companyRoster(b)
+ const start=kind?source.indexOf(kind):0
+ if(start<0)return s
+ let count=kind?1:a.count
+ while(kind&&count<5&&source[start+count]===kind)count++
+ const xp=a.experience??Array(a.count).fill(0),other=b.experience??Array(b.count).fill(0)
+ const batch=source.splice(start,count),scores=xp.splice(start,count)
+ for(let i=0;i<count;i++){
+   const at=dest.lastIndexOf(batch[i]),j=at<0?dest.length:at+1
+   dest.splice(j,0,batch[i]);other.splice(j,0,scores[i])
+ }
+ b.roster=dest;b.experience=other;b.count+=count;a.count-=count;a.roster=source;a.experience=xp
+ b.supply=Math.min(b.supply??capacity(b),a.supply??capacity(a))
+ if(!a.count){
+   b.casualties=[...b.casualties??[],...a.casualties??[]]
+   b.leader||=a.leader
+   units.splice(units.indexOf(a),1)
+ }
+ return n
+}
+export const deals={trade:30,protect:45,annex:110}
+export function treaty(s:State,id:string,action:keyof typeof deals){
+ const v=s.realm.villages[id]
+ if(!v||v.status!=='Neutral'||v.patron||!s.explored.includes(id)||s.realm.gold<deals[action]||s.battle)return s
+ if(action==='trade'?v.trade:action==='protect'?!v.trade||v.protected:!v.protected||(v.trust??0)<3)return s
+ const n=structuredClone(s),t=n.realm.villages[id]
+ n.realm.gold-=deals[action]
+ if(action==='trade')t.trade=true
+ if(action==='protect')t.protected=true
+ if(action==='annex'){t.status='Claimed';t.trade=false;t.protected=false}
+ return n
+}
+export function truce(s:State,home:string){
+ const r=s.campaign.rivals.find(v=>v.home===home)
+ if(!r||r.pact||s.realm.gold<80||s.realm.cities.includes(home))return s
+ const n=structuredClone(s)
+ n.realm.gold-=80;n.campaign.rivals.find(v=>v.home===home)!.pact=8
+ return n
+}
+export function exploreSite(s:State,id:string){
+ if(!s.campaign.sites[id]||s.scout.tile!==id||!s.scout.moves||s.battle)return s
+ const n=structuredClone(s),site=n.campaign.sites[id]
+ delete n.campaign.sites[id];n.scout.moves--
+ const roll=seededRandom(s.seed+hex(s,id).q+hex(s,id).r*50)()
+ let report=''
+ if(site==='Vault colony'){n.civilians+=60;report='60 settlers joined Ironhaven'}
+ else if(roll<.2){n.scout.moves=0;report='Collapsed tunnels ended the expedition'}
+ else if(roll<.6){n.stock.materials+=180;report='Recovered 180 materials'}
+ else {n.stock.data+=90;n.realm.gold+=60;report='Recovered 90 knowledge and 60 gold'}
+ n.log=[site+' · '+report,...n.log].slice(0,30)
+ return n
+}
+export function objectives(s:State){
+ const towns=Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed'&&v.level)
+ const linked=towns.filter(([id])=>connected(s,id)).length
+ const labs=s.city.online.filter(id=>facility(hex(s,id))==='Laboratory').length
+ const foundries=s.city.online.length-labs
+ return [
+  ['Domination',s.realm.cities.length+' / 3 rival capitals',!nations(s).length],
+  ['Industrial',linked+' / 3 linked towns · '+foundries+' / 2 foundries · workshop '+s.factory+'/4',linked>=3&&foundries>=2&&s.factory>=4],
+  ['Restoration',towns.length+' / 5 towns · '+s.civilians+' / 900 civilians',towns.length>=5&&s.civilians>=900],
+  ['Technological',labs+' / 3 labs · AI '+(hasTechnology(s,'ai')?'recovered':'not recovered')+' · extraction '+s.tech+'/3',labs>=3&&hasTechnology(s,'ai')&&s.tech>=3],
+  ['Survival','Hold through turn 50 · '+s.campaign.cores+' / 3 machine cores defeated',s.turn>=50&&s.campaign.cores>=3]
+ ] as const
+}
+export function checkResult(s:State){
+ if(!s.campaign.result)s.campaign.result=s.campaign.fort<=0?'Defeat':objectives(s).find(o=>o[2])?.[0]??''
+}
+function neighbors(s:State,id:string){
+ const {q,r}=hex(s,id)
+ return [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]].map(([x,y])=>tileById((q+x)+','+(r+y),s)).filter((t):t is Tile=>!!t&&t.terrain!=='water')
+}
+// Choose a land path around water and other formations, preferring steps toward the objective.
+function step(s:State,f:Force){
+ const direct=neighbors(s,f.tile).find(t=>!t.name&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&dist(s,t.id,f.goal)<dist(s,f.tile,f.goal))
+ if(direct)return direct.id
+ const queue=new Map([[f.tile,'']])
+ for(const [id,first] of queue){
+   const options=neighbors(s,id).sort((a,b)=>dist(s,a.id,f.goal)-dist(s,b.id,f.goal))
+   for(const t of options){
+     if(t.id===f.goal)return first||t.id
+     if(queue.has(t.id)||forceAt(s,t.id)||t.name||s.realm.villages[t.id])continue
+     if(dist(s,t.id,f.goal)===1)return first||t.id
+     queue.set(t.id,first||t.id)
+   }
+ }
+}
+function spawn(s:State,tile:string,kind:Force['kind'],count:number,goal:string,owner=''){
+ if(forceAt(s,tile))return
+ s.campaign.forces.push({id:s.campaign.serial++,tile,owner,count,kind,goal})
+}
+function losses(s:State,a:Army,count:number){
+ const loss=Math.min(count,a.count)
+ recordLosses(a,companyRoster(a).slice(0,a.count-loss));s.troops-=loss
+ if(!a.count)s.realm.armies=s.realm.armies.filter(u=>u.id!==a.id)
+}
+export function removeForce(s:State,id:number){
+ const f=s.campaign.forces.find(x=>x.id===id)
+ if(f?.kind==='Core')s.campaign.cores++
+ s.campaign.forces=s.campaign.forces.filter(x=>x.id!==id)
+}
+function battle(s:State,f:Force,id:string,news:string[]){
+ const defenders=s.realm.armies.filter(u=>u.tile===id)
+ const capital=id===CAPITAL,local=s.realm.villages[id]
+ const base=capital?8+reserve(s):local?.protected?local.defense:local?.status==='Claimed'?6+6*(local.level??0):s.realm.cities.includes(id)?14:0
+ const pass=hex(s,id).terrain==='ridge'
+ const defense=base+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1)
+ const name=hex(s,id).name??local?.name??id
+ const win=defense>=f.count
+ let harm=Math.ceil(f.count*(win?.18:.55))
+ for(const a of defenders){
+   const hit=Math.min(harm,a.count)
+   if(hit)losses(s,a,hit)
+   if(win&&a.count)promote(a)
+   harm-=hit
+ }
+ if(capital)s.troops-=Math.min(harm,reserve(s))
+ if(win){
+   removeForce(s,f.id)
+   news.push(name+' held against '+f.kind+'.')
+ }else{
+   f.count=Math.max(1,f.count-Math.ceil(defense*.45))
+   if(capital){
+     s.campaign.fort=Math.max(0,s.campaign.fort-Math.max(12,f.count))
+     news.push('Ironhaven breached! Integrity '+s.campaign.fort+'/100.')
+   }else if(local||s.realm.cities.includes(id)){
+     s.realm.gold=Math.max(0,s.realm.gold-35)
+     s.stock.materials=Math.max(0,s.stock.materials-70)
+     if(local){delete local.road;local.trade=false;local.protected=false;local.trust=0}
+     f.goal=CAPITAL
+     news.push(name+' pillaged. Lost up to 35 gold and 70 materials.')
+   }else news.push('Company attacked at '+id+'.')
+ }
+}
+function operate(s:State,f:Force,news:string[]){
+ const rival=s.campaign.rivals.find(r=>r.home===f.owner)
+ if(rival?.pact){
+   const core=s.campaign.forces.find(u=>u.kind==='Core'&&dist(s,u.tile,f.tile)<=1)
+   if(core&&f.kind==='Legion'){core.count-=10;if(core.count<=0)removeForce(s,core.id)}
+   else if(f.kind==='Legion'&&s.campaign.awakened){
+     const goal=s.campaign.forces.find(u=>u.kind==='Core')
+     if(goal){
+       const next=step(s,{...f,goal:goal.tile})
+       if(next&&!forceAt(s,next)&&!s.realm.armies.some(a=>a.tile===next))f.tile=next
+     }
+   }
+   return
+ }
+ const nearby=s.realm.armies.find(u=>dist(s,u.tile,f.tile)<=1)
+ if(nearby&&f.kind!=='Scout'){battle(s,f,nearby.tile,news);return}
+ if(f.kind==='Scout'&&dist(s,f.tile,CAPITAL)<=3&&rival){
+   rival.located=true;removeForce(s,f.id)
+   news.push(ownerName(f.owner)+' scouts located Ironhaven.');return
+ }
+ if(dist(s,f.tile,f.goal)<=1){
+   const v=s.realm.villages[f.goal]
+   if(v?.status==='Neutral'&&!v.protected&&f.owner){
+     if(!v.patron){v.patron=f.owner;v.trade=false;v.defense+=5;if(s.explored.includes(f.goal))news.push(ownerName(f.owner)+' took '+v.name+'.')}
+     f.goal=CAPITAL
+     return
+   }
+   if(f.goal!==CAPITAL&&!v&&!s.realm.cities.includes(f.goal)){f.goal=CAPITAL;return}
+   battle(s,f,f.goal,news);return
+ }
+ for(let i=0;i<(f.kind==='Scout'||f.kind==='Legion'?2:1);i++){
+   const next=step(s,f)
+   if(!next||next===f.goal||s.realm.armies.some(a=>a.tile===next))break
+   f.tile=next
+   if(dist(s,next,f.goal)<=1||s.realm.armies.some(a=>dist(s,a.tile,next)<=1))break
+ }
+}
+function frontier(s:State,news:string[]){
+ const c=s.campaign
+ for(const [i,r] of c.rivals.entries()){
+   const f=factions[i]
+   if(s.realm.cities.includes(r.home)){
+     c.forces=c.forces.filter(u=>u.owner!==r.home)
+     for(const v of Object.values(s.realm.villages))if(v.patron===r.home)delete v.patron
+     continue
+   }
+   r.gold+=f.income+Object.values(s.realm.villages).filter(v=>v.patron===r.home).length*3
+   if(r.pact)continue
+   const start=neighbors(s,r.home).find(t=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&!s.realm.villages[t.id])
+   if(!start)continue
+   if(s.turn===3+i)spawn(s,start.id,'Scout',5,CAPITAL,r.home)
+   if(s.turn<13||r.gold<100||c.forces.filter(u=>u.owner===r.home&&u.kind==='Legion').length>=2)continue
+   const villages=Object.keys(s.realm.villages).filter(k=>{
+     const v=s.realm.villages[k]
+     return !v.patron&&(v.status==='Claimed'||v.protected||v.status==='Neutral')
+   }).sort((a,b)=>dist(s,r.home,a)-dist(s,r.home,b))
+   const settlement=villages.find(id=>s.realm.villages[id].status==='Claimed')
+   const goal=i===2&&settlement?settlement:r.located&&i!==1?CAPITAL:villages[0]??CAPITAL
+   spawn(s,start.id,'Legion',f.size+(r.located?5:0),goal,r.home)
+   r.gold-=100
+ }
+ if(s.turn>=38&&!c.awakened){
+   c.awakened=true
+   news.push('The old network woke. Three machine cores are marching on Ironhaven.')
+   const spawns=world(s).filter(t=>t.terrain!=='water'&&dist(s,t.id,CAPITAL)===8&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id))
+   for(let j=0;j<3;j++){
+     const t=spawns[Math.floor(j*spawns.length/3)]
+     spawn(s,t.id,'Core',28,CAPITAL)
+     s.explored.push(t.id)
+   }
+   s.explored=[...new Set(s.explored)]
+ }
+ for(const f of [...c.forces])if(c.forces.includes(f))operate(s,f,news)
+ for(const r of c.rivals)if(r.pact)r.pact--
+ for(const v of Object.values(s.realm.villages))if(v.protected)v.trust=(v.trust??0)+1
+}
+export function campaignTurn(s:State,news:string[],unpaid=false){
+ const events:string[]=[],c=s.campaign
+ for(const a of [...s.realm.armies]){
+   const hostile=rivalLand(s,hex(s,a.tile))
+   a.supply=supplied(s,a.tile)&&s.stock.supplies>0?capacity(a):Math.max(0,(a.supply??capacity(a))-(hostile?2:1))
+   if(!a.supply||unpaid){
+     const hit=Math.ceil(a.count*.08)
+     events.push('Company '+a.id+' lost '+hit+(!a.supply?' to attrition.':' to unpaid wages.'))
+     losses(s,a,hit)
+   }else if(a.supply<=2)events.push('Company '+a.id+' has '+a.supply+' supply remaining.')
+ }
+ if(s.turn%6===0){
+   const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
+   const rng=seededRandom(s.seed+s.turn)
+   const t=candidates[Math.floor(rng()*candidates.length)]
+   if(t){
+     const site=s.turn%12===0?'Vault colony':'Lost metropolis'
+     c.sites[t.id]=site
+     if(!s.explored.includes(t.id))s.explored.push(t.id)
+     events.push('Transmission · '+site+' at '+t.id+'. Send the Pioneer.')
+     if(s.turn%12===0)spawn(s,t.id,'Raiders',12,CAPITAL)
+     else if(s.turn>=18)spawn(s,t.id,'Automata',16,CAPITAL)
+   }
+ }
+ if(s.turn%10===0){
+   const factory=s.city.online.find(id=>facility(hex(s,id))==='Foundry')
+   if(factory){s.stock.materials+=90;events.push('Autonomous foundry cycle · +90 materials.')}
+ }
+ frontier(s,events)
+ const seen=visibleTiles(s)
+ for(const f of c.forces){
+   if(f.kind==='Core'&&!s.explored.includes(f.tile))s.explored.push(f.tile)
+   if(seen.has(f.tile)&&dist(s,f.tile,f.goal)<=2)events.push(f.kind+' at '+f.tile+' approaching '+(s.realm.villages[f.goal]?.name??'Ironhaven')+'.')
+ }
+ checkResult(s)
+ c.reports=[...events.map(e=>'T'+s.turn+' · '+e),...c.reports].slice(0,24)
+ news.unshift(...events)
+}
+export function visibleForce(s:State,id:string){
+ const f=forceAt(s,id)
+ return f&&(f.kind==='Core'||visibleTiles(s).has(id))?f:undefined
+}
+export function roadBonus(s:State,id:string){
+ return roads(s).some(p=>p.includes(id)&&connected(s,p[0]))?1:0
+}
+export function healCost(role:Role){return materialCosts[role]/5}
+
+export function breakPact(s:State,home?:string){
+ const r=s.campaign.rivals.find(x=>x.home===home)
+ if(r)r.pact=0
+}
+export function repair(s:State){
+ if(s.campaign.fort>=100||s.campaign.fort<=0||s.stock.materials<160||s.campaign.repaired===s.turn)return s
+ const n=structuredClone(s)
+ n.stock.materials-=160
+ n.campaign.repaired=n.turn
+ n.campaign.fort=Math.min(100,n.campaign.fort+20)
+ return n
+}
+export const specialties=['Breadbasket','Manufacturing','Research','Rail junction'] as const
+export function specialReason(s:State,id:string,k:number){
+ const v=s.realm.villages[id]
+ if(!v?.level||v.status!=='Claimed'||v.specialization!==undefined||!specialties[k])return 'Requires an uncommitted township'
+ const adjacent=neighbors(s,id)
+ if(k===0&&!adjacent.some(t=>t.resource==='supplies'))return 'Needs adjacent fertile land'
+ if(k===1&&!adjacent.some(t=>t.resource==='materials'||facility(t)==='Foundry'))return 'Needs an adjacent deposit or foundry'
+ if(k===2&&!adjacent.some(t=>facility(t)==='Laboratory'||t.resource==='data'))return 'Needs adjacent knowledge or a lab'
+ if(k===3&&!connected(s,id))return 'Needs a connected road'
+ return s.stock.materials<120?'Needs 120 materials':''
+}
+export function specialize(s:State,id:string,k:number){
+ if(specialReason(s,id,k))return s
+ const n=structuredClone(s)
+ n.realm.villages[id].specialization=k
+ n.stock.materials-=120
+ return n
+}

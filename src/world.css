@@ -108,3 +108,13 @@
 .local-training small{display:block;color:#dbd4bb;font-weight:400;margin-top:3px}
 .local-training h4{margin:12px 0 6px}
 .relic .local-training div button{padding:7px;font-size:14px}
+.board .war-status{position:absolute;left:50%;transform:translateX(-50%);top:78px;z-index:3;padding:7px 15px;background:#18342fee;color:#ffe2a5;border:1px solid #cca360;box-shadow:0 3px 8px #23170455;white-space:nowrap}
+.board .war-status.alert{background:#792c22}
+.front-banner{background:linear-gradient(110deg,#1b3636,#544127);padding:18px;border:1px solid #ab894e}
+.front-banner h3{font:26px Georgia;color:#ffe4a4;margin:6px 0}
+.front-banner progress{accent-color:#dfb769;width:min(100%,350px)}
+.campaign .line{gap:12px;flex-wrap:wrap}
+.front-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.campaign p,.company-tools{color:#e5dcca;line-height:1.4}
+.company-tools summary{color:#f9d48f;cursor:pointer}
+@media(max-width:620px){.board .war-status{top:104px;font-size:12px}}

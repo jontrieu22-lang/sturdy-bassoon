@@ -1,17 +1,19 @@
 import {hasTechnology} from './research'
+import {connected} from './campaign'
 import {townQuote,buildTown,yields} from './towns'
-import type {State} from './game'
+import {distance,tileById,type State} from './game'
 import {roles} from './battle'
 import {Miniature} from './Battlefield'
 import {specialty,localMaterials,localPrice,improve,improvements,reinforce,type Improvement} from './localRecruits'
 
 export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,id:string,commit:(n:State)=>void}){
  const v=s.realm.villages[id],kind=specialty(s,id),price=localPrice(v,kind),materials=localMaterials(kind)
- const available=v.recruits??5,companies=s.realm.armies.filter(u=>u.tile===id)
+ const disrupted=v.road&&!connected(s,id),output=yields(disrupted?{...v,road:undefined}:v)
+ const available=v.recruits??5,companies=s.realm.armies.filter(u=>u.tile===id||v.trade&&distance(tileById(u.tile,s)!,tileById(id,s)!)===1)
  if(v.status!=='Claimed'&&v.status!=='Neutral')return null
  return <section className="local-training">
  {v.status==='Claimed'&&<>
- <p>+{yields(v).food} food · +{yields(v).materials} materials / turn<br/>{v.road?'Road connected · +25% included':'No road'} · Radius {v.level??0}</p>
+ <p>+{output.food} food · +{output.materials} materials / turn<br/>{disrupted?'Road blocked':v.road?'Road connected · +25% included':'No road'} · Radius {v.level??0}</p>
  {manage&&!!v.level?<button className="crop" onClick={manage}>Manage {v.name} →<small>Local production, growth and buildings</small></button>:(['grow','road'] as const).map(work=>{
    const q=townQuote(s,id,work)
    if(!hasTechnology(s,work==='road'?'roads':v.level?'commerce':'townships'))return <p key={work}>Requires {work==='road'?'Road Networks':v.level?'Commerce':'Township Charters'} research.</p>
@@ -19,12 +21,14 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
    return <button key={work} className="crop" disabled={s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {q.materials} materials{q.supplies>0&&' · '+q.supplies+' food'}<small>{work==='grow'&&!v.level?'Unlock city management · ':''}{q.benefit}</small></button>
  })}
  </>}
- <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'?'Claim to unlock training':available+'/5 ready · +'+(v.yard?2:1)+' per turn'}</small></b></div>
- {v.status==='Claimed'&&<>
+ <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':available+'/5 ready · +'+(v.yard?2:1)+' per turn'}</small></b></div>
+ {(v.status==='Claimed'||v.trade)&&<>
  <p>{price} gold · {materials} materials per troop<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>
- {!companies.length&&<p>Move a company onto this village to reinforce it.</p>}
+ {!companies.length&&<p>Move a company {v.trade?'beside':'onto'} this village to reinforce it.</p>}
  {companies.map(a=><div key={a.id}><b>Company {a.id}<small>{a.count} troops</small></b>
  {available>0&&[1,available].filter((n,i)=>!i||n>1).map(n=><button key={n} disabled={s.realm.gold<n*price||s.stock.materials<n*materials} onClick={()=>commit(reinforce(s,id,a.id,n))}>+{n} · {price*n}g{materials>0&&<small>{materials*n} mat.</small>}</button>)}</div>)}
+ </>}
+ {v.status==='Claimed'&&<>
  <h4>Village improvements</h4>
  {(Object.keys(improvements) as Improvement[]).map(key=>{
    const item=improvements[key]
