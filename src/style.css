@@ -31,3 +31,12 @@
 .manage-button,.end-turn{border:3px double #543a21;background:#e3bf7e;color:#352318;font-family:Georgia,serif}
 .manage-button.council-open{background:#773c30;color:#f6dead;border-color:#c49d63}
 @media(max-width:1150px){.world-workspace .map-legend{bottom:15px}.world-workspace .map-hint{display:none}.world-workspace .map-legend{border-bottom:3px double #754525}.world-workspace .map-heading small{letter-spacing:.6px;font-size:8px}}
+.topbar .council-open{width:auto;margin:0;padding:10px 14px;white-space:nowrap;flex-shrink:0}
+.topbar{gap:16px;flex-wrap:wrap;height:auto;min-height:88px;padding-block:12px}
+.relief{overflow:hidden;cursor:grab}.relief:active{cursor:grabbing}
+.relief canvas{touch-action:none}
+.place-name{position:absolute;transform:translate(-50%,-10%);background:#162b28ed;border:1px solid #ccb57b;padding:2px 6px;color:#fff1cb;font:small-caps bold 13px Georgia;white-space:nowrap;pointer-events:none;box-shadow:0 2px 5px #261c1577}
+.place-name.town{background:#782f20;letter-spacing:1px;z-index:1}
+.relief~.chart-overlay{opacity:.14;background-image:url('./paper.svg')}
+.world-workspace .map-panel .tilt{position:absolute;right:18px;top:99px;padding:8px 12px;background:#eed39c;color:#37261d;border:3px double #523820;font:14px Georgia}
+@media(max-width:650px){.topbar .council-open{order:1;font-size:13px;padding:8px}.world-workspace .map-panel .tilt{top:130px}}

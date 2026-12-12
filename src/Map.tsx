@@ -1,103 +1,163 @@
-import { useEffect, useRef } from 'react';
-import Phaser from 'phaser';
-import { CAPITAL, SIZE, world, tileById, visibleTiles, influence, distance, type State, type Tile } from './game';
-export type MapCommand = { action: 'home' | 'scout' | 'in' | 'out' | 'selection'; sequence: number };
-const R = 36, DX = Math.sqrt(3)*R, DY = R*1.5, PAD = 100;
-const position = (t: Tile) => ({ x: PAD + DX*(t.q+t.r/2), y: PAD+DY*t.r });
-function hexAt(x: number, y: number) {
-  const q=((x-PAD)*Math.sqrt(3)/3-(y-PAD)/3)/R, r=(y-PAD)*2/3/R;
-  let rx=Math.round(q), rz=Math.round(r); const ry=Math.round(-q-r);
-  const dx=Math.abs(rx-q), dz=Math.abs(rz-r), dy=Math.abs(ry+q+r);
-  if(dx>dy && dx>dz) rx=-ry-rz; else if(dz>dy) rz=-rx-ry;
-  return `${rx},${rz}`;
+import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps} from 'react'
+import * as T from 'three'
+import {CAPITAL,world,tileById,distance,influence,visibleTiles,type Tile} from './game'
+import type {MapCommand} from './Atlas'
+export type {MapCommand}
+const Atlas=lazy(()=>import('./Atlas').then(m=>({default:m.WorldMap})))
+type Props=ComponentProps<typeof Atlas>
+const pos=(t:Tile)=>new T.Vector3(Math.sqrt(3)*(t.q-25+(t.r-25)/2),0,1.5*(t.r-25))
+function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Props}){
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,300)
+ const target=new T.Vector3(),canvas=renderer.domElement
+ host.append(canvas)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+ renderer.setClearColor(0xbba67c)
+ const sun=new T.DirectionalLight(0xffedc6,2.25)
+ sun.position.set(-6,10,-4)
+ scene.add(sun,new T.HemisphereLight(0xfff7df,0x82735f,1.75))
+ const shapes={
+   tile:new T.CylinderGeometry(.992,.992,1,6),
+   rock:new T.DodecahedronGeometry(1),peak:new T.ConeGeometry(1,1,7),
+   roof:new T.ConeGeometry(1,1,4).rotateY(Math.PI/4),
+   beam:new T.BoxGeometry(),orb:new T.SphereGeometry(1,14,9),
+   rim:new T.RingGeometry(.91,.99,6,1,Math.PI/6).rotateX(-Math.PI/2),
+   disc:new T.CircleGeometry(1,16).rotateX(-Math.PI/2)
+ }
+ type Shape=keyof typeof shapes
+ const material=new T.MeshStandardMaterial({flatShading:true,roughness:1})
+ const meshes=new Map<Shape,T.InstancedMesh>()
+ const dummy=new T.Object3D(),color=new T.Color()
+ const ids:string[]=[],labels:{node:HTMLElement;at:T.Vector3}[]=[]
+ let scale=48,tilt=.76
+ function add(k:Shape,x:number,y:number,z:number,w:number,h:number,d:number,tint:number,rot=0){
+   let mesh=meshes.get(k)
+   if(!mesh||mesh.count===mesh.instanceMatrix.count){
+     const next=new T.InstancedMesh(shapes[k],material,mesh?mesh.count*2:256)
+     next.count=0;next.frustumCulled=false
+     if(mesh){for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,dummy.matrix);next.setMatrixAt(i,dummy.matrix);mesh.getColorAt(i,color);next.setColorAt(i,color)}
+       next.count=mesh.count;scene.remove(mesh);mesh.dispose()}
+     meshes.set(k,next);scene.add(next);mesh=next
+   }
+   dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,rot,0);dummy.updateMatrix()
+   mesh.setMatrixAt(mesh.count,dummy.matrix);mesh.setColorAt(mesh.count++,color.setHex(tint))
+ }
+ function draw(){
+   const w=host.clientWidth,h=host.clientHeight
+   if(!w||!h)return
+   camera.left=-w/scale/2;camera.right=-camera.left;camera.top=h/scale/2;camera.bottom=-camera.top
+   camera.position.copy(target).add(new T.Vector3(0,100*Math.sin(tilt),100*Math.cos(tilt)))
+   camera.lookAt(target);camera.updateProjectionMatrix()
+   renderer.render(scene,camera)
+   for(const {node,at} of labels){
+     const p=at.clone().project(camera)
+     node.style.display=scale<26?'none':'block'
+     node.style.left=(p.x+1)*50+'%';node.style.top=(1-p.y)*50+'%'
+   }
+ }
+ function rebuild(){
+   const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),ship=tileById(s.scout.tile,s)!
+   meshes.forEach(m=>m.count=0);ids.length=0
+   labels.splice(0).forEach(l=>l.node.remove())
+   for(const t of world(s)){
+     const {x,z}=pos(t),charted=known.has(t.id),live=seen.has(t.id),sea=charted&&t.terrain==='water'
+     const n=(Math.sin(t.q*237+t.r*47+s.seed)*1271%1+1)%1
+     const y=!charted?0:sea?.04:t.terrain==='ridge'?.48:.21+n*.12
+     const base=!charted?0xb4a37f:!live?0x958871:sea?0x388c99:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
+     ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
+     if(charted){
+       const settlement=t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
+       if(settlement){
+         for(let i=0;i<(t.id===CAPITAL?7:3);i++){
+           const a=x+.49*Math.cos(i*2.4),b=z+.46*Math.sin(i*2.4),h=.28+i%3*.09
+           add('beam',a,y+h/2,b,.34,h,.32,0xe8c68a,.24)
+           add('roof',a,y+h+.12,b,.32,.29,.31,i%2?0xa03922:0x593632,.24)
+           add('beam',a,y+.12,b+.165,.08,.2,.035,0x422c22)
+         }
+         add('beam',x,y+.53,z,.055,1.06,.055,0x4c3323)
+         add('beam',x+.19,y+.94,z,.38,.22,.04,t.rival?0xb7321e:0x14515a)
+       }else if(t.terrain==='ridge'){
+         for(let i=0;i<3;i++){
+           const a=x+(i-1)*.4,b=z+i%2*.26-.13,h=i===1?1.15+n:.78+n*.44
+           add('peak',a,y+h/2,b,.61,h,.58,0x877361,i)
+           add('peak',a,y+h*.87,b,.18,h*.28,.17,0xf4e5c3,i)
+         }
+       }else if(sea){
+         for(let i=-1;i<=1;i++)add('beam',x+i*.18,y+.012,z+i*.32,.44,.012,.033,0xa6ddcf,.1)
+       }else if(t.terrain==='ruins'){
+         for(let i=0;i<4;i++)add('beam',x-.52+i*.25,y+.22,z-.25,.15,.32+i*.12,.18,0x84765c)
+       }else{
+         for(let i=0;i<5;i++){
+           const a=x+.57*Math.sin(i*1.4+n),b=z+.54*Math.cos(i*1.4+n)
+           if(n>.42){
+             add('beam',a,y+.12,b,.05,.25,.05,0x563c25)
+             add('peak',a,y+.3+n*.1,b,.15,.34+i*.048,.15,i%2?0x255747:0x436a37)
+           }else add('rock',a,y+.04,b,.12,.08,.1,0x988367,i)
+         }
+       }
+       if(t.resource||settlement||s.jobs.some(j=>j.tile===t.id)){
+         const node=document.createElement('span'),job=s.jobs.find(j=>j.tile===t.id)
+         node.className='place-name'+(settlement?' town':'')
+         node.textContent=[settlement?t.name||'Outpost':'',t.resource||'',s.extractors.includes(t.id)?'✓':'',job?job.remaining+'T':''].filter(Boolean).join(' · ')
+         node.style.opacity=live?'1':'.65';host.append(node);labels.push({node,at:new T.Vector3(x,y+.03,z+.48)})
+       }
+       if(t.rival||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,t.rival?0xa93725:0xebaf39)
+     }
+     if(distance(ship,t)<=s.scout.moves)add('rim',x,y+.02,z,.84,1,.84,0x66b8b0)
+     if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)
+     if(t.id===ship.id){
+       const h=y+1.46
+       add('disc',x+.24,y+.025,z+.2,.48,1,.22,0x544731)
+       add('orb',x,h,z,.65,.26,.27,0xa54222)
+       for(const i of [-1,1])add('orb',x+i*.23,h,z,.052,.255,.265,0xe2ae53)
+       add('beam',x,h-.32,z,.42,.14,.2,0x493123)
+       add('roof',x-.54,h+.13,z,.15,.32,.12,0x704323)
+     }
+   }
+   meshes.forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.boundingSphere=null})
+   draw()
+ }
+ function zoom(delta:number){scale=T.MathUtils.clamp(scale+delta,15,90);draw()}
+ let drag:number[]|undefined
+ canvas.onpointerdown=e=>{if(!latest.current.disabled){canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,target.x,target.z]}}
+ canvas.onpointermove=e=>{
+   if(!drag)return
+   target.z=T.MathUtils.clamp(drag[3]-(e.clientY-drag[1])/scale/Math.sin(tilt),-37.5,36)
+   const shift=target.z/3
+   target.x=T.MathUtils.clamp(drag[2]-(e.clientX-drag[0])/scale,Math.sqrt(3)*(shift-25),Math.sqrt(3)*(shift+24));draw()
+ }
+ canvas.onpointercancel=()=>{drag=undefined}
+ canvas.onpointerup=e=>{
+   const start=drag;drag=undefined
+   if(!start||latest.current.disabled||Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return
+   const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster()
+   ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
+   const index=ray.intersectObject(meshes.get('tile')!)[0]?.instanceId
+   if(index!==undefined){latest.current.onSelect(ids[index]);if(ids[index]===CAPITAL)latest.current.onManage()}
+ }
+ canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?-5:5)}
+ const resize=()=>{renderer.setSize(host.clientWidth,host.clientHeight);draw()}
+ const observer=new ResizeObserver(resize);observer.observe(host);resize();rebuild()
+ return {rebuild,command({action}:MapCommand){
+   if(action==='in'||action==='out')return zoom(action==='in'?8:-8)
+   const {state,selected}=latest.current
+   target.copy(pos(tileById(action==='selection'?selected:action==='scout'?state.scout.tile:CAPITAL,state)!));draw()
+ },angle(){tilt=tilt<1?1.32:.76;draw()},destroy(){
+   observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
+ }}
 }
-const polygon = (x: number,y: number,r=R) => Array.from({length:6},(_,i)=>new Phaser.Math.Vector2(x+Math.cos((i*60-30)*Math.PI/180)*r,y+Math.sin((i*60-30)*Math.PI/180)*r));
-export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {state:State;selected:string;onSelect:(id:string)=>void;onManage:()=>void;command:MapCommand;disabled:boolean}) {
-  const host=useRef<HTMLDivElement>(null), scene=useRef<Frontier|null>(null);
-  const latest=useRef({state,selected,onSelect,onManage,disabled}); latest.current={state,selected,onSelect,onManage,disabled};
-  class Frontier extends Phaser.Scene {
-    ink!:Phaser.GameObjects.Graphics;
-    labels:Phaser.GameObjects.Text[]=[];
-    dragStart={x:0,y:0,scrollX:0,scrollY:0}; dragging=false; lastSeed=-1; dirty=true;
-    create() {
-      scene.current=this; this.ink=this.add.graphics();
-      this.cameras.main.setBounds(0,0,DX*SIZE*1.5+PAD*2,DY*SIZE+PAD*2);
-      this.cameras.main.setZoom(1.2); this.focus(CAPITAL); this.paint();
-      this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{ if(latest.current.disabled)return; this.dragging=true; this.dragStart={x:p.x,y:p.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY}; });
-      this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{ if(!this.dragging || latest.current.disabled)return; const c=this.cameras.main; c.setScroll(this.dragStart.scrollX-(p.x-this.dragStart.x)/c.zoom,this.dragStart.scrollY-(p.y-this.dragStart.y)/c.zoom); this.dirty=true; });
-      this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{const was=this.dragging;this.dragging=false;if(!was || latest.current.disabled)return;if(Math.hypot(p.x-this.dragStart.x,p.y-this.dragStart.y)>7)return;const pos=this.cameras.main.getWorldPoint(p.x,p.y);const id=hexAt(pos.x,pos.y);if(tileById(id,latest.current.state)){latest.current.onSelect(id);if(id===CAPITAL)latest.current.onManage();}});
-      this.input.on('gameout',()=>{this.dragging=false;});
-      this.input.on('wheel',(_p:Phaser.Input.Pointer,_o:unknown,_dx:number,dy:number)=>{if(!latest.current.disabled)this.zoom(dy>0?-.15:.15);});
-      this.scale.on('resize',()=>{this.dirty=true;});
-    }
-    focus(id:string) {const t=tileById(id,latest.current.state);if(t){const p=position(t);this.cameras.main.centerOn(p.x,p.y);this.dirty=true;}}
-    zoom(delta:number) {const c=this.cameras.main; const p=c.getWorldPoint(c.width/2,c.height/2);c.setZoom(Phaser.Math.Clamp(c.zoom+delta,.35,1.8));c.centerOn(p.x,p.y);this.dirty=true;}
-    update(){if(this.dirty){this.dirty=false;this.paint();}}
-    paint() {
-      const {state:s,selected}=latest.current;
-      if(this.lastSeed!==s.seed){this.lastSeed=s.seed;this.focus(CAPITAL);}
-      const g=this.ink,c=this.cameras.main;g.clear();for(const l of this.labels)l.destroy();this.labels=[];
-      const visible=visibleTiles(s),explored=new Set(s.explored);
-      const width=c.width/c.zoom,height=c.height/c.zoom;
-      // Calculate bounds directly: the camera matrix updates after the scene update.
-      const left=c.scrollX+(c.width-width)/2-R*2,right=left+width+R*4,up=c.scrollY+(c.height-height)/2-R*2,down=up+height+R*4;
-      const text=(x:number,y:number,label:string,color='#382618')=>{this.labels.push(this.add.text(x,y,label,{fontFamily:'Georgia, serif',fontSize:'12px',color,backgroundColor:'#f6dfab',padding:{x:5,y:3}}).setOrigin(.5));};
-      for(const t of world(s)) {
-        const {x,y}=position(t);if(x<left||x>right||y<up||y>down)continue;
-        const known=explored.has(t.id),live=visible.has(t.id);
-        if(!known){g.fillStyle(0xbab38b);g.fillPoints(polygon(x,y),true);g.lineStyle(1,0x594d32,.13);g.strokePoints(polygon(x,y),true);}
-        else {
-          const owned=influence(s,t);
-          g.fillStyle(t.terrain==='water'?0x83a69b:t.terrain==='ridge'?0xd9ae6c:t.terrain==='ruins'?0xe5bf82:0xedd092);g.fillPoints(polygon(x,y),true);
-          g.lineStyle(1,0x624221,.26);g.strokePoints(polygon(x,y),true);
-          if(owned||t.rival){g.fillStyle(owned?0xcb8229:0xb56a59,.14);g.fillPoints(polygon(x,y),true);g.lineStyle(1.5,owned?0x974624:0xb16c5a,.7);g.strokePoints(polygon(x,y,R-1),true);}
-          // Engraved relief and field marks are stable as the chart scrolls.
-          const ink=0x50351f;
-          g.lineStyle(.8,ink,.34);
-          for(let i=0;i<8;i++){
-            const px=x+(t.q*13+t.r*7+i*19)%42-21,py=y+(t.r*13+t.q*17+i*11)%38-19;
-            g.lineBetween(px,py,px+3,py-1);
-          }
-          if(t.terrain==='ridge'){
-            for(const [ox,oy,h] of [[9,5,23],[-7,13,29],[12,17,14]]){
-              const a=x+ox,b=y+oy;
-              g.fillStyle(0xeed49b);g.fillTriangle(a-15,b,a,b-h,a+14,b);
-              g.lineStyle(1.3,ink);g.lineBetween(a-15,b,a,b-h);g.lineBetween(a,b-h,a+14,b);
-              g.lineStyle(.9,ink,.9);
-              for(let i=1;i<8;i++)g.lineBetween(a+1,b-h+i*h/8,a+i*1.8,b-h+i*h/8+2);
-            }
-          }
-          if(t.terrain==='ruins'){
-            g.lineStyle(1.2,ink);
-            for(let i=0;i<3;i++)g.strokeRect(x-16+i*12,y-13+i*4,6,24-i*4);
-            g.lineBetween(x-21,y+11,x+19,y+11);
-          }
-          // Double coastline around the edge of the surveyed world.
-          const points=polygon(x,y),inner=polygon(x,y,R-3);
-          for(const [i,[dq,dr]] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]].entries()){
-            const id=`${t.q+dq},${t.r+dr}`;
-            if(explored.has(id) && (t.terrain==='water'||tileById(id,s)?.terrain!=='water'))continue;
-            g.lineStyle(1.7,ink,.85);g.lineBetween(points[i].x,points[i].y,points[(i+1)%6].x,points[(i+1)%6].y);
-            g.lineStyle(.8,ink,.6);g.lineBetween(inner[i].x,inner[i].y,inner[(i+1)%6].x,inner[(i+1)%6].y);
-          }
-          if(t.terrain==='water'){g.lineStyle(1,0x244c45,.4);for(let k=-1;k<=1;k++)g.lineBetween(x-13,y+k*8,x+13,y+k*8);}
-          if(t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
-          if(t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}if(c.zoom>.55)text(x,y+25,t.id===CAPITAL?'IRONHAVEN · VILLAGE':t.name||'OUTPOST');}
-          if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
-          const job=s.jobs.find(j=>j.tile===t.id);if(job&&c.zoom>.65)text(x,y+21,`${job.remaining}T · BUILDING`);
-          if(!live){g.fillStyle(0x564a37,.4);g.fillPoints(polygon(x,y),true);}
-        }
-        if(distance(tileById(s.scout.tile,s)!,t)<=s.scout.moves){g.lineStyle(1,0x24585a,.58);g.strokePoints(polygon(x,y,R-5),true);}
-        if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
-        if(t.id===s.scout.tile){g.fillStyle(0x8b3927);g.fillEllipse(x,y-23,33,19);g.lineStyle(2,0x43291c);g.strokeEllipse(x,y-23,33,19);g.lineStyle(1,0xe9ba6d);g.strokeEllipse(x,y-23,27,10);g.lineBetween(x-7,y-14,x-4,y-8);g.lineBetween(x+7,y-14,x+4,y-8);g.fillStyle(0xc5b57d);g.fillRect(x-5,y-10,10,4);}
-      }
-    }
-  }
-  useEffect(()=>{
-    const game=new Phaser.Game({type:Phaser.AUTO,parent:host.current!,backgroundColor:'#9a916d',scale:{mode:Phaser.Scale.RESIZE,width:host.current!.clientWidth,height:host.current!.clientHeight},scene:Frontier,render:{antialias:true},banner:false,audio:{noAudio:true}});
-    return()=>{scene.current=null;game.destroy(true);};
-  },[]);
-  useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected]);
-  useEffect(()=>{const sc=scene.current;if(!sc)return;if(command.action==='home')sc.focus(CAPITAL);if(command.action==='scout')sc.focus(latest.current.state.scout.tile);if(command.action==='selection')sc.focus(latest.current.selected);if(command.action==='in')sc.zoom(.2);if(command.action==='out')sc.zoom(-.2);},[command]);
-  return <div className="map-canvas" ref={host} role="img" aria-label="Scrollable 50 by 50 hex world with fog of war. Drag to pan and scroll to zoom. Use sector coordinates and the scout controls for keyboard navigation."/>;
+export function WorldMap(props:Props){
+ const host=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof terrain>|null>(null),latest=useRef(props)
+ latest.current=props
+ const [flat,setFlat]=useState(false),[high,setHigh]=useState(false)
+ useEffect(()=>{
+   if(flat)return
+   let renderer:T.WebGLRenderer
+   try{renderer=new T.WebGLRenderer({antialias:true})}catch{setFlat(true);return}
+   view.current=terrain(host.current!,renderer,latest)
+   return()=>{view.current?.destroy();view.current=null}
+ },[flat])
+ useEffect(()=>view.current?.rebuild(),[props.state,props.selected])
+ useEffect(()=>view.current?.command(props.command),[props.command])
+ if(flat)return <Suspense fallback="Loading atlas…"><Atlas {...props}/></Suspense>
+ return <><div ref={host} className="map-canvas relief"/><button className="tilt" onClick={()=>{view.current?.angle();setHigh(!high)}}>{high?'Angled view':'Overhead view'}</button></>
 }
