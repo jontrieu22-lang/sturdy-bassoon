@@ -1,6 +1,6 @@
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps} from 'react'
 import * as T from 'three'
-import {CAPITAL,world,tileById,distance,influence,visibleTiles,type Tile} from './game'
+import {facility,groundRoutes,CAPITAL,world,tileById,distance,influence,visibleTiles,type Tile} from './game'
 import type {MapCommand} from './Atlas'
 export type {MapCommand}
 const Atlas=lazy(()=>import('./Atlas').then(m=>({default:m.WorldMap})))
@@ -55,7 +55,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    }
  }
  function rebuild(){
-   const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),ship=tileById(s.scout.tile,s)!
+   const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),routes=groundRoutes(s),ship=tileById(s.scout.tile,s)!
    meshes.forEach(m=>m.count=0);ids.length=0
    labels.splice(0).forEach(l=>l.node.remove())
    for(const t of world(s)){
@@ -66,8 +66,15 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      const base=!charted?0xb4a37f:!live?0x958871:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
      ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
+       const site=facility(t),online=s.city.online.includes(t.id)
        const settlement=t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
-       if(settlement){
+       if(s.outposts.includes(t.id)){
+         const px=x-.48
+         add('beam',px,y+.53,z+.22,.09,1.06,.09,0x483526)
+         add('beam',px+.15,y+.95,z+.22,.34,.23,.045,0x176459)
+         add('beam',px,y+.66,z+.22,.35,.12,.32,0xe8b454)
+       }
+       if(settlement&&!s.outposts.includes(t.id)){
          for(let i=0;i<(t.id===CAPITAL?3+s.factory+Number(s.realm.market):3);i++){
            const a=x+.49*Math.cos(i*2.4),b=z+.46*Math.sin(i*2.4),h=.28+i%3*.09
            add('beam',a,y+h/2,b,.34,h,.32,0xe8c68a,.24)
@@ -76,6 +83,9 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          }
          add('beam',x,y+.53,z,.055,1.06,.055,0x4c3323)
          add('beam',x+.19,y+.94,z,.38,.22,.04,t.rival&&!captured?0xb7321e:0x14515a)
+       }else if(s.outposts.includes(t.id)&&!site){
+         add('beam',x+.15,y+.21,z,.53,.42,.48,0xbc8656)
+         add('roof',x+.15,y+.52,z,.49,.27,.49,0x236056)
        }else if(t.terrain==='ridge'){
          for(let i=0;i<3;i++){
            const a=x+(i-1)*.4,b=z+i%2*.26-.13,h=i===1?1.15+n:.78+n*.44
@@ -84,8 +94,16 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          }
        }else if(sea){
          for(let i=-1;i<=1;i++)add('beam',x+i*.18,y+.012,z+i*.32,.44,.012,.033,0xa6ddcf,.1)
+       }else if(site==='Foundry'){
+         add('beam',x,y+.23,z,.93,.46,.6,0x493932)
+         for(const i of [-1,0,1]){
+           const h=i===0?.95:.69
+           add('beam',x+i*.29,y+h/2,z-.12,.18,h,.2,0x353639)
+           add('beam',x+i*.29,y+h-.08,z-.12,.22,.09,.24,0xc38042)
+           add('beam',x+i*.29,y+.22,z+.31,.17,.23,.05,online?0xff9821:0x231e1c)
+         }
        }else if(t.terrain==='ruins'){
-         const iron=0x253744, shell=0xadbcb6, copper=0xb76232, light=live?0x58ffff:0x457780
+         const iron=0x253744, shell=0xadbcb6, copper=0xb76232, light=online?0x58ffff:0x457780
          const side=n>.5?1:-1
          // Fractured induction ring, with a few surviving conductor strips.
          const cx=x+.21*side
@@ -128,22 +146,30 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
            }
          }
          const soldiers=s.realm.armies.filter(a=>a.tile===t.id).reduce((v,a)=>v+a.count,0)
-         if(soldiers||t.resource||settlement||s.jobs.some(j=>j.tile===t.id)){
+         if(site||soldiers||t.resource||settlement||s.jobs.some(j=>j.tile===t.id)){
          const node=document.createElement('span'),job=s.jobs.find(j=>j.tile===t.id)
          node.className='place-name'+(settlement?' town':'')
-         node.textContent=[soldiers?'⚑ '+soldiers:'',settlement?t.name||'Camp':'',t.resource==='supplies'?'Food':t.resource==='data'?'Knowledge':t.resource||'',s.extractors.includes(t.id)?'✓':'',job?job.remaining+'T':''].filter(Boolean).join(' · ')
+         node.textContent=[soldiers?'⚑ '+soldiers:'',site?(s.outposts.includes(t.id)?'⚑ ':'')+(online?'✓ ':'○ ')+(site==='Laboratory'?'Lab':site):settlement?t.name||'Checkpoint':'',site?'':t.resource==='supplies'?'Food':t.resource==='data'?'Knowledge':t.resource||'',s.extractors.includes(t.id)?'✓':'',job?job.remaining+'T':''].filter(Boolean).join(' · ')
          node.style.opacity=live?'1':'.65';host.append(node);labels.push({node,at:new T.Vector3(x,y+.03,z+.48)})
        }
        if(t.rival||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,!influence(s,t)?0xa93725:0xebaf39)
      }
-     if(distance(ship,t)<=s.scout.moves)add('rim',x,y+.02,z,.84,1,.84,0x66b8b0)
+     if(routes.has(t.id))add('rim',x,y+.02,z,.84,1,.84,0x66b8b0)
      if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)
      if(t.id===ship.id){
        const node=document.createElement('span')
        node.className='scout-pin'
-       node.setAttribute('aria-label','Scout position')
+       node.setAttribute('aria-label','Pioneer position')
+       node.textContent='⚒'
+       const px=x+.42,pz=z+.23
+       for(const side of [-1,1])add('beam',px+side*.064,y+.1,pz,.085,.2,.11,0x25251f)
+       add('beam',px,y+.29,pz,.25,.23,.16,0x1a5953)
+       add('rock',px,y+.48,pz,.11,.12,.11,0xe1aa76)
+       add('beam',px,y+.56,pz,.29,.06,.26,0xe39c39)
+       add('beam',px+.17,y+.31,pz,.035,.57,.04,0x613a1c)
+       add('beam',px+.17,y+.59,pz,.22,.09,.08,0x657578)
        host.append(node)
-       labels.push({node,at:new T.Vector3(x+.38,y+.16,z-.42)})
+       labels.push({node,at:new T.Vector3(x+.42,y+.84,z+.23)})
      }
    }
    meshes.forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.boundingSphere=null})

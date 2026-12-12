@@ -22,6 +22,6 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
       </section>;
     })}</div>
     <section className="council-reports"><h3>Turn reports</h3>{state.councilReports.length?state.councilReports.map(report=><article key={report.turn}><h4>Turn {report.turn}</h4><ul>{report.entries.map((entry,i)=><li key={i}>{entry}</li>)}</ul></article>):<p>End a turn to see each leader’s actions and reasons here.</p>}</section>
-    <p className="muted">The Marshal currently delegates scouting only. Army orders, battles, leader recruitment, and ruin expeditions arrive with those systems.</p>
+    <p className="muted">The Marshal moves the Pioneer to explore. Take manual control to build checkpoints or restart facilities.</p>
   </div>;
 }

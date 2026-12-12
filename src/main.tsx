@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Factory, Cpu, Users, Zap, Box, Droplets, Flag, X, Plus, Check, Save, RotateCcw, BookOpen, Shield, Pickaxe, Radio, Crosshair, Home, Compass, Minus, Eye, EyeOff, Navigation } from 'lucide-react';
 import { WorldMap, type MapCommand } from './Map';
 import { CouncilPanel } from './CouncilPanel';
-import { district, civicPlans, built, priorities, initialState, world, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
+import { maintenance, protectedByCheckpoint, facility, facilities, restart, restartReason, district, civicPlans, built, priorities, initialState, world, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
@@ -17,7 +17,7 @@ const icons={materials:Box,supplies:Droplets,data:Cpu};
 const jobIcons={factory:Factory,research:Cpu,recruit:Users,generator:Zap,outpost:Flag,extractor:Pickaxe};
 function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:string;onStart:(kind:JobKind,tile?:string)=>void}){
   const Icon=jobIcons[kind],reason=blocked(state,kind,tile),{cost,turns}=quote(state,kind);
-  const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Requires 15 power.',research:'+10 yield per extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',generator:'+80 power capacity for new industry.',outpost:'Claims adjacent hexes and reveals nearby land. 5 food upkeep.',extractor:`+${25+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn. Requires 5 power.`};
+  const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Requires 15 power.',research:'+10 yield per extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',generator:'+80 power capacity for new industry.',outpost:'Claims adjacent tiles. +10% strength when attacking from this zone. Costs 4 gold per turn.',extractor:`+${25+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn. Requires 5 power.`};
   return <article className="project"><div className={`project-art ${kind}`}><Icon size={32} strokeWidth={1}/></div><div className="project-body"><div className="project-heading"><h3>{titles[kind]}</h3><small>{turns} turns</small></div><p>{descriptions[kind]}</p><div className="project-bottom"><div className="costs">{(Object.keys(cost) as Resource[]).filter(k=>cost[k]>0).map(k=>{const I=icons[k];return <span key={k} title={names[k]}><I size={15}/>{cost[k]} <span className="sr-only">{names[k]}</span></span>;})}</div><button className="add-project" disabled={!!reason} aria-label={titles[kind]} title={reason||titles[kind]} onClick={()=>onStart(kind,tile)}><Plus size={18}/></button></div>{reason&&<span className="reason">{reason}</span>}</div></article>;
 }
 function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose:()=>void;wide?:boolean}){
@@ -43,6 +43,7 @@ function App(){
  const center=(key:string)=>{visit(key);focus('selection')}
  const project=(kind:JobKind,tile?:string)=><ProjectCard state={s} kind={kind} tile={tile} onStart={(k,i)=>{commit(startJob(s,k,i));tell(titles[k]+' queued')}}/>
  const order=a?march(s,a,id):null
+ const site=known?facility(t):undefined,online=s.city.online.includes(id)
  const enemy=known&&t.rival&&t.name&&!r.cities.includes(id)
  const suggestion=world(s).find(v=>seen.has(v.id)&&v.resource&&!influence(s,v)&&!blocked(s,'outpost',v.id))
  const d=district(s),c=s.city,active=c.active
@@ -54,32 +55,37 @@ function App(){
  const close=()=>open('')
  const orders=<>{s.jobs.map(j=><div className="line" key={j.id}>{titles[j.kind]} {j.tile} · {j.remaining} turns<button onClick={()=>commit(cancelJob(s,j.id))}>Cancel & refund</button></div>)}</>
  return <><main className="board" inert={windowOpen}>
- <WorldMap state={s} selected={id} command={command} disabled={windowOpen} onSelect={visit} onManage={()=>{if(!a||a.tile===CAPITAL)city()}}/>
+ <WorldMap state={s} selected={id} command={command} disabled={windowOpen} onSelect={visit} onManage={()=>{if(s.scout.tile===CAPITAL&&(!a||a.tile===CAPITAL))city()}}/>
  <div className="chart-overlay"/>
  <header><b>ASHFALL</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{show('Economy');open('Ironhaven')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
  <button className="people" onClick={()=>open('Council')}><span> Council </span>{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
- <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find scout'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
+ <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
  <svg className="mini" viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={v.rival?'#bd5641':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {[CAPITAL,s.scout.tile,id].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===2?2:1} fill={['gold','white','none'][i]} stroke={i===2?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
- <h2>{known?t.name||(s.outposts.includes(id)?'Camp':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
+ <h2>{known?t.name||site||(s.outposts.includes(id)?'Checkpoint':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
  {known&&<p>{t.terrain} · {influence(s,t)?'Controlled':t.rival?'Rival lands':'Frontier'} {s.extractors.includes(id)&&' · Extracting'}</p>}
  {d.worked.filter(p=>p.t.id===id).map(p=><p key={id}>Worked by Ironhaven · {p.food} food · {p.production} production · {p.knowledge} knowledge</p>)}
- {known&&t.terrain==='ruins'&&<p><strong>Machine Age ruins</strong> · A broken relay still pulses. Copper coils show through its cracked ceramic shell.</p>}
+ {id===s.scout.tile&&<p><b>Pioneer · {s.scout.moves}/4 moves</b><br/>Select a nearby land tile to walk. Build checkpoints and restart ruins on arrival.</p>}
+ {s.outposts.includes(id)&&<p>Checkpoint · −4 gold per turn</p>}
+ {known&&protectedByCheckpoint(s,id)&&<p>Checkpoint territory · +10% strength for attacks from here.</p>}
+ {site&&<div className="relic"><b>{online?'Online':'Dormant'} · {facilities[site].benefit}</b>
+ <p>{site==='Laboratory'?'A fractured data ring surrounds a sealed research vault.':'A cracked furnace feeds a row of automated presses.'}</p>
+ {!online&&<><button disabled={!!restartReason(s,id)} onClick={()=>{commit(restart(s,id));tell(site+' online')}}>Restart · {facilities[site].cost} gold</button><p>{restartReason(s,id)}</p></>}</div>}
  {id===CAPITAL&&<button onClick={()=>open('Ironhaven')}>Manage village</button>}
  {r.armies.filter(u=>u.tile===id).map(u=><button key={u.id} onClick={()=>{pick(u.id);open('Armies')}}>Company {u.id} · {u.count} troops</button>)}
  {a&&a.tile!==id&&<button disabled={typeof order==='string'} onClick={()=>{if(order&&typeof order!=='string'){commit(order);tell(enemy?'City captured':'Company moved')}}}>{typeof order==='string'?order:enemy?'Capture city · lose 10 troops':'March here · '+(t.terrain==='ridge'?2:1)+' movement'}</button>}
- {id!==s.scout.tile&&<button disabled={!!scoutBlocked(s,id)} onClick={()=>{commit(moveScout(s,id));focus('scout')}}>{scoutBlocked(s,id)||'Explore here'}</button>}
+ {id!==s.scout.tile&&<button disabled={!!scoutBlocked(s,id)} onClick={()=>{commit(moveScout(s,id));focus('scout')}}>{scoutBlocked(s,id)||'Move Pioneer here'}</button>}
  {seen.has(id)&&!['water','ridge'].includes(t.terrain)&&(!t.rival||influence(s,t))&&<>
- {id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
- {t.resource&&influence(s,t)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
+ {id===s.scout.tile&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
+ {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
  {enemy&&<p>Capture with 60 strength. Costs 10 troops. Adds 20 gold per turn.</p>}</aside>}
- <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} onClick={()=>{if(i===0)city();else if(i===1){pick(0);center(s.scout.tile)}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[stage(s)],'Explore · '+s.scout.moves,'Armies','Research'][i]}</button>)}</nav>
+ <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} onClick={()=>{if(i===0)city();else if(i===1){pick(0);center(s.scout.tile)}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[stage(s)],'Pioneer · '+s.scout.moves,'Armies','Research'][i]}</button>)}</nav>
  <button className="turn" onClick={()=>{const n=endTurn(s);commit(n);tell(n.log[0])}}>End turn · {s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
  <strong>{idle?'Choose production →':active>=0?civicPlans[active][0]+' · '+turns(active)+' turns':'Manage Ironhaven'}</strong>
- {idle?'Ironhaven has idle builders':active>=0?'Explore, then end turn':'Grow your territory'}</button>}
+ {idle?'Ironhaven has idle builders':active>=0?'Move Pioneer, then end turn':'Grow your territory'}</button>}
  </main>
  {windowOpen&&<Modal title={panel} wide onClose={close}>
  {panel==='Ironhaven'&&<><div className="panorama"><div className="sun"/><div className="skyline">{Array.from({length:4+stage(s)*3},(_,i)=><i key={i} style={{height:25+i*23%65+'%'}}/>)}</div><strong>{stages[stage(s)]} · {s.civilians} villagers · {s.troops} troops</strong></div>
@@ -89,30 +95,31 @@ function App(){
  <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold} <progress value={c.growth} max={d.threshold}/>{rate.supplies>0?Math.max(1,Math.ceil((d.threshold-c.growth)/rate.supplies))+' turns to +90 villagers':'More food needed'}</span>
  <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':civicPlans[active][0]}</span>
  <span>Worked tiles<strong>{d.worked.length} / {d.workers}</strong>One per 90 villagers</span></div>
+ <p>{d.labs} labs · +{15*d.labs} knowledge &nbsp; {d.foundries} foundries · +{5*d.foundries} production &nbsp; {s.outposts.length} checkpoints · −{maintenance*s.outposts.length} gold / turn</p>
  <h3>Citizen priority</h3>
  <div className="council-tabs">{priorities.map((name,i)=><button key={i} aria-pressed={c.focus===i} className={c.focus===i?'active':''} onClick={()=>mutate(n=>n.city.focus=i)}>{name}</button>)}</div>
- <p>Tile yields per turn · +{d.food} food · +{d.production-4-(built(s,1)?4:0)} production · +{d.knowledge} knowledge</p>
+ <p>Tile yields per turn · +{d.food} food · +{d.production-4-d.foundries*5-(built(s,1)?4:0)} production · +{d.knowledge} knowledge</p>
  <h3>{idle?'Choose production':'City production'}</h3>
  {civicPlans.map(([name,cost,benefit],i)=><button className="plan" key={name} disabled={built(s,i)||i===active} onClick={()=>{mutate(n=>n.city.active=i);close();tell(name+' started. Explore nearby land or end your turn.')}}>
  <span><b>{name}</b> · {c.progress[i]}/{cost}<br/>{benefit}</span><b>{built(s,i)?'Built':(active===i?'Building · ':'')+turns(i)+' turns'}</b></button>)}
- <p>Switching preserves progress. Build camps to claim more tiles, then improve deposits with extractors.</p>
+ <p>Switching preserves progress. Build checkpoints to claim more tiles, then improve deposits with extractors.</p>
  <details><summary>Worked tiles</summary>{d.worked.map(p=><button key={p.t.id} onClick={()=>center(p.t.id)}>{p.t.id} · {p.food} food · {p.production} production · {p.knowledge} knowledge</button>)}</details>
  <button onClick={()=>open('Orders')}>Work orders & turn history</button></div>:tab==='Buildings'?<>{project('factory')}{project('generator')}<div className="line">Farmland {r.farm}/4 · +15 food per turn<button disabled={r.farm>=4||r.gold<40} onClick={()=>mutate(n=>{n.realm.gold-=40;n.realm.farm++})}>Improve · 40 gold</button></div>
- <div className="line">Market · +15 gold per turn<button disabled={r.market||r.levels[0]<3||r.gold<80} onClick={()=>mutate(n=>{n.realm.gold-=80;n.realm.market=true})}>{r.market?'Built':r.levels[0]<3?'Requires Steam power':'Build · 80 gold'}</button></div></>:tab==='Recruitment'?<>{project('recruit')}<p>{reserve(s)} troops available to deploy.</p><button onClick={()=>open('Armies')}>Organize armies</button></>:<>{header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}<p>Power used {power(s).used}/{power(s).capacity} · {s.outposts.length} camps · {r.cities.length} captured cities</p></>}
+ <div className="line">Market · +15 gold per turn<button disabled={r.market||r.levels[0]<3||r.gold<80} onClick={()=>mutate(n=>{n.realm.gold-=80;n.realm.market=true})}>{r.market?'Built':r.levels[0]<3?'Requires Steam power':'Build · 80 gold'}</button></div></>:tab==='Recruitment'?<>{project('recruit')}<p>{reserve(s)} troops available to deploy.</p><button onClick={()=>open('Armies')}>Organize armies</button></>:<>{header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}<p>Power used {power(s).used}/{power(s).capacity} · {s.outposts.length} checkpoints · {r.cities.length} captured cities</p></>}
  {orders}</>}
  {panel==='Research'&&<><p>{s.stock.data} knowledge · {r.gold} gold. Each discovery costs 10 gold plus the knowledge shown. Study from top to bottom.</p><div className="tree">{branches.map((branch,b)=><section key={b}><h3>{['Industry','Military','Science'][b]}</h3>{branch.map(([title,desc],i)=><button key={title} className={i<r.levels[b]?'learned':''} disabled={i!==r.levels[b]||s.stock.data<40+i*30||r.gold<10} onClick={()=>commit(study(s,b))}>{title} · {i<r.levels[b]?'✓':40+i*30}<small>{desc}</small></button>)}</section>)}</div>{project('research')}{orders}</>}
  {panel==='Armies'&&<><p>{reserve(s)} troops in Ironhaven. Select a company and click adjacent charted hexes to march. Ridges cost two movement. Water blocks armies.</p>
  <button disabled={!reserve(s)} onClick={()=>{pick(r.serial);mutate(n=>n.realm.armies.push({id:n.realm.serial++,tile:CAPITAL,count:reserve(s),spent:0,heavy:false,leader:false}))}}>Deploy garrison</button>
- {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {u.count} troops · {strength(s,u)} strength · {Math.max(0,speed(s,u)-u.spent)} moves</h3>
+ {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {Math.max(0,speed(s,u)-u.spent)} moves</h3>
  <button onClick={()=>{pick(u.id);center(u.tile)}}>Command on map</button>
  <button disabled={!!u.spent} onClick={()=>mutate(n=>{n.realm.armies.find(v=>v.id===u.id)!.heavy=!u.heavy})}>{u.heavy?'Switch to light':'Heavy kit · +35% strength, −2 speed'}</button>
  <button disabled={r.levels[1]<1||u.count<2} onClick={()=>mutate(n=>{const v=n.realm.armies.find(v=>v.id===u.id)!;const count=Math.floor(v.count/2);v.count-=count;n.realm.armies.push({...v,id:n.realm.serial++,count,leader:false})})}>{r.levels[1]?'Split':'Split · needs Organized militia'}</button>
  <button disabled={r.levels[1]<2} onClick={()=>mutate(n=>n.realm.armies.forEach(v=>v.leader=v.id===u.id))}>{u.leader?'Marshal assigned':r.levels[1]<2?'Needs Professional armies':'Assign Marshal · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
- {panel==='Council'&&<>{suggestion&&<div className="line">Calder recommends a camp at {suggestion.id} for {names[suggestion.resource!]}.<button onClick={()=>center(suggestion.id)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
- {panel==='Orders'&&<><p>{s.jobs.length}/4 crews working. Select a visible deposit to build. Use Explore to locate your scout and select a nearby hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
- {panel==='Menu'&&<><p>Drag to pan, scroll to zoom. Click Ironhaven to build or recruit. Use Explore to reveal land, then establish camps within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save campaign</button><button onClick={()=>open('New world')}>New world</button></>}
+ {panel==='Council'&&<>{suggestion&&<div className="line">Calder recommends a checkpoint at {suggestion.id} for {names[suggestion.resource!]}.<button onClick={()=>center(suggestion.id)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
+ {panel==='Orders'&&<><p>{s.jobs.length}/4 crews working. Select a visible deposit to build. Select Pioneer and select a nearby hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
+ {panel==='Menu'&&<><p>Drag to pan, scroll to zoom. Click Ironhaven to build or recruit. Use the Pioneer to reveal land, then establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save campaign</button><button onClick={()=>open('New world')}>New world</button></>}
  {panel==='New world'&&<><p>Replace this campaign with a new random map?</p><button onClick={()=>{commit(initialState());pick(0);select(CAPITAL);focus('home');close()}}>Replace campaign</button></>}
  </Modal>}
  {note&&<div className="toast" role="status">{note}</div>}</>

@@ -49,3 +49,7 @@
 .modal .civic .plan:enabled:hover{background:#345c51}
 .civic summary{cursor:pointer}
 @media(max-width:620px){.civic .yieldrow span{padding:5px;font-size:12px}.modal .council-tabs{flex-wrap:wrap}.board .orders{bottom:134px}}
+.board .scout-pin{transform:translate(-50%,-50%);text-align:center;color:#ffe798;font:16px/20px Georgia}
+.board .scout-pin::before{display:none}
+.relic{border-block:1px solid #ab9259;margin:12px 0;padding:12px 0;color:#f4ce80}
+.relic button{padding:8px 12px}

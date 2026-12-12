@@ -1,7 +1,7 @@
 import {stage,stages} from './realm'
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import { CAPITAL, SIZE, world, tileById, visibleTiles, influence, distance, type State, type Tile } from './game';
+import { facility,groundRoutes,CAPITAL, SIZE, world, tileById, visibleTiles, influence, distance, type State, type Tile } from './game';
 export type MapCommand = { action: 'home' | 'scout' | 'in' | 'out' | 'selection'; sequence: number };
 const R = 36, DX = Math.sqrt(3)*R, DY = R*1.5, PAD = 100;
 const position = (t: Tile) => ({ x: PAD + DX*(t.q+t.r/2), y: PAD+DY*t.r });
@@ -43,6 +43,7 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
       // Calculate bounds directly: the camera matrix updates after the scene update.
       const left=c.scrollX+(c.width-width)/2-R*2,right=left+width+R*4,up=c.scrollY+(c.height-height)/2-R*2,down=up+height+R*4;
       const text=(x:number,y:number,label:string,color='#382618')=>{this.labels.push(this.add.text(x,y,label,{fontFamily:'Georgia, serif',fontSize:'12px',color,backgroundColor:'#f6dfab',padding:{x:5,y:3}}).setOrigin(.5));};
+      const routes=groundRoutes(s)
       for(const t of world(s)) {
         const {x,y}=position(t);if(x<left||x>right||y<up||y>down)continue;
         const known=explored.has(t.id),live=visible.has(t.id);
@@ -91,21 +92,23 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
             g.lineStyle(.8,ink,.6);g.lineBetween(inner[i].x,inner[i].y,inner[(i+1)%6].x,inner[(i+1)%6].y);
           }
           if(t.terrain==='water'){g.lineStyle(1,0x244c45,.4);for(let k=-1;k<=1;k++)g.lineBetween(x-13,y+k*8,x+13,y+k*8);}
-          if(t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
-          if(t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}if(c.zoom>.55)text(x,y+25,t.id===CAPITAL?'IRONHAVEN · '+stages[stage(s)]:(s.realm.cities.includes(t.id)?'⚑ ':'')+(t.name||'CAMP'));}
+          const site=facility(t)
+          if(site&&c.zoom>.55)text(x,y-10,(s.city.online.includes(t.id)?'✓ ':'○ ')+(site==='Laboratory'?'Lab':'Foundry'))
+          if(!site&&t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
+          if(t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}if(c.zoom>.55)text(x,y+25,t.id===CAPITAL?'IRONHAVEN · '+stages[stage(s)]:(s.realm.cities.includes(t.id)?'⚑ ':'')+(t.name||'Checkpoint'));}
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
           const troops=s.realm.armies.filter(a=>a.tile===t.id).reduce((sum,a)=>sum+a.count,0);if(troops)text(x,y-25,'⚑ '+troops);
           const job=s.jobs.find(j=>j.tile===t.id);if(job&&c.zoom>.65)text(x,y+21,`${job.remaining}T · BUILDING`);
           if(!live){g.fillStyle(0x564a37,.4);g.fillPoints(polygon(x,y),true);}
         }
-        if(distance(tileById(s.scout.tile,s)!,t)<=s.scout.moves){g.lineStyle(1,0x24585a,.58);g.strokePoints(polygon(x,y,R-5),true);}
+        if(routes.has(t.id)){g.lineStyle(1,0x24585a,.58);g.strokePoints(polygon(x,y,R-5),true);}
         if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
         if(t.id===s.scout.tile){
           const u=x+15,v=y-16
           g.fillStyle(0x163732);g.fillCircle(u,v,9)
           g.lineStyle(1,0xf5d395);g.strokeCircle(u,v,9)
-          g.fillStyle(0xffe4a5);g.fillTriangle(u+4,v-6,u-3,v-2,u+3,v+2)
-          g.fillStyle(0xc9603e);g.fillTriangle(u-4,v+6,u-3,v-2,u+3,v+2)
+          g.fillStyle(0xffe4a5);g.fillRect(u-1,v-4,2,10)
+          g.fillStyle(0xc9603e);g.fillRect(u-5,v-5,10,4)
         }
       }
     }

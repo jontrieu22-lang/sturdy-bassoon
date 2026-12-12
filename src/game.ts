@@ -11,7 +11,7 @@ export type Council = Record<CouncilRole, CouncilOrder>;
 export const councilRoles: CouncilRole[] = ['steward', 'scholar', 'marshal'];
 export const leaders = {
   marshal: { name: 'Mara Voss', title: 'Marshal', perk: 'Pathfinder', description: 'Delegated scouting costs 4 supplies instead of 8. Avoids known rival territory.', priorities: { nearby: 'Chart the frontier', east: 'Explore east', west: 'Explore west', north: 'Explore north', south: 'Explore south' } },
-  steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Never founds outposts or recruits troops.', priorities: { balanced: 'Balanced development', materials: 'Increase materials', supplies: 'Increase supplies', power: 'Expand power capacity' } },
+  steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Never builds checkpoints or recruits troops.', priorities: { balanced: 'Balanced development', materials: 'Increase materials', supplies: 'Increase supplies', power: 'Expand power capacity' } },
   scholar: { name: 'Dr. Elara Quill', title: 'Scholar', perk: 'Archive specialist', description: 'Delegated extraction research takes one fewer turn (minimum one).', priorities: { extraction: 'Improve extraction', conserve: 'Conserve research reserves' } },
 } as const;
 const emptyStock = (): Stock => ({ materials: 0, supplies: 0, data: 0 });
@@ -40,6 +40,8 @@ export function world(s: Pick<State, 'seed'>): Tile[] {
   const neighbors = [[26,25],[25,26],[24,26],[24,25],[25,24],[26,24]];
   const offset = Math.floor(random() * 6);
   (['materials','supplies','data'] as Resource[]).forEach((type, i) => { const [q,r] = neighbors[(offset + i * 2) % 6]; const t = result[r * SIZE + q]; t.resource = type; if(type === 'data') t.terrain = 'ruins'; });
+  const [fq,fr]=neighbors[offset]
+  result[(2*fr-25)*SIZE+2*fq-25].terrain='ruins'
   // Remote rival enclaves remain entirely hidden until scouted.
   for (const [q,r,name] of [[5,7,'Redridge'],[43,12,'Brasswatch'],[37,43,'Cinderhold']] as const) {
     for (const t of result) if (distance(t,{q,r}) <= 1) t.rival = true;
@@ -71,26 +73,19 @@ export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0
 export function scoutBlocked(s: State, id: string): string | null {
   const t = tileById(id,s); if(!t) return 'Select a sector within the world.';
   const steps = distance(tileById(s.scout.tile,s)!,t);
-  if(steps===0) return 'The scout is already here.';
-  if(steps>s.scout.moves) return `Beyond flight range. ${s.scout.moves} hexes remaining this turn.`;
+  if(steps===0) return 'The Pioneer is already here.';
+  if(steps>s.scout.moves) return `Beyond walking range. ${s.scout.moves} hexes remaining this turn.`;
+  if(!groundRoutes(s).has(id))return 'No ground route within range.'
   return null;
 }
 export function moveScout(s: State, id: string): State {
   if(scoutBlocked(s,id)) return s;
-  const n = structuredClone(s), from = tileById(s.scout.tile,s)!, to = tileById(id,s)!;
-  const steps = distance(from,to); n.scout.moves -= steps;
-  // Reveal every traversed hex, not only the destination.
-  for(let i=1;i<=steps;i++) {
-    const q=from.q+(to.q-from.q)*i/steps, r=from.r+(to.r-from.r)*i/steps;
-    let x=Math.round(q), z=Math.round(r), y=Math.round(-q-r);
-    const dx=Math.abs(x-q), dz=Math.abs(z-r), dy=Math.abs(y+q+r);
-    if(dx>dy && dx>dz) x=-y-z; else if(dz>dy) z=-x-y;
-    n.scout.tile=`${x},${z}`; discover(n);
-  }
-  n.scout.tile=id; discover(n);
-  n.log=[`Scout surveyed sector ${id}. ${n.explored.length} of 2,500 hexes charted.`,...n.log].slice(0,30); return n;
+  const n=structuredClone(s),path=groundRoutes(s).get(id)!
+  n.scout.moves-=path.length
+  for(const step of path){n.scout.tile=step;discover(n)}
+  n.log=[`Pioneer surveyed sector ${id}. ${n.explored.length} of 2,500 hexes charted.`,...n.log].slice(0,30); return n;
 }
-export const titles: Record<JobKind, string> = { factory: 'Upgrade workshop', research: 'Research extraction', recruit: 'Train 25 troops', generator: 'Build generator', outpost: 'Establish camp', extractor: 'Build extractor' };
+export const titles: Record<JobKind, string> = { factory: 'Upgrade workshop', research: 'Research extraction', recruit: 'Train 25 troops', generator: 'Build generator', outpost: 'Build checkpoint', extractor: 'Build extractor' };
 export function quote(s: State, kind: JobKind, actor?: CouncilRole): { cost: Stock; turns: number } {
   const amounts: Record<JobKind, [number, number, number, number]> = { factory: [180 + (s.factory - 1) * 90, 0, 0, 2], research: [60, 0, 80 + s.tech * 40, 3], recruit: [40, 60, 0, 2], generator: [160, 30, 0, 2], outpost: [140, 70, 0, 2], extractor: [90, 0, 0, 1] };
   let [materials, supplies, data, turns] = amounts[kind];
@@ -102,7 +97,7 @@ export function quote(s: State, kind: JobKind, actor?: CouncilRole): { cost: Sto
 }
 export const power = (s: State) => ({ used: 20 + s.factory * 15 + s.extractors.length * 5, capacity: s.generators * 80 + (s.realm.levels[2]>=3?40:0) });
 export function income(s: State): Stock {
-  const rate: Stock = { materials: 35 + s.factory * 20, supplies: 65 - Math.ceil(s.troops / 10) - s.outposts.length * 5, data: 12 };
+  const rate: Stock = { materials: 35 + s.factory * 20, supplies: 65 - Math.ceil(s.troops / 10), data: 12 };
   for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && t.resource) rate[t.resource] += 25 + s.tech * 10; }
   const [industry,,science]=s.realm.levels
   rate.supplies+=s.realm.farm*15+(industry>=1?15:0)+(science>=2?15:0)
@@ -110,7 +105,7 @@ export function income(s: State): Stock {
   rate.data+=(science>=1?8:0)+(science>=4?20:0)
   const city=district(s)
   rate.supplies+=city.food+(built(s,0)?20:0)-city.workers*10
-  rate.data+=city.knowledge+(built(s,2)?12:0)
+  rate.data+=city.labs*15+city.knowledge+(built(s,2)?12:0)
   rate.materials+=built(s,1)?10:0
   return rate;
 }
@@ -131,8 +126,10 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
     if (t.terrain === 'ridge' || t.terrain === 'water') return 'This terrain cannot support construction.';
     if (s.jobs.some(j => j.tile === id)) return 'Construction is already underway here.';
     if (kind === 'outpost') {
+      if(id!==s.scout.tile)return 'Move the Pioneer here to establish a checkpoint.';
       if (id === CAPITAL || s.realm.cities.includes(id!) || s.outposts.includes(id!)) return 'This sector already has a settlement.';
-      if (![CAPITAL, ...s.realm.cities, ...s.outposts].some(home => distance(tileById(home,s)!, t) <= 3)) return 'Build within 3 hexes of a city or completed outpost.';
+      if (![CAPITAL, ...s.realm.cities, ...s.outposts].some(home => distance(tileById(home,s)!, t) <= (home===CAPITAL&&built(s,3)?4:3))) return 'Connect to a city or completed checkpoint within 3 hexes.';
+      if(goldRate(s)<maintenance*(1+s.jobs.filter(j=>j.kind==='outpost').length))return 'Increase gold income to cover checkpoint upkeep.';
     } else {
       if (!t.resource) return 'This sector has no resource deposit.';
       if (!influence(s, t)) return 'Establish influence over this deposit first.';
@@ -204,10 +201,12 @@ export function deserialize(raw: string): State {
   s.realm ??= realm();
   s.city ??= cityState();
   const c=s.city
+  c.online ??= []
   if(!Number.isInteger(c.focus)||!priorities[c.focus]||!Number.isInteger(c.active)||c.active < -1||c.active>=civicPlans.length||!Array.isArray(c.progress)||c.progress.length!==civicPlans.length||!c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<=civicPlans[i][1])||!Number.isSafeInteger(c.growth)||c.growth<0)throw Error('Invalid city data')
   const tiles = world(s);
   const integer = (n: unknown, min = 0) => Number.isSafeInteger(n) && (n as number) >= min;
   const ids = (a: unknown) => Array.isArray(a) && new Set(a).size === a.length && a.every(id => typeof id === 'string' && tiles.some(t => t.id === id && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge'));
+  if(!Array.isArray(c.online)||new Set(c.online).size!==c.online.length||!c.online.every(id=>typeof id==='string'&&tileById(id,s)&&facility(tileById(id,s)!)&&influence(s,tileById(id,s)!)))throw Error('Invalid facility')
   if (!s || s.version !== 2 || !integer(s.turn, 1) || !s.stock || !['materials', 'supplies', 'data'].every(k => integer(s.stock[k as Resource])) || !integer(s.factory, 1) || s.factory > 4 || !integer(s.tech) || s.tech > 3 || !integer(s.generators, 1) || !integer(s.civilians) || !integer(s.troops) || !integer(s.nextId, 1) || !ids(s.outposts) || s.outposts.includes(CAPITAL) || !ids(s.extractors) || !s.extractors.every(id => tileById(id,s)!.resource && influence(s, tileById(id,s)!)) || !Array.isArray(s.jobs) || s.jobs.length > 4 || !Array.isArray(s.log) || !s.log.every(x => typeof x === 'string')) throw new Error('This save is incompatible or damaged.');
   if (!s.jobs.every(j => j && Object.hasOwn(titles, j.kind) && integer(j.id, 1) && j.id < s.nextId && integer(j.total, 1) && integer(j.remaining, 1) && j.remaining <= j.total && j.cost && ['materials', 'supplies', 'data'].every(k => integer(j.cost[k as Resource])) && (!['outpost', 'extractor'].includes(j.kind) || typeof j.tile === 'string' && tiles.some(t => t.id === j.tile && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge')))) throw new Error('This save contains invalid projects.');
   if (!s.scout || !tileById(s.scout.tile,s) || !integer(s.scout.moves) || s.scout.moves > SCOUT_MOVES || !Array.isArray(s.explored) || s.explored.length > SIZE * SIZE || new Set(s.explored).size !== s.explored.length || !s.explored.every(id => typeof id === 'string' && tileById(id,s)) || ![...visibleTiles(s)].every(id=>s.explored.includes(id))) throw new Error('Invalid exploration data.');
@@ -236,22 +235,13 @@ function allowance(s: State, role: CouncilRole, cost: Stock): string | null {
   }
   return null;
 }
-// Coordinates alone determine scouting value; the planner never reads unseen terrain/resources.
+// Rank reachable routes by unexplored area.
 function scoutDestination(s: State, priority: string): string | undefined {
   const from=tileById(s.scout.tile,s)!, known=new Set(s.explored);
   let best:string|undefined, bestScore=-Infinity;
-  const routeSafe=(to:Tile)=>{
-    const steps=distance(from,to);
-    for(let i=1;i<=steps;i++) {
-      const q=from.q+(to.q-from.q)*i/steps,r=from.r+(to.r-from.r)*i/steps;
-      let x=Math.round(q),z=Math.round(r);const y=Math.round(-q-r),dx=Math.abs(x-q),dz=Math.abs(z-r),dy=Math.abs(y+q+r);
-      if(dx>dy&&dx>dz)x=-y-z;else if(dz>dy)z=-x-y;
-      const id=`${x},${z}`; if(known.has(id)&&tileById(id,s)?.rival)return false;
-    }
-    return true;
-  };
-  for(const t of world(s)) {
-    const steps=distance(from,t); if(steps===0||steps>s.scout.moves||!routeSafe(t))continue;
+  for(const [id,path] of groundRoutes(s)){
+    const t=tileById(id,s)!,steps=path.length
+    if(!steps)continue
     let fresh=0;
     for(let dq=-2;dq<=2;dq++)for(let dr=-2;dr<=2;dr++){const q=t.q+dq,r=t.r+dr;if(q>=0&&r>=0&&q<SIZE&&r<SIZE&&distance(t,{q,r})<=2&&!known.has(`${q},${r}`))fresh++;}
     const direction=priority==='east'?t.q-from.q:priority==='west'?from.q-t.q:priority==='north'?from.r-t.r:priority==='south'?t.r-from.r:0;
@@ -268,10 +258,10 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
   if(c.mode==='off')return held('Off','Direct player control.');
   if(c.skip)return held('Skipped this turn','Your override takes priority.');
   if(role==='marshal') {
-    if(!s.scout.moves)return held('Scout awaiting next turn','You already used its remaining flight range.');
-    const cost={materials:0,supplies:4,data:0},limit=allowance(s,role,cost);if(limit)return held('Flight held',limit);
+    if(!s.scout.moves)return held('Pioneer awaiting next turn','You already used its remaining walking range.');
+    const cost={materials:0,supplies:4,data:0},limit=allowance(s,role,cost);if(limit)return held('Journey held',limit);
     const flight=scoutDestination(s,c.priority);if(!flight)return held('No safe unexplored route','Change direction or take manual control. Known rival territory is avoided.');
-    return {role,status:'ready',summary:`Scout sector ${flight}`,reason:'Chart unknown ground using remaining flight range. Pathfinder halves the 8-supply expedition cost.',cost,flight};
+    return {role,status:'ready',summary:`Scout sector ${flight}`,reason:'Chart unknown ground using remaining walking range. Pathfinder halves the 8-supply expedition cost.',cost,flight};
   }
   if(role==='scholar'&&c.priority==='conserve')return held('Conserving knowledge','Research spending is paused by your priority.');
   const candidates:{kind:JobKind;tile?:string;reason:string}[]=[];
@@ -321,7 +311,7 @@ export const civicPlans = [
 ] as const
 export const priorities=['Growth','Construction','Discovery'] as const
 function cityState(){
-  return {growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
+  return {online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
 }
 export function built(s:State,i:number){
   return s.city.progress[i]>=civicPlans[i][1]
@@ -337,8 +327,55 @@ export function district(s:State){
   plots.sort((a,b)=>b.score-a.score||distance(home,a.t)-distance(home,b.t))
   const workers=Math.floor(s.civilians/90)
   const worked=plots.slice(0,workers)
-  const production=4+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const labs=s.city.online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
+  const foundries=s.city.online.length-labs
+  const production=4+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const food=worked.reduce((v,p)=>v+p.food,0)
   const knowledge=worked.reduce((v,p)=>v+p.knowledge,0)
-  return {workers,worked,production,food,knowledge,threshold:120+workers*60}
+  return {labs,foundries,workers,worked,production,food,knowledge,threshold:120+workers*60}
+}
+
+export const facilities={
+  Laboratory:{cost:60,benefit:'+15 knowledge per turn'},
+  Foundry:{cost:80,benefit:'+5 city production per turn'}
+}
+export function facility(t:Tile){
+  if(t.terrain!=='ruins')return
+  if(distance(t,{q:25,r:25})===2)return 'Foundry'
+  return t.resource==='data'||(t.resource!=='materials'&&(t.q+t.r)%2===0)?'Laboratory':'Foundry'
+}
+export function restartReason(s:State,id:string){
+  const t=tileById(id,s),kind=t&&facility(t)
+  if(!t||!kind||!s.explored.includes(id))return 'No known facility'
+  if(s.city.online.includes(id))return 'Online'
+  if(!influence(s,t))return 'Claim this site with a nearby checkpoint or expand your borders.'
+  if(s.scout.tile!==id)return 'Move the Pioneer here to restart.'
+  if(s.realm.gold<facilities[kind].cost)return 'Save more gold to restart.'
+  return null
+}
+export function restart(s:State,id:string){
+  if(restartReason(s,id))return s
+  const n=structuredClone(s),kind=facility(tileById(id,s)!)!
+  n.realm.gold-=facilities[kind].cost
+  n.city.online.push(id)
+  return n
+}
+
+export function groundRoutes(s:State){
+  const routes=new Map<string,string[]>([[s.scout.tile,[]]])
+  for(const [id,path] of routes){
+    if(path.length>=s.scout.moves)continue
+    const {q,r}=tileById(id,s)!
+    for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]]){
+      const key=`${q+x},${r+y}`,t=tileById(key,s)
+      if(!t||routes.has(key)||t.terrain==='water'||(t.rival&&!influence(s,t)))continue
+      routes.set(key,[...path,key])
+    }
+  }
+  return routes
+}
+
+export const maintenance=4
+export function protectedByCheckpoint(s:State,id:string){
+  return s.outposts.some(home=>distance(tileById(home,s)!,tileById(id,s)!)<=1)
 }
