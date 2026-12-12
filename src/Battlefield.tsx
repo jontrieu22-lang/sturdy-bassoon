@@ -2,7 +2,7 @@ import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useState} from 'react'
 import {Shield,Flag,Users,ChevronRight} from 'lucide-react'
-import {attackPercent,arrows,facing,forecast,inRange,role,roles,stride,turnTo,type Facing,type Role,act,cells,nextRound,reach,remaining,resolveBattle,result,type Battle} from './battle'
+import {attackPercent,arrows,facing,forecast,inRange,role,roles,stride,turnTo,type Facing,type Role,act,cells,nextRound,moveCosts,remaining,resolveBattle,result,type Battle} from './battle'
 import {outcomes} from './realm'
 import type {State} from './game'
 import './battle.css'
@@ -31,7 +31,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  const [selected,pick]=useState(0),[leaving,confirm]=useState(false)
  const ours=b.squads.filter(u=>!u.enemy)
  const active=beat?undefined:ours.find(u=>u.id===selected&&u.ap)||ours.find(u=>u.ap)
- const moves=active?reach(b,active.pos,stride(b,active)):new Map()
+ const moves=active?moveCosts(b,active):new Map()
  const spec=active&&roles[role(active)]
  const targets=active?b.squads.filter(v=>v.enemy&&inRange(b,active,v.pos)):[]
  const [hover,point]=useState(-1)
@@ -59,8 +59,8 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
    const zone=active&&inRange(b,active,i)
    const hit=active&&u?.enemy&&zone?forecast(b,active,u).loss:0
    const name=String.fromCharCode(65+i%9)+(1+Math.floor(i/9))
-   const action=hit?'Attack · '+hit+' damage':moves.has(i)?'Move here':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
-   return <button key={i} disabled={!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!u.ap))}
+   const action=hit?'Attack · '+hit+' damage':moves.has(i)?'Move · '+moves.get(i)+' AP':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
+   return <button key={i} data-cost={moves.get(i)} disabled={!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!u.ap))}
     onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · '+u.hp+'/5 troops · '+attackPercent(u.hp)+'% attack power · ':'')+action+(cover?' · Cover':'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(cover?' · cover':'')}
     className={['square',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active)animate(i)}}>
@@ -76,7 +76,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  })}
  </div>
  <div className="prediction" aria-live="polite">{beat?<b>{caption}</b>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · −{forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:<span>M · Laser musketeers &nbsp; C · Mechanical cavalry &nbsp; A · Arc artillery</span>}</div>
- <div className="fieldkey"><span>Gold · attack range</span><span>◉ Move</span><span>Bars · troops</span><span>Red −N · damage</span><span>Ruins · blocked</span><span>Crates · −1 damage</span></div>
+ <div className="fieldkey"><span>Gold · attack range</span><span>Numbers · AP cost</span><span>Bars · troops</span><span>Red −N · damage</span><span>Ruins · blocked</span><span>Crates · −1 damage</span></div>
  </div>
  <aside aria-label="Squad orders">
  {actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?'DEFENDERS':'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
@@ -84,11 +84,11 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  <small>{active?'SQUAD '+active.id+'  /  '+active.ap+' AP':'FIELD ORDERS'}</small>
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
- <div className="stats">Move {stride(b,active)} · Range {spec.min===spec.max?spec.max:spec.min+'–'+spec.max}<br/>{active.hp}/5 troops · {attackPercent(active.hp)}% attack power</div>
+ <div className="stats">Move {stride(b,active)}/AP · Range {spec.min===spec.max?spec.max:spec.min+'–'+spec.max}<br/>{active.hp}/5 troops · {attackPercent(active.hp)}% attack power</div>
  <p>{active.attacked?'Strike spent. Use remaining AP to reposition.':role(active)==='battery'&&active.ap<2?'Artillery moved. Fire available next round.':spec.tip}</p>
  <div className="facing">Face {(Object.keys(arrows) as Facing[]).map(f=><button key={f} aria-pressed={f===facing(active)} aria-label={'Face '+f} onClick={()=>update(turnTo(b,active.id,f))}>{arrows[f]}</button>)}</div>
  </>}
- <p>{active?'Click a dot to move or a marked enemy to attack.':'End the round to let the defenders act.'}</p>
+ <p>{active?'Numbers show AP cost. Click a tile to move or a marked enemy to attack.':'End the round to let the defenders act.'}</p>
  <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} disabled={!u.ap} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{u.ap} AP</span></button>)}</div>
  <button className="advance" disabled={!!outcome} onClick={()=>{pick(0);animate()}}>End round <ChevronRight size={18}/></button>
  <p>Front · normal damage<br/>Flank · +1 &nbsp; Rear · +2<br/>Shields reduce damage by 1. Facing is free while a squad has AP.</p>

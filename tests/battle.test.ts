@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>exercise(initialState(42))
@@ -172,4 +172,18 @@ it('applies the wounded artillery preview exactly when firing',()=>{
  const preview=forecast(b,u,v)
  expect(preview.loss).toBe(1)
  expect(act(b,u.id,v.pos).squads[1].hp).toBe(v.hp-preview.loss)
+})
+it('spends multiple AP on a single legal path with an obstacle detour',()=>{
+ const b=demo().battle!,u=b.squads[0],beats:Beat[]=[]
+ b.squads=[u,b.squads.find(v=>v.enemy)!]
+ u.pos=27;b.walls=[28]
+ expect(moveCosts(b,u).get(29)).toBe(2)
+ expect(act(b,u.id,32)).toBe(b)
+ const n=act(b,u.id,29,beats)
+ expect(n.squads[0]).toMatchObject({pos:29,ap:0})
+ expect(beats[0].path).toHaveLength(5)
+ expect(beats[0].path).not.toContain(28)
+ u.role='rider';u.ap=3
+ expect(moveCosts(b,u).get(34)).toBe(3)
+ expect(act(b,u.id,34).squads[0].ap).toBe(0)
 })

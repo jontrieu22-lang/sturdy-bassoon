@@ -9,6 +9,34 @@ export function tokenUnit(s:State,id:string,pioneer:boolean){
  return group.companies.length===1?group.companies[0].id:undefined
 }
 
+// Process cheapest paths first. Encounters stop movement and require a separate decision.
+export function armyRoutes(s:State,unit:number){
+ const routes=new Map<string,{cost:number,path:string[]}>()
+ const a=s.realm.armies.find(v=>v.id===unit)
+ if(!a)return routes
+ const budget=speed(s,a)-a.spent
+ const explored=new Set(s.explored)
+ routes.set(a.tile,{cost:0,path:[]})
+ for(let cost=0;cost<budget;cost++){
+   for(const [from,route] of routes){
+     if(route.cost!==cost)continue
+     const {q,r}=tileById(from,s)!
+     for(const [dx,dy] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]){
+       const id=(q+dx)+','+(r+dy)
+       if(!explored.has(id))continue
+       const t=tileById(id,s)
+       if(!t||t.terrain==='water'||s.realm.villages[id]?.status==='Neutral'||
+          (t.name&&t.rival&&!s.realm.cities.includes(id)))continue
+       const next=cost+(t.terrain==='ridge'?2:1)
+       if(next<=budget&&next<(routes.get(id)?.cost??Infinity))
+         routes.set(id,{cost:next,path:[...route.path,id]})
+     }
+   }
+ }
+ routes.delete(a.tile)
+ return routes
+}
+
 export function destinations(s:State,unit:number){
  const options=new Map<string,string>()
  if(unit===0){
@@ -16,16 +44,12 @@ export function destinations(s:State,unit:number){
  }else{
    const a=s.realm.armies.find(v=>v.id===unit)
    if(!a||a.spent>=speed(s,a))return options
+   for(const [id,{cost}] of armyRoutes(s,unit))options.set(id,cost===1?'1 move':cost+' moves')
    const {q,r}=tileById(a.tile,s)!
    for(const [dx,dy] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]){
-     const id=`${q+dx},${r+dy}`
-     const tile=tileById(id,s)
-     if(s.explored.includes(id)&&(s.realm.villages[id]?.status==='Neutral'||(tile?.name&&tile.rival&&!s.realm.cities.includes(id)))){
-       options.set(id,'Encounter');continue
-     }
-     const next=march(s,a,id)
-     if(typeof next==='string')continue
-     options.set(id,next.troops<s.troops?'Capture · −10 troops':tileById(id,s)?.terrain==='ridge'?'2 moves':'1 move')
+     const id=(q+dx)+','+(r+dy),t=tileById(id,s)
+     if(s.explored.includes(id)&&(s.realm.villages[id]?.status==='Neutral'||(t?.name&&t.rival&&!s.realm.cities.includes(id))))
+       options.set(id,'Encounter')
    }
  }
  return options
@@ -33,8 +57,13 @@ export function destinations(s:State,unit:number){
 
 export function moveUnit(s:State,unit:number,id:string){
  if(unit===0)return moveScout(s,id)
- const a=s.realm.armies.find(v=>v.id===unit)
- if(!a)return s
- const next=march(s,a,id)
- return typeof next==='string'?s:next
+ const route=armyRoutes(s,unit).get(id)
+ if(!route)return s
+ let state=s
+ for(const step of route.path){
+   const next=march(state,state.realm.armies.find(v=>v.id===unit)!,step)
+   if(typeof next==='string')return s
+   state=next
+ }
+ return state
 }

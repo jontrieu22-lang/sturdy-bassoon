@@ -150,19 +150,28 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
  b.log=[roles[role(u)].name+' '+u.id+' hit squad '+v.id+' for '+loss+(v.hp?'.':' · squad lost.'),...b.log].slice(0,8)
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
 }
-function walk(b:Battle,u:Squad,p:number,beats?:Beat[]){
+export function moveCosts(b:Battle,u:Squad){
+ const step=stride(b,u)
+ const costs=reach(b,u.pos,step*u.ap)
+ for(const [pos,d] of costs)costs.set(pos,Math.ceil(d/step))
+ return costs
+}
+function walk(b:Battle,u:Squad,p:number,beats?:Beat[],cost=1){
  u.face=direction(u.pos,p)
  beats?.push({before:structuredClone(b),actor:u.id,path:route(b,u.pos,p),loss:0})
  u.pos=p
- u.ap--
+ u.ap-=cost
 }
 export function act(b:Battle,id:number,pos:number,beats?:Beat[]){
  const n=structuredClone(b),u=n.squads.find(x=>x.id===id)
  if(!u||u.enemy||!u.ap||result(b))return b
  const v=n.squads.find(x=>x.pos===pos)
  if(v?.enemy&&inRange(n,u,pos))strike(n,u,v,beats)
- else if(!v&&reach(n,u.pos,stride(n,u)).has(pos))walk(n,u,pos,beats)
- else return b
+ else {
+   const cost=moveCosts(n,u).get(pos)
+   if(v||!cost)return b
+   walk(n,u,pos,beats,cost)
+ }
  return n
 }
 export function nextRound(b:Battle,beats?:Beat[]){

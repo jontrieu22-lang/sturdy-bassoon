@@ -80,3 +80,6 @@
 .battle .square .hit-loss{top:25%;right:12%;font-size:19px;animation:loss 440ms 190ms both}
 @keyframes loss{from{opacity:0;translate:0 8px}25%{opacity:1}to{translate:0 -14px}}
 @media(prefers-reduced-motion:reduce){.battle .pulse{display:none}.battle .square .hit-loss{animation:none}}
+.battle .square.walk:after{content:attr(data-cost);display:grid;place-items:center;width:32%;min-width:15px;font:bold clamp(10px,1vw,14px) Barlow;color:#e1fff6;border-width:1px}
+.battle .square.walk[data-cost="2"]:after{background:#234773;border-color:#add5ff}
+.battle .square.walk[data-cost="3"]:after{background:#513b73;border-color:#d4bdff}

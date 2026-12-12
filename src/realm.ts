@@ -7,13 +7,40 @@ export const branches=[
  [['Mathematics','+8 knowledge per turn'],['Chemistry','+15 food per turn'],['Electricity','+40 power capacity'],['Computing','+20 knowledge per turn'],['Recovered AI','+40 gold per turn']]
 ]
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
 export const goldRate=(s:State)=>16+6*Object.values(s.realm.villages).filter(v=>v.status==='Subjugated').length+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(s.realm.levels[0]>=5)+40*Number(s.realm.levels[2]>=5)-Math.ceil(s.troops/25)-maintenance*s.outposts.length
 export const reserve=(s:State)=>s.troops-s.realm.armies.reduce((n,a)=>n+a.count,0)
-export const speed=(s:State,a:Army)=>(a.heavy?2:4)+Number(s.realm.levels[0]>=3)+Number(s.realm.levels[1]>=3)
+// Sixth-AP ticks represent half and third turns without floating-point drift.
+export function marchRate(s:State,a:Pick<Army,'count'|'heavy'>){
+ const size=a.count
+ const tier=size<=20?0:size<=40?1:size<=60?2:size<=100?3:size<=150?4:5
+ const rates=a.heavy?[12,12,6,3,2,2]:[24,18,12,6,3,2]
+ const tech=Number(s.realm.levels[0]>=3)+Number(s.realm.levels[1]>=3)
+ return rates[tier]+tech*(rates[tier]<6?1:6)
+}
+function credit(s:State,a:Army){
+ const rate=marchRate(s,a)
+ return rate>6?rate:a.marchCredit??(rate===6?6:0)
+}
+export const speed=(s:State,a:Army)=>Math.floor(credit(s,a)/6)
+export function refreshMarch(s:State,a:Army){
+ const rate=marchRate(s,a)
+ if(rate<=6)a.marchCredit=Math.min(12,Math.max(0,credit(s,a)-6*a.spent)+rate)
+ else delete a.marchCredit
+ a.spent=0
+}
+export function mobility(s:State,a:Army){
+ const rate=marchRate(s,a),left=Math.max(0,speed(s,a)-a.spent)
+ const turns=Math.ceil((6-Math.max(0,credit(s,a)-6*a.spent))/rate)
+ return left+' AP'+(rate<=6&&!left?' · +1 in '+turns+' turn'+(turns===1?'':'s'):'')
+}
+export function pace(s:State,a:Pick<Army,'count'|'heavy'>){
+ const rate=marchRate(s,a)
+ return rate>=6?rate/6+' AP/turn':rate===2||rate===3?'1 AP every '+6/rate+' turns':rate+'/6 AP/turn'
+}
 export const strength=(s:State,a:Army)=>Math.floor(a.count*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+.35*Number(a.heavy)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(s.realm.levels[1]>=5)))
 export function study(s:State,b:number){
  const l=s.realm.levels[b],cost=40+l*30

@@ -38,7 +38,7 @@ function Modal({title,children,onClose,wide=false}:{title:string;children:React.
   useEffect(()=>{const prior=document.activeElement as HTMLElement|null;ref.current?.querySelector<HTMLButtonElement>('button')?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();if(e.key==='Tab'){const nodes=Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select,input,[tabindex="0"]')||[]);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};document.addEventListener('keydown',handler);return()=>{document.removeEventListener('keydown',handler);prior?.focus();};},[]);
   return <div className="modal-backdrop"><section ref={ref} className={`modal ${wide?'village-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title"><button className="close-modal" onClick={onClose} aria-label="Close window"><X/></button><small>IRONHAVEN · COUNCIL CHAMBERS</small><h2 id="dialog-title">{title}</h2>{children}</section></div>;
 }
-import {branches,stage,stages,study,goldRate,march,speed,strength,reserve} from './realm'
+import {branches,stage,stages,study,goldRate,march,mobility,pace,speed,strength,reserve} from './realm'
 import {Coins,Wheat,Book,Menu,Castle,Swords} from 'lucide-react'
 import './world.css'
 const names={data:'Knowledge',materials:'Materials',supplies:'Food'}
@@ -131,7 +131,7 @@ function App(){
    if(unit===undefined)visit(key)
    else choose(key,unit)
  }} selected={id} command={command} disabled={windowOpen} onSelect={clickTile}/>
- {moving!==null&&<div className="move-hint"><b>{moving?'Company '+moving:'Pioneer'}</b>
+ {moving!==null&&<div className="move-hint"><b>{moving&&a?'Company '+moving+' · '+mobility(s,a):'Pioneer'}</b>
  <span>{targets.size?'Choose a highlighted tile · numbers show movement cost':'No moves available'}</span>
  <button onClick={()=>visit(id)}>Inspect</button><button onClick={()=>aim(null)}>Cancel</button></div>}
  <div className="chart-overlay"/>
@@ -173,7 +173,7 @@ function App(){
  {stack.pioneer&&<button data-unit="0" data-tile={id} aria-pressed={!a} onClick={()=>{choose(id,0)}}>⚒ Pioneer <span>{s.scout.moves}/4 moves</span></button>}
  {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {stack.troops} troops</small>}
  {stack.companies.map(u=><button data-unit={u.id} data-tile={id} key={u.id} aria-pressed={u.id===army} onClick={()=>{choose(id,u.id)}}>
- <span>Company {u.id} · {u.count} troops<br/>{u.heavy?'Heavy':'Light'}{u.leader?' · Marshal':''}</span><span>{Math.max(0,speed(s,u)-u.spent)} moves</span></button>)}
+ <span>Company {u.id} · {u.count} troops<br/>{u.heavy?'Heavy':'Light'}{u.leader?' · Marshal':''}</span><span>{mobility(s,u)} · {pace(s,u)}</span></button>)}
  </section>}
  {s.outposts.includes(id)&&<p>Checkpoint · −4 gold per turn</p>}
  {known&&protectedByCheckpoint(s,id)&&<p>Checkpoint territory · +10% strength for attacks from here.</p>}
@@ -213,10 +213,10 @@ function App(){
  {orders}</>}
  {panel==='Research'&&<><p>{s.stock.data} knowledge · {r.gold} gold. Each discovery costs 10 gold plus the knowledge shown. Study from top to bottom.</p><div className="tree">{branches.map((branch,b)=><section key={b}><h3>{['Industry','Military','Science'][b]}</h3>{branch.map(([title,desc],i)=><button key={title} className={i<r.levels[b]?'learned':''} disabled={i!==r.levels[b]||s.stock.data<40+i*30||r.gold<10} onClick={()=>commit(study(s,b))}>{title} · {i<r.levels[b]?'✓':40+i*30}<small>{desc}</small></button>)}</section>)}</div>{project('research')}{orders}</>}
  {panel==='Armies'&&<>{assembler}
- {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {Math.ceil(u.count/5)} squads · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {Math.max(0,speed(s,u)-u.spent)} moves</h3>
+ {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {Math.ceil(u.count/5)} squads · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+u.roster!.filter(role=>role===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
- <button disabled={!!u.spent} onClick={()=>mutate(n=>{n.realm.armies.find(v=>v.id===u.id)!.heavy=!u.heavy})}>{u.heavy?'Switch to light':'Heavy kit · +35% strength, −2 speed'}</button>
+ <button disabled={!!u.spent} onClick={()=>mutate(n=>{n.realm.armies.find(v=>v.id===u.id)!.heavy=!u.heavy})}>{u.heavy?'Switch to light':'Heavy kit · +35% strength, slower march'}</button>
  <button disabled={r.levels[1]<1||u.count<2} onClick={()=>mutate(n=>{const v=n.realm.armies.find(v=>v.id===u.id)!;const count=Math.floor(v.count/2);v.count-=count;n.realm.armies.push({...v,roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false})})}>{r.levels[1]?'Split':'Split · needs Organized militia'}</button>
  <button disabled={r.levels[1]<2} onClick={()=>mutate(n=>n.realm.armies.forEach(v=>v.leader=v.id===u.id))}>{u.leader?'Marshal assigned':r.levels[1]<2?'Needs Professional armies':'Assign Marshal · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}

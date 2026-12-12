@@ -1,5 +1,5 @@
 import {seededRandom} from './random'
-import {populate,realm,goldRate,type Realm} from './realm'
+import {refreshMarch,populate,realm,goldRate,type Realm} from './realm'
 export type Resource = 'materials' | 'supplies' | 'data';
 export type Stock = Record<Resource, number>;
 export type JobKind = 'factory' | 'research' | 'recruit' | 'generator' | 'outpost' | 'extractor';
@@ -171,7 +171,7 @@ export function endTurn(s: State): State {
   n.councilReports = [{turn:s.turn, entries:resolution.plans.map(p => `${leaders[p.role].title}: ${p.status === 'done' ? 'Executed earlier' : p.status === 'ready' ? s.council[p.role].mode === 'automate' ? 'Executed' : 'Advice only' : 'Held'} — ${p.summary}. ${p.reason}${p.status === 'done' || (p.status === 'ready' && s.council[p.role].mode === 'automate') ? ` Spent: ${Object.entries(p.cost).filter(([,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(', ') || 'none'}.` : ''}`)}, ...n.councilReports].slice(0, 8);
   for (const role of councilRoles) { n.council[role].acted = false; n.council[role].completed = undefined; n.council[role].skip = false; n.council[role].spent = emptyStock(); }
   n.focusLocked = false;
-  n.realm.gold=Math.max(0,n.realm.gold+goldRate(n));n.realm.armies.forEach(a=>a.spent=0);
+  n.realm.gold=Math.max(0,n.realm.gold+goldRate(n));n.realm.armies.forEach(a=>refreshMarch(n,a));
   for(const v of Object.values(n.realm.villages))if(v.status==="Claimed"&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1))
   const d=district(n),c=n.city,i=c.active
   c.growth=Math.max(0,c.growth+rate.supplies)

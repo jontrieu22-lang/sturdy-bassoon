@@ -1,5 +1,6 @@
+import {speed} from "../src/realm"
 import {expect,it,vi} from 'vitest'
-import {CAPITAL,initialState,tileById} from '../src/game'
+import {CAPITAL,initialState,tileById,endTurn,serialize,deserialize} from '../src/game'
 import {destinations,moveUnit,tokenUnit} from '../src/movement'
 
 it('separates companies on the same hex and enforces their movement budgets',()=>{
@@ -7,7 +8,7 @@ it('separates companies on the same hex and enforces their movement budgets',()=
  for(const id of [1,2])s.realm.armies.push({tile:CAPITAL,id,spent:0,count:10,leader:false,heavy:true})
  expect(tokenUnit(s,CAPITAL,false)).toBeUndefined()
  expect(tokenUnit(s,CAPITAL,true)).toBe(0)
- expect(destinations(s,2).size).toBe(6)
+ expect(destinations(s,2).size).toBeGreaterThan(6)
  const n=moveUnit(s,2,'26,25')
  expect(n.realm.armies.map(a=>a.tile)).toEqual([CAPITAL,'26,25'])
  expect(tokenUnit(n,CAPITAL,false)).toBe(1)
@@ -27,4 +28,34 @@ it('selecting the Pioneer only previews costs until the destination is chosen',(
  const n=moveUnit(s,unit,'27,25')
  expect(n.scout).toEqual({tile:'27,25',moves:2})
  expect(destinations(n,unit).has('24,25')).toBe(false)
+})
+it('moves directly over multiple hexes with the displayed cost and respects obstacles',()=>{
+ const s=initialState(42)
+ s.realm.armies.push({tile:CAPITAL,id:1,spent:0,count:20,leader:false,heavy:true})
+ expect(destinations(s,1).get('27,25')).toBe('2 moves')
+ const n=moveUnit(s,1,'27,25')
+ expect(n.realm.armies[0]).toMatchObject({tile:'27,25',spent:2})
+ expect(n.explored).toEqual(moveUnit(moveUnit(s,1,'26,25'),1,'27,25').explored)
+ s.realm.villages['26,25']={name:'Gate',status:'Neutral',defense:20}
+ expect(destinations(s,1).get('26,25')).toBe('Encounter')
+ expect(moveUnit(s,1,'27,25')).toBe(s)
+})
+it('scales daily AP and saves fractional progress for huge companies',()=>{
+ for(const [count,period] of [[101,2],[151,3]]){
+   let s=initialState(42)
+   s.troops=count
+   const a={tile:CAPITAL,id:1,spent:0,count,leader:false,heavy:false}
+   s.realm.armies.push(a)
+   expect([20,21,41,61].map(count=>speed(s,{...a,count}))).toEqual([4,3,2,1])
+   for(let i=0;i<period;i++){
+     expect(destinations(s,1).size).toBe(0)
+     s=deserialize(serialize(endTurn(s)))
+   }
+   expect(destinations(s,1).get('26,25')).toBe('1 move')
+   const moved=moveUnit(s,1,'26,25')
+   expect(destinations(endTurn(moved),1).size).toBe(0)
+   for(let i=0;i<period;i++)s=endTurn(s)
+   expect(speed(s,s.realm.armies[0])).toBe(2)
+   expect(destinations(s,1).get('27,25')).toBe('2 moves')
+ }
 })

@@ -3,7 +3,7 @@ import {Miniature} from './Battlefield'
 import {roles,type Role} from './battle'
 import {kinds,prices,quote,type Order} from './assembly'
 import type {State} from './game'
-import {reserve} from './realm'
+import {pace,reserve} from './realm'
 
 export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
  const [order,set]=useState<Order>({line:0,rider:0,battery:0})
@@ -20,7 +20,7 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
   <strong>{order[k]}</strong>
   <button aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
  </div>)}
- <p aria-live="polite">{count/5} squads · {count} troops · {cost} gold<br/>{count-recruits} from reserve · {recruits} new recruits{count>40?' · Extra squads enter as reinforcements':''}</p>
+ <p aria-live="polite">{count/5} squads · {count} troops · {cost} gold {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} new recruits{count>40?' · Extra squads enter as reinforcements':''}</p>
  <button disabled={!!error} onClick={()=>buy(order)}>Buy army · {cost} gold</button> {error||'Ready immediately in Ironhaven'}
  </section>
 }
