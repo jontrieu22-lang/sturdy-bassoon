@@ -104,15 +104,21 @@ export function inRange(b:Battle,u:Squad,pos:number){
  const kind=role(u),spec=roles[kind],d=range(u.pos,pos)
  return !u.attacked&&u.ap>=(kind==='battery'?2:1)&&d>=spec.min&&d<=spec.max&&!b.walls.includes(pos)&&(kind==='battery'||clear(b,u.pos,pos))
 }
+// One HP represents one surviving troop. Apply the same multiplier to positional bonuses.
+export function attackPercent(hp:number){
+ return hp<=0?0:20+80*Math.min(hp,squadSize)/squadSize
+}
 export function forecast(b:Battle,u:Squad,v:Squad){
  const kind=role(u),angle=aspect(u,v),d=range(u.pos,v.pos)
- const base=Math.ceil(u.hp*(kind==='battery'?.8:kind==='rider'?.4:.6)*(u.enemy?1:b.bonus))
+ const base=Math.ceil((kind==='battery'?4:kind==='rider'?2:3)*(u.enemy?1:b.bonus))
  const flank=kind==='battery'?0:angle==='Rear'?2:angle==='Flank'?1:0
  const charge=kind==='rider'&&role(v)==='line'&&flank?1:0
  const drop=kind==='line'&&d===5?1:0
  const cover=Number(b.cover.includes(v.pos))
- const loss=Math.min(v.hp,Math.max(1,base+flank+charge-drop-cover))
- const detail=[d+' tiles',kind==='battery'?'Arc':angle,base+' base',flank&&'+'+flank+' angle',charge&&'+1 cavalry',drop&&'−1 distance',cover&&'−1 cover'].filter(Boolean).join(' · ')
+ const percent=attackPercent(u.hp)
+ const power=Math.round((base+flank+charge)*percent/100)
+ const loss=percent?Math.min(v.hp,Math.max(1,power-drop-cover)):0
+ const detail=[d+' tiles',kind==='battery'?'Arc':angle,base+' base',flank&&'+'+flank+' angle',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',cover&&'−1 cover'].filter(Boolean).join(' · ')
  return {loss,detail}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}

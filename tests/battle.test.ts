@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>exercise(initialState(42))
@@ -148,4 +148,28 @@ it('opens Ironbridge with eight distinct playable starting positions',()=>{
    expect(b.walls).not.toContain(u.pos)
    expect(reach(b,u.pos,1).size).toBeGreaterThan(0)
  }
+})
+it('scales both sides including charge and angle bonuses before cover',()=>{
+ const b=demo().battle!
+ b.bonus=1;b.cover=[];b.walls=[]
+ expect(attackPercent(2.5)).toBe(60)
+ for(const enemy of [false,true]){
+   const u=b.squads.find(x=>x.enemy===enemy)!
+   const v=b.squads.find(x=>x.enemy!==enemy)!
+   u.pos=27;v.role='line';v.face='W'
+   for(const kind of ['line','rider','battery'] as const){
+     u.role=kind;v.pos=kind==='rider'?28:30
+     v.face=kind==='rider'?'E':'W'
+     const hits=[1,2,3,4,5].map(hp=>damage(b,{...u,hp},v))
+     expect(hits).toEqual({line:[1,2,2,3,3],rider:[2,3,3,4,5],battery:[1,2,3,3,4]}[kind])
+   }
+ }
+})
+it('applies the wounded artillery preview exactly when firing',()=>{
+ const b=demo().battle!,u=b.squads[0],v=b.squads.find(x=>x.enemy)!
+ b.squads=[u,v];b.walls=[];b.cover=[31];b.bonus=1
+ u.pos=27;u.role='battery';u.hp=2;v.pos=31
+ const preview=forecast(b,u,v)
+ expect(preview.loss).toBe(1)
+ expect(act(b,u.id,v.pos).squads[1].hp).toBe(v.hp-preview.loss)
 })

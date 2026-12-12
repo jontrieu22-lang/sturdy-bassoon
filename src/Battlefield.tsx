@@ -2,7 +2,7 @@ import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useState} from 'react'
 import {Shield,Flag,Users,ChevronRight} from 'lucide-react'
-import {arrows,facing,forecast,inRange,role,roles,stride,turnTo,type Facing,type Role,act,cells,nextRound,reach,remaining,resolveBattle,result,type Battle} from './battle'
+import {attackPercent,arrows,facing,forecast,inRange,role,roles,stride,turnTo,type Facing,type Role,act,cells,nextRound,reach,remaining,resolveBattle,result,type Battle} from './battle'
 import {outcomes} from './realm'
 import type {State} from './game'
 import './battle.css'
@@ -61,7 +61,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
    const name=String.fromCharCode(65+i%9)+(1+Math.floor(i/9))
    const action=hit?'Attack · '+hit+' damage':moves.has(i)?'Move here':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
    return <button key={i} disabled={!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!u.ap))}
-    onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · ':'')+action+(cover?' · Cover':'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(cover?' · cover':'')}
+    onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · '+u.hp+'/5 troops · '+attackPercent(u.hp)+'% attack power · ':'')+action+(cover?' · Cover':'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(cover?' · cover':'')}
     className={['square',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active)animate(i)}}>
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
@@ -84,7 +84,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  <small>{active?'SQUAD '+active.id+'  /  '+active.ap+' AP':'FIELD ORDERS'}</small>
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
- <div className="stats">Move {stride(b,active)} · Range {spec.min===spec.max?spec.max:spec.min+'–'+spec.max}</div>
+ <div className="stats">Move {stride(b,active)} · Range {spec.min===spec.max?spec.max:spec.min+'–'+spec.max}<br/>{active.hp}/5 troops · {attackPercent(active.hp)}% attack power</div>
  <p>{active.attacked?'Strike spent. Use remaining AP to reposition.':role(active)==='battery'&&active.ap<2?'Artillery moved. Fire available next round.':spec.tip}</p>
  <div className="facing">Face {(Object.keys(arrows) as Facing[]).map(f=><button key={f} aria-pressed={f===facing(active)} aria-label={'Face '+f} onClick={()=>update(turnTo(b,active.id,f))}>{arrows[f]}</button>)}</div>
  </>}
