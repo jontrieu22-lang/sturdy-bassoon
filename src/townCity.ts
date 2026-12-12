@@ -1,3 +1,4 @@
+import {adjusted} from './tax'
 import {hasTechnology} from './research'
 import type {Village} from './realm'
 import type {State} from './game'
@@ -14,7 +15,7 @@ export function newTown(){
 }
 export type TownCity=ReturnType<typeof newTown>
 
-export function localEconomy(v:Village){
+export function localEconomy(v:Village,index=1){
  const c=v.city??newTown(),level=v.level??0
  const done=(i:number)=>c.progress[i]>=townBuildings[i][1]
  const workers=Math.floor(c.population/60)
@@ -24,7 +25,7 @@ export function localEconomy(v:Village){
    materials:(8*level+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
    gold:done(3)?10:0,
    knowledge:(v.specialization===2?12:0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
-   production:2+workers+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),
+   production:adjusted(2+workers+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
    threshold:120+workers*60
  }
 }
@@ -39,10 +40,10 @@ export function manageTown(s:State,id:string,action:'focus'|'active',index:numbe
  town.city[action]=index
  return n
 }
-export function advanceTown(v:Village,messages:string[],blocked=false){
+export function advanceTown(v:Village,messages:string[],blocked=false,index=1){
  if(v.status!=='Claimed'||!v.level)return
- const c=v.city??=newTown(),d=localEconomy(blocked?{...v,road:undefined}:v)
- c.growth+=d.food
+ const c=v.city??=newTown(),d=localEconomy(blocked?{...v,road:undefined}:v,index)
+ c.growth+=adjusted(d.food,'growth',index)
  if(c.growth>=d.threshold){
    c.growth-=d.threshold
    c.population+=60

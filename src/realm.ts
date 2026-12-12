@@ -1,3 +1,4 @@
+import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
 import {breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
@@ -9,10 +10,24 @@ export type Army={walker?:boolean,commander?:number,experience?:number[],supply?
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
-export const goldRate=(s:State)=>{
+export function ledger(s:State){
  const {wages,administration,trade}=expenses(s)
- return 16+trade-wages-administration+Object.values(s.realm.villages).reduce((sum,v)=>sum+(v.status==="Claimed"&&v.level?localEconomy(v).gold:0),0)+6*Object.values(s.realm.villages).filter(v=>v.status==='Subjugated').length+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))-Math.ceil(s.troops/25)-maintenance*s.outposts.length
+ const villages=Object.values(s.realm.villages)
+ const income={
+   'Population taxes':assessment(s).gold,
+   'Capital revenue':13,
+   'Trade routes':trade,
+   'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
+   'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'&&v.level?localEconomy(v).gold:0),0),
+   'Exchange and market':(built(s,4)?20:0)+15*Number(s.realm.market),
+   'Captured capitals':20*s.realm.cities.length,
+   'Technology':30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))
+ }
+ const costs={'Army wages':wages,'Troop upkeep':Math.ceil(s.troops/25),'Checkpoints':maintenance*s.outposts.length,'Administration':administration}
+ const sum=(rows:Record<string,number>)=>Object.values(rows).reduce((a,b)=>a+b,0)
+ return {income,costs,net:sum(income)-sum(costs)}
 }
+export const goldRate=(s:State)=>ledger(s).net
 export const reserve=(s:State)=>s.troops-s.realm.armies.reduce((n,a)=>n+a.count,0)
 // Sixth-AP ticks represent half and third turns without floating-point drift.
 export function marchRate(s:State,a:Pick<Army,'count'|'heavy'>){

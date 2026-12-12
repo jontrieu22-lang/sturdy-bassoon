@@ -1,3 +1,4 @@
+import {assessment} from '../src/tax'
 import {learn} from './researchFixtures'
 import {manageTown,localEconomy} from "../src/townCity"
 import {goldRate} from "../src/realm"
@@ -79,9 +80,9 @@ it('runs independent town production, growth, treasury income and upgrades',()=>
  expect(n.realm.villages[id].city?.progress[1]).toBe(7)
  n=deserialize(serialize(endTurn(manageTown(n,id,'active',3))))
  expect(n.realm.villages[id].city?.progress).toEqual([0,7,0,7])
- const before=goldRate(n)
+ const before=goldRate(n)-assessment(n).gold
  for(let i=0;i<8;i++)n=endTurn(n)
- expect(goldRate(n)).toBe(before+10)
+ expect(goldRate(n)-assessment(n).gold).toBe(before+10)
  expect(n.realm.villages[id].city?.population).toBe(120)
  const next=buildTown(n,id,'grow')
  expect(next.realm.villages[id].level).toBe(2)

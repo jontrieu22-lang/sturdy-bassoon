@@ -1,3 +1,4 @@
+import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,researchQuote,startDiscovery,technology,type Research} from './research'
 import {campaign,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown} from './townCity'
@@ -25,7 +26,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:0,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 4;
@@ -81,7 +82,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   populate(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
@@ -187,13 +188,14 @@ export function endTurn(s: State): State {
   n.councilReports = [{turn:s.turn, entries:resolution.plans.map(p => `${leaders[p.role].title}: ${p.status === 'done' ? 'Executed earlier' : p.status === 'ready' ? s.council[p.role].mode === 'automate' ? 'Executed' : 'Advice only' : 'Held'} — ${p.summary}. ${p.reason}${p.status === 'done' || (p.status === 'ready' && s.council[p.role].mode === 'automate') ? ` Spent: ${Object.entries(p.cost).filter(([,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(', ') || 'none'}.` : ''}`)}, ...n.councilReports].slice(0, 8);
   for (const role of councilRoles) { n.council[role].acted = false; n.council[role].completed = undefined; n.council[role].skip = false; n.council[role].spent = emptyStock(); }
   n.focusLocked = false;
-  const unpaid=n.realm.gold+goldRate(n)<0
-  n.realm.gold=Math.max(0,n.realm.gold+goldRate(n));
+  const balance=n.realm.gold+goldRate(n),unpaid=balance<0
+  n.realm.gold=Math.max(0,balance)
+  n.tax.carry=assessment(n).carry
   messages.push(...recoverTroops(n))
   n.realm.armies.forEach(a=>refreshMarch(n,a));
   for(const v of Object.values(n.realm.villages))if((v.status==="Claimed"||v.trade)&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1))
   const d=district(n),c=n.city,i=c.active
-  c.growth=Math.max(0,c.growth+rate.supplies)
+  c.growth=Math.max(0,c.growth+adjusted(rate.supplies,'growth',n.tax.index))
   if(c.growth>=d.threshold){
     c.growth-=d.threshold
     n.civilians+=90
@@ -204,7 +206,7 @@ export function endTurn(s: State): State {
     if(built(n,i)){messages.push(civicPlans[i][0]+' complete.');c.active=-1}
   }
   for(const v of Object.values(n.realm.villages)){
-    advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]))
+    advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]),n.tax.index)
     if(v.status!=='Raided')continue
     v.raidTurns=(v.raidTurns??10)-1
     if(v.raidTurns<=0){
@@ -254,6 +256,9 @@ export function deserialize(raw: string): State {
     s.battle.hills=[];s.battle.troughs=[]
   }
   s.campaign??=campaign()
+  s.tax??=initialTax()
+  const {index,unlock,carry}=s.tax
+  if(!Number.isInteger(index)||!policies[index]||!Number.isSafeInteger(unlock)||unlock<1||unlock>s.turn+5||!Number.isInteger(carry)||carry<0||carry>=100)throw Error('Invalid tax policy')
   s.realm ??= realm();
   s.realm.frontier ??= {}
   if(!s.realm.villages){s.realm.villages={};populate(s)}
@@ -456,7 +461,7 @@ export function district(s:State){
   const worked=plots.slice(0,workers)
   const labs=s.city.online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
   const foundries=s.city.online.length-labs
-  const production=4+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const production=adjusted(4+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0),'production',s.tax.index)
   const food=worked.reduce((v,p)=>v+p.food,0)
   const knowledge=worked.reduce((v,p)=>v+p.knowledge,0)
   return {labs,foundries,workers,worked,production,food,knowledge,threshold:120+workers*60}

@@ -21,7 +21,7 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
   <strong>{order[k]}</strong>
   <button disabled={k==='rider'&&!hasTechnology(s,'cavalry')||k==='battery'&&!hasTechnology(s,'artillery')} title={k==='rider'?'Requires Mechanical Cavalry':k==='battery'?'Requires Field Artillery':''} aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
  </div>)}
- <p aria-live="polite">{count/5} squads · {count} troops · {cost} gold · {materials} materials {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} new recruits{count>40?' · Extra squads enter as reinforcements':''}</p>
+ <p aria-live="polite">{count/5} squads · {count} troops · {cost} gold · {materials} materials {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} civilians recruited from {s.civilians}{count>40?' · Extra squads enter as reinforcements':''}</p>
  <button disabled={!!error} onClick={()=>buy(order)}>Buy army · {cost} gold · {materials} materials</button> {error||'Ready immediately in Ironhaven'}
  </section>
 }

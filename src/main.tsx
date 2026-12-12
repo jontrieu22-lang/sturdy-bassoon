@@ -1,3 +1,5 @@
+import {Treasury} from './Treasury'
+import {adjusted} from './tax'
 import {ResearchPanel} from './ResearchPanel'
 import {hasTechnology,refitCompany} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
@@ -144,7 +146,7 @@ function App(){
  <span>{targets.size?'Choose a highlighted tile · numbers show movement cost':'No moves available'}</span>
  <button onClick={()=>visit(id)}>Inspect</button><button onClick={()=>aim(null)}>Cancel</button></div>}
  <div className="chart-overlay"/>
- <header><b>Steel and Alloy</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{show('Economy');open('Ironhaven')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
+ <header><b>Steel and Alloy</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{if(name==='Gold')return open('Treasury');show('Economy');open('Ironhaven')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
  <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
  {!moving&&moving!==0&&<button className={'war-status'+(s.campaign.fort<100?' alert':'')} onClick={()=>open('Campaign')}>◆ {s.campaign.result||'Campaign · '+s.campaign.fort+'%'} {s.campaign.forces.filter(f=>visibleForce(s,f.tile)).length>0?' · ⚔':''}</button>}
@@ -206,13 +208,14 @@ function App(){
  {idle?'Ironhaven has idle builders':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
  {windowOpen&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
+ {panel==='Treasury'&&<Treasury s={s} commit={commit}/>}
  {panel==='Campaign'&&<><CampaignPanel s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start another campaign</button>}</>}
  {panel==='Town'&&village&&<TownPanel s={s} id={id} commit={commit}/>}
  {panel==='Ironhaven'&&<><div className="panorama"><div className="sun"/><div className="skyline">{Array.from({length:4+stage(s)*3},(_,i)=><i key={i} style={{height:25+i*23%65+'%'}}/>)}</div><strong>{stages[stage(s)]} · {s.civilians} villagers · {s.troops} troops</strong></div>
  <div className="council-tabs">{['City','Buildings','Army Assembler','Economy'].map(k=><button className={tab===k?'active':''} key={k} onClick={()=>show(k)}>{k}</button>)}</div>
  {tab==='City'?<div className="civic">
  <p>Choose one building. Each turn, villagers work nearby land, food grows the population and production advances construction.</p>
- <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold} <progress value={c.growth} max={d.threshold}/>{rate.supplies>0?Math.max(1,Math.ceil((d.threshold-c.growth)/rate.supplies))+' turns to +90 villagers':'More food needed'}</span>
+ <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold} <progress value={c.growth} max={d.threshold}/>{rate.supplies>0?Math.max(1,Math.ceil((d.threshold-c.growth)/adjusted(rate.supplies,'growth',s.tax.index)))+' turns to +90 villagers':'More food needed'}</span>
  <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':civicPlans[active][0]}</span>
  <span>Worked tiles<strong>{d.worked.length} / {d.workers}</strong>One per 90 villagers</span></div>
  <p>{d.labs} labs · +{15*d.labs} knowledge &nbsp; {d.foundries} foundries · +{5*d.foundries} production &nbsp; {s.outposts.length} checkpoints · −{maintenance*s.outposts.length} gold / turn</p>

@@ -1,3 +1,4 @@
+import {newTown} from './townCity'
 import {distance,tileById,type State} from './game'
 import type {Village} from './realm'
 import {rotation,squadSize,type Role} from './battle'
@@ -26,9 +27,13 @@ export function improve(s:State,id:string,key:Improvement){
  n.realm.gold-=cost
  return n
 }
+export function recruitPool(s:State,v:Village){
+ if(v.status!=='Claimed')return Infinity
+ return v.level?(v.city?.population??60):s.civilians
+}
 export function reinforce(s:State,id:string,company:number,count:number){
  const v=s.realm.villages[id],a=s.realm.armies.find(u=>u.id===company)
- if(s.battle||(v?.status!=='Claimed'&&!v?.trade)||!a||(a.tile!==id&&!(v.trade&&distance(tileById(id,s)!,tileById(a.tile,s)!)===1))||!Number.isInteger(count)||count<1||count>(v.recruits??5))return s
+ if(s.battle||(v?.status!=='Claimed'&&!v?.trade)||!a||(a.tile!==id&&!(v.trade&&distance(tileById(id,s)!,tileById(a.tile,s)!)===1))||!Number.isInteger(count)||count<1||count>recruitPool(s,v)||count>(v.recruits??5))return s
  const kind=specialty(s,id),cost=count*localPrice(v,kind)
  const materials=count*localMaterials(kind)
  if(s.realm.gold<cost||s.stock.materials<materials)return s
@@ -39,6 +44,10 @@ export function reinforce(s:State,id:string,company:number,count:number){
  roster.splice(at<0?roster.length:at+1,0,...Array<Role>(count).fill(kind))
  unit.roster=roster
  unit.count+=count
+ if(v.status==='Claimed'){
+   if(v.level)(n.realm.villages[id].city??=newTown()).population-=count
+   else n.civilians-=count
+ }
  n.troops+=count
  n.realm.gold-=cost
  n.stock.materials-=materials

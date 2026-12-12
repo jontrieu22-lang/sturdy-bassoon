@@ -118,3 +118,13 @@
 .campaign p,.company-tools{color:#e5dcca;line-height:1.4}
 .company-tools summary{color:#f9d48f;cursor:pointer}
 @media(max-width:620px){.board .war-status{top:104px;font-size:12px}}
+
+.treasury .balance,.treasury .accounts section>div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #b4935738}
+.treasury .balance{font:22px Georgia;color:#ffd893;padding:12px;background:#162a29}
+.treasury .accounts,.treasury .policies{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
+.treasury .accounts b{font-variant-numeric:tabular-nums;color:#f6d599}
+.treasury .policies{grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:7px}
+.modal .treasury .policies button{display:grid;text-align:left;gap:4px;padding:10px;margin:0;font:14px Barlow,sans-serif;letter-spacing:normal;text-transform:none}
+.modal .treasury .policies button:disabled{opacity:.75}
+.modal .treasury .policies button[aria-pressed=true]{opacity:1;border-color:#f2cb82;background:#234b3f;color:#ffe4aa}
+@media(max-width:540px){.treasury .accounts{grid-template-columns:1fr}}
