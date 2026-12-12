@@ -3,7 +3,7 @@
 .board header,.board nav,.board .tools,.board .turn,.board .orders,.context,.mini{position:absolute;z-index:3;background:linear-gradient(#203a36,#102420);border:3px double #b89b60;box-shadow:0 5px 18px #231b1466;color:#f5dfae}
 .board header,.board nav,.board header button,.board nav button{display:flex;align-items:center;justify-content:center;gap:10px}
 .board header{top:0;left:0;right:0;padding:7px 2%;justify-content:space-between;border-width:0 0 3px}
-.board header b{font:24px Georgia;letter-spacing:5px}
+.board header b{font:small-caps 22px Georgia;letter-spacing:1px;white-space:nowrap}
 .board header button,.board nav button,.tools button{background:none;border:0;padding:6px 10px;color:inherit}
 .board .stock{text-align:left;font-size:13px;color:#d2c194}
 .stock strong{display:block;font-size:17px;color:#fff6de}

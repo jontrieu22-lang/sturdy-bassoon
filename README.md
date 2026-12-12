@@ -1,4 +1,4 @@
-# Ashfall — The Iron Frontier
+# Steel and Alloy
 
 A browser-playable, turn-based city-state strategy prototype set in an industrial post-AI wasteland. Built with TypeScript, React, Phaser, and Vite.
 

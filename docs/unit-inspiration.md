@@ -1,4 +1,4 @@
-# Ashfall unit inspiration
+# Steel and Alloy unit inspiration
 
 Design exploration for a future art pass. These concepts have no effect on the current campaign.
 
