@@ -1,3 +1,4 @@
+import {VillageTraining} from './VillageTraining'
 import {Assembler} from './Assembler'
 import {assemble,kinds} from './assembly'
 import {Battlefield} from './Battlefield'
@@ -103,6 +104,7 @@ function App(){
        const next=moveUnit(s,moving,key)
        commit(next);select(key)
        if(next.troops<s.troops)tell('City captured · 10 troops lost')
+       if(moving&&next.realm.villages[key]?.status==="Claimed")visit(key)
        if(!moving&&facility(tileById(key,next)!))visit(key)
      }else{
        aim(null)
@@ -145,6 +147,7 @@ function App(){
  {village&&<section className="relic">
  <b>◇ Small village · {village.status}</b>
  <p>Always one tile. Villages never grow or expand. Rival empires can claim land every four turns.</p>
+ <VillageTraining s={s} id={id} commit={commit}/>
  {village.status==='Neutral'?<>
  <p>Village defense · {village.defense} troops</p>
  {engage}

@@ -172,6 +172,7 @@ export function endTurn(s: State): State {
   for (const role of councilRoles) { n.council[role].acted = false; n.council[role].completed = undefined; n.council[role].skip = false; n.council[role].spent = emptyStock(); }
   n.focusLocked = false;
   n.realm.gold=Math.max(0,n.realm.gold+goldRate(n));n.realm.armies.forEach(a=>a.spent=0);
+  for(const v of Object.values(n.realm.villages))if(v.status==="Claimed"&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1))
   const d=district(n),c=n.city,i=c.active
   c.growth=Math.max(0,c.growth+rate.supplies)
   if(c.growth>=d.threshold){

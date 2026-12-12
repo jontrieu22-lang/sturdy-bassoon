@@ -1,3 +1,5 @@
+import {improve,reinforce,specialty} from "../src/localRecruits"
+import {reserve} from "../src/realm"
 import {expect,it} from 'vitest'
 import {initialState,endTurn,income,serialize,deserialize,influence,tileById,distance,world,CAPITAL} from '../src/game'
 import {confront,goldRate,march} from '../src/realm'
@@ -47,4 +49,47 @@ it('expands only undefeated empires and never grows villages',()=>{
  expect(s.realm.villages).toEqual(before)
  expect(Object.keys(before).every(id=>!s.realm.frontier[id])).toBe(true)
  expect(deserialize(serialize(s))).toEqual(s)
+})
+it('shares local recruits across visiting companies and keeps reserves and movement intact',()=>{
+ const {s,id}=setup()
+ const n=confront(s,id,1,'Claimed')
+ n.realm.armies.push({...n.realm.armies[0],id:2,count:1,roster:['battery']})
+ n.troops++;n.realm.serial++
+ const first=reinforce(n,id,1,3)
+ expect(first.realm.armies[0].spent).toBe(n.realm.armies[0].spent)
+ expect(first.realm.armies[0].count).toBe(20)
+ expect(first.realm.gold).toBe(n.realm.gold-9)
+ expect(reserve(first)).toBe(reserve(n))
+ expect(reinforce(first,id,2,3)).toBe(first)
+ const second=reinforce(first,id,2,2)
+ expect(second.realm.armies[1].roster).toEqual(['battery','line','line'])
+ expect(second.realm.villages[id].recruits).toBe(0)
+ expect(endTurn(second).realm.villages[id].recruits).toBe(1)
+})
+it('persists specialties and one-time improvements with capped replenishment',()=>{
+ const {s,id}=setup()
+ const n=confront(s,id,1,'Claimed')
+ const upgraded=improve(improve(n,id,'yard'),id,'depot')
+ expect(improve(upgraded,id,'yard')).toBe(upgraded)
+ const loaded=deserialize(serialize(upgraded))
+ expect(Object.keys(loaded.realm.villages).slice(0,3).map(key=>specialty(loaded,key))).toEqual(['line','rider','battery'])
+ const hired=reinforce(loaded,id,1,5)
+ expect(hired.realm.gold).toBe(n.realm.gold-55-10)
+ const next=endTurn(hired)
+ expect(next.realm.villages[id].recruits).toBe(2)
+ expect(endTurn(endTurn(next)).realm.villages[id].recruits).toBe(5)
+})
+it('requires a claimed village, gold and a company on the tile',()=>{
+ const {s,id}=setup()
+ expect(improve(s,id,'yard')).toBe(s)
+ for(const status of ['Neutral','Raided','Subjugated'] as const){
+   s.realm.villages[id].status=status
+   expect(reinforce(s,id,1,1)).toBe(s)
+ }
+ s.realm.villages[id].status='Claimed'
+ expect(reinforce(s,id,1,1)).toBe(s)
+ s.realm.armies[0].tile=id
+ s.realm.gold=0
+ expect(reinforce(s,id,1,1)).toBe(s)
+ expect(improve(s,id,'depot')).toBe(s)
 })

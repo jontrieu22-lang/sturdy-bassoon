@@ -1,0 +1,42 @@
+import type {State} from './game'
+import type {Village} from './realm'
+import {rotation,squadSize,type Role} from './battle'
+import {prices,kinds} from './assembly'
+
+export const improvements={
+ yard:{name:'Drill yard',benefit:'+1 recruit per turn',cost:30},
+ depot:{name:'Supply depot',benefit:'−1 gold per recruit',cost:25}
+}
+export type Improvement=keyof typeof improvements
+
+// Village placement order is preserved in old campaign saves.
+export function specialty(s:State,id:string){
+ return kinds[Object.keys(s.realm.villages).indexOf(id)%kinds.length]
+}
+export function localPrice(v:Village,k:Role){
+ return prices[k]/squadSize-Number(!!v.depot)
+}
+export function improve(s:State,id:string,key:Improvement){
+ const v=s.realm.villages[id],cost=improvements[key].cost
+ if(s.battle||v?.status!=='Claimed'||v[key]||s.realm.gold<cost)return s
+ const n=structuredClone(s)
+ n.realm.villages[id][key]=true
+ n.realm.gold-=cost
+ return n
+}
+export function reinforce(s:State,id:string,company:number,count:number){
+ const v=s.realm.villages[id],a=s.realm.armies.find(u=>u.id===company)
+ if(s.battle||v?.status!=='Claimed'||!a||a.tile!==id||!Number.isInteger(count)||count<1||count>(v.recruits??5))return s
+ const kind=specialty(s,id),cost=count*localPrice(v,kind)
+ if(s.realm.gold<cost)return s
+ const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===company)!
+ const roster=unit.roster??Array.from({length:a.count},(_,i)=>rotation[Math.floor(i/squadSize)%rotation.length])
+ const at=roster.lastIndexOf(kind)
+ roster.splice(at<0?roster.length:at+1,0,...Array<Role>(count).fill(kind))
+ unit.roster=roster
+ unit.count+=count
+ n.troops+=count
+ n.realm.gold-=cost
+ n.realm.villages[id].recruits=(v.recruits??5)-count
+ return n
+}

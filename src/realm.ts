@@ -35,7 +35,7 @@ export function march(s:State,a:Army,id:string){
  return n
 }
 
-export type Village={name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
+export type Village={recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
 export function populate(s:State){
  const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
  const home=tileById(CAPITAL,s)!
@@ -52,7 +52,7 @@ export function populate(s:State){
  sites.forEach((t,i)=>s.realm.villages[t.id]={name:names[i],defense:i?16+((s.seed+t.q+t.r)%21):15,status:'Neutral'})
 }
 export const outcomes={
- Claimed:'Claim · +12 food per turn, permanent control of this tile',
+ Claimed:'Claim · local recruits, +12 food per turn and permanent control',
  Subjugated:'Subjugate · +6 gold per turn in tribute',
  Raided:'Raid · take 75 gold once, leave the village independent'
 } as const

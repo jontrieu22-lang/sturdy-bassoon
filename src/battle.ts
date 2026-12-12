@@ -78,7 +78,7 @@ export const roles={
  battery:{name:'Arc artillery',symbol:'A',min:3,max:8,ap:2,move:1,tip:'Arc over ruins from 3–8 tiles. Firing takes both AP, so moving delays fire until next round.'}
 }
 export const arrows:Record<Facing,string>={N:'↑',E:'→',S:'↓',W:'←'}
-const rotation:Role[]=['line','line','rider','battery']
+export const rotation:Role[]=['line','line','rider','battery']
 export function role(u:Squad){return u.role??'line'}
 export function facing(u:Squad){return u.face??(u.enemy?'W':'E')}
 export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move-(u.enemy?0:3-b.stride))}
