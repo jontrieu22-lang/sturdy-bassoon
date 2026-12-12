@@ -1,7 +1,6 @@
 import {it,expect} from 'vitest'
-import {initialState,serialize,deserialize,influence,tileById,world,distance,income,endTurn,councilPreview,approveAdvice} from '../src/game'
+import {initialState,serialize,deserialize,influence,tileById,world,distance,income,endTurn,setCouncilOrder,councilPreview,approveAdvice} from '../src/game'
 import {buildTown,townQuote,yields} from '../src/towns'
-import {allowed,interpret,applyProposal} from '../src/directives'
 
 function setup(){
  const s=initialState(42),id=Object.keys(s.realm.villages)[0]
@@ -34,18 +33,14 @@ it('connects to the nearest linked town without crossing uncharted land',()=>{
  linked.explored=[next.id]
  expect(townQuote(linked,next.id,'road')).toBeUndefined()
 })
-it('proposes only allowed priorities and respects advisor caps and approval',()=>{
+it('respects advisor caps and approval for town projects',()=>{
  const {s,id}=setup()
- expect(allowed({marshal:'buy',gold:99,steward:'materials'})).toEqual({steward:'materials'})
- expect(interpret('focus on tanks')).toEqual({steward:'materials',scholar:'extraction'})
- const orders=interpret('prioritize roads and scout east')
- const n=applyProposal(s,orders,'advise')
- expect(n.council.marshal.priority).toBe('east')
+ const n=setCouncilOrder(s,'steward',{priority:'towns',mode:'advise'})
  expect(endTurn(n).realm.villages[id].road).toBeUndefined()
  const approved=approveAdvice(n,'steward')
  expect(approved.realm.villages[id].road).toBeDefined()
  expect(approved.stock.materials).toBe(s.stock.materials-townQuote(s,id,'road',true)!.materials)
- const auto=applyProposal(s,orders,'automate')
+ const auto=setCouncilOrder(n,'steward',{mode:'automate'})
  expect(endTurn(auto).realm.villages[id].road).toBeDefined()
  auto.council.steward.budget.materials=0
  expect(councilPreview(auto).plans[0].status).toBe('held')

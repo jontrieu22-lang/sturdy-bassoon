@@ -1,4 +1,3 @@
-import {CouncilChat} from './CouncilChat'
 import { useMemo } from 'react';
 import { Shield, Factory, Cpu, Check, Pause, UserRound } from 'lucide-react';
 import { councilRoles, leaders, councilPreview, councilPlan, setCouncilOrder, setPersonalFocus, approveAdvice, type State, type CouncilRole, type Resource, type CouncilMode } from './game';
@@ -6,7 +5,6 @@ const roleIcons = {marshal:Shield,steward:Factory,scholar:Cpu};
 export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>void}) {
   const preview=useMemo(()=>councilPreview(state),[state]);
   return <div className="council-delegation">
-    <CouncilChat state={state} onChange={onChange}/>
     <h3>End-turn automation</h3>
     <p>Make your moves first. When you press End turn, each enabled advisor may take one action before income arrives. These settings carry over between turns.</p>
     <div className="auto-switches">{preview.plans.map(plan=>{

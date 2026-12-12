@@ -12,7 +12,6 @@
     "@fontsource/barlow": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
     "@types/three": "^0.180.0",
-    "@vercel/oidc": "^6.0.0",
     "lucide-react": "^0.468.0",
     "phaser": "^3.90.0",
     "react": "^19.0.0",
