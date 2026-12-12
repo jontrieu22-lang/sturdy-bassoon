@@ -59,7 +59,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  {beat?<button onClick={skip}>Skip playback</button>:<button onClick={()=>confirm(true)} disabled={!!outcome}><Flag size={15}/> Retreat</button>}</header>
  <section className="arena" inert={!!beat}>
  <div className="field">
- <div className="balance"><span>Ironhaven · {remaining(b)} {b.reserve>0&&'('+b.reserve+' reserve)'}</span><span>{b.city?'Empire':'Village'} · {remaining(b,true)} {b.reinforcements>0&&'('+b.reinforcements+' reserve)'}</span></div>
+ <div className="balance"><span>Ironhaven · {remaining(b)} {b.reserve>0&&'('+b.reserve+' reserve)'}</span><span>{b.force?'Field force':b.city?'Empire':'Village'} · {remaining(b,true)} {b.reinforcements>0&&'('+b.reinforcements+' reserve)'}</span></div>
  <div className="gridfield" ref={board}>
  {Array.from({length:cells},(_,i)=>{
    const u=b.squads.find(v=>v.pos===i),cover=b.cover.includes(i),wall=b.walls.includes(i)
@@ -96,7 +96,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  <small>{active?'SQUAD '+active.id+'  /  '+active.ap+' AP':'FIELD ORDERS'}</small>
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
- <div className="stats">Move {stride(b,active)}/AP · Range {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)}<br/>{active.hp}/5 troops · {attackPercent(active.hp)}% attack power{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
+ <div className="stats">Move {stride(b,active)}/AP · Range {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)}<br/>{active.xp?.slice(0,active.hp).every(x=>x>=2)?'Veteran · ':''}{active.hp}/5 troops · {attackPercent(active.hp)}% attack power{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
  <p>{active.attacked?'Strike spent. Use remaining AP to reposition.':role(active)==='battery'&&active.ap<2?'Artillery moved. Fire available next round.':spec.tip}</p>
  <div className="facing">Face {(Object.keys(arrows) as Facing[]).map(f=><button key={f} aria-pressed={f===facing(active)} aria-label={'Face '+f} onClick={()=>update(turnTo(b,active.id,f))}>{arrows[f]}</button>)}</div>
  </>}
@@ -114,9 +114,9 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  <h2>{outcome||'Withdraw company?'}</h2>
  {outcome&&new URLSearchParams(window.location.search).has("battle")&&<button onClick={()=>window.location.reload()}>Replay battle</button>}
  <p><Users size={17}/> {remaining(b)} survivors · {original-remaining(b)} lost</p>
- {outcome==='Victory'&&!b.city?(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>finish(k)}>{outcomes[k]}</button>):
- outcome?<button onClick={()=>finish()}>{outcome==='Victory'?'Take city':'Return to campaign'}</button>:<>
- <p>Your losses and the movement spent will stand. The defenders will recover.</p>
+ {outcome==='Victory'&&!b.city&&!b.force?(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>finish(k)}>{outcomes[k]}</button>):
+ outcome?<button onClick={()=>finish()}>{outcome==='Victory'&&!b.force?'Take city':'Return to campaign'}</button>:<>
+ <p>Your losses and the movement spent will stand. {b.force?'Enemy losses persist.':'The defenders will recover.'}</p>
  <button onClick={()=>confirm(false)}>Keep fighting</button><button onClick={()=>finish('Retreat')}>Withdraw</button></>}
  </section></div>}
  </main>

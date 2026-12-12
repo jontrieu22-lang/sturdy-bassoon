@@ -1,0 +1,109 @@
+import {it,expect} from 'vitest'
+import {initialState,CAPITAL,serialize,deserialize,endTurn,world,facility,income} from '../src/game'
+import {assemble} from '../src/assembly'
+import {beginBattle,resolveBattle} from '../src/battle'
+import {checkResult,connected,expenses,exploreSite,promote,reorganize,repair,specialize,treaty,truce,visibleForce} from '../src/campaign'
+import {reserve,strength} from '../src/realm'
+import {buildTown} from '../src/towns'
+import {destinations} from '../src/movement'
+
+function army(){
+ const n=assemble(initialState(42),{line:2,rider:1,battery:1})
+ n.realm.gold=500
+ return n
+}
+function contact(s:ReturnType<typeof army>,tile='26,25'){
+ s.campaign.forces.push({id:10,tile,kind:'Legion',owner:'5,7',count:10,goal:CAPITAL})
+}
+it('allows field battles and removes only the defeated force',()=>{
+ const s=army()
+ contact(s)
+ expect(destinations(s,1).get('26,25')).toBe('Encounter')
+ const n=beginBattle(s,'26,25',1),b=n.battle!
+ expect(b.force).toBe(10)
+ b.squads=b.squads.filter(u=>!u.enemy)
+ const won=resolveBattle(n)
+ expect(won.campaign.forces).toHaveLength(0)
+ expect(won.realm.cities).toHaveLength(0)
+ expect(won.realm.armies[0].experience).toEqual(Array(20).fill(1))
+ expect(visibleForce(s,'26,25')?.count).toBe(10)
+})
+it('holds a truce, then breaks it on attack',()=>{
+ const s=army()
+ contact(s)
+ const n=endTurn(truce(s,'5,7'))
+ expect(n.campaign.rivals[0].pact).toBe(7)
+ expect(n.campaign.forces[0].count).toBe(10)
+ expect(beginBattle(n,'26,25',1).campaign.rivals[0].pact).toBe(0)
+})
+it('transfers veteran squads and merges without duplicating troops or movement',()=>{
+ const s=assemble(army(),{line:1,battery:0,rider:0})
+ const a=s.realm.armies[0]
+ promote(a);promote(a)
+ expect(strength(s,a)).toBeGreaterThan(20)
+ const moved=reorganize(s,1,2,'rider')
+ expect(moved.realm.armies[1].experience?.filter(x=>x===2)).toHaveLength(5)
+ const merged=reorganize(moved,1,2)
+ expect(merged.realm.armies[0].count).toBe(25)
+ expect(reserve(merged)).toBe(0)
+ s.realm.armies[0].spent=1
+ expect(reorganize(s,1,2)).toBe(s)
+})
+it('annexes after three protected turns and can specialize a linked town',()=>{
+ const s=army(),id=Object.keys(s.realm.villages)[0]
+ let n=treaty(treaty(s,id,'trade'),id,'protect')
+ expect(expenses(n).trade).toBe(4)
+ expect(treaty(n,id,'annex')).toBe(n)
+ for(let i=0;i<3;i++)n=endTurn(n)
+ n=treaty(n,id,'annex')
+ expect(n.realm.villages[id].status).toBe('Claimed')
+ n.stock.materials=1000
+ n=specialize(buildTown(buildTown(n,id,'road'),id,'grow'),id,3)
+ expect(expenses(n).trade).toBe(15)
+ const food=income(n).supplies
+ contact(n,n.realm.villages[id].road![1])
+ expect(connected(n,id)).toBe(false)
+ expect(income(n).supplies).toBeLessThan(food)
+})
+it('handles attrition, recovery, fort repairs and one-time expeditions',()=>{
+ const s=army(),a=s.realm.armies[0]
+ a.tile='12,12';a.supply=1
+ const n=endTurn(s)
+ expect(n.troops).toBe(18)
+ n.campaign.fort=60
+ const fixed=repair(n)
+ expect(fixed.campaign.fort).toBe(80)
+ expect(repair(fixed)).toBe(fixed)
+ fixed.campaign.sites[CAPITAL]='Vault colony'
+ const e=exploreSite(fixed,CAPITAL)
+ expect(e.civilians).toBe(fixed.civilians+60)
+ expect(exploreSite(e,CAPITAL)).toBe(e)
+})
+it('resolves restoration, technology, industrial and conquest victories',()=>{
+ for(const goal of ['Restoration','Technological','Industrial','Domination']){
+   const s=initialState(42)
+   if(goal==='Restoration'||goal==='Industrial'){
+     for(const [id,v] of Object.entries(s.realm.villages).slice(0,goal==='Industrial'?3:5)){
+       v.status='Claimed';v.level=1;v.road=[id,CAPITAL]
+     }
+     if(goal==='Restoration')s.civilians=900
+     else{s.factory=4;s.city.online=world(s).filter(t=>facility(t)==='Foundry').slice(0,2).map(t=>t.id)}
+   }else if(goal==='Technological'){
+     s.realm.levels[2]=5;s.tech=3;s.city.online=world(s).filter(t=>facility(t)==='Laboratory').slice(0,3).map(t=>t.id)
+   }else s.realm.cities=['5,7','43,12','37,43']
+   checkResult(s)
+   expect(s.campaign.result).toBe(goal)
+ }
+})
+it('plays a seeded campaign to defeat or turn 50 survival with save round trips',()=>{
+ for(const defend of [false,true]){
+   let s=initialState(42)
+   while(s.turn<55&&!s.campaign.result){
+     if(defend&&s.realm.gold>95&&s.realm.armies.length<4)s=assemble(s,{line:5,rider:0,battery:0})
+     s=deserialize(serialize(endTurn(s)))
+     expect(reserve(s)).toBeGreaterThanOrEqual(0)
+   }
+   expect(s.campaign.result).toBe(defend?'Survival':'Defeat')
+   expect(endTurn(s)).toBe(s)
+ }
+},30000)

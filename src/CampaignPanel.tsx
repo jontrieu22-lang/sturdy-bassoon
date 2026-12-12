@@ -1,0 +1,68 @@
+import {useState} from 'react'
+import {CAPITAL,distance,tileById,type State} from './game'
+import {repair,capacity,commander,expenses,factions,fieldNames,objectives,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
+import {kinds,companyRoster} from './roster'
+import {roles} from './battle'
+import type {Army} from './realm'
+
+type Props={s:State;commit:(s:State)=>void}
+export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props){
+ const [tab,setTab]=useState('Frontier')
+ const c=s.campaign,e=expenses(s)
+ const contacts=c.forces.filter(f=>visibleForce(s,f.tile))
+ return <section className="campaign">
+ <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?(c.result==='Defeat'?'Ironhaven fell':c.result+' victory'):'Capital integrity · '+c.fort+'/100'}</h3>
+ <progress value={c.fort} max={100}/><p>{c.awakened?'Network awake · '+c.cores+' of 3 cores stopped':'Machine resurgence expected on turn 38'}</p>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials</button>}</div>
+ <div className="council-tabs">{['Frontier','Victory','Logistics','Reports'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
+ {tab==='Frontier'?<>
+ <p>Intercept a marked force from an adjacent tile. At turn end, companies defend their tile automatically. Reserve troops defend Ironhaven. A breach at zero integrity ends the campaign.</p>
+ <div className="front-grid">{contacts.map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind} × {f.count}<br/>Locate {f.tile}</button>)}
+ {Object.entries(c.sites).map(([key,name])=><button key={key} onClick={()=>center(key)}>◇ {name} · {key}<br/>Send Pioneer</button>)}</div>
+ {!contacts.length&&<p>No hostile companies in sight.</p>}
+ <h3>Rival empires</h3>
+ {factions.map((f,i)=>{
+ const r=c.rivals[i]
+ return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}</span>
+ {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<80} onClick={()=>commit(truce(s,f.home))}>Truce · 80 gold</button>}</div>})}
+ <p>Truces pause invasions for eight turns. Allies damage adjacent machine cores. Attacking breaks the pact.</p>
+ </>:tab==='Victory'?<>
+ <p>Complete any one objective. Only survival needs 50 turns. Finish the current turn to resolve the outcome.</p>
+ {objectives(s).map(([title,detail,done])=><div className="line" key={title}><strong>{done?'✓ ':''}{title}</strong><span>{detail}</span></div>)}</>:tab==='Logistics'?<>
+ <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
+ <p>Start a turn on a working road for +1 AP. Home territory and nearby roads refill supplies. The wilds cost 1 supply per turn, hostile territory costs 2. Empty supply or unpaid wages cause attrition.</p>
+ <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A rail junction adds 12 more. Township specialties depend on nearby terrain.</p>
+ {Object.entries(s.realm.villages).filter(([,v])=>v.road||v.trade).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {v.trade?'Trade partner':connected(s,id)?'Connected':'Route disrupted'}</button>)}
+ {s.realm.armies.map(a=><div key={a.id} className="line">Company {a.id} · {a.supply??capacity(a)}/{capacity(a)} supply <button onClick={()=>center(a.tile)}>Locate</button></div>)}
+ </>:c.reports.length?c.reports.map((line,i)=><p key={i}>{line}</p>):<p>No dispatches yet.</p>}
+ </section>
+}
+export function Diplomacy({s,id,commit}:Props&{id:string}){
+ const v=s.realm.villages[id],g=s.realm.gold
+ if(v.patron)return <p>Under {ownerName(v.patron)} protection. Defeat the defenders or conquer their patron.</p>
+ return <section>
+ {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn and paid recruitment from adjacent companies</small></button>:
+ !v.protected?<button className="crop" disabled={g<45} onClick={()=>commit(treaty(s,id,'protect'))}>Offer protection · 45 gold<small>Defend this trading partner for three turns to unlock annexation.</small></button>:
+ <button className="crop" disabled={g<110||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · 110 gold<small>Trust {Math.min(3,v.trust??0)}/3 · Replaces trade with village income</small></button>}
+ <p>{v.trade?'Attacking ends trade. ':''}A second raid sends survivors to a rival for protection.</p>
+ </section>
+}
+export function CompanyTools({s,a,commit}:Props&{a:Army}){
+ const roster=companyRoster(a),xp=a.experience??[]
+ const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
+ return <div className="company-tools">
+ <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy squads keep full battlefield movement'][commander(a)]}</p>
+ <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {Math.ceil(a.count/5)*(a.heavy?2:1)} gold/turn</p>
+ <details><summary>Squads & promotions · {xp.filter(x=>x>=2).length} veterans</summary>
+ <p>Survive 2 wins for Veteran, 4 for Elite. Each rank adds 10% strength.</p>
+ {kinds.map(k=>{
+   const values=roster.flatMap((r,i)=>r===k?[xp[i]??0]:[])
+   return Array.from({length:Math.ceil(values.length/5)},(_,i)=>{
+     const group=values.slice(i*5,i*5+5),rank=Math.floor(group.reduce((a,b)=>a+b,0)/group.length/2)
+     return <p key={k+i}>{roles[k].name} · {group.length}/5 · {['Regular','Veteran','Elite'][rank]}</p>
+   })
+ })}</details>
+ {others.map(b=><section key={b.id}><p>To Company {b.id} · Both companies must be unspent.</p>
+ <button disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id))}>Merge all</button>
+ {kinds.filter(k=>roster.includes(k)).map(k=><button key={k} disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id,k))}>Transfer {roles[k].symbol} squad</button>)}</section>)}
+ </div>
+}

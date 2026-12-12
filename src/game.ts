@@ -1,3 +1,4 @@
+import {campaign,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
@@ -23,7 +24,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:0,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('extraction', {materials:80,supplies:0,data:160}) };
 }
-export type State = { battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; version: 2; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; version: 2; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 4;
@@ -59,7 +60,7 @@ export function tileById(id: string, s: Pick<State, 'seed'>): Tile | undefined {
   const [q,r] = id.split(',').map(Number);
   return Number.isInteger(q) && Number.isInteger(r) && q >= 0 && r >= 0 && q < SIZE && r < SIZE && id === `${q},${r}` ? world(s)[r * SIZE + q] : undefined;
 }
-export function rivalLand(s:State,t:Tile){return !!(t.rival||s.realm.frontier[t.id])}
+export function rivalLand(s:State,t:Tile){return !!(t.rival||s.realm.frontier[t.id]||s.realm.villages[t.id]?.patron)}
 export function influence(s: State, t: Tile) {
   const v=s.realm.villages[t.id]
   if(v)return v.status==='Claimed'
@@ -68,6 +69,7 @@ export function influence(s: State, t: Tile) {
   return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= (id===CAPITAL&&built(s,3)?2:1)); }
 export function visibleTiles(s: State): Set<string> {
   const seen = new Set<string>();
+  for(const path of roads(s)) for(const id of path) seen.add(id)
   for (const [id, radius] of [[CAPITAL,3], ...Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed').map(([id,v])=>[id,v.level??0]), ...s.realm.cities.map(id=>[id,3]), ...s.realm.armies.map(a=>[a.tile,1]), ...s.outposts.map(id => [id,2]), [s.scout.tile,2]] as [string,number][]) {
     const center = tileById(id,s)!;
     for(let dq=-radius; dq<=radius; dq++) for(let dr=-radius; dr<=radius; dr++) {
@@ -78,7 +80,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { city:cityState(), realm: realm(), version: 2, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { campaign:campaign(),city:cityState(), realm: realm(), version: 2, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   populate(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
@@ -113,11 +115,12 @@ export function income(s: State): Stock {
   for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && t.resource) rate[t.resource] += 25 + s.tech * 10; }
   const [industry,,science]=s.realm.levels
   for(const v of Object.values(s.realm.villages))if(v.status==='Claimed'){
-    const output=localEconomy(v)
+    const output=localEconomy(v.road&&!connected(s,v.road[0])?{...v,road:undefined}:v)
     rate.data+=output.knowledge
     rate.supplies+=output.food
     rate.materials+=output.materials
   }
+  rate.supplies-=s.realm.armies.reduce((sum,a)=>sum+Math.ceil(a.count/5),0)
   rate.supplies+=s.realm.farm*15+(industry>=1?15:0)+(science>=2?15:0)
   rate.materials+=(industry>=2?12:0)+(industry>=4?25:0)
   rate.data+=(science>=1?8:0)+(science>=4?20:0)
@@ -176,15 +179,17 @@ export function cancelJob(s: State, id: number): State {
   n.log = [`${titles[job.kind]} cancelled. Resources refunded.`, ...n.log].slice(0, 30); return n;
 }
 export function endTurn(s: State): State {
+  if(s.campaign.result||s.battle)return s
   const resolution = councilPreview(s);
   const n = resolution.state, rate = income(n), messages: string[] = [];
   n.councilReports = [{turn:s.turn, entries:resolution.plans.map(p => `${leaders[p.role].title}: ${p.status === 'done' ? 'Executed earlier' : p.status === 'ready' ? s.council[p.role].mode === 'automate' ? 'Executed' : 'Advice only' : 'Held'} — ${p.summary}. ${p.reason}${p.status === 'done' || (p.status === 'ready' && s.council[p.role].mode === 'automate') ? ` Spent: ${Object.entries(p.cost).filter(([,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(', ') || 'none'}.` : ''}`)}, ...n.councilReports].slice(0, 8);
   for (const role of councilRoles) { n.council[role].acted = false; n.council[role].completed = undefined; n.council[role].skip = false; n.council[role].spent = emptyStock(); }
   n.focusLocked = false;
+  const unpaid=n.realm.gold+goldRate(n)<0
   n.realm.gold=Math.max(0,n.realm.gold+goldRate(n));
   messages.push(...recoverTroops(n))
   n.realm.armies.forEach(a=>refreshMarch(n,a));
-  for(const v of Object.values(n.realm.villages))if(v.status==="Claimed"&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1))
+  for(const v of Object.values(n.realm.villages))if((v.status==="Claimed"||v.trade)&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1))
   const d=district(n),c=n.city,i=c.active
   c.growth=Math.max(0,c.growth+rate.supplies)
   if(c.growth>=d.threshold){
@@ -197,12 +202,16 @@ export function endTurn(s: State): State {
     if(built(n,i)){messages.push(civicPlans[i][0]+' complete.');c.active=-1}
   }
   for(const v of Object.values(n.realm.villages)){
-    advanceTown(v,messages)
+    advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]))
     if(v.status!=='Raided')continue
     v.raidTurns=(v.raidTurns??10)-1
     if(v.raidTurns<=0){
       delete v.raidTurns
       v.status='Neutral'
+      if((v.raids??0)>=2){
+        const patron=n.campaign.rivals.find(r=>!n.realm.cities.includes(r.home))
+        if(patron){v.patron=patron.home;v.defense+=10;messages.push(v.name+' sought imperial protection.')}
+      }
       messages.push(v.name+' recovered and can be raided again.')
     }
   }
@@ -221,6 +230,7 @@ export function endTurn(s: State): State {
     messages.push(`${titles[job.kind]} complete.`);
   }
   n.jobs = n.jobs.filter(j => j.remaining > 0);
+  campaignTurn(n,messages,unpaid)
   n.log = [`Turn ${n.turn}: ${messages.join(' ') || 'Production collected. The frontier holds.'}`, ...n.log].slice(0, 30);
   if((n.turn-1)%4===0)expandRivals(n)
   discover(n);
@@ -239,6 +249,7 @@ export function deserialize(raw: string): State {
     s.battle.cover=s.battle.cover.map(widen)
     s.battle.hills=[];s.battle.troughs=[]
   }
+  s.campaign??=campaign()
   s.realm ??= realm();
   s.realm.frontier ??= {}
   if(!s.realm.villages){s.realm.villages={};populate(s)}
@@ -467,7 +478,7 @@ export function groundRoutes(s:State){
     const {q,r}=tileById(id,s)!
     for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]]){
       const key=`${q+x},${r+y}`,t=tileById(key,s)
-      if(!t||routes.has(key)||t.terrain==='water'||(rivalLand(s,t)&&!influence(s,t)))continue
+      if(!t||forceAt(s,key)||routes.has(key)||t.terrain==='water'||(rivalLand(s,t)&&!influence(s,t)))continue
       routes.set(key,[...path,key])
     }
   }

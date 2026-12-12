@@ -1,3 +1,4 @@
+import {connected} from './campaign'
 import {localEconomy,newTown} from './townCity'
 import {CAPITAL,tileById,visibleTiles,rivalLand,type State} from './game'
 import type {Village} from './realm'
@@ -11,7 +12,7 @@ export function roads(s:State){
  return Object.values(s.realm.villages).flatMap(v=>v.road?[v.road]:[])
 }
 function link(s:State,id:string){
- const hubs=new Set([CAPITAL,...s.realm.cities,...Object.keys(s.realm.villages).filter(k=>s.realm.villages[k].road)])
+ const hubs=new Set([CAPITAL,...s.realm.cities,...Object.keys(s.realm.villages).filter(k=>s.realm.villages[k].road&&connected(s,k))])
  const known=new Set(s.explored),queue=new Map([[id,[id]]])
  for(const [key,path] of queue){
    if(hubs.has(key))return path

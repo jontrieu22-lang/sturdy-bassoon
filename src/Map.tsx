@@ -1,3 +1,4 @@
+import {visibleForce} from './campaign'
 import {roads} from './towns'
 import {borderLayer} from './territory'
 import {rivalLand} from './game'
@@ -94,6 +95,12 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          add('beam',x+dx/4,y+.065,z+dz/4,.91,.02,.09,0xffcc75,rot)
        }
        const site=facility(t),online=s.city.online.includes(t.id)
+       const hostile=visibleForce(s,t.id)
+       if(hostile){
+         add('beam',x,y+.49,z,.07,.98,.07,0x2b2220)
+         add('beam',x+.2,y+.88,z,.46,.31,.08,hostile.kind==='Core'?0x931edf:0xe43418)
+         add('beam',x+.2,y+.88,z+.05,.1,.1,.04,0xffe4a3)
+       }
        const village=s.realm.villages[t.id]
        const settlement=!!village||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
        if(s.outposts.includes(t.id)){
@@ -208,7 +215,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }
        if(marks.base){
          const node=badge(marks.important?'landmark':'deposit',.51)
-         node.textContent=marks.base
+         node.textContent=marks.base;if(hostile)node.style.background='#832a22'
          node.style.opacity=live?'1':'.72'
        }
        if(marks.units){

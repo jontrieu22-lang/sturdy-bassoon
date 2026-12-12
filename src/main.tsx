@@ -1,3 +1,5 @@
+import {CampaignPanel,CompanyTools,Diplomacy} from './CampaignPanel'
+import {visibleForce,exploreSite,ownerName} from './campaign'
 import {TownPanel} from './TownPanel'
 import {townNames} from './towns'
 import {VillageTraining} from './VillageTraining'
@@ -57,7 +59,7 @@ function App(){
    window.addEventListener('keydown',cancel)
    return()=>window.removeEventListener('keydown',cancel)
  },[panel])
- const commit=(n:State)=>{aim(null);set(n);if(firstPlay)return;try{localStorage.setItem(KEY,serialize(n))}catch{tell('Storage unavailable')}}
+ const commit=(n:State)=>{if(s.campaign.result&&n.seed===s.seed&&n!==s)return;aim(null);set(n);if(firstPlay)return;try{localStorage.setItem(KEY,serialize(n))}catch{tell('Storage unavailable')}}
  useEffect(()=>{commit(loaded.state)},[])
  useEffect(()=>{if(!note)return;const timer=setTimeout(()=>tell(''),4500);return()=>clearTimeout(timer)},[note])
  const r=s.realm,t=tileById(id,s)!,seen=visibleTiles(s),known=s.explored.includes(id),rate=income(s),a=r.armies.find(v=>v.id===army)
@@ -71,7 +73,8 @@ function App(){
  const site=known?facility(t):undefined,online=s.city.online.includes(id)
  const village=known?r.villages[id]:undefined
  const enemy=known&&t.rival&&t.name&&!r.cities.includes(id)
- const nearby=village||enemy?r.armies.filter(u=>distance(tileById(u.tile,s)!,t)===1):[]
+ const contact=visibleForce(s,id)
+ const nearby=village||enemy||contact?r.armies.filter(u=>distance(tileById(u.tile,s)!,t)===1):[]
  const attacker=nearby.find(u=>u.id===army)??nearby.find(u=>!attackReason(s,id,u))??nearby[0]
  const suggestion=world(s).find(v=>seen.has(v.id)&&v.resource&&!influence(s,v)&&!blocked(s,'outpost',v.id))
  const d=district(s),c=s.city,active=c.active
@@ -84,6 +87,7 @@ function App(){
  const end=()=>{
    const next=endTurn(s)
    commit(next)
+   if(next.campaign.result)open('Campaign')
    const summary=next.councilReports[0].entries.filter((_,i)=>enabled.includes(councilRoles[i])).map(entry=>entry.split('. ')[0])
    tell([next.log[0],...summary].join(' · '))
  }
@@ -123,9 +127,9 @@ function App(){
  if(s.battle)return <Battlefield state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
  const engage=<div className="relic">
  {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {u.count} troops</option>)}</select>}
- {attacker?<><p>Company {attacker.id} · {Math.ceil(attacker.count/5)} squads · {attacker.count} troops against {village?.defense??60}</p>
+ {attacker?<><p>Company {attacker.id} · {Math.ceil(attacker.count/5)} squads · {attacker.count} troops against {contact?.count??village?.defense??60}</p>
  <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>{commit(beginBattle(s,id,attacker.id));close()}}>{attacker.spent>=speed(s,attacker)?'No moves left':'Command battle · 1 move'}</button>
- <p>Losses carry over. Defeat the defenders to {village?'choose the village’s fate.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
+ <p>Losses carry over. Defeat the defenders to {contact?'clear the sector.':village?'choose the village’s fate.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>
  return <><main className="board"  inert={windowOpen}>
  <WorldMap state={s} targets={targets} onToken={(key,pioneer)=>{
@@ -140,17 +144,22 @@ function App(){
  <header><b>Steel and Alloy</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{show('Economy');open('Ironhaven')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
  <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
+ {!moving&&moving!==0&&<button className={'war-status'+(s.campaign.fort<100?' alert':'')} onClick={()=>open('Campaign')}>◆ {s.campaign.result||'Campaign · '+s.campaign.fort+'%'} {s.campaign.forces.filter(f=>visibleForce(s,f.tile)).length>0?' · ⚔':''}</button>}
  <div className="territory-key"><span>Yours</span><span>Rival</span></div>
  <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {[CAPITAL,s.scout.tile,id].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===2?2:1} fill={['gold','white','none'][i]} stroke={i===2?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
+ {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind} × {contact.count}</b>{engage}</section>}
+ {known&&s.campaign.sites[id]&&<section className="relic"><b>{s.campaign.sites[id]}</b><p>Send the Pioneer to salvage resources or find survivors. A cave-in may end its turn.</p><button disabled={s.scout.tile!==id||!s.scout.moves} onClick={()=>{const next=exploreSite(s,id);commit(next);tell(next.log[0])}}>Explore · 1 move</button></section>}
+ {known&&t.terrain==='ridge'&&<p>Mountain pass · +40% garrison defense</p>}
  <h2>{known?village?.name||t.name||site||land||(s.outposts.includes(id)?'Checkpoint':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
  {village&&<section className="relic">
- <b>◇ {townNames[village.level??0]} · {village.status}</b>
+ <b>◇ {townNames[village.level??0]} · {village.patron?ownerName(village.patron):village.status}</b>
  {village.status==='Neutral'&&<p>Claim this village to grow a town and connect it by road.</p>}
  <VillageTraining s={s} id={id} commit={commit} manage={()=>open("Town")}/>
  {village.status==='Neutral'?<>
+ <Diplomacy s={s} id={id} commit={commit}/>
  <p>Village defense · {village.defense} troops</p>
  {engage}
  {attacker&&<details><summary>Auto-resolve · lose 3 troops</summary>
@@ -188,12 +197,13 @@ function App(){
   {enemy&&<><p>Rival empire · expands every four turns. Capture for +20 gold per turn.</p>{engage}
  {attacker&&<button disabled={typeof march(s,attacker,id)==='string'} onClick={()=>{const n=march(s,attacker,id);if(typeof n!=='string'){commit(n);tell('City captured · 10 troops lost')}}}>Auto-resolve · requires 60 strength · lose 10</button>}</>}</aside>}
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} onClick={()=>{if(i===0)city();else if(i===1){choose(s.scout.tile,0);focus('scout')}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[stage(s)],'Pioneer · '+s.scout.moves,'Armies','Research'][i]}</button>)}</nav>
- <button className="turn" onClick={end}>End turn · {s.turn}</button>
+ <button className="turn" onClick={()=>s.campaign.result?open('Campaign'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
  <strong>{idle?'Choose production →':active>=0?civicPlans[active][0]+' · '+turns(active)+' turns':'Manage Ironhaven'}</strong>
  {idle?'Ironhaven has idle builders':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
  {windowOpen&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
+ {panel==='Campaign'&&<><CampaignPanel s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start another campaign</button>}</>}
  {panel==='Town'&&village&&<TownPanel s={s} id={id} commit={commit}/>}
  {panel==='Ironhaven'&&<><div className="panorama"><div className="sun"/><div className="skyline">{Array.from({length:4+stage(s)*3},(_,i)=><i key={i} style={{height:25+i*23%65+'%'}}/>)}</div><strong>{stages[stage(s)]} · {s.civilians} villagers · {s.troops} troops</strong></div>
  <div className="council-tabs">{['City','Buildings','Army Assembler','Economy'].map(k=><button className={tab===k?'active':''} key={k} onClick={()=>show(k)}>{k}</button>)}</div>
@@ -218,11 +228,12 @@ function App(){
  {panel==='Research'&&<><p>{s.stock.data} knowledge · {r.gold} gold. Each discovery costs 10 gold plus the knowledge shown. Study from top to bottom.</p><div className="tree">{branches.map((branch,b)=><section key={b}><h3>{['Industry','Military','Science'][b]}</h3>{branch.map(([title,desc],i)=><button key={title} className={i<r.levels[b]?'learned':''} disabled={i!==r.levels[b]||s.stock.data<40+i*30||r.gold<10} onClick={()=>commit(study(s,b))}>{title} · {i<r.levels[b]?'✓':40+i*30}<small>{desc}</small></button>)}</section>)}</div>{project('research')}{orders}</>}
  {panel==='Armies'&&<>{assembler}
  {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {Math.ceil(u.count/5)} squads · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
+ <CompanyTools s={s} a={u} commit={commit}/>
  {!!u.casualties?.length&&<p>{u.casualties.length} casualties · {canRecover(s,u)?'Heal one random troop at turn end':'Rest in a friendly city or claimed village to heal one troop per turn'}</p>}
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+u.roster!.filter(role=>role===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
  <button disabled={!!u.spent} onClick={()=>mutate(n=>{n.realm.armies.find(v=>v.id===u.id)!.heavy=!u.heavy})}>{u.heavy?'Switch to light':'Heavy kit · +35% strength, slower march'}</button>
- <button disabled={r.levels[1]<1||u.count<2} onClick={()=>mutate(n=>{const v=n.realm.armies.find(v=>v.id===u.id)!;const count=Math.floor(v.count/2);v.count-=count;n.realm.armies.push({...v,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false})})}>{r.levels[1]?'Split':'Split · needs Organized militia'}</button>
+ <button disabled={r.levels[1]<1||u.count<2} onClick={()=>mutate(n=>{const v=n.realm.armies.find(v=>v.id===u.id)!;const count=Math.floor(v.count/2);v.count-=count;n.realm.armies.push({...v,experience:v.experience?.splice(v.count),commander:v.commander??(v.id-1)%3,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false})})}>{r.levels[1]?'Split':'Split · needs Organized militia'}</button>
  <button disabled={r.levels[1]<2} onClick={()=>mutate(n=>n.realm.armies.forEach(v=>v.leader=v.id===u.id))}>{u.leader?'Marshal assigned':r.levels[1]<2?'Needs Professional armies':'Assign Marshal · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}

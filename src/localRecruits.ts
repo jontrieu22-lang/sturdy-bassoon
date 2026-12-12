@@ -1,4 +1,4 @@
-import type {State} from './game'
+import {distance,tileById,type State} from './game'
 import type {Village} from './realm'
 import {rotation,squadSize,type Role} from './battle'
 import {materialCosts,prices} from './roster'
@@ -28,13 +28,14 @@ export function improve(s:State,id:string,key:Improvement){
 }
 export function reinforce(s:State,id:string,company:number,count:number){
  const v=s.realm.villages[id],a=s.realm.armies.find(u=>u.id===company)
- if(s.battle||v?.status!=='Claimed'||!a||a.tile!==id||!Number.isInteger(count)||count<1||count>(v.recruits??5))return s
+ if(s.battle||(v?.status!=='Claimed'&&!v?.trade)||!a||(a.tile!==id&&!(v.trade&&distance(tileById(id,s)!,tileById(a.tile,s)!)===1))||!Number.isInteger(count)||count<1||count>(v.recruits??5))return s
  const kind=specialty(s,id),cost=count*localPrice(v,kind)
  const materials=count*localMaterials(kind)
  if(s.realm.gold<cost||s.stock.materials<materials)return s
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===company)!
  const roster=unit.roster??Array.from({length:a.count},(_,i)=>rotation[Math.floor(i/squadSize)%rotation.length])
  const at=roster.lastIndexOf(kind)
+ unit.experience?.splice(at<0?roster.length:at+1,0,...Array(count).fill(0))
  roster.splice(at<0?roster.length:at+1,0,...Array<Role>(count).fill(kind))
  unit.roster=roster
  unit.count+=count
