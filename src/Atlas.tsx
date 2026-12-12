@@ -89,7 +89,13 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled}: {s
         }
         if(distance(tileById(s.scout.tile,s)!,t)<=s.scout.moves){g.lineStyle(1,0x24585a,.58);g.strokePoints(polygon(x,y,R-5),true);}
         if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
-        if(t.id===s.scout.tile){g.fillStyle(0x8b3927);g.fillEllipse(x,y-23,33,19);g.lineStyle(2,0x43291c);g.strokeEllipse(x,y-23,33,19);g.lineStyle(1,0xe9ba6d);g.strokeEllipse(x,y-23,27,10);g.lineBetween(x-7,y-14,x-4,y-8);g.lineBetween(x+7,y-14,x+4,y-8);g.fillStyle(0xc5b57d);g.fillRect(x-5,y-10,10,4);}
+        if(t.id===s.scout.tile){
+          const u=x+15,v=y-16
+          g.fillStyle(0x163732);g.fillCircle(u,v,9)
+          g.lineStyle(1,0xf5d395);g.strokeCircle(u,v,9)
+          g.fillStyle(0xffe4a5);g.fillTriangle(u+4,v-6,u-3,v-2,u+3,v+2)
+          g.fillStyle(0xc9603e);g.fillTriangle(u-4,v+6,u-3,v-2,u+3,v+2)
+        }
       }
     }
   }

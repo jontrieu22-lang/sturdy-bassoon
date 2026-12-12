@@ -19,9 +19,9 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    tile:new T.CylinderGeometry(.992,.992,1,6),
    rock:new T.DodecahedronGeometry(1),peak:new T.ConeGeometry(1,1,7),
    roof:new T.ConeGeometry(1,1,4).rotateY(Math.PI/4),
-   beam:new T.BoxGeometry(),orb:new T.SphereGeometry(1,14,9),
+   beam:new T.BoxGeometry(),
    rim:new T.RingGeometry(.91,.99,6,1,Math.PI/6).rotateX(-Math.PI/2),
-   disc:new T.CircleGeometry(1,16).rotateX(-Math.PI/2)
+
  }
  type Shape=keyof typeof shapes
  const material=new T.MeshStandardMaterial({flatShading:true,roughness:1})
@@ -50,7 +50,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    renderer.render(scene,camera)
    for(const {node,at} of labels){
      const p=at.clone().project(camera)
-     node.style.display=scale<26?'none':'block'
+     node.style.display=scale<26 && node.className!=='scout-pin'?'none':'block'
      node.style.left=(p.x+1)*50+'%';node.style.top=(1-p.y)*50+'%'
    }
  }
@@ -105,12 +105,11 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      if(distance(ship,t)<=s.scout.moves)add('rim',x,y+.02,z,.84,1,.84,0x66b8b0)
      if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)
      if(t.id===ship.id){
-       const h=y+1.46
-       add('disc',x+.24,y+.025,z+.2,.48,1,.22,0x544731)
-       add('orb',x,h,z,.65,.26,.27,0xa54222)
-       for(const i of [-1,1])add('orb',x+i*.23,h,z,.052,.255,.265,0xe2ae53)
-       add('beam',x,h-.32,z,.42,.14,.2,0x493123)
-       add('roof',x-.54,h+.13,z,.15,.32,.12,0x704323)
+       const node=document.createElement('span')
+       node.className='scout-pin'
+       node.setAttribute('aria-label','Scout position')
+       host.append(node)
+       labels.push({node,at:new T.Vector3(x+.38,y+.16,z-.42)})
      }
    }
    meshes.forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.boundingSphere=null})
