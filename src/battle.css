@@ -45,3 +45,21 @@
 .battle .gridfield button.square{min-height:0;min-width:0;aspect-ratio:auto}
 .battle button.square.strike:hover{background:#c36843}
 .battle .squadlist button{font-variant-numeric:tabular-nums}
+.battle .square.zone{background:radial-gradient(#b59854,#8f743d);outline:2px solid #ffdb83;outline-offset:-3px}
+.battle .square.zone.walk{outline-offset:-6px;outline-width:1px}
+.battle .square.chosen{outline:3px solid #fff2aa;outline-offset:-3px}
+.battle .counter{display:flex;align-items:center;justify-content:center}
+.crest{width:68%;height:61%;color:#fff2c4;transform:translateY(-7%)}
+.counter .number{position:absolute;left:-16%;top:-7%;background:#202c29;color:#fff6d6;padding:0 3px;border-radius:3px;font:600 clamp(9px,1.1vw,14px) Barlow}
+.counter .pips{position:absolute;bottom:7%}
+.bearing{position:absolute;font:700 clamp(12px,1.4vw,20px)/1 Barlow;text-shadow:0 1px 3px black;color:#fff}
+.bearing.E{right:-15%}.bearing.W{left:-15%}.bearing.N{top:-20%}.bearing.S{bottom:-20%}
+.battle .square .shield{top:auto;bottom:0}
+.battle .stats,.battle .prediction b{color:#ffcf77;font-weight:bold}
+.battle .prediction{background:#0e201e;border-bottom:1px solid #716849;padding:10px;font-size:15px}
+.battle .facing{display:flex;align-items:center;gap:6px}
+.battle .facing button{padding:4px 9px;font-weight:bold}
+.battle .facing button[aria-pressed=true]{background:#ebc27a;color:#122322}
+.battle aside p{margin:8px 0;font-size:14px}
+.battle .field{width:min(62vw,calc(105dvh - 235px))}
+@media(max-width:800px){.battle .field{width:95vw;min-width:0}.battle .prediction{font-size:12px}.battle aside h2{font-size:19px}.battle .facing{float:right}.battle .facing button{padding:3px 6px}}

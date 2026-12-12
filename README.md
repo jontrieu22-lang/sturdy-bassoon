@@ -96,6 +96,14 @@ Open [a practice battle](https://ashfall-iron-frontier.mrcatto12.chatgpt.site/?b
 
 In a campaign, deploy a squad or the entire garrison from Armies. Move next to a neutral village or rival capital, select it and choose **Command battle**. Starting costs one campaign move. Auto-resolution is also available if the company meets the strength requirement.
 
-On the 9×8 board, select a blue squad and click a highlighted square to move. Each squad has two action points per round. A move costs one point. Attacking a marked opponent ends the squad’s activation. The red number previews casualties. Shields reduce damage by one, with a minimum of one. End the round to let defenders act. Up to eight squads per side can deploy at once. Reserves enter between rounds as spaces open.
+On the 9×8 board, select a blue squad and click a highlighted square to move. Each move costs one action point. Gold outlines mark attack range. Facing arrows show the front of each squad. The red number previews casualties. Shields reduce damage by one, with a minimum of one. End the round to let defenders act. Up to eight squads per side can deploy at once. Reserves enter between rounds as spaces open.
 
 A victory lets you decide a village’s fate or capture a city. Retreat keeps surviving troops but resets the opposition. Campaign losses persist.
+
+| Squad | AP | Reach | Special rule |
+| --- | --- | --- | --- |
+| Laser musketeers | 2 | 1–5 | A volley ends activation. At maximum range, damage drops by one. Ruins block the beam. |
+| Iron Couriers | 3 | 1 | Mounted mechanical cavalry can move after a strike. One strike per round, with an extra point against musketeers from the flank or rear. |
+| Arc artillery | 2 | 3–8 | Ignores ruins and facing. Requires both points to fire. |
+
+The starting formation is two musket squads, a cavalry squad and an artillery squad. Front hits use base damage, flank hits add one and rear hits add two. Facing is free while a squad has AP. Moving and attacking update the facing arrow.

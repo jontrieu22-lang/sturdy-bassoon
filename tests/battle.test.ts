@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {beginBattle,exercise,act,damage,reach,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>exercise(initialState(42))
@@ -29,13 +29,13 @@ it('can finish a complete battle, choose spoils and preserve casualties',()=>{
  let b=s.battle!
  for(let round=0;round<25&&!result(b);round++){
    for(const u of b.squads.filter(x=>!x.enemy)){
-     let pos=u.pos
      const enemies=b.squads.filter(v=>v.enemy).sort((a,c)=>a.hp-c.hp)
-     if(!enemies.some(v=>reach(b,pos,3,false).has(v.pos))){
-       const step=[...reach(b,pos,b.stride)].find(([p])=>enemies.some(v=>reach(b,p,3,false).has(v.pos)))
-       if(step){pos=step[0];b=act(b,u.id,pos)}
+     let current=u
+     if(!enemies.some(v=>inRange(b,current,v.pos))){
+       const step=[...reach(b,u.pos,stride(b,u))].find(([pos])=>enemies.some(v=>inRange(b,{...u,pos,ap:u.ap-1},v.pos)))
+       if(step){b=act(b,u.id,step[0]);current=b.squads.find(x=>x.id===u.id)!}
      }
-     const enemy=enemies.find(v=>reach(b,pos,3,false).has(v.pos))
+     const enemy=enemies.find(v=>inRange(b,current,v.pos))
      if(enemy)b=act(b,u.id,enemy.pos)
    }
    b=nextRound(b)
@@ -75,4 +75,38 @@ it('stages reinforcements for a large city encounter and captures it once',()=>{
  const won=resolveBattle({...n,battle:later})
  expect(won.realm.cities).toContain('5,7')
  expect(reserve(won)).toBe(5)
+})
+it('supports a cavalry move, single strike and withdrawal',()=>{
+ const b=demo().battle!,c=b.squads.find(u=>u.role==='rider'&&!u.enemy)!,v=b.squads.find(u=>u.enemy)!
+ b.walls=[];b.cover=[];b.squads=[c,v];c.pos=27;v.pos=31;v.face='N'
+ const moved=act(b,c.id,30)
+ const hit=act(moved,c.id,31)
+ expect(hit.squads[0].ap).toBe(1)
+ expect(hit.squads[1].hp).toBe(1)
+ expect(act(hit,c.id,31)).toBe(hit)
+ const back=act(hit,c.id,27)
+ expect(back.squads[0].pos).toBe(27)
+ expect(back.squads[0].ap).toBe(0)
+})
+it('distinguishes facing, cover and distant volleys',()=>{
+ const b=demo().battle!,u=b.squads[0],v=b.squads.find(x=>x.enemy)!
+ u.pos=27;v.pos=32;b.walls=[];b.cover=[]
+ expect(inRange(b,u,v.pos)).toBe(true)
+ expect(aspect(u,v)).toBe('Front')
+ expect(damage(b,u,v)).toBe(2)
+ v.face='N';expect(damage(b,u,v)).toBe(3)
+ v.face='E';expect(damage(b,u,v)).toBe(4)
+ b.cover=[v.pos];expect(damage(b,u,v)).toBe(3)
+ expect(act(b,u.id,v.pos).squads.find(x=>x.id===v.id)?.hp).toBe(2)
+ expect(turnTo(b,u.id,'S').squads[0].face).toBe('S')
+ v.pos=33;expect(inRange(b,u,v.pos)).toBe(false)
+})
+it('arc artillery ignores walls but cannot fire close or after moving',()=>{
+ const b=demo().battle!,u=b.squads.find(x=>x.role==='battery')!
+ u.pos=45;b.walls=[47]
+ expect(inRange(b,u,46)).toBe(false)
+ expect(inRange(b,u,53)).toBe(true)
+ expect(inRange(b,{...u,role:'line'},49)).toBe(false)
+ const moved=act(b,u.id,46)
+ expect(inRange(moved,moved.squads.find(x=>x.id===u.id)!,53)).toBe(false)
 })

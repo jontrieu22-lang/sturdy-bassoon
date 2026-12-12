@@ -2,7 +2,7 @@ import {distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes} from './realm'
 
 export const columns=9, cells=72, squadSize=5
-export type Squad={id:number,enemy:boolean,pos:number,hp:number,ap:number}
+export type Squad={role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  target:string,company:number,name:string,city:boolean,round:number,serial:number,
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
@@ -24,7 +24,9 @@ function deploy(b:Battle,enemy:boolean){
    if(!b[pool]||b.squads.filter(u=>u.enemy===enemy).length>=8)break
    if(b.walls.includes(pos)||b.squads.some(u=>u.pos===pos))continue
    const hp=Math.min(b[pool],squadSize)
-   b.squads.push({id:b.serial++,pos,enemy,hp,ap:2})
+   const index=b.squads.filter(u=>u.enemy===enemy).length
+   const kind=rotation[index%rotation.length]
+   b.squads.push({id:b.serial++,pos,enemy,hp,role:kind,face:enemy?'W':'E',ap:roles[kind].ap})
    b[pool]-=hp
  }
 }
@@ -46,7 +48,7 @@ export function beginBattle(s:State,target:string,company:number){
  n.realm.armies.find(u=>u.id===company)!.spent++
  return n
 }
-// Movement and attack ranges follow orthogonal, unobstructed grid paths.
+// Movement follows open grid paths.
 export function reach(b:Battle,origin:number,limit:number,movement=true){
  const seen=new Map([[origin,0]])
  const blocked=new Set(b.walls)
@@ -61,22 +63,78 @@ export function reach(b:Battle,origin:number,limit:number,movement=true){
  seen.delete(origin)
  return seen
 }
-export function damage(b:Battle,u:Squad,v:Squad){
- const base=Math.ceil(u.hp*.6*(u.enemy?1:b.bonus))
- return Math.min(v.hp,Math.max(1,base-Number(b.cover.includes(v.pos))))
+export type Role='line'|'rider'|'battery'
+export type Facing='N'|'E'|'S'|'W'
+export const roles={
+ line:{name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles. Set facing to guard your front.'},
+ rider:{name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Mechanical cavalry. Strike once for 1 AP, then move again. Extra damage against musketeers from the side or rear.'},
+ battery:{name:'Arc artillery',symbol:'A',min:3,max:8,ap:2,move:1,tip:'Arc over ruins from 3–8 tiles. Firing takes both AP, so moving delays fire until next round.'}
+}
+export const arrows:Record<Facing,string>={N:'↑',E:'→',S:'↓',W:'←'}
+const rotation:Role[]=['line','line','rider','battery']
+export function role(u:Squad){return u.role??'line'}
+export function facing(u:Squad){return u.face??(u.enemy?'W':'E')}
+export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move-(u.enemy?0:3-b.stride))}
+function direction(p:number,q:number):Facing{
+ const x=q%9-p%9,y=Math.floor(q/9)-Math.floor(p/9)
+ return Math.abs(x)>=Math.abs(y)?x>0?'E':'W':y>0?'S':'N'
+}
+export function aspect(u:Squad,v:Squad){
+ const dx=u.pos%9-v.pos%9,dy=Math.floor(u.pos/9)-Math.floor(v.pos/9)
+ const dot={N:-dy,S:dy,E:dx,W:-dx}[facing(v)]
+ return Math.abs(dot)*2<=range(u.pos,v.pos)?'Flank':dot>0?'Front':'Rear'
+}
+function clear(b:Battle,p:number,q:number){
+ const dx=q%9-p%9,dy=Math.floor(q/9)-Math.floor(p/9)
+ const steps=Math.max(Math.abs(dx),Math.abs(dy))
+ for(let i=1;i<steps;i++){
+   const x=Math.round(p%9+dx*i/steps),y=Math.round(Math.floor(p/9)+dy*i/steps)
+   if(b.walls.includes(y*9+x))return false
+ }
+ return true
+}
+export function inRange(b:Battle,u:Squad,pos:number){
+ const kind=role(u),spec=roles[kind],d=range(u.pos,pos)
+ return !u.attacked&&u.ap>=(kind==='battery'?2:1)&&d>=spec.min&&d<=spec.max&&!b.walls.includes(pos)&&(kind==='battery'||clear(b,u.pos,pos))
+}
+export function forecast(b:Battle,u:Squad,v:Squad){
+ const kind=role(u),angle=aspect(u,v),d=range(u.pos,v.pos)
+ const base=Math.ceil(u.hp*(kind==='battery'?.8:kind==='rider'?.4:.6)*(u.enemy?1:b.bonus))
+ const flank=kind==='battery'?0:angle==='Rear'?2:angle==='Flank'?1:0
+ const charge=kind==='rider'&&role(v)==='line'&&flank?1:0
+ const drop=kind==='line'&&d===5?1:0
+ const cover=Number(b.cover.includes(v.pos))
+ const loss=Math.min(v.hp,Math.max(1,base+flank+charge-drop-cover))
+ const detail=[d+' tiles',kind==='battery'?'Arc':angle,base+' base',flank&&'+'+flank+' angle',charge&&'+1 cavalry',drop&&'−1 distance',cover&&'−1 cover'].filter(Boolean).join(' · ')
+ return {loss,detail}
+}
+export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
+export function turnTo(b:Battle,id:number,face:Facing){
+ const n=structuredClone(b),u=n.squads.find(x=>x.id===id)
+ if(!u||u.enemy||!u.ap||result(b))return b
+ u.face=face
+ return n
 }
 function strike(b:Battle,u:Squad,v:Squad){
  const loss=damage(b,u,v)
- u.ap=0;v.hp-=loss
- b.log=[(u.enemy?'Defenders':'Ironhaven')+' hit squad '+v.id+' for '+loss+(v.hp?'.':' · squad lost.'),...b.log].slice(0,8)
+ u.face=direction(u.pos,v.pos)
+ u.ap=role(u)==='rider'?u.ap-1:0
+ u.attacked=true
+ v.hp-=loss
+ b.log=[roles[role(u)].name+' '+u.id+' hit squad '+v.id+' for '+loss+(v.hp?'.':' · squad lost.'),...b.log].slice(0,8)
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
+}
+function walk(u:Squad,p:number){
+ u.face=direction(u.pos,p)
+ u.pos=p
+ u.ap--
 }
 export function act(b:Battle,id:number,pos:number){
  const n=structuredClone(b),u=n.squads.find(x=>x.id===id)
  if(!u||u.enemy||!u.ap||result(b))return b
  const v=n.squads.find(x=>x.pos===pos)
- if(v?.enemy&&reach(n,u.pos,3,false).has(pos))strike(n,u,v)
- else if(!v&&reach(n,u.pos,n.stride).has(pos)){u.pos=pos;u.ap--}
+ if(v?.enemy&&inRange(n,u,pos))strike(n,u,v)
+ else if(!v&&reach(n,u.pos,stride(n,u)).has(pos))walk(u,pos)
  else return b
  return n
 }
@@ -86,19 +144,32 @@ export function nextRound(b:Battle){
  for(const u of n.squads.filter(x=>x.enemy)){
    const friends=n.squads.filter(x=>!x.enemy)
    if(!friends.length)break
-   const paths=reach(n,u.pos,cells,false)
-   const target=friends.sort((a,c)=>(paths.get(a.pos)??99)-(paths.get(c.pos)??99)||a.hp-c.hp)[0]
-   if(!reach(n,u.pos,3,false).has(target.pos)){
-     const costs=reach(n,target.pos,cells,false)
-     const score=(p:number)=>(costs.get(p)??99)*3-Number(n.cover.includes(p))
-     const move=[u.pos,...reach(n,u.pos,2).keys()].sort((x,y)=>score(x)-score(y))[0]
-     u.pos=move
+   const options=[u.pos,...reach(n,u.pos,stride(n,u)).keys()]
+   const battery=role(u)==='battery'
+   let best= -Infinity,move=u.pos,target:Squad|undefined
+   for(const pos of options){
+     const probe={...u,pos,ap:u.ap-Number(pos!==u.pos)}
+     for(const v of friends){
+       const hit=inRange(n,probe,v.pos)
+       const dist=range(pos,v.pos)
+       const score=(hit?100+damage(n,probe,v)*10:0)+(n.cover.includes(pos)?2:0)
+         -(battery?Math.abs(6-dist):hit?-dist:dist)+(pos===u.pos?0.25:0)
+       if(score>best){best=score;move=pos;target=hit?v:undefined}
+     }
    }
-   if(reach(n,u.pos,3,false).has(target.pos))strike(n,u,target)
+   if(move!==u.pos)walk(u,move)
+   if(target){
+     strike(n,u,target)
+     if(role(u)==='rider'&&u.ap){
+       const safe=(p:number)=>Math.min(...friends.map(v=>range(p,v.pos)))+Number(n.cover.includes(p))
+       const back=[...reach(n,u.pos,stride(n,u)).keys()].sort((a,c)=>safe(c)-safe(a))[0]
+       if(back!==undefined)walk(u,back)
+     }
+   }
  }
  deploy(n,false);deploy(n,true)
  n.round++
- for(const u of n.squads)u.ap=2
+ for(const u of n.squads){u.ap=roles[role(u)].ap;u.attacked=false}
  n.log=['Defenders acted · '+(before-remaining(n))+' troops lost.',...n.log].slice(0,8)
  return n
 }
