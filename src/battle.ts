@@ -1,7 +1,9 @@
 import {distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
-export const columns=11, cells=columns*9, squadSize=5
+import {rotation,squadSize,companyRoster,recordLosses} from './roster'
+export {rotation,squadSize}
+export const columns=11, cells=columns*9
 export type Squad={role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  waiting?:Role[],target:string,company:number,name:string,city:boolean,round:number,serial:number,
@@ -45,7 +47,7 @@ export function beginBattle(s:State,target:string,company:number){
  const defense=city?60:v.defense
  const flip=(s.seed+t.q+t.r)%2
  const layout=(list:number[])=>list.map(i=>flip?cells-1-i:i)
- const b:Battle={waiting:a.roster?.slice(),target,company,name:city?t.name!:v.name,city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
+ const b:Battle={waiting:companyRoster(a).slice(),target,company,name:city?t.name!:v.name,city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    walls:layout(city?[15,17,27,47,51,71,81]:[16,26,39,59,72,82]),
    cover:layout([3,8,14,23,29,35,41,46,52,57,63,69,75,84,90,95]),
    hills:layout([12,19,36,62,79,86]),troughs:layout([5,28,38,48,50,60,70,93]),
@@ -89,7 +91,6 @@ export const roles={
  battery:{name:'Arc artillery',symbol:'A',min:4,max:8,ap:2,move:1,tip:'Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
 }
 export const arrows:Record<Facing,string>={N:'↑',E:'→',S:'↓',W:'←'}
-export const rotation:Role[]=['line','line','rider','battery']
 export function role(u:Squad){return u.role??'line'}
 export function facing(u:Squad){return u.face??(u.enemy?'W':'E')}
 export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move-(u.enemy?0:3-b.stride))}
@@ -230,8 +231,10 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
  if(outcome==='Victory'&&!b.city&&(!choice||choice==='Retreat'))return s
  const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)!
  const lost=a.count-remaining(b)
- if(b.waiting)a.roster=[...b.squads.filter(u=>!u.enemy).flatMap(u=>Array<Role>(u.hp).fill(role(u))),...b.waiting].sort()
- a.count-=lost;n.troops-=lost
+ const waiting=b.waiting??companyRoster(a).slice(a.count-b.reserve)
+ const survivors=b.squads.filter(u=>!u.enemy).flatMap(u=>Array<Role>(u.hp).fill(role(u)))
+ recordLosses(a,[...survivors,...waiting].sort())
+ n.troops-=lost
  if(!a.count)n.realm.armies=n.realm.armies.filter(u=>u.id!==a.id)
  if(outcome==='Victory'){
    if(b.city){

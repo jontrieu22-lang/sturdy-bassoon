@@ -1,5 +1,5 @@
 import {seededRandom} from './random'
-import {kinds} from './roster'
+import {kinds,companyRoster,recordLosses} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const branches=[
  [['Agriculture','+15 food per turn'],['Metallurgy','+12 materials per turn'],['Steam power','Unlock the market and faster marches'],['Mass production','+25 materials per turn'],['Automation','+30 gold per turn']],
@@ -7,7 +7,7 @@ export const branches=[
  [['Mathematics','+8 knowledge per turn'],['Chemistry','+15 food per turn'],['Electricity','+40 power capacity'],['Computing','+20 knowledge per turn'],['Recovered AI','+40 gold per turn']]
 ]
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={casualties?:import("./battle").Role[],marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
@@ -59,7 +59,7 @@ export function march(s:State,a:Army,id:string){
  if(enemy&&strength(s,a)<60)return 'Requires 60 strength'
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
  unit.tile=id;unit.spent+=cost
- if(enemy){unit.count-=10;unit.roster?.splice(unit.count);n.troops-=10;n.realm.cities.push(id);for(const [key,owner] of Object.entries(n.realm.frontier))if(owner===id)delete n.realm.frontier[key]}
+ if(enemy){recordLosses(unit,companyRoster(unit).slice(0,-10));n.troops-=10;n.realm.cities.push(id);for(const [key,owner] of Object.entries(n.realm.frontier))if(owner===id)delete n.realm.frontier[key]}
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  return n
 }
@@ -106,10 +106,30 @@ export function confront(s:State,id:string,unit:number,choice:keyof typeof outco
  const a=s.realm.armies.find(u=>u.id===unit)
  if(!a||attackReason(s,id,a))return s
  const n=structuredClone(s),v=n.realm.villages[id],company=n.realm.armies.find(u=>u.id===unit)!
- company.count-=3;company.roster?.splice(company.count);n.troops-=3;company.spent++
+ recordLosses(company,companyRoster(company).slice(0,-3));n.troops-=3;company.spent++
  settleVillage(n,id,choice)
  if(choice==='Claimed')company.tile=id
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  n.log=[v.name+' · '+choice+' · 3 troops lost',...n.log].slice(0,30)
  return n
+}
+
+export function canRecover(s:State,a:Army){
+ return a.tile===CAPITAL||s.realm.cities.includes(a.tile)||s.realm.villages[a.tile]?.status==='Claimed'
+}
+export function recoverTroops(s:State){
+ const messages:string[]=[]
+ for(const a of s.realm.armies){
+   if(!a.count||!a.casualties?.length||!canRecover(s,a))continue
+   const roll=seededRandom(s.seed^Math.imul(s.turn,7919)^Math.imul(a.id,104729))
+   const [kind]=a.casualties.splice(Math.floor(roll()*a.casualties.length),1)
+   if(!a.casualties.length)delete a.casualties
+   const roster=companyRoster(a),at=roster.lastIndexOf(kind)
+   roster.splice(at<0?roster.length:at+1,0,kind)
+   a.roster=roster
+   a.count++
+   s.troops++
+   messages.push('Company '+a.id+' recovered 1 '+({line:'musketeer',rider:'cavalry rider',battery:'artillery troop'})[kind]+'.')
+ }
+ return messages
 }
