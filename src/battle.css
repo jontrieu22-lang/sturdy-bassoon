@@ -11,24 +11,6 @@
 .battle .field{width:min(62vw,calc(105dvh - 200px));min-width:390px}
 .balance{font:600 17px Barlow;margin-bottom:9px;color:#90d5f1}
 .balance span+span{color:#ffa58c}
-.gridfield{display:grid;grid-template-columns:repeat(9,1fr);border:4px ridge #bca06e;box-shadow:0 10px 30px #0006;background:#433d30;gap:1px}
-.battle button.square{border:none;padding:0;aspect-ratio:1;position:relative;display:grid;place-items:center;border-radius:0;background:radial-gradient(ellipse at 25% 20%,#aa9868,#80734e);opacity:1;color:#4a402a;cursor:default}
-.square:nth-child(even){filter:brightness(.93)}
-.battle button.square.shelter{background:repeating-linear-gradient(130deg,#9b834f 0 5px,#ad965c 6px 9px)}
-.battle button.square.barrier{background:linear-gradient(145deg,#675d4b,#38392f);box-shadow:inset 0 4px #b8a482;color:#b3a386}
-.battle .square:enabled{cursor:pointer}
-.square.walk{box-shadow:inset 0 0 0 2px #7bdfcd,inset 0 0 18px #17554e}
-.square.walk:after{content:'';width:16%;aspect-ratio:1;border:2px solid #aaffef;border-radius:100%;background:#2b7465}
-.square.chosen{outline:3px solid #ffdf7f;outline-offset:-3px;z-index:1}
-.square .shield{position:absolute;width:29%;height:29%;left:0;top:0;color:#ffe9a0;z-index:1}
-.counter{width:76%;height:76%;display:grid;place-content:center;gap:3px;position:relative;border:2px solid #b6eaff;border-radius:50%;box-shadow:0 3px 0 #202d30,0 4px 9px #0007;background:linear-gradient(#327da2,#133452);color:white;font:700 clamp(10px,1.25vw,19px) Barlow}
-.counter.foe{background:linear-gradient(#bb5135,#621e17);border-color:#ffd3aa;border-radius:25%}
-.counter.tired{filter:grayscale(.85);opacity:.8}
-.counter em,.square strong{position:absolute;right:-8%;top:-13%;background:#142828;color:#f6df8c;padding:0 3px;border-radius:5px;font-style:normal}
-.pips{display:flex;gap:2px;justify-content:center}
-.pips i{width:clamp(2px,.32vw,5px);height:5px;background:#e7efdb}
-.square.strike{box-shadow:inset 0 0 0 3px #ff8051}
-.square strong{right:0;top:0;background:#651c10;color:white;font-size:14px}
 .fieldkey{font-size:13px;flex-wrap:wrap;margin-top:9px}
 .battle aside,.report section{width:min(320px,31vw);padding:18px;background:#122321;border:3px double #957c52}
 .squadlist{display:grid;grid-template-columns:1fr 1fr;gap:5px}
@@ -41,20 +23,6 @@
 .report section{width:min(410px,92vw)}
 .report button{display:block;margin:8px 0;width:100%}
 @media(max-width:800px){.battle{padding:8px}.battle .arena{display:grid}.battle .field,.battle aside{width:95vw;min-width:0}.battle h1{font-size:20px}.battle small,.fieldkey{font-size:10px}.balance{font-size:14px}.battle aside{padding:10px}.battle p{margin:6px 0}.squadlist{grid-template-columns:repeat(4,1fr)}.squadlist button{display:grid;font-size:12px}.square strong{font-size:10px}}
-.battle .gridfield{grid-template-columns:repeat(9,minmax(0,1fr));grid-auto-rows:1fr;aspect-ratio:9/8}
-.battle .gridfield button.square{min-height:0;min-width:0;aspect-ratio:auto}
-.battle button.square.strike:hover{background:#c36843}
-.battle .squadlist button{font-variant-numeric:tabular-nums}
-.battle .square.zone{background:radial-gradient(#b59854,#8f743d);outline:2px solid #ffdb83;outline-offset:-3px}
-.battle .square.zone.walk{outline-offset:-6px;outline-width:1px}
-.battle .square.chosen{outline:3px solid #fff2aa;outline-offset:-3px}
-.battle .counter{display:flex;align-items:center;justify-content:center}
-.crest{width:68%;height:61%;color:#fff2c4;transform:translateY(-7%)}
-.counter .number{position:absolute;left:-16%;top:-7%;background:#202c29;color:#fff6d6;padding:0 3px;border-radius:3px;font:600 clamp(9px,1.1vw,14px) Barlow}
-.counter .pips{position:absolute;bottom:7%}
-.bearing{position:absolute;font:700 clamp(12px,1.4vw,20px)/1 Barlow;text-shadow:0 1px 3px black;color:#fff}
-.bearing.E{right:-15%}.bearing.W{left:-15%}.bearing.N{top:-20%}.bearing.S{bottom:-20%}
-.battle .square .shield{top:auto;bottom:0}
 .battle .stats,.battle .prediction b{color:#ffcf77;font-weight:bold}
 .battle .prediction{background:#0e201e;border-bottom:1px solid #716849;padding:10px;font-size:15px}
 .battle .facing{display:flex;align-items:center;gap:6px}
@@ -63,3 +31,44 @@
 .battle aside p{margin:8px 0;font-size:14px}
 .battle .field{width:min(62vw,calc(105dvh - 235px))}
 @media(max-width:800px){.battle .field{width:95vw;min-width:0}.battle .prediction{font-size:12px}.battle aside h2{font-size:19px}.battle .facing{float:right}.battle .facing button{padding:3px 6px}}
+.battle h1 span{font:italic 17px Georgia;color:#c6ac7e}
+.battle .gridfield{
+ display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-auto-rows:1fr;
+ aspect-ratio:9/8;border:4px ridge #c9a370;position:relative;isolation:isolate;
+ background:linear-gradient(#1824261a,#2c21193b),url('./art/railyard.webp') center/100% 100% #896637;
+ box-shadow:0 0 0 2px #201c12,0 14px 28px #0008,inset 0 0 32px #1a120d99
+}
+.battle button.square{
+ padding:0;position:relative;border:0;border-radius:0;min-width:0;min-height:0;
+ display:grid;place-items:center;background:transparent;opacity:1;cursor:default;
+ box-shadow:inset 0 0 0 .8px #22190f80,inset 0 0 0 1.4px #ffedb339
+}
+.battle .square:enabled{cursor:pointer}
+.battle .square.zone{background:#ffc03a20;outline:1px solid #ffd47eaa;outline-offset:-2px}
+.battle .square.walk{background:#19675f50;box-shadow:inset 0 0 0 1px #4ce6d9,inset 0 0 12px #06312fa8}
+.battle .square.walk.zone{outline-offset:-4px;outline-color:#ffdc80ab}
+.square.walk:after{content:'';position:absolute;width:15%;aspect-ratio:1;border:2px solid #bdfff7;border-radius:50%;background:#12524c;box-shadow:0 1px 5px #122f29}
+.battle .square.strike{box-shadow:inset 0 0 0 3px #ff7046;background:#a4211240}
+.battle .square:enabled:hover,.battle .square:focus-visible{background:#fdf3ae5c;outline:2px solid #fff7c9;outline-offset:-2px}
+.battle .square.chosen{background:#ffcb5a32;outline:3px solid #ffdc7d;outline-offset:-2px;z-index:1;box-shadow:inset 0 0 12px #ffda4d99}
+.piece{display:block;position:absolute;inset:0;background-image:url('./art/regiments.webp');background-repeat:no-repeat;pointer-events:none;filter:drop-shadow(2px 4px 2px #1c100cbf)}
+.barrier>.piece{inset:3% 4% 6%}
+.barricade{position:absolute;inset:5% 7% 13%}
+.barricade.occupied{inset:38% 0 3% 36%}
+.square .shield{position:absolute;width:25%;height:25%;left:3%;bottom:3%;color:#ffeb98;filter:drop-shadow(0 1px 2px #160701);z-index:2}
+.square .counter{position:absolute;inset:0;pointer-events:none;--team:#6bc9ff;--cloth:#133757}
+.square .counter.foe{--team:#ff956b;--cloth:#70231b}
+.counter:before{content:'';position:absolute;inset:60% 6% 5%;background:var(--cloth);border:2px solid var(--team);border-radius:50%;box-shadow:0 3px 4px #231005aa}
+.counter .piece{inset:0 5% 10%}
+.counter.tired .piece{filter:grayscale(.85) brightness(.82) drop-shadow(1px 3px 2px #201911)}
+.counter .number,.counter em,.square strong,.bearing{position:absolute;font:700 clamp(10px,1vw,14px)/1.15 Barlow;color:white;background:var(--cloth);border-radius:3px;padding:0 3px;box-shadow:0 1px 3px #120f0bcc}
+.counter .number{left:1%;top:1%;color:var(--team)}
+.counter em{right:1%;top:1%;color:#ffe093;letter-spacing:1px}
+.square strong{right:0;top:0;background:#981e0a;color:white;z-index:3;font-size:15px}
+.bearing{font-size:clamp(12px,1.15vw,17px);line-height:1;color:#fff8d7;padding:0 2px}
+.bearing.E{right:0;top:42%}.bearing.W{left:0;top:42%}.bearing.N{left:42%;top:0}.bearing.S{left:42%;bottom:17%}
+.counter .pips{display:flex;gap:2px;position:absolute;bottom:4%;left:50%;transform:translateX(-50%);padding:2px 3px;background:#101b1c;border-radius:2px}
+.pips i{width:clamp(3px,.42vw,7px);height:5px;background:var(--team)}
+.battle .portrait{width:74px;aspect-ratio:1;position:relative;float:right;margin:-8px -6px 5px 6px;background:radial-gradient(#c0a47066,transparent 70%)}
+.battle .facing{clear:both}
+@media(max-width:800px){.battle h1 span{display:none}.battle .portrait{width:52px}.battle .facing{clear:none}.square strong{font-size:11px}.counter .number,.counter em{font-size:9px;padding:0 1px;letter-spacing:0}.counter .pips{gap:1px;padding:1px 2px}.pips i{height:3px}.bearing{font-size:11px}.battle .gridfield{border-width:2px}}

@@ -1,23 +1,26 @@
 import {useState} from 'react'
-import {Shield,Castle,Flag,Users,ChevronRight} from 'lucide-react'
+import {Shield,Flag,Users,ChevronRight} from 'lucide-react'
 import {arrows,facing,forecast,inRange,role,roles,stride,turnTo,type Facing,type Role,act,cells,nextRound,reach,remaining,resolveBattle,result,type Battle} from './battle'
 import {outcomes} from './realm'
 import type {State} from './game'
 import './battle.css'
 
-function Insignia({kind}:{kind:Role}){
- return <svg className="crest" viewBox="0 0 40 30" fill="currentColor" aria-hidden="true">
- {kind==='line'?<>
- <path d="M7 29v-5l9-5h8l9 5v5H7M14 11h12v6l-4 4h-4l-4-4zM11 2h17l-2 9H14z"/>
- <path d="M12 13h16M20 3v6" stroke="#142937" strokeWidth="3"/><path d="M16 13h8" stroke="#73ffff" strokeWidth="2"/>
- </>:kind==='rider'?<>
- <path d="M5 11h17l5-8 10 5-2 6-6-3-5 9H8zM12 3h7v7h-7z"/>
- <path d="M10 17l-6 6 4 6m7-12-3 5 6 6m2-10 6 4-2 7m0-13 10 4 3 7" fill="none" stroke="currentColor" strokeWidth="3"/>
- <circle cx="32" cy="8" r="2" fill="#173b45"/></>:<>
- <path d="M6 19h28v5H6zM10 16l6-6 5 5 12-13 4 4-12 13H10z"/>
- <circle cx="12" cy="25" r="5"/><circle cx="28" cy="25" r="5"/>
- </>}
- </svg>
+// Sample the illustrated sheet with a small gutter around each silhouette.
+const frames={
+ line:[30,0,400,408],rider:[410,0,398,408],battery:[812,0,432,408],
+ redline:[0,416,398,412],redrider:[416,416,397,412],redbattery:[826,416,428,412],
+ boiler:[0,839,410,413],ruin:[412,839,401,413],crates:[821,839,433,413]
+} as const
+function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
+ const [x,y,w,h]=frames[name]
+ return <span aria-hidden="true" className="piece" style={{
+   backgroundSize:(1254/w*100)+'% '+(1254/h*100)+'%',
+   backgroundPosition:(100*x/(1254-w))+'% '+(100*y/(1254-h))+'%',
+   transform:flip?'scaleX(-1)':undefined
+ }}/>
+}
+function Miniature({kind,enemy=false,face}:{kind:Role,enemy?:boolean,face?:Facing}){
+ return <Piece name={enemy?`red${kind}`:kind} flip={enemy?face==='E':face==='W'}/>
 }
 
 export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void}){
@@ -34,7 +37,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  const update=(next:Battle)=>{confirm(false);commit({...state,battle:next})}
  const finish=(choice?:keyof typeof outcomes|'Retreat')=>commit(resolveBattle(state,choice))
  return <main className="battle">
- <header><div><small>STEEL AND ALLOY · COMPANY {b.company}</small><h1>{b.name}</h1></div>
+ <header><div><small>STEEL AND ALLOY · COMPANY {b.company}</small><h1>{b.name} <span> / {b.city?'Foundry district':'Old rail yard'}</span></h1></div>
  <div className="round">Round {b.round}<small>{outcome||'Your turn'}</small></div>
  <button onClick={()=>confirm(true)} disabled={!!outcome}><Flag size={15}/> Retreat</button></header>
  <section className="arena">
@@ -48,21 +51,23 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
    const name=String.fromCharCode(65+i%9)+(1+Math.floor(i/9))
    const action=hit?'Attack · '+hit+' damage':moves.has(i)?'Move here':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
    return <button key={i} disabled={!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!u.ap))}
-    onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · ':'')+action+(cover?' · Cover':'')} aria-label={name+' '+action}
+    onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · ':'')+action+(cover?' · Cover':'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(cover?' · cover':'')}
     className={['square',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active)update(act(b,active.id,i))}}>
-    {wall&&<Castle size="56%"/>}{cover&&<Shield className="shield" fill="#78632e"/>}
+    {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
+    {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}{cover&&<Shield className="shield" fill="#78632e"/>}
     {u&&<span className={'counter '+(u.enemy?'foe':u.ap?'ally':'tired')}>
-    <Insignia kind={role(u)}/><b className="number">{roles[role(u)].symbol}{u.id}</b><i className={'bearing '+facing(u)}>{arrows[facing(u)]}</i><span className="pips">{Array.from({length:u.hp},(_,j)=><i key={j}/>)}</span>
+    <Miniature kind={role(u)} enemy={u.enemy} face={facing(u)}/><b className="number">{roles[role(u)].symbol}{u.id}</b><i className={'bearing '+facing(u)}>{arrows[facing(u)]}</i><span className="pips">{Array.from({length:u.hp},(_,j)=><i key={j}/>)}</span>
     {!u.enemy&&<em>{'•'.repeat(u.ap)||'–'}</em>}</span>}
     {!!hit&&<strong>−{hit}</strong>}
    </button>
  })}
  </div>
  <div className="prediction">{active&&preview?<><b>{roles[role(preview)].name} {preview.id} · −{forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:<span>M · Laser musketeers &nbsp; C · Mechanical cavalry &nbsp; A · Arc artillery</span>}</div>
- <div className="fieldkey"><span>Gold · attack range</span><span>◉ Move</span><span>Bars · troops</span><span>Red −N · damage</span><span>♜ Blocked</span><span>♢ Cover · −1 damage</span></div>
+ <div className="fieldkey"><span>Gold · attack range</span><span>◉ Move</span><span>Bars · troops</span><span>Red −N · damage</span><span>Ruins · blocked</span><span>Crates · −1 damage</span></div>
  </div>
  <aside aria-label="Squad orders">
+ {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
  <small>{active?'SQUAD '+active.id+'  /  '+active.ap+' AP':'FIELD ORDERS'}</small>
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
