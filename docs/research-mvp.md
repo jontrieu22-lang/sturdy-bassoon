@@ -71,7 +71,7 @@ Priorities shape the next draw even with the Scholar Off. Advise proposes an aff
 | Chemistry | Mathematics + Agriculture | 100 | Synthesize 50 food from 30 knowledge; +15 food/turn. |
 | Electricity | Mathematics + Steam Power | 180 | +40 power capacity; opens powered walker development. |
 | Computing | Mathematics | 240 | Survey a radius of five around the Pioneer for 30 knowledge; +20 knowledge/turn. |
-| Autonomous Machinery | Computing + Mass Production | 400 | Restart known, controlled facilities remotely; +50% company strength. |
+| Autonomous Machinery | Computing + Mass Production | 400 | +50% company strength. |
 | Recovered AI | Autonomous Machinery + Electricity | 800 | Overclock: restore all friendly squad AP once per battle; +40 gold/turn. |
 
 ## Combining units and technologies
@@ -84,7 +84,7 @@ Refits require an idle company at Ironhaven, a captured city, or a claimed villa
 
 ## Lost technology and operations
 
-Computing enables a paid drone survey: reveal radius five around the Pioneer. Autonomous Machinery enables restarting known, controlled facilities without walking the Pioneer there; normal gold costs and ownership requirements still apply. Recovered AI enables one full friendly AP restoration per battle, without resetting the one-attack-per-round limit.
+Computing enables a paid drone survey: reveal radius five around the Pioneer. Known facilities inside your borders can restart without a Pioneer. Normal gold costs apply and laboratories require Mathematics. Recovered AI enables one full friendly AP restoration per battle, without resetting the one-attack-per-round limit.
 
 Rally, Breach, and AI Override each work once per battle and persist through reload. Breach removes the first remaining wall. Strategic conversion, trade, survey, and settlement sponsorship operations share one operation allowance per turn and always pay their listed resource costs.
 

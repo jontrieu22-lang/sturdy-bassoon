@@ -195,7 +195,7 @@ function App(){
  {known&&protectedByCheckpoint(s,id)&&<p>Checkpoint territory · +10% strength for attacks from here.</p>}
  {site&&<div className="relic"><b>{online?'Online':'Dormant'} · {facilities[site].benefit}</b>
  <p>{site==='Laboratory'?'A fractured data ring surrounds a sealed research vault.':'A cracked furnace feeds a row of automated presses.'}</p>
- {!online&&<><button disabled={!!restartReason(s,id)} onClick={()=>{commit(restart(s,id));tell(site+' online')}}>Restart · {facilities[site].cost} gold</button><p>{restartReason(s,id)}</p></>}</div>}
+ {!online&&<><button disabled={!!restartReason(s,id)} onClick={()=>{commit(restart(s,id));tell(site+' online')}}>Restart · {facilities[site].cost} gold</button><p>{restartReason(s,id)??'Inside your borders · No Pioneer needed.'}</p></>}</div>}
  {!village&&seen.has(id)&&!['water','ridge'].includes(t.terrain)&&(!rivalLand(s,t)||influence(s,t))&&<>
  {id===s.scout.tile&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}

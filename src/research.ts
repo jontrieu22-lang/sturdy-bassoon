@@ -35,7 +35,7 @@ export const technologies:Technology[]=[
  t('chemistry','Chemistry','lost',['mathematics','agriculture'],100,['food','knowledge'],'Synthesize 50 food from 30 knowledge; +15 food/turn.'),
  t('electricity','Electricity','lost',['mathematics','steam'],180,['energy','engineering'],'+40 power capacity; opens powered walker development.'),
  t('computing','Computing','lost',['mathematics'],240,['knowledge','automation'],'Survey a radius of five around the Pioneer for 30 knowledge; +20 knowledge/turn.'),
- t('autonomous','Autonomous Machinery','lost',['computing','mass-production'],400,['automation','engineering'],'Restart known, controlled facilities remotely; +50% company strength.'),
+ t('autonomous','Autonomous Machinery','lost',['computing','mass-production'],400,['automation','engineering'],'+50% company strength.'),
  t('ai','Recovered AI','lost',['autonomous','electricity'],800,['automation','command'],'Overclock: restore all friendly squad AP once per battle; +40 gold/turn.'),
 ]
 export const technology=(id:string)=>technologies.find(t=>t.id===id)

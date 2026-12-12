@@ -127,8 +127,9 @@ describe('technology unlocks change playable capabilities',()=>{
  })
  it('enables remote facility recovery and persistent drone surveys',()=>{
   const s=rich(),lab=world(s).find(t=>facility(t)==='Laboratory'&&s.explored.includes(t.id))!
-  expect(restart(s,lab.id)).toBe(s);learn(s,'mathematics');expect(restart(s,lab.id)).toBe(s)
-  learn(s,'autonomous');const restarted=restart(s,lab.id);expect(restarted.city.online).toContain(lab.id)
+  expect(restart(s,lab.id)).toBe(s);learn(s,'mathematics')
+  const restarted=restart(s,lab.id);expect(restarted.city.online).toContain(lab.id)
+  learn(s,'computing')
   const seen=s.explored.length,n=runOperation(s,'survey');expect(n.explored.length).toBeGreaterThan(seen);expect(n.stock.data).toBe(s.stock.data-30);expect(runOperation(n,'survey')).toBe(n)
   expect(deserialize(serialize(n))).toEqual(n)
  })

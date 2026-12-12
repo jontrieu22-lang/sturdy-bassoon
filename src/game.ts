@@ -481,7 +481,6 @@ export function restartReason(s:State,id:string){
   if(!t||!kind||!s.explored.includes(id))return 'No known facility'
   if(s.city.online.includes(id))return 'Online'
   if(!influence(s,t))return 'Claim this site with a nearby checkpoint or expand your borders.'
-  if(s.scout.tile!==id&&!hasTechnology(s,'autonomous'))return 'Move the Pioneer here to restart.'
   if(kind==='Laboratory'&&!hasTechnology(s,'mathematics'))return 'Requires Mathematics to restart laboratories.'
   if(s.realm.gold<facilities[kind].cost)return 'Save more gold to restart.'
   return null
