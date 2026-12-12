@@ -19,7 +19,8 @@ export function destinations(s:State,unit:number){
    const {q,r}=tileById(a.tile,s)!
    for(const [dx,dy] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]){
      const id=`${q+dx},${r+dy}`
-     if(s.explored.includes(id)&&s.realm.villages[id]?.status==='Neutral'){
+     const tile=tileById(id,s)
+     if(s.explored.includes(id)&&(s.realm.villages[id]?.status==='Neutral'||(tile?.name&&tile.rival&&!s.realm.cities.includes(id)))){
        options.set(id,'Encounter');continue
      }
      const next=march(s,a,id)

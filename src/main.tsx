@@ -1,3 +1,5 @@
+import {Battlefield} from './Battlefield'
+import {exercise,beginBattle} from './battle'
 import {councilRoles,leaders} from './game'
 import {confront,attackReason,outcomes} from './realm'
 import {distance,rivalLand} from './game'
@@ -18,8 +20,9 @@ import '@fontsource/barlow-condensed/500.css';
 import '@fontsource/barlow-condensed/600.css';
 import './style.css';
 const KEY='ashfall-save-v2';
-const firstPlay = new URLSearchParams(window.location.search).get('fresh') === '1';
-function loadCampaign(){if(firstPlay)return {state:initialState(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:initialState(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:initialState(),message:'The saved campaign could not be loaded. A new world has been generated.'};}}
+const demo=new URLSearchParams(window.location.search).has("battle")
+const firstPlay = demo|| new URLSearchParams(window.location.search).get('fresh') === '1';
+function loadCampaign(){if(demo)return {state:exercise(initialState(42)),message:''};if(firstPlay)return {state:initialState(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:initialState(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:initialState(),message:'The saved campaign could not be loaded. A new world has been generated.'};}}
 const icons={materials:Box,supplies:Droplets,data:Cpu};
 const jobIcons={factory:Factory,research:Cpu,recruit:Users,generator:Zap,outpost:Flag,extractor:Pickaxe};
 function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:string;onStart:(kind:JobKind,tile?:string)=>void}){
@@ -62,9 +65,9 @@ function App(){
  const land=known?landscape(t):undefined
  const site=known?facility(t):undefined,online=s.city.online.includes(id)
  const village=known?r.villages[id]:undefined
- const nearby=village?r.armies.filter(u=>distance(tileById(u.tile,s)!,t)===1):[]
- const attacker=nearby.find(u=>u.id===army)??nearby.find(u=>!attackReason(s,id,u))??nearby[0]
  const enemy=known&&t.rival&&t.name&&!r.cities.includes(id)
+ const nearby=village||enemy?r.armies.filter(u=>distance(tileById(u.tile,s)!,t)===1):[]
+ const attacker=nearby.find(u=>u.id===army)??nearby.find(u=>!attackReason(s,id,u))??nearby[0]
  const suggestion=world(s).find(v=>seen.has(v.id)&&v.resource&&!influence(s,v)&&!blocked(s,'outpost',v.id))
  const d=district(s),c=s.city,active=c.active
  const turns=(i:number)=>Math.ceil((civicPlans[i][1]-c.progress[i])/d.production)
@@ -105,7 +108,14 @@ function App(){
    else if(!group.count&&key===CAPITAL)city()
    else visit(key)
  }
- return <><main className="board" inert={windowOpen}>
+ if(s.battle)return <Battlefield state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
+ const engage=<div className="relic">
+ {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {u.count} troops</option>)}</select>}
+ {attacker?<><p>Company {attacker.id} · {Math.ceil(attacker.count/5)} squads · {attacker.count} troops against {village?.defense??60}</p>
+ <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>{commit(beginBattle(s,id,attacker.id));close()}}>{attacker.spent>=speed(s,attacker)?'No moves left':'Command battle · 1 move'}</button>
+ <p>Losses carry over. Defeat the defenders to {village?'choose the village’s fate.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
+ </div>
+ return <><main className="board"  inert={windowOpen}>
  <WorldMap state={s} targets={targets} onToken={(key,pioneer)=>{
    const unit=tokenUnit(s,key,pioneer)
    if(unit===undefined)visit(key)
@@ -128,12 +138,12 @@ function App(){
  <b>◇ Small village · {village.status}</b>
  <p>Always one tile. Villages never grow or expand. Rival empires can claim land every four turns.</p>
  {village.status==='Neutral'?<>
- <p>Defense {village.defense} · Attack costs 1 move and 3 troops. Choose one outcome permanently.</p>
- {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {strength(s,u)} strength</option>)}</select>}
- {attacker&&<p>Company {attacker.id} · {strength(s,attacker)} strength</p>}
+ <p>Village defense · {village.defense} troops</p>
+ {engage}
+ {attacker&&<details><summary>Auto-resolve · lose 3 troops</summary>
  {attackReason(s,id,attacker)&&<p>{attackReason(s,id,attacker)}</p>}
  {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(choice=><button key={choice} className="crop" disabled={!!attackReason(s,id,attacker)} onClick={()=>{const next=confront(s,id,attacker.id,choice);commit(next);tell(next.log[0])}}>{outcomes[choice]}</button>)}
- {!nearby.length&&<button onClick={()=>open('Armies')}>Manage armies</button>}
+ </details>}
  </>:<p>{village.status==='Claimed'?'Provides 12 food each turn.':village.status==='Subjugated'?'Pays 6 gold each turn.':'Loot taken. This village remains independent.'}</p>}
  </section>}
  {known&&!village&&<p>{land||t.terrain} · {influence(s,t)?'Your territory':rivalLand(s,t)?'Rival empire · expanding':'Frontier'} {s.extractors.includes(id)&&' · Extracting'}</p>}
@@ -162,7 +172,8 @@ function App(){
  {!village&&seen.has(id)&&!['water','ridge'].includes(t.terrain)&&(!rivalLand(s,t)||influence(s,t))&&<>
  {id===s.scout.tile&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
- {enemy&&<p>Rival empire · claims one available tile every four turns until captured. Capture with 60 strength. Costs 10 troops. Adds 20 gold per turn.</p>}</aside>}
+  {enemy&&<><p>Rival empire · expands every four turns. Capture for +20 gold per turn.</p>{engage}
+ {attacker&&<button disabled={typeof march(s,attacker,id)==='string'} onClick={()=>{const n=march(s,attacker,id);if(typeof n!=='string'){commit(n);tell('City captured · 10 troops lost')}}}>Auto-resolve · requires 60 strength · lose 10</button>}</>}</aside>}
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} onClick={()=>{if(i===0)city();else if(i===1){choose(s.scout.tile,0);focus('scout')}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[stage(s)],'Pioneer · '+s.scout.moves,'Armies','Research'][i]}</button>)}</nav>
  <button className="turn" onClick={end}>End turn · {s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
@@ -190,9 +201,10 @@ function App(){
  <div className="line">Market · +15 gold per turn<button disabled={r.market||r.levels[0]<3||r.gold<80} onClick={()=>mutate(n=>{n.realm.gold-=80;n.realm.market=true})}>{r.market?'Built':r.levels[0]<3?'Requires Steam power':'Build · 80 gold'}</button></div></>:tab==='Recruitment'?<>{project('recruit')}<p>{reserve(s)} troops available to deploy.</p><button onClick={()=>open('Armies')}>Organize armies</button></>:<>{header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}<p>Power used {power(s).used}/{power(s).capacity} · {s.outposts.length} checkpoints · {r.cities.length} captured cities</p></>}
  {orders}</>}
  {panel==='Research'&&<><p>{s.stock.data} knowledge · {r.gold} gold. Each discovery costs 10 gold plus the knowledge shown. Study from top to bottom.</p><div className="tree">{branches.map((branch,b)=><section key={b}><h3>{['Industry','Military','Science'][b]}</h3>{branch.map(([title,desc],i)=><button key={title} className={i<r.levels[b]?'learned':''} disabled={i!==r.levels[b]||s.stock.data<40+i*30||r.gold<10} onClick={()=>commit(study(s,b))}>{title} · {i<r.levels[b]?'✓':40+i*30}<small>{desc}</small></button>)}</section>)}</div>{project('research')}{orders}</>}
- {panel==='Armies'&&<><p>{reserve(s)} troops in Ironhaven. Select a company, then click a highlighted hex. White banners mark small villages that never expand. Red empires grow every four turns. Choose individual companies from the tile roster. Ridges cost two movement. Water blocks armies.</p>
- <button disabled={!reserve(s)} onClick={()=>{pick(r.serial);mutate(n=>n.realm.armies.push({id:n.realm.serial++,tile:CAPITAL,count:reserve(s),spent:0,heavy:false,leader:false}))}}>Deploy garrison</button>
- {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {Math.max(0,speed(s,u)-u.spent)} moves</h3>
+ {panel==='Armies'&&<><p>{reserve(s)} troops in Ironhaven. Squads hold up to five troops. Move next to a settlement, then select it to command a battle. White banners mark small villages that never expand. Red empires grow every four turns. Choose individual companies from the tile roster. Ridges cost two movement. Water blocks armies.</p>
+ <button disabled={reserve(s)<5} onClick={()=>{pick(r.serial);mutate(n=>n.realm.armies.push({id:n.realm.serial++,tile:CAPITAL,count:5,spent:0,heavy:false,leader:false}))}}>Deploy one squad · 5 troops</button>
+ <button disabled={!reserve(s)} onClick={()=>{pick(r.serial);mutate(n=>n.realm.armies.push({id:n.realm.serial++,tile:CAPITAL,count:reserve(s),spent:0,heavy:false,leader:false}))}}>Deploy all · {Math.ceil(reserve(s)/5)} squads</button>
+ {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {Math.ceil(u.count/5)} squads · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {Math.max(0,speed(s,u)-u.spent)} moves</h3>
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
  <button disabled={!!u.spent} onClick={()=>mutate(n=>{n.realm.armies.find(v=>v.id===u.id)!.heavy=!u.heavy})}>{u.heavy?'Switch to light':'Heavy kit · +35% strength, −2 speed'}</button>
  <button disabled={r.levels[1]<1||u.count<2} onClick={()=>mutate(n=>{const v=n.realm.armies.find(v=>v.id===u.id)!;const count=Math.floor(v.count/2);v.count-=count;n.realm.armies.push({...v,id:n.realm.serial++,count,leader:false})})}>{r.levels[1]?'Split':'Split · needs Organized militia'}</button>
@@ -201,7 +213,7 @@ function App(){
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
  {panel==='Council'&&<>{suggestion&&<div className="line">Calder recommends a checkpoint at {suggestion.id} for {names[suggestion.resource!]}.<button onClick={()=>center(suggestion.id)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
  {panel==='Orders'&&<><p>{s.jobs.length}/4 crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
- {panel==='Menu'&&<><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved campaign</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land, then establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save campaign</button><button onClick={()=>open('New world')}>New world</button></>}
+ {panel==='Menu'&&<><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · 4 squads</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved campaign</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land, then establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save campaign</button><button onClick={()=>open('New world')}>New world</button></>}
  {panel==='New world'&&<><p>Replace this campaign with a new random map?</p><button onClick={()=>{commit(initialState());pick(0);select(CAPITAL);focus('home');close()}}>Replace campaign</button></>}
  </Modal>}
  {note&&<div className="toast" role="status">{note}</div>}</>

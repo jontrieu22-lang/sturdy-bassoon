@@ -89,3 +89,13 @@ UI commands call the simulation's validation rules; the same rules determine whe
 1. Persistent formations, equipment and transport options, terrain-aware routes, and army splitting; the slowest formation limits strategic movement.
 2. Formation-scale turn-based combat with cover, action points, overwatch, retreats, and persistent casualties.
 3. Rival strategic AI, empire conquest, captured-city integration, and a complete short campaign.
+
+## Squad battles
+
+Open [a practice battle](https://ashfall-iron-frontier.mrcatto12.chatgpt.site/?battle=1) to try four five-person squads without touching your autosave. Reload to restart.
+
+In a campaign, deploy a squad or the entire garrison from Armies. Move next to a neutral village or rival capital, select it and choose **Command battle**. Starting costs one campaign move. Auto-resolution is also available if the company meets the strength requirement.
+
+On the 9×8 board, select a blue squad and click a highlighted square to move. Each squad has two action points per round. A move costs one point. Attacking a marked opponent ends the squad’s activation. The red number previews casualties. Shields reduce damage by one, with a minimum of one. End the round to let defenders act. Up to eight squads per side can deploy at once. Reserves enter between rounds as spaces open.
+
+A victory lets you decide a village’s fate or capture a city. Retreat keeps surviving troops but resets the opposition. Campaign losses persist.
