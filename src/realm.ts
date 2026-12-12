@@ -6,10 +6,10 @@ export const branches=[
 ]
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
 export type Army={id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
-export function realm(){return {gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
+export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
-export const goldRate=(s:State)=>16+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(s.realm.levels[0]>=5)+40*Number(s.realm.levels[2]>=5)-Math.ceil(s.troops/25)-maintenance*s.outposts.length
+export const goldRate=(s:State)=>16+6*Object.values(s.realm.villages).filter(v=>v.status==='Subjugated').length+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(s.realm.levels[0]>=5)+40*Number(s.realm.levels[2]>=5)-Math.ceil(s.troops/25)-maintenance*s.outposts.length
 export const reserve=(s:State)=>s.troops-s.realm.armies.reduce((n,a)=>n+a.count,0)
 export const speed=(s:State,a:Army)=>(a.heavy?2:4)+Number(s.realm.levels[0]>=3)+Number(s.realm.levels[1]>=3)
 export const strength=(s:State,a:Army)=>Math.floor(a.count*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+.35*Number(a.heavy)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(s.realm.levels[1]>=5)))
@@ -23,13 +23,56 @@ export function march(s:State,a:Army,id:string){
  if(!t||!s.explored.includes(id))return 'Scout this hex first'
  if(distance(tileById(a.tile,s)!,t)!==1)return 'Select an adjacent hex'
  if(t.terrain==='water')return 'Water blocks the march'
+ if(s.realm.villages[id]?.status==='Neutral')return 'Choose how to engage this village'
  const cost=t.terrain==='ridge'?2:1
  if(a.spent+cost>speed(s,a))return 'Insufficient movement'
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
  if(enemy&&strength(s,a)<60)return 'Requires 60 strength'
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
  unit.tile=id;unit.spent+=cost
- if(enemy){unit.count-=10;n.troops-=10;n.realm.cities.push(id)}
+ if(enemy){unit.count-=10;n.troops-=10;n.realm.cities.push(id);for(const [key,owner] of Object.entries(n.realm.frontier))if(owner===id)delete n.realm.frontier[key]}
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
+ return n
+}
+
+export type Village={name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
+export function populate(s:State){
+ const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
+ const home=tileById(CAPITAL,s)!
+ const candidates=world(s).filter(t=>!t.rival&&!t.resource&&!t.name&&t.terrain==='waste'&&distance(home,t)>=3&&!s.outposts.includes(t.id)&&!s.jobs.some(j=>j.tile===t.id)&&!s.realm.armies.some(a=>a.tile===t.id))
+ const score=(t:{q:number,r:number})=>Math.sin(s.seed+t.q*133+t.r*733)
+ const near=candidates.filter(t=>distance(home,t)===3)
+ const first=near[s.seed%near.length]
+ const sites=first?[first]:[]
+ for(const t of candidates.sort((a,b)=>score(a)-score(b))){
+   if(sites.length>=names.length)break
+   if(distance(home,t)<6||sites.some(v=>distance(v,t)<6))continue
+   sites.push(t)
+ }
+ sites.forEach((t,i)=>s.realm.villages[t.id]={name:names[i],defense:i?16+((s.seed+t.q+t.r)%21):15,status:'Neutral'})
+}
+export const outcomes={
+ Claimed:'Claim · +12 food per turn, permanent control of this tile',
+ Subjugated:'Subjugate · +6 gold per turn in tribute',
+ Raided:'Raid · take 75 gold once, leave the village independent'
+} as const
+export function attackReason(s:State,id:string,a?:Army){
+ const v=s.realm.villages[id]
+ if(!v||v.status!=='Neutral'||!s.explored.includes(id))return 'Unavailable'
+ if(!a||distance(tileById(a.tile,s)!,tileById(id,s)!)!==1)return 'Move a company next to the village.'
+ if(a.spent>=speed(s,a))return 'No movement left this turn.'
+ if(strength(s,a)<v.defense||a.count<=3)return 'Company too weak.'
+ return null
+}
+export function confront(s:State,id:string,unit:number,choice:keyof typeof outcomes){
+ const a=s.realm.armies.find(u=>u.id===unit)
+ if(!a||attackReason(s,id,a))return s
+ const n=structuredClone(s),v=n.realm.villages[id],company=n.realm.armies.find(u=>u.id===unit)!
+ company.count-=3;n.troops-=3;company.spent++
+ v.status=choice
+ if(choice==='Raided')n.realm.gold+=75
+ if(choice==='Claimed')company.tile=id
+ n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
+ n.log=[v.name+' · '+choice+' · 3 troops lost',...n.log].slice(0,30)
  return n
 }

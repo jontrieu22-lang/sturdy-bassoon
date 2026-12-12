@@ -1,3 +1,4 @@
+import {rivalLand} from './game'
 import {landscape} from './game'
 import {markers} from './markers'
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps} from 'react'
@@ -72,7 +73,8 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
        const site=facility(t),online=s.city.online.includes(t.id)
-       const settlement=t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
+       const village=s.realm.villages[t.id]
+       const settlement=!!village||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
        if(s.outposts.includes(t.id)){
          const px=x-.48
          add('beam',px,y+.53,z+.22,.09,1.06,.09,0x483526)
@@ -80,14 +82,14 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          add('beam',px,y+.66,z+.22,.35,.12,.32,0xe8b454)
        }
        if(settlement&&!s.outposts.includes(t.id)){
-         for(let i=0;i<(t.id===CAPITAL?3+s.factory+Number(s.realm.market):3);i++){
+         for(let i=0;i<(t.id===CAPITAL?3+s.factory+Number(s.realm.market):village?2:3);i++){
            const a=x+.49*Math.cos(i*2.4),b=z+.46*Math.sin(i*2.4),h=.28+i%3*.09
            add('beam',a,y+h/2,b,.34,h,.32,0xe8c68a,.24)
            add('roof',a,y+h+.12,b,.32,.29,.31,i%2?0xa03922:0x593632,.24)
            add('beam',a,y+.12,b+.165,.08,.2,.035,0x422c22)
          }
          add('beam',x,y+.53,z,.055,1.06,.055,0x4c3323)
-         add('beam',x+.19,y+.94,z,.38,.22,.04,t.rival&&!captured?0xb7321e:0x14515a)
+         add('beam',x+.19,y+.94,z,.38,.22,.04,village?({Neutral:0xfff2cd,Claimed:0x14515a,Subjugated:0xe4ae3a,Raided:0x655851})[village.status]:t.rival&&!captured?0xb7321e:0x14515a)
        }else if(s.outposts.includes(t.id)&&!site){
          add('beam',x+.15,y+.21,z,.53,.42,.48,0xbc8656)
          add('roof',x+.15,y+.52,z,.49,.27,.49,0x236056)
@@ -203,7 +205,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          }
          node.setAttribute('aria-label',marks.units)
        }
-       if(t.rival||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,!influence(s,t)?0xa93725:0xebaf39)
+       if(rivalLand(s,t)||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,!influence(s,t)?0xa93725:0xebaf39)
      }
 
      const cost=latest.current.targets.get(t.id)
@@ -212,7 +214,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        add('rim',x,y+.048,z,.92,1,.92,attack?0xff692b:0x65ffea)
        const node=document.createElement('span')
        node.className='move-cost'+(attack?' attack':'')
-       node.textContent=attack?'−10':cost.split(' ')[0]
+       node.textContent=cost==='Encounter'?'⚔':attack?'−10':cost.split(' ')[0]
        host.append(node);labels.push({node,at:new T.Vector3(x,y+.03,z)})
      }
      if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)

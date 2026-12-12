@@ -11,10 +11,11 @@ export function markers(s:State,t:Tile){
   const {companies,troops,pioneer}=occupants(s,t.id)
   const site=facility(t),post=s.outposts.includes(t.id),job=s.jobs.find(j=>j.tile===t.id)
   const deposit=t.resource&&{data:'Knowledge',supplies:'',materials:'Materials'}[t.resource]
-  const name=site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
-  const state=site?(s.city.online.includes(t.id)?'✓':'○'):''
+  const village=s.realm.villages[t.id]
+  const name=village?village.name:site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
+  const state=village?({Neutral:'◇',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
   const base=[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
   const army=companies.length?'⚔'+companies.length:''
   const units=[pioneer?'⚒':'',army,troops?String(troops):''].filter(Boolean).join(' ')
-  return {base,units,army,pioneer,troops,important:!!(site||post||t.name||job)}
+  return {base,units,army,pioneer,troops,important:!!(village||site||post||t.name||job)}
 }

@@ -1,3 +1,4 @@
+import {rivalLand} from './game'
 import {landscape} from './game'
 import type {Controls} from './movement'
 import {markers} from './markers'
@@ -59,7 +60,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
           const owned=influence(s,t);
           g.fillStyle(t.terrain==='water'?0x83a69b:t.terrain==='ridge'?0xd9ae6c:t.terrain==='ruins'?0xe5bf82:0xedd092);g.fillPoints(polygon(x,y),true);
           g.lineStyle(1,0x624221,.26);g.strokePoints(polygon(x,y),true);
-          if(owned||t.rival){g.fillStyle(owned?0xcb8229:0xb56a59,.14);g.fillPoints(polygon(x,y),true);g.lineStyle(1.5,owned?0x974624:0xb16c5a,.7);g.strokePoints(polygon(x,y,R-1),true);}
+          if(owned||rivalLand(s,t)){g.fillStyle(owned?0xcb8229:0xb56a59,.14);g.fillPoints(polygon(x,y),true);g.lineStyle(1.5,owned?0x974624:0xb16c5a,.7);g.strokePoints(polygon(x,y,R-1),true);}
           // Engraved relief and field marks are stable as the chart scrolls.
           const ink=0x50351f;
           g.lineStyle(.8,ink,.34);
@@ -116,7 +117,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
               for(const dx of [-10,9]){g.fillStyle(0xfff2cb);g.fillRect(x+dx-6,y+9,12,7);g.fillStyle(ink);g.fillRect(x+dx+4,y+7,5,6)}
             }
           }else if(!site&&t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
-          if(t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
+          if(s.realm.villages[t.id]||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
           const marks=markers(s,t)
           if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
@@ -141,7 +142,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
         if(cost){
           const attack=cost.startsWith('Capture')
           g.lineStyle(3,attack?0xd03915:0x057e72);g.strokePoints(polygon(x,y,R-3),true)
-          text(x,y,attack?'−10':cost.split(' ')[0],true)
+          text(x,y,cost==='Encounter'?'⚔':attack?'−10':cost.split(' ')[0],true)
         }
         if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
 

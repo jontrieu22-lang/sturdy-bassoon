@@ -1,4 +1,4 @@
-import {realm,goldRate,type Realm} from './realm'
+import {populate,realm,goldRate,type Realm} from './realm'
 export type Resource = 'materials' | 'supplies' | 'data';
 export type Stock = Record<Resource, number>;
 export type JobKind = 'factory' | 'research' | 'recruit' | 'generator' | 'outpost' | 'extractor';
@@ -56,10 +56,15 @@ export function tileById(id: string, s: Pick<State, 'seed'>): Tile | undefined {
   const [q,r] = id.split(',').map(Number);
   return Number.isInteger(q) && Number.isInteger(r) && q >= 0 && r >= 0 && q < SIZE && r < SIZE && id === `${q},${r}` ? world(s)[r * SIZE + q] : undefined;
 }
-export function influence(s: State, t: Tile) { return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= (id===CAPITAL&&built(s,3)?2:1)); }
+export function rivalLand(s:State,t:Tile){return !!(t.rival||s.realm.frontier[t.id])}
+export function influence(s: State, t: Tile) {
+  const v=s.realm.villages[t.id]
+  if(v)return v.status==='Claimed'
+  if(s.realm.frontier[t.id])return false
+  return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= (id===CAPITAL&&built(s,3)?2:1)); }
 export function visibleTiles(s: State): Set<string> {
   const seen = new Set<string>();
-  for (const [id, radius] of [[CAPITAL,3], ...s.realm.cities.map(id=>[id,3]), ...s.realm.armies.map(a=>[a.tile,1]), ...s.outposts.map(id => [id,2]), [s.scout.tile,2]] as [string,number][]) {
+  for (const [id, radius] of [[CAPITAL,3], ...Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed').map(([id])=>[id,0]), ...s.realm.cities.map(id=>[id,3]), ...s.realm.armies.map(a=>[a.tile,1]), ...s.outposts.map(id => [id,2]), [s.scout.tile,2]] as [string,number][]) {
     const center = tileById(id,s)!;
     for(let dq=-radius; dq<=radius; dq++) for(let dr=-radius; dr<=radius; dr++) {
       const t=tileById(`${center.q+dq},${center.r+dr}`,s); if(t && distance(center,t)<=radius) seen.add(t.id);
@@ -70,7 +75,7 @@ export function visibleTiles(s: State): Set<string> {
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
   const s: State = { city:cityState(), realm: realm(), version: 2, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
-  discover(s); return s;
+  populate(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
   const t = tileById(id,s); if(!t) return 'Select a sector within the world.';
@@ -102,6 +107,7 @@ export function income(s: State): Stock {
   const rate: Stock = { materials: 35 + s.factory * 20, supplies: 65 - Math.ceil(s.troops / 10), data: 12 };
   for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && t.resource) rate[t.resource] += 25 + s.tech * 10; }
   const [industry,,science]=s.realm.levels
+  rate.supplies+=12*Object.values(s.realm.villages).filter(v=>v.status==='Claimed').length
   rate.supplies+=s.realm.farm*15+(industry>=1?15:0)+(science>=2?15:0)
   rate.materials+=(industry>=2?12:0)+(industry>=4?25:0)
   rate.data+=(science>=1?8:0)+(science>=4?20:0)
@@ -124,7 +130,8 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
     const t = id ? tileById(id,s) : undefined;
     if (!t) return 'Select a map sector first.';
     if (!visibleTiles(s).has(t.id)) return 'Scout this sector before constructing here.';
-    if (t.rival && !influence(s,t)) return 'Capture the rival capital first.';
+    if(s.realm.villages[t.id])return 'A village already occupies this tile.'
+    if (rivalLand(s,t) && !influence(s,t)) return 'Capture the rival capital first.';
     if (t.terrain === 'ridge' || t.terrain === 'water') return 'This terrain cannot support construction.';
     if (s.jobs.some(j => j.tile === id)) return 'Construction is already underway here.';
     if (kind === 'outpost') {
@@ -192,6 +199,7 @@ export function endTurn(s: State): State {
   }
   n.jobs = n.jobs.filter(j => j.remaining > 0);
   n.log = [`Turn ${n.turn}: ${messages.join(' ') || 'Production collected. The frontier holds.'}`, ...n.log].slice(0, 30);
+  if((n.turn-1)%4===0)expandRivals(n)
   discover(n);
   return n;
 }
@@ -201,6 +209,8 @@ export function deserialize(raw: string): State {
   if (!s || s.version !== 2 || !Number.isInteger(s.seed) || s.seed < 0 || s.seed > 4294967295) throw new Error('This save needs a new-world campaign.');
   if (!Object.hasOwn(s, 'council')) { s.council = initialCouncil(); s.personalFocus = 'none'; s.focusLocked = false; s.councilReports = []; }
   s.realm ??= realm();
+  s.realm.frontier ??= {}
+  if(!s.realm.villages){s.realm.villages={};populate(s)}
   s.city ??= cityState();
   const c=s.city
   c.land ??= {}
@@ -322,7 +332,7 @@ export function built(s:State,i:number){
 }
 export function district(s:State){
   const home=tileById(CAPITAL,s)!
-  const plots=world(s).filter(t=>t.id!==CAPITAL&&t.terrain!=='water'&&influence(s,t)).map(t=>{
+  const plots=world(s).filter(t=>t.id!==CAPITAL&&!s.realm.villages[t.id]&&t.terrain!=='water'&&influence(s,t)).map(t=>{
     const crop=landscape(t)?harvest(t,s.city.land[t.id]):undefined
     const food=crop?crop.food:t.terrain==='waste'?5:0
     const production=crop?crop.production:t.resource==='materials'||t.terrain==='ridge'?4:1
@@ -373,7 +383,7 @@ export function groundRoutes(s:State){
     const {q,r}=tileById(id,s)!
     for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]]){
       const key=`${q+x},${r+y}`,t=tileById(key,s)
-      if(!t||routes.has(key)||t.terrain==='water'||(t.rival&&!influence(s,t)))continue
+      if(!t||routes.has(key)||t.terrain==='water'||(rivalLand(s,t)&&!influence(s,t)))continue
       routes.set(key,[...path,key])
     }
   }
@@ -405,4 +415,23 @@ export function cultivate(s:State,id:string,use:Cultivation){
  const n=structuredClone(s)
  n.city.land[id]=use
  return n
+}
+
+// Rival borders advance from their own connected land. Neutral villages never enter this list.
+function expandRivals(s:State){
+ const tiles=world(s)
+ for(const home of tiles.filter(t=>t.rival&&t.name&&!s.realm.cities.includes(t.id))){
+   const border=tiles.filter(t=>distance(t,home)<=1||s.realm.frontier[t.id]===home.id)
+   const options=new Set<Tile>()
+   for(const {q,r} of border){
+     for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]]){
+       const t=tileById(`${q+x},${r+y}`,s)
+       if(!t||t.terrain==='water'||rivalLand(s,t)||s.realm.villages[t.id]||influence(s,t))continue
+       if(s.jobs.some(j=>j.tile===t.id)||s.scout.tile===t.id||s.realm.armies.some(a=>a.tile===t.id))continue
+       options.add(t)
+     }
+   }
+   const tile=[...options].sort((a,b)=>distance(a,home)-distance(b,home)||Number(!!b.resource)-Number(!!a.resource))[0]
+   if(tile)s.realm.frontier[tile.id]=home.id
+ }
 }
