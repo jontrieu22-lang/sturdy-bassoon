@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {localEconomy,newTown} from './townCity'
 import {CAPITAL,tileById,visibleTiles,rivalLand,type State} from './game'
 import type {Village} from './realm'
@@ -30,6 +31,7 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const v=s.realm.villages[id]
  if(v?.status!=='Claimed')return
  const level=v.level??0
+ if(work==='road'?!hasTechnology(s,'roads'):!hasTechnology(s,level?'commerce':'townships'))return
  if(work==='road'?v.road:level>=2)return
  const road=work==='road'?link(s,id):undefined
  if(work==='road'&&!road)return

@@ -1,3 +1,4 @@
+import {learn} from './researchFixtures'
 import {it,expect} from 'vitest'
 import {assemble,quote} from '../src/assembly'
 import {initialState,CAPITAL,serialize,deserialize} from '../src/game'
@@ -7,7 +8,7 @@ import {markers} from '../src/markers'
 import {tileById} from '../src/game'
 
 it('buys the quoted company at home and deploys the chosen roles after loading',()=>{
- const s=initialState(42),order={line:1,rider:3,battery:0}
+ const s=learn(initialState(42),'cavalry','artillery'),order={line:1,rider:3,battery:0}
  expect(quote(s,order).cost).toBe(90)
  const n=deserialize(serialize(assemble(s,order)))
  expect(n.realm.gold).toBe(30)
@@ -23,7 +24,7 @@ it('buys the quoted company at home and deploys the chosen roles after loading',
  expect(resolveBattle(next,'Retreat').realm.armies[0].roster?.length).toBe(18)
 })
 it('only converts missing reserves and blocks invalid purchases',()=>{
- const s=initialState(42),order={line:5,rider:0,battery:0}
+ const s=learn(initialState(42),'cavalry','artillery'),order={line:5,rider:0,battery:0}
  const n=assemble(s,order)
  expect(n.civilians).toBe(s.civilians-5)
  expect(n.troops).toBe(25)
@@ -33,7 +34,7 @@ it('only converts missing reserves and blocks invalid purchases',()=>{
  expect(assemble(s,order)).toBe(s)
 })
 it('quotes and charges materials for mixed mechanized squads only',()=>{
- const s=initialState(42),order={line:1,rider:2,battery:1}
+ const s=learn(initialState(42),'cavalry','artillery'),order={line:1,rider:2,battery:1}
  s.stock.materials=109
  expect(quote(s,order)).toMatchObject({materials:110,cost:100})
  expect(assemble(s,order)).toBe(s)

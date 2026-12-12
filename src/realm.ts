@@ -1,25 +1,21 @@
+import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import {kinds,companyRoster,recordLosses} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
-export const branches=[
- [['Agriculture','+15 food per turn'],['Metallurgy','+12 materials per turn'],['Steam power','Unlock the market and faster marches'],['Mass production','+25 materials per turn'],['Automation','+30 gold per turn']],
- [['Organized militia','Unlock separate companies'],['Professional armies','Unlock veteran commanders'],['Mechanization','+1 march range'],['Armored divisions','+40% strength'],['Autonomous machinery','+50% strength']],
- [['Mathematics','+8 knowledge per turn'],['Chemistry','+15 food per turn'],['Electricity','+40 power capacity'],['Computing','+20 knowledge per turn'],['Recovered AI','+40 gold per turn']]
-]
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={casualties?:import("./battle").Role[],marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={walker?:boolean,casualties?:import("./battle").Role[],marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
-export const goldRate=(s:State)=>16+Object.values(s.realm.villages).reduce((sum,v)=>sum+(v.status==="Claimed"&&v.level?localEconomy(v).gold:0),0)+6*Object.values(s.realm.villages).filter(v=>v.status==='Subjugated').length+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(s.realm.levels[0]>=5)+40*Number(s.realm.levels[2]>=5)-Math.ceil(s.troops/25)-maintenance*s.outposts.length
+export const goldRate=(s:State)=>16+Object.values(s.realm.villages).reduce((sum,v)=>sum+(v.status==="Claimed"&&v.level?localEconomy(v).gold:0),0)+6*Object.values(s.realm.villages).filter(v=>v.status==='Subjugated').length+(built(s,4)?20:0)+15*Number(s.realm.market)+20*s.realm.cities.length+30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))-Math.ceil(s.troops/25)-maintenance*s.outposts.length
 export const reserve=(s:State)=>s.troops-s.realm.armies.reduce((n,a)=>n+a.count,0)
 // Sixth-AP ticks represent half and third turns without floating-point drift.
 export function marchRate(s:State,a:Pick<Army,'count'|'heavy'>){
  const size=a.count
  const tier=size<=20?0:size<=40?1:size<=60?2:size<=100?3:size<=150?4:5
  const rates=a.heavy?[12,12,6,3,2,2]:[24,18,12,6,3,2]
- const tech=Number(s.realm.levels[0]>=3)+Number(s.realm.levels[1]>=3)
+ const tech=Number(hasTechnology(s,'steam'))+Number(hasTechnology(s,'logistics'))
  return rates[tier]+tech*(rates[tier]<6?1:6)
 }
 function credit(s:State,a:Army){
@@ -42,19 +38,19 @@ export function pace(s:State,a:Pick<Army,'count'|'heavy'>){
  const rate=marchRate(s,a)
  return rate>=6?rate/6+' AP/turn':rate===2||rate===3?'1 AP every '+6/rate+' turns':rate+'/6 AP/turn'
 }
-export const strength=(s:State,a:Army)=>Math.floor(a.count*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+.35*Number(a.heavy)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(s.realm.levels[1]>=5)))
+export const strength=(s:State,a:Army)=>Math.floor(a.count*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+.35*Number(a.heavy&&!a.walker)+.6*Number(!!a.walker)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(hasTechnology(s,'autonomous'))))
+// Legacy API now queues an offered breakthrough instead of buying it instantly.
 export function study(s:State,b:number){
- const l=s.realm.levels[b],cost=40+l*30
- if(l===undefined||l>=5||s.stock.data<cost||s.realm.gold<10)return s
- const n=structuredClone(s);n.realm.levels[b]++;n.stock.data-=cost;n.realm.gold-=10;return n
+ const id=legacyBranches[b]?.find(id=>researchChoices(s).includes(id))
+ return id?startDiscovery(s,id):s
 }
 export function march(s:State,a:Army,id:string){
  const t=tileById(id,s)
  if(!t||!s.explored.includes(id))return 'Scout this hex first'
  if(distance(tileById(a.tile,s)!,t)!==1)return 'Select an adjacent hex'
- if(t.terrain==='water')return 'Water blocks the march'
+ if(t.terrain==='water'&&!hasTechnology(s,'bridges'))return 'Water blocks the march'
  if(s.realm.villages[id]?.status==='Neutral')return 'Choose how to engage this village'
- const cost=t.terrain==='ridge'?2:1
+ const cost=t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1
  if(a.spent+cost>speed(s,a))return 'Insufficient movement'
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
  if(enemy&&strength(s,a)<60)return 'Requires 60 strength'
@@ -123,6 +119,7 @@ export function recoverTroops(s:State){
  for(const a of s.realm.armies){
    if(!a.count||!a.casualties?.length||!canRecover(s,a))continue
    const roll=seededRandom(s.seed^Math.imul(s.turn,7919)^Math.imul(a.id,104729))
+   for(let i=0;i<(hasTechnology(s,'field-medicine')?2:1)&&a.casualties?.length;i++){
    const [kind]=a.casualties.splice(Math.floor(roll()*a.casualties.length),1)
    if(!a.casualties.length)delete a.casualties
    const roster=companyRoster(a),at=roster.lastIndexOf(kind)
@@ -131,6 +128,26 @@ export function recoverTroops(s:State){
    a.count++
    s.troops++
    messages.push('Company '+a.id+' recovered 1 '+({line:'musketeer',rider:'cavalry rider',battery:'artillery troop'})[kind]+'.')
+   }
  }
  return messages
+}
+
+export function buildFarm(s:State){
+ if(s.battle||!hasTechnology(s,'agriculture')||s.realm.farm>=4||s.realm.gold<40)return s
+ const n=structuredClone(s);n.realm.gold-=40;n.realm.farm++;return n
+}
+export function buildMarket(s:State){
+ if(s.battle||!hasTechnology(s,'steam')||s.realm.market||s.realm.gold<80)return s
+ const n=structuredClone(s);n.realm.gold-=80;n.realm.market=true;return n
+}
+export function splitCompany(s:State,id:number){
+ const a=s.realm.armies.find(a=>a.id===id)
+ if(s.battle||!a||a.count<2||!hasTechnology(s,'militia'))return s
+ const n=structuredClone(s),v=n.realm.armies.find(a=>a.id===id)!,count=Math.floor(v.count/2)
+ v.count-=count;n.realm.armies.push({...v,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false});return n
+}
+export function assignCommander(s:State,id:number){
+ if(s.battle||!hasTechnology(s,'professional')||!s.realm.armies.some(a=>a.id===id))return s
+ const n=structuredClone(s);n.realm.armies.forEach(a=>a.leader=a.id===id);return n
 }

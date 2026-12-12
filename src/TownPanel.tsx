@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {useState} from 'react'
 import type {State} from './game'
 import {townNames} from './towns'
@@ -17,7 +18,7 @@ export function TownPanel({s,id,commit}:{s:State,id:string,commit:(n:State)=>voi
  <span>Production<strong>{d.production} / turn</strong>{c.active<0?'Idle':townBuildings[c.active][0]}</span>
  <span>Influence<strong>{v.level} hex radius</strong>{v.road?'+25% food and materials':'Build a road for +25%'}</span></div>
  <h3>Citizen priority</h3>
- <div className="council-tabs">{focuses.map((name,i)=><button key={name} className={c.focus===i?'active':''} aria-pressed={c.focus===i} onClick={()=>commit(manageTown(s,id,'focus',i))}>{name}</button>)}</div>
+ <div className="council-tabs">{focuses.map((name,i)=><button key={name} disabled={i>0&&!hasTechnology(s,'civil-service')} title="Specialized focuses require Civil Service" className={c.focus===i?'active':''} aria-pressed={c.focus===i} onClick={()=>commit(manageTown(s,id,'focus',i))}>{name}</button>)}</div>
  <small>{["Balanced · +1 production and +1 knowledge","Growth · +8 food","Construction · +3 production","Discovery · +4 knowledge"][c.focus]}</small>
  <p>+{d.food} food · +{d.materials} materials · +{d.gold} gold · +{d.knowledge} knowledge per turn</p>
  <h3>{c.active<0?'Choose local production':'Local production'}</h3>

@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {townQuote,buildTown,yields} from './towns'
 import type {State} from './game'
 import {roles} from './battle'
@@ -13,6 +14,7 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
  <p>+{yields(v).food} food · +{yields(v).materials} materials / turn<br/>{v.road?'Road connected · +25% included':'No road'} · Radius {v.level??0}</p>
  {manage&&!!v.level?<button className="crop" onClick={manage}>Manage {v.name} →<small>Local production, growth and buildings</small></button>:(['grow','road'] as const).map(work=>{
    const q=townQuote(s,id,work)
+   if(!hasTechnology(s,work==='road'?'roads':v.level?'commerce':'townships'))return <p key={work}>Requires {work==='road'?'Road Networks':v.level?'Commerce':'Township Charters'} research.</p>
    if(!q)return work==='road'&&!v.road?<p key={work}>Scout a land route to Ironhaven or a connected town.</p>:null
    return <button key={work} className="crop" disabled={s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {q.materials} materials{q.supplies>0&&' · '+q.supplies+' food'}<small>{work==='grow'&&!v.level?'Unlock city management · ':''}{q.benefit}</small></button>
  })}

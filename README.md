@@ -48,7 +48,7 @@ Open **Council & delegation** beside Manage village. Every leader starts **Off**
 
 - **Mara Voss, Marshal:** explores nearby or toward a chosen direction using the airship's remaining movement. Pathfinder reduces delegated flight cost from 8 to 4 supplies. Known rival territory is avoided; unseen terrain/resources are not used to choose routes. Manual flying remains free.
 - **Ivo Calder, Steward:** prioritizes balanced development, materials, supplies, or power. Salvage Engineer saves 10% of materials on delegated construction. Only visible, controlled deposits are eligible. The Steward does not recruit troops or found outposts.
-- **Dr. Elara Quill, Scholar:** advances extraction research or conserves knowledge. Archive Specialist reduces delegated research by one turn, to a minimum of one.
+- **Dr. Elara Quill, Scholar:** prioritizes discoveries in one of five disciplines, balances exploration, improves extraction, or conserves knowledge. Priorities bias future discoveries. Archive Specialist advances delegated breakthroughs 25% faster and reduces extraction refinements by one turn.
 
 Set separate material, supply, and data spending caps and reserves for each leader. Orders resolve in **Steward → Scholar → Marshal** order **before production income**, using the same validation and forecast as the displayed plan. Each leader can act once per turn, including approved advice. Cancelling a commissioned project refunds resources but does not restore that council action or allowance during the same turn. Reports retain the most recent eight turns and explain executions, advice, and blocked orders.
 
@@ -107,3 +107,14 @@ A victory lets you decide a village’s fate or capture a city. Retreat keeps su
 | Arc artillery | 2 | 3–8 | Ignores ruins and facing. Requires both points to fire. |
 
 The starting formation is two musket squads, a cavalry squad and an artillery squad. Front hits use base damage, flank hits add one and rear hits add two. Facing is free while a squad has AP. Moving and attacking update the facing arrow.
+
+
+## Research MVP
+
+The Research window now presents three persistent discovery choices across **Industry, Military, Civilization, Engineering, and Lost Technology**. Each discipline has six technologies. The [full catalog](docs/research-mvp.md) lists prerequisites, point costs, and playable unlocks.
+
+Commit knowledge and 10 gold to start one multi-turn project. Knowledge production determines progress; the cost is paid once, upfront. Completion redraws discoveries. The Scholar's priority, prior specialties, and reclaimed labs/foundries influence the next draw. Cancelling or reloading does not reroll. Agriculture remains available; Ironsides appears as an extra guaranteed choice on turn 10.
+
+New campaigns research cavalry/artillery recruitment, townships, roads, company armor/walker refits, and tactical abilities. Computing enables paid drone surveys; Autonomous Machinery enables remote facility restarts; Recovered AI enables a once-per-battle command override. Strategic research operations appear below the discovery cards. Refits are in Armies and require a friendly settlement.
+
+Version 2 campaigns migrate automatically and retain their previously available actions. Extraction improvements remain separate refinements and share the research team. The version-3 campaign still uses the existing browser storage key. Walker technology is a formation-wide chassis upgrade using existing squad roles/art, not a new fourth squad type or full unit-design editor.

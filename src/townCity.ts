@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import type {Village} from './realm'
 import type {State} from './game'
 
@@ -30,6 +31,7 @@ export function localEconomy(v:Village){
 export function manageTown(s:State,id:string,action:'focus'|'active',index:number){
  const v=s.realm.villages[id]
  if(s.battle||v?.status!=='Claimed'||!v.level||!Number.isInteger(index))return s
+ if(action==='focus'&&index>0&&!hasTechnology(s,'civil-service'))return s
  const city=v.city??newTown()
  if(action==='focus'?!focuses[index]:!townBuildings[index]||city.progress[index]>=townBuildings[index][1])return s
  const n=structuredClone(s),town=n.realm.villages[id]

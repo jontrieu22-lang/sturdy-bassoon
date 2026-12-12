@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
@@ -6,6 +7,7 @@ export {rotation,squadSize}
 export const columns=11, cells=columns*9
 export type Squad={role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
+ researchAbilities?:string[];usedResearchAbilities?:string[];
  waiting?:Role[],target:string,company:number,name:string,city:boolean,round:number,serial:number,
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
  hills:number[],troughs:number[],walls:number[],cover:number[],stride:number,bonus:number,log:string[]
@@ -51,7 +53,7 @@ export function beginBattle(s:State,target:string,company:number){
    walls:layout(city?[15,17,27,47,51,71,81]:[16,26,39,59,72,82]),
    cover:layout([3,8,14,23,29,35,41,46,52,57,63,69,75,84,90,95]),
    hills:layout([12,19,36,62,79,86]),troughs:layout([5,28,38,48,50,60,70,93]),
-   stride:a.heavy?2:3,bonus:strength(s,a)/a.count,log:['Your turn. Select a blue squad, then a highlighted square.']}
+   researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a)/a.count,log:['Your turn. Select a blue squad, then a highlighted square.']}
  deploy(b,false);deploy(b,true)
  const n=structuredClone(s)
  n.battle=b
@@ -271,4 +273,17 @@ export function exercise(s:State,ironbridge=false){
  const starts=[35,57,12,44,63,41,86,54]
  b.squads.forEach((u,i)=>{u.pos=starts[i]})
  return scenario
+}
+
+export const researchAbilities={
+ 'combined-arms':{name:'Rally formations',description:'Restore 1 AP to each friendly squad (up to normal capacity).'},
+ siegecraft:{name:'Breach fortifications',description:'Remove the first remaining wall. One breach per battle.'},
+ ai:{name:'AI command override',description:'Restore every friendly squad to full AP. Does not reset attacks.'},
+} as const
+export function researchAbility(b:Battle,id:keyof typeof researchAbilities):Battle{
+ if(result(b)||!b.researchAbilities?.includes(id)||b.usedResearchAbilities?.includes(id)||(id==='siegecraft'&&!b.walls.length))return b
+ const n=structuredClone(b);(n.usedResearchAbilities??=[]).push(id)
+ if(id==='siegecraft')n.walls.shift()
+ else for(const u of n.squads)if(!u.enemy)u.ap=Math.min(roles[role(u)].ap,id==='ai'?roles[role(u)].ap:u.ap+1)
+ n.log=[researchAbilities[id].name+' used.',...n.log].slice(0,8);return n
 }

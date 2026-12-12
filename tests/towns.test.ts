@@ -1,3 +1,4 @@
+import {learn} from './researchFixtures'
 import {manageTown,localEconomy} from "../src/townCity"
 import {goldRate} from "../src/realm"
 import {it,expect} from 'vitest'
@@ -5,7 +6,7 @@ import {initialState,serialize,deserialize,influence,tileById,world,distance,inc
 import {buildTown,townQuote,yields} from '../src/towns'
 
 function setup(){
- const s=initialState(42),id=Object.keys(s.realm.villages)[0]
+ const s=learn(initialState(42),'commerce','civil-service'),id=Object.keys(s.realm.villages)[0]
  s.realm.villages[id].status='Claimed'
  s.stock.materials=2000;s.stock.supplies=1000
  return {s,id}

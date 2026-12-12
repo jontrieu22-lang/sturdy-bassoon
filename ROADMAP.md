@@ -1,16 +1,22 @@
 # Steel and Alloy roadmap
 
-## Future exploration — randomized research paths
+## Implemented — five-discipline research MVP
 
-Keep the current research tree for the MVP. In a later milestone, prototype a Stellaris-inspired system where each campaign presents different research opportunities.
+See [the research catalog and rules](docs/research-mvp.md) for all 30 technologies, prerequisites, costs, and gameplay unlocks.
 
-- When research finishes, draw a small set of eligible discoveries. Start playtesting with three choices.
-- Let prior discoveries unlock new options. Reclaimed laboratories and foundries could influence the odds of related discoveries.
-- Show the immediate benefit, research time and possible follow-up opportunities on each choice.
-- Allow skipped discoveries to return. Protect essential economic upgrades from long unlucky streaks.
-- Save the current choices and random state so reloading preserves the offer.
+- Industry, Military, Civilization, Engineering, and Lost Technology each have six discoveries.
+- Three persistent, weighted choices redraw on completion. Prior discoveries, Scholar priorities, reclaimed laboratories, and foundries shape the odds. Skipped ideas can return.
+- Research commits knowledge and gold upfront, then advances over multiple turns using knowledge production. Cancellation refunds resources and preserves choices.
+- Agriculture is protected from bad draws. Ironsides is guaranteed as an extra choice from turn 10.
+- Unlocks affect recruitment, heavy/walker company refits, townships, roads, tactical abilities, terrain traversal, remote facilities, and strategic operations.
+- Existing saves preserve previous capabilities and ongoing extraction jobs.
 
-Playtest whether two campaigns lead to different strategies while players can still pursue a long-term goal.
+## Next research playtests
+
+- Compare economy-first, cavalry/armor, artillery, settlement, and lost-technology campaigns.
+- Tune point costs, facility/Scholar weighting, company refit costs, and one-use combat abilities.
+- Expand company refits into an equipment-and-doctrine blueprint editor. Walker refits currently use existing squad roles and art.
+- Consider rare discoveries, stronger unit counters, and campaign-specific ancient technology after the MVP's progression is tested.
 
 ## Future unit art
 

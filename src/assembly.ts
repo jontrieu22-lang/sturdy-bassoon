@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {CAPITAL,type State} from './game'
 import {reserve} from './realm'
 import type {Role} from './battle'
@@ -11,6 +12,8 @@ export function quote(s:State,order:Order){
  const materials=kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
  const recruits=Math.max(0,count-reserve(s))
  const error=kinds.some(k=>!Number.isSafeInteger(order[k])||order[k]<0)||!count?'Choose a squad':
+   order.rider&&!hasTechnology(s,'cavalry')?'Research Mechanical Cavalry to recruit Iron Couriers':
+   order.battery&&!hasTechnology(s,'artillery')?'Research Field Artillery to recruit Arc artillery':
    cost>s.realm.gold?'Need '+(cost-s.realm.gold)+' more gold':
    materials>s.stock.materials?"Need "+(materials-s.stock.materials)+" more materials":
    recruits>s.civilians?'Need '+(recruits-s.civilians)+' more civilians':''

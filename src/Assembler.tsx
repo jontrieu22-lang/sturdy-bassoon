@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {useState} from 'react'
 import {Miniature} from './Battlefield'
 import {roles,type Role} from './battle'
@@ -15,10 +16,10 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
  {kinds.map(k=><div className="squad-option" key={k}>
   <span><Miniature kind={k}/></span>
   <div><b>{roles[k].name}</b><small>{prices[k]} gold · {materialCosts[k]} materials · 5 troops</small>
-  <small>{{line:'Ranged infantry',rider:'Mechanical cavalry',battery:'Long-range support'}[k]}</small></div>
+  <small>{k==='rider'&&!hasTechnology(s,'cavalry')?'Locked · Mechanical Cavalry':k==='battery'&&!hasTechnology(s,'artillery')?'Locked · Field Artillery':{line:'Ranged infantry',rider:'Mechanical cavalry',battery:'Long-range support'}[k]}</small></div>
   <button aria-label={'Remove '+roles[k].name} disabled={!order[k]} onClick={()=>change(k,-1)}>−</button>
   <strong>{order[k]}</strong>
-  <button aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
+  <button disabled={k==='rider'&&!hasTechnology(s,'cavalry')||k==='battery'&&!hasTechnology(s,'artillery')} title={k==='rider'?'Requires Mechanical Cavalry':k==='battery'?'Requires Field Artillery':''} aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
  </div>)}
  <p aria-live="polite">{count/5} squads · {count} troops · {cost} gold · {materials} materials {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} new recruits{count>40?' · Extra squads enter as reinforcements':''}</p>
  <button disabled={!!error} onClick={()=>buy(order)}>Buy army · {cost} gold · {materials} materials</button> {error||'Ready immediately in Ironhaven'}

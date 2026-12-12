@@ -5,7 +5,9 @@ it('upgrades previous campaigns and pays for discoveries',()=>{
  const old=JSON.parse(serialize(initialState(12)));delete old.realm
  const s=deserialize(JSON.stringify(old)),n=study(s,0)
  expect(n.realm.gold).toBe(110);expect(n.stock.data).toBe(50)
- expect(endTurn(n).stock.supplies-endTurn(s).stock.supplies).toBe(15)
+ expect(n.research.completed).not.toContain('agriculture')
+ let done=n;while(done.research.active)done=endTurn(done)
+ expect(done.research.completed).toContain('agriculture')
 })
 it('captures a rival once and accounts for casualties',()=>{
  const s=initialState(7);s.troops=80

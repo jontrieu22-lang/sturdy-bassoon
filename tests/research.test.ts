@@ -1,0 +1,152 @@
+import {describe,it,expect} from 'vitest'
+import {initialState,endTurn,serialize,deserialize,startJob,blocked,income,power,setCouncilOrder,councilPlan,approveAdvice,world,facility,restart,groundRoutes,CAPITAL,distance,type State} from '../src/game'
+import {technologies,disciplines,technology,eligible,drawResearch,researchContext,discoveryWeight,researchChoices,researchRate,startDiscovery,cancelDiscovery,hasTechnology,runOperation,refitCompany} from '../src/research'
+import {assemble} from '../src/assembly'
+import {buildFarm,buildMarket,splitCompany,assignCommander,strength,march,recoverTroops} from '../src/realm'
+import {townQuote,buildTown} from '../src/towns'
+import {armyRoutes} from '../src/movement'
+import {exercise,beginBattle,researchAbility,roles,role} from '../src/battle'
+import {learn} from './researchFixtures'
+function rich(seed=42){const s=initialState(seed);s.stock={materials:100000,supplies:100000,data:100000};s.realm.gold=100000;return s}
+function finish(s:State){for(let i=0;s.research.active&&i<1000;i++)s=endTurn(s);return s}
+function offer(s:State,id:string){s.research.offers=[id,...eligible(s.research).map(t=>t.id).filter(x=>x!==id)].slice(0,3);return s}
+
+describe('five-discipline research cycle',()=>{
+ it('has six reachable technologies in every discipline and no prerequisite cycles',()=>{
+  expect(technologies).toHaveLength(30);expect(new Set(technologies.map(t=>t.id)).size).toBe(30)
+  for(const d of Object.keys(disciplines))expect(technologies.filter(t=>t.discipline===d)).toHaveLength(6)
+  const reached=new Set<string>();for(let i=0;i<30;i++)for(const t of technologies)if(t.requires.every(id=>reached.has(id)))reached.add(t.id)
+  expect(reached.size).toBe(30);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
+ })
+ it('charges once, takes multiple turns, and applies production only on later turns',()=>{
+  const s=initialState(42),n=startDiscovery(s,'agriculture')
+  expect(n.realm.gold).toBe(s.realm.gold-10);expect(n.stock.data).toBe(s.stock.data-40)
+  expect(n.research.completed).toEqual([]);expect(startDiscovery(n,'agriculture')).toBe(n)
+  const first=endTurn(n);expect(first.research.active?.progress).toBe(researchRate(n));expect(income(first).supplies).toBe(income(s).supplies)
+  const completed=finish(first);expect(completed.research.completed).toContain('agriculture');const without=structuredClone(completed);without.research.completed=[];expect(income(completed).supplies-income(without).supplies).toBe(15)
+  expect(deserialize(serialize(completed))).toEqual(completed)
+ })
+ it('saves offers, progress and random state; cancel cannot reroll',()=>{
+  const s=initialState(42),n=endTurn(startDiscovery(s,'agriculture')),copy=deserialize(serialize(n))
+  expect(copy).toEqual(n);expect(endTurn(copy)).toEqual(endTurn(n))
+  const cancel=cancelDiscovery(n);expect(cancel.research.offers).toEqual(s.research.offers);expect(cancel.research.seed).toBe(s.research.seed)
+  expect(cancel.stock.data).toBe(n.stock.data+40);expect(cancel.realm.gold).toBe(n.realm.gold+10)
+  expect(cancelDiscovery(cancel)).toBe(cancel);expect(startDiscovery(s,'ai')).toBe(s)
+  expect(startDiscovery(startJob(s,'research'),'agriculture').research.active).toBeUndefined()
+  expect(blocked(startDiscovery(s,'agriculture'),'research')).toMatch(/underway/)
+ })
+ it('preserves choices when priorities change and weights Scholar and facilities',()=>{
+  const s=learn(rich(),'agriculture'),lost=technology('mathematics')!,industry=technology('metallurgy')!
+  const base={labs:0,foundries:0,priority:'balanced'}
+  expect(discoveryWeight(s.research,lost,{...base,priority:'lost'})).toBeGreaterThan(discoveryWeight(s.research,lost,base))
+  expect(discoveryWeight(s.research,lost,{...base,labs:2})).toBeGreaterThan(discoveryWeight(s.research,lost,base))
+  expect(discoveryWeight(s.research,industry,{...base,foundries:2})).toBeGreaterThan(discoveryWeight(s.research,industry,base))
+  const changed=setCouncilOrder(s,'scholar',{priority:'lost'});expect(changed.research).toEqual(s.research)
+  let neutral=0,biased=0;const hands=new Set<string>()
+  for(let i=0;i<400;i++){
+   const r={...s.research,seed:Math.imul(i+1,2654435761)>>>0}
+   const a=drawResearch(r,base),b=drawResearch(r,{labs:2,foundries:0,priority:'lost'})
+   if(a.offers.includes('mathematics'))neutral++;if(b.offers.includes('mathematics'))biased++
+   hands.add(a.offers.join(','));expect(new Set(a.offers).size).toBe(3)
+  }
+  expect(biased).toBeGreaterThan(neutral);expect(hands.size).toBeGreaterThan(10)
+ })
+ it('retains agriculture and guarantees Ironsides on turn ten without displacing work',()=>{
+  let s=rich(1);s.turn=8;s=startDiscovery(s,'agriculture');const offers=[...s.research.offers],seed=s.research.seed
+  expect(researchChoices(s)).not.toContain('ironsides');s=endTurn(endTurn(s))
+  expect(researchChoices(s)).toContain('ironsides');expect(s.research.offers).toEqual(offers);expect(s.research.seed).toBe(seed);expect(s.research.active?.id).toBe('agriculture')
+  expect(startDiscovery(s,'ironsides')).toBe(s)
+  s=cancelDiscovery(s);expect(startDiscovery(s,'ironsides').research.active?.id).toBe('ironsides')
+  for(let seed=0;seed<30;seed++)expect(initialState(seed).research.offers).toContain('agriculture')
+ })
+ it('allows skipped discoveries to return and completes all thirty across seeded campaigns',()=>{
+  for(const seed of [1,42,8192]){
+   let s=rich(seed)
+   for(let i=0;i<30;i++){
+    const id=researchChoices(s)[0];expect(id).toBeTruthy();s=finish(startDiscovery(s,id))
+    expect(s.research.active).toBeUndefined();expect(deserialize(serialize(s))).toEqual(s)
+   }
+   expect(s.research.completed).toHaveLength(30);expect(researchChoices(s)).toEqual([])
+  }
+ },15000)
+})
+describe('research delegation and persistence',()=>{
+ it('uses the Scholar perk and enforces gold and knowledge budgets',()=>{
+  let s=setCouncilOrder(initialState(42),'scholar',{mode:'advise',priority:'industry'})
+  expect(councilPlan(s,'scholar').researchId).toBe('agriculture')
+  const approved=approveAdvice(s,'scholar');expect(approved.research.active?.delegated).toBe(true)
+  expect(researchRate(approved)).toBe(Math.floor(income(s).data*1.25));expect(approved.council.scholar.spent.gold).toBe(10)
+  expect(approveAdvice(approved,'scholar')).toBe(approved)
+  expect(cancelDiscovery(approved).council.scholar.acted).toBe(true)
+  s=setCouncilOrder(s,'scholar',{budget:{materials:100,supplies:100,data:39,gold:100}});expect(councilPlan(s,'scholar').status).toBe('held')
+  s=setCouncilOrder(s,'scholar',{budget:{materials:100,supplies:100,data:100,gold:9}});expect(councilPlan(s,'scholar').reason).toMatch(/Gold/)
+ })
+ it('migrates old unlocks and preserves maps, units and prepaid extraction jobs',()=>{
+  const old=JSON.parse(serialize(startJob(initialState(42),'research')));delete old.research;old.version=2;old.realm.levels=[5,5,5]
+  const n=deserialize(JSON.stringify(old));expect(n.version).toBe(3);expect(n.jobs).toEqual(old.jobs);expect(n.stock).toEqual(old.stock);expect(n.explored).toEqual(old.explored)
+  for(const id of ['ai','cavalry','artillery','townships','roads','civil-service'])expect(hasTechnology(n,id)).toBe(true)
+  expect(deserialize(serialize(n))).toEqual(n)
+ })
+ it('rejects unknown IDs, impossible prerequisites, damaged offers and refund inflation',()=>{
+  const s=initialState(42)
+  for(const research of [null,{...s.research,completed:['ai']},{...s.research,offers:['agriculture','agriculture']},{...s.research,seed:-1},{...s.research,active:0}])expect(()=>deserialize(JSON.stringify({...s,research}))).toThrow()
+  const n=startDiscovery(s,'agriculture');n.research.active!.cost.data=9999;expect(()=>deserialize(serialize(n))).toThrow()
+ })
+})
+describe('technology unlocks change playable capabilities',()=>{
+ it('gates recruitment, farms, markets, splitting and commanders in simulation rules',()=>{
+  let s=rich();expect(assemble(s,{line:0,rider:1,battery:0})).toBe(s);expect(assemble(s,{line:0,rider:0,battery:1})).toBe(s)
+  expect(buildFarm(s)).toBe(s);expect(buildMarket(s)).toBe(s)
+  learn(s,'cavalry','artillery','steam','professional');s=assemble(s,{line:1,rider:1,battery:1})
+  expect(s.realm.armies[0].roster).toEqual([...Array(5).fill('line'),...Array(5).fill('rider'),...Array(5).fill('battery')])
+  expect(buildFarm(s).realm.farm).toBe(1);expect(buildMarket(s).realm.market).toBe(true)
+  expect(splitCompany(s,1).realm.armies).toHaveLength(2);expect(assignCommander(s,1).realm.armies[0].leader).toBe(true)
+ })
+ it('unlocks townships, roads, trade towns and a fifth crew',()=>{
+  const s=rich(),id=Object.keys(s.realm.villages)[0];s.realm.villages[id].status='Claimed'
+  expect(townQuote(s,id,'grow')).toBeUndefined();learn(s,'townships');const town=buildTown(s,id,'grow');expect(town.realm.villages[id].level).toBe(1)
+  expect(townQuote(town,id,'road')).toBeUndefined();learn(town,'roads','commerce');expect(townQuote(town,id,'road')).toBeDefined();expect(buildTown(town,id,'grow').realm.villages[id].level).toBe(2)
+  let crews=rich();for(let i=0;i<4;i++)crews=startJob(crews,'recruit');expect(startJob(crews,'recruit')).toBe(crews);learn(crews,'mass-production');expect(startJob(crews,'recruit').jobs).toHaveLength(5)
+ })
+ it('supports armor and walker refits with costs, movement and battle effects',()=>{
+  let s=assemble(rich(),{line:4,rider:0,battery:0});expect(refitCompany(s,1,'heavy')).toBe(s)
+  learn(s,'ironsides');const light=strength(s,s.realm.armies[0]);s=refitCompany(s,1,'heavy');expect(strength(s,s.realm.armies[0])).toBeGreaterThan(light);expect(s.realm.armies[0].spent).toBe(99)
+  s=endTurn(s);learn(s,'walkers');const before=s.stock.materials;s=refitCompany(s,1,'walker');expect(s.stock.materials).toBe(before-100);expect(s.realm.armies[0].walker).toBe(true)
+  expect(refitCompany(s,1,'walker')).toBe(s);expect(deserialize(serialize(s))).toEqual(s)
+  const practice=exercise(learn(initialState(42),'walkers'));practice.realm.armies[0].walker=true;practice.realm.armies[0].heavy=true;practice.realm.armies[0].spent=0
+  const target=practice.battle!.target;delete practice.battle
+  expect(beginBattle(practice,target,practice.realm.armies[0].id).battle!.stride).toBe(3)
+ })
+ it('unlocks bridges and keeps movement planning consistent with execution',()=>{
+  const s=rich(),water=world(s).find(t=>t.terrain==='water'&&world(s).some(n=>distance(t,n)===1&&n.terrain!=='water'))!
+  const from=world(s).find(t=>distance(t,water)===1&&t.terrain!=='water')!
+  s.scout.tile=from.id;s.explored=world(s).map(t=>t.id);s.troops=20;s.realm.armies=[{id:1,tile:from.id,count:20,spent:0,heavy:false,leader:false}]
+  expect(groundRoutes(s).has(water.id)).toBe(false);expect(armyRoutes(s,1).has(water.id)).toBe(false)
+  learn(s,'bridges');expect(groundRoutes(s).has(water.id)).toBe(true);expect(armyRoutes(s,1).has(water.id)).toBe(true)
+  const moved=march(s,s.realm.armies[0],water.id);expect(typeof moved).not.toBe('string')
+ })
+ it('enables remote facility recovery and persistent drone surveys',()=>{
+  const s=rich(),lab=world(s).find(t=>facility(t)==='Laboratory'&&s.explored.includes(t.id))!
+  expect(restart(s,lab.id)).toBe(s);learn(s,'mathematics');expect(restart(s,lab.id)).toBe(s)
+  learn(s,'autonomous');const restarted=restart(s,lab.id);expect(restarted.city.online).toContain(lab.id)
+  const seen=s.explored.length,n=runOperation(s,'survey');expect(n.explored.length).toBeGreaterThan(seen);expect(n.stock.data).toBe(s.stock.data-30);expect(runOperation(n,'survey')).toBe(n)
+  expect(deserialize(serialize(n))).toEqual(n)
+ })
+ it('enforces research operation costs and shared once-per-turn limit',()=>{
+  const s=rich();expect(runOperation(s,'synthesis')).toBe(s);learn(s,'chemistry','relief','commerce')
+  const n=runOperation(s,'synthesis');expect(n.stock.supplies).toBe(s.stock.supplies+50);expect(n.stock.data).toBe(s.stock.data-30);expect(runOperation(n,'relief')).toBe(n)
+  const next=endTurn(n),settled=runOperation(next,'relief');expect(settled.civilians).toBe(next.civilians+20);expect(settled.stock.supplies).toBe(next.stock.supplies-80)
+  s.stock.data=29;expect(runOperation(s,'synthesis')).toBe(s)
+ })
+ it('unlocks one-use tactical abilities without refreshing spent attacks',()=>{
+  const s=learn(rich(),'combined-arms','siegecraft','ai'),demo=exercise(s)
+  const target=demo.battle!.target;delete demo.battle;demo.realm.armies[0].spent=0
+  const campaign=beginBattle(demo,target,demo.realm.armies[0].id),b=campaign.battle!
+  const first=b.squads.find(u=>!u.enemy)!;first.ap=0;first.attacked=true
+  const rally=researchAbility(b,'combined-arms');expect(rally.squads.find(u=>u.id===first.id)!.ap).toBe(1);expect(researchAbility(rally,'combined-arms')).toBe(rally)
+  const override=researchAbility(rally,'ai');expect(override.squads.find(u=>u.id===first.id)!.ap).toBe(roles[role(first)].ap);expect(override.squads.find(u=>u.id===first.id)!.attacked).toBe(true)
+  const breach=researchAbility(override,'siegecraft');expect(breach.walls).toHaveLength(b.walls.length-1);expect(researchAbility(breach,'siegecraft')).toBe(breach)
+  expect(deserialize(serialize({...campaign,battle:breach})).battle).toEqual(breach)
+  const locked=exercise(initialState(42)).battle!;expect(researchAbility(locked,'ai')).toBe(locked)
+ })
+})

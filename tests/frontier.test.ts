@@ -1,8 +1,9 @@
+import {learn} from './researchFixtures'
 import {it,expect} from 'vitest'
 import {initialState,facility,world,moveScout,income,restart,serialize,deserialize,district,endTurn,startJob,blocked} from '../src/game'
 import {strength,goldRate} from '../src/realm'
 it('restarts each facility on site once and keeps both bonuses',()=>{
- let s=initialState(42)
+ let s=learn(initialState(42),'mathematics')
  const local=world(s).filter(t=>s.explored.includes(t.id))
  const lab=local.find(t=>facility(t)==='Laboratory'&&Math.abs(t.q-25)<=1&&Math.abs(t.r-25)<=1)!
  expect(restart(s,lab.id)).toBe(s)
@@ -20,7 +21,7 @@ it('restarts each facility on site once and keeps both bonuses',()=>{
  expect(deserialize(serialize(active))).toEqual(active)
 })
 it('requires a connection and charges upkeep for local support',()=>{
- const s=initialState(42)
+ const s=learn(initialState(42),'mathematics')
  const far=moveScout(s,'29,25')
  expect(blocked(far,'outpost',far.scout.tile)).toMatch(/Connect/)
  const n=endTurn(endTurn(startJob(moveScout(s,'27,25'),'outpost','27,25')))

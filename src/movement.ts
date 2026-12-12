@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {groundRoutes,moveScout,tileById,type State} from './game'
 import {march,speed} from './realm'
 import {occupants} from './markers'
@@ -25,9 +26,9 @@ export function armyRoutes(s:State,unit:number){
        const id=(q+dx)+','+(r+dy)
        if(!explored.has(id))continue
        const t=tileById(id,s)
-       if(!t||t.terrain==='water'||s.realm.villages[id]?.status==='Neutral'||
+       if(!t||(t.terrain==='water'&&!hasTechnology(s,'bridges'))||s.realm.villages[id]?.status==='Neutral'||
           (t.name&&t.rival&&!s.realm.cities.includes(id)))continue
-       const next=cost+(t.terrain==='ridge'?2:1)
+       const next=cost+(t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1)
        if(next<=budget&&next<(routes.get(id)?.cost??Infinity))
          routes.set(id,{cost:next,path:[...route.path,id]})
      }

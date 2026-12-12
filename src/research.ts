@@ -1,0 +1,152 @@
+import type {State, CouncilRole} from './game'
+import {district, income, world, tileById, CAPITAL} from './game'
+import {companyRoster} from './roster'
+
+export const disciplines = {industry:'Industry',military:'Military',civilization:'Civilization',engineering:'Engineering',lost:'Lost Technology'} as const
+export type Discipline=keyof typeof disciplines
+export type Technology={id:string;name:string;discipline:Discipline;requires:string[];points:number;tags:string[];unlock:string;guaranteedTurn?:number}
+const t=(id:string,name:string,discipline:Discipline,requires:string[],points:number,tags:string[],unlock:string,guaranteedTurn?:number):Technology=>({id,name,discipline,requires,points,tags,unlock,guaranteedTurn})
+export const technologies:Technology[]=[
+ t('agriculture','Agriculture','industry',[],40,['food','growth'],'Build farmland at Ironhaven; +15 food/turn.'),
+ t('metallurgy','Metallurgy','industry',['agriculture'],80,['manufacturing','armor'],'Salvage materials from knowledge; +12 materials/turn.'),
+ t('steam','Steam Power','industry',['metallurgy'],140,['energy','logistics'],'Build the Market; increase strategic march speed.'),
+ t('mass-production','Mass Production','industry',['steam'],240,['manufacturing','logistics'],'Assign a fifth project crew; +25 materials/turn.'),
+ t('modular','Modular Fabrication','industry',['metallurgy','field-medicine'],180,['manufacturing','armor'],'Repair two company casualties at a friendly settlement for 30 materials.'),
+ t('automation','Industrial Automation','industry',['mass-production','computing'],480,['automation','manufacturing'],'Convert surplus materials into food; +30 gold/turn.'),
+ t('militia','Organized Militia','military',[],40,['infantry','command'],'Split existing companies into independent formations.'),
+ t('professional','Professional Armies','military',['militia'],80,['infantry','command'],'Assign a veteran Marshal to a company (+20% strength).'),
+ t('artillery','Field Artillery','military',['militia','metallurgy'],140,['artillery','manufacturing'],'Recruit Arc artillery squads with indirect fire.'),
+ t('combined-arms','Combined Arms','military',['professional','cavalry'],200,['command','mobility'],'Rally: restore 1 AP to friendly squads, once per battle.'),
+ t('siegecraft','Siegecraft','military',['artillery'],260,['artillery','engineering'],'Breach: remove one battlefield wall, once per battle.'),
+ t('field-medicine','Field Medicine','military',['militia'],100,['infantry','growth'],'Recover two casualties per company per turn in friendly settlements.'),
+ t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Develop claimed villages into townships.'),
+ t('roads','Road Networks','civilization',['townships'],90,['logistics','mobility'],'Connect settlements by road for +25% local output.'),
+ t('commerce','Commerce','civilization',['roads','steam'],180,['logistics','trade'],'Develop trade towns and sell 40 materials for 25 gold.'),
+ t('civil-service','Civil Service','civilization',['townships','mathematics'],120,['growth','knowledge'],'Assign specialized Growth, Construction or Discovery focuses to towns.'),
+ t('frontier-charter','Frontier Charters','civilization',['roads'],180,['exploration','logistics'],'Build checkpoints within five hexes of an established settlement.'),
+ t('relief','Relief Logistics','civilization',['civil-service','agriculture'],240,['growth','food'],'Sponsor 20 new residents for 80 food, once per turn.'),
+ t('cavalry','Mechanical Cavalry','engineering',[],60,['mobility','engineering'],'Recruit Iron Couriers: mobile mechanical cavalry.'),
+ t('ironsides','Ironsides','engineering',[],120,['armor','manufacturing'],'Fit companies with heavy armor (+35% strength, slower movement).',10),
+ t('terrain','All-terrain Drives','engineering',['cavalry'],120,['mobility','exploration'],'Companies cross ridges for 1 movement instead of 2.'),
+ t('logistics','Logistics Engines','engineering',['cavalry','roads'],160,['logistics','mobility'],'Increase strategic march speed across all companies.'),
+ t('bridges','Mobile Bridges','engineering',['terrain','metallurgy'],240,['engineering','exploration'],'Pioneers and companies can cross water.'),
+ t('walkers','Armored Walkers','engineering',['ironsides','electricity'],480,['armor','energy'],'Refit a company with a walker chassis: +60% strength, heavy strategic pace, normal tactical stride. Costs 100 materials.'),
+ t('mathematics','Mathematics','lost',[],40,['knowledge'],'Restart reclaimed laboratories; +8 knowledge/turn.'),
+ t('chemistry','Chemistry','lost',['mathematics','agriculture'],100,['food','knowledge'],'Synthesize 50 food from 30 knowledge; +15 food/turn.'),
+ t('electricity','Electricity','lost',['mathematics','steam'],180,['energy','engineering'],'+40 power capacity; opens powered walker development.'),
+ t('computing','Computing','lost',['mathematics'],240,['knowledge','automation'],'Survey a radius of five around the Pioneer for 30 knowledge; +20 knowledge/turn.'),
+ t('autonomous','Autonomous Machinery','lost',['computing','mass-production'],400,['automation','engineering'],'Restart known, controlled facilities remotely; +50% company strength.'),
+ t('ai','Recovered AI','lost',['autonomous','electricity'],800,['automation','command'],'Overclock: restore all friendly squad AP once per battle; +40 gold/turn.'),
+]
+export const technology=(id:string)=>technologies.find(t=>t.id===id)
+export const legacyBranches=[['agriculture','metallurgy','steam','mass-production','automation'],['militia','professional','logistics','ironsides','autonomous'],['mathematics','chemistry','electricity','computing','ai']]
+export type Research={completed:string[];offers:string[];seed:number;cycles:number;operationTurn:number;active?:{id:string;progress:number;total:number;cost:{materials:number;supplies:number;data:number;gold:number};delegated:boolean}}
+export const hasTechnology=(s:State,id:string)=>!!s.research?.completed.includes(id)||legacyBranches.some((branch,i)=>branch.indexOf(id)>=0&&branch.indexOf(id)<s.realm.levels[i])
+export function researchContext(s:State){const d=district(s);return {labs:d.labs,foundries:d.foundries,priority:s.council.scholar.priority}}
+export function eligible(r:Research){return technologies.filter(t=>!t.guaranteedTurn&&!r.completed.includes(t.id)&&t.requires.every(id=>r.completed.includes(id)))}
+export function discoveryWeight(r:Research,t:Technology,context:{labs:number;foundries:number;priority:string}){
+ const history=r.completed.map(id=>technology(id)!),last=history.at(-1)
+ const shared=history.filter(done=>done.tags.some(tag=>t.tags.includes(tag))).length
+ const priority=context.priority==='extraction'?'industry':context.priority
+ const facilityBonus=(t.discipline==='lost'?context.labs: t.discipline==='industry'||t.discipline==='engineering'?context.foundries:0)*3
+ return 1+Math.min(12,shared*2)+(last?.tags.some(tag=>t.tags.includes(tag))?6:0)+(last&&t.requires.includes(last.id)?8:0)+(priority===t.discipline?12:0)+Math.min(12,facilityBonus)
+}
+export function drawResearch(r:Research,context:{labs:number;foundries:number;priority:string}):Research{
+ const n=structuredClone(r),pool=eligible(n);n.offers=[];n.cycles++
+ // Agriculture never disappears behind unlucky draws; the rest remain random.
+ if(pool.some(t=>t.id==='agriculture'))n.offers.push(pool.splice(pool.findIndex(t=>t.id==='agriculture'),1)[0].id)
+ while(pool.length&&n.offers.length<3){
+  n.seed=(Math.imul(n.seed,1664525)+1013904223)>>>0
+  const weights=pool.map(t=>discoveryWeight(n,t,context));let ticket=n.seed/4294967296*weights.reduce((a,b)=>a+b,0),i=0
+  while(i<weights.length-1&&ticket>=weights[i])ticket-=weights[i++]
+  n.offers.push(pool.splice(i,1)[0].id)
+ }
+ return n
+}
+export function initialResearch(s:State,completed:string[]=[]):Research{return drawResearch({completed,offers:[],seed:(s.seed^0x52455345)>>>0,cycles:0,operationTurn:0},researchContext(s))}
+export const researchChoices=(s:State)=>[...s.research.offers,...technologies.filter(t=>t.guaranteedTurn&&s.turn>=t.guaranteedTurn&&!hasTechnology(s,t.id)).map(t=>t.id)]
+export const researchRate=(s:State,delegated=s.research.active?.delegated??false)=>Math.max(1,Math.floor(income(s).data*(delegated?1.25:1)))
+export function researchQuote(s:State,id:string,actor?:CouncilRole){const t=technology(id)!;return {materials:0,supplies:0,data:Math.ceil(t.points*(!actor&&s.personalFocus==='scholar'?.95:1)),gold:10}}
+export function researchBlocked(s:State,id:string,actor?:CouncilRole){
+ if(s.battle)return 'Finish the battle first.'
+ if(!technology(id)||!researchChoices(s).includes(id))return 'Choose an offered discovery.'
+ if(s.research.active||s.jobs.some(j=>j.kind==='research'))return 'Research is already underway.'
+ const cost=researchQuote(s,id,actor)
+ if(s.stock.data<cost.data)return `Requires ${cost.data} knowledge to commit to this project.`
+ if(s.realm.gold<cost.gold)return 'Requires 10 gold.'
+ return null
+}
+export function startDiscovery(s:State,id:string,actor?:CouncilRole):State{
+ if(researchBlocked(s,id,actor))return s
+ const n=structuredClone(s),cost=researchQuote(s,id,actor)
+ n.stock.data-=cost.data;n.realm.gold-=cost.gold
+ n.research.active={id,progress:0,total:technology(id)!.points,cost,delegated:actor==='scholar'}
+ if(!actor)n.focusLocked=true
+ n.log=[`${technology(id)!.name} research commissioned.`,...n.log].slice(0,30);return n
+}
+export function cancelDiscovery(s:State):State{
+ if(!s.research.active||s.battle)return s
+ const n=structuredClone(s),a=n.research.active!
+ n.stock.data+=a.cost.data;n.realm.gold+=a.cost.gold;delete n.research.active
+ n.log=[`${technology(a.id)!.name} cancelled; committed resources refunded.`,...n.log].slice(0,30);return n
+}
+export function advanceResearch(s:State,messages:string[]){
+ const a=s.research.active;if(!a)return
+ a.progress=Math.min(a.total,a.progress+researchRate(s,a.delegated))
+ if(a.progress<a.total)return
+ s.research.completed.push(a.id);delete s.research.active
+ messages.push(`${technology(a.id)!.name} discovered. ${technology(a.id)!.unlock}`)
+ s.research=drawResearch(s.research,researchContext(s))
+}
+export function migrateResearch(s:State){
+ if(!Array.isArray(s.realm.levels)||s.realm.levels.length!==3||!s.realm.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=5))throw Error('Invalid legacy research levels.')
+ const complete=new Set<string>();const add=(id:string)=>{if(complete.has(id))return;technology(id)!.requires.forEach(add);complete.add(id)}
+ legacyBranches.forEach((branch,i)=>branch.slice(0,s.realm.levels[i]).forEach(add))
+ // Previously usable systems remain available in old campaigns.
+ for(const id of ['cavalry','artillery','ironsides','townships','roads','commerce','civil-service','mathematics','agriculture'])add(id)
+ s.research=initialResearch(s,[...complete])
+}
+export function validateResearch(s:State){
+ const r=s.research,int=(x:unknown)=>Number.isSafeInteger(x)&&(x as number)>=0
+ const ids=(a:unknown):a is string[]=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(id=>typeof id==='string'&&technology(id))
+ if(!r||!ids(r.completed)||!ids(r.offers)||!int(r.seed)||r.seed>4294967295||!int(r.cycles)||!int(r.operationTurn)||r.operationTurn>s.turn||!r.completed.every(id=>technology(id)!.requires.every(req=>r.completed.includes(req)))||r.offers.length!==Math.min(3,eligible(r).length)||!r.offers.every(id=>eligible(r).some(t=>t.id===id)))throw Error('Invalid research catalog or offers.')
+ const a=r.active
+ if(a!==undefined&&(!a||typeof a!=='object'||!researchChoices(s).includes(a.id)||!int(a.progress)||a.total!==technology(a.id)!.points||a.progress>=a.total||typeof a.delegated!=='boolean'||!a.cost||!['materials','supplies','data','gold'].every(k=>int(a.cost[k as keyof typeof a.cost]))||a.cost.materials!==0||a.cost.supplies!==0||a.cost.gold!==10||![a.total,Math.ceil(a.total*.95)].includes(a.cost.data)||(a.delegated&&a.cost.data!==a.total)||s.jobs.some(j=>j.kind==='research')))throw Error('Invalid active research.')
+}
+export const operations={
+ salvage:{tech:'metallurgy',name:'Reclaim alloy',cost:{data:20},benefit:'Gain 40 materials.'},
+ synthesis:{tech:'chemistry',name:'Synthesize provisions',cost:{data:30},benefit:'Gain 50 food.'},
+ recycling:{tech:'automation',name:'Automated provisioning',cost:{materials:40},benefit:'Gain 60 food.'},
+ trade:{tech:'commerce',name:'Export materials',cost:{materials:40},benefit:'Gain 25 gold.'},
+ relief:{tech:'relief',name:'Sponsor settlers',cost:{supplies:80},benefit:'Gain 20 civilians.'},
+ survey:{tech:'computing',name:'Drone survey',cost:{data:30},benefit:'Reveal five hexes around the Pioneer.'},
+} as const
+export function operationReason(s:State,key:keyof typeof operations){
+ if(s.battle)return 'Finish the battle first.'
+ if(!hasTechnology(s,operations[key].tech))return `Requires ${technology(operations[key].tech)!.name}.`
+ if(s.research.operationTurn===s.turn)return 'One research operation per turn.'
+ for(const [k,v] of Object.entries(operations[key].cost))if(s.stock[k as keyof State['stock']]<v)return `Requires ${v} ${k}.`
+ return null
+}
+export function runOperation(s:State,key:keyof typeof operations):State{
+ if(!Object.hasOwn(operations,key)||operationReason(s,key))return s
+ const n=structuredClone(s);for(const [k,v] of Object.entries(operations[key].cost))n.stock[k as keyof State['stock']]-=v
+ n.research.operationTurn=n.turn
+ if(key==='salvage')n.stock.materials+=40
+ if(key==='synthesis')n.stock.supplies+=50
+ if(key==='recycling')n.stock.supplies+=60
+ if(key==='trade')n.realm.gold+=25
+ if(key==='relief')n.civilians+=20
+ if(key==='survey'){const home=tileById(n.scout.tile,n)!;n.explored=[...new Set([...n.explored,...world(n).filter(t=>Math.max(Math.abs(t.q-home.q),Math.abs(t.r-home.r),Math.abs(t.q+t.r-home.q-home.r))<=5).map(t=>t.id)])]}
+ n.log=[operations[key].name+': '+operations[key].benefit,...n.log].slice(0,30);return n
+}
+export function refitCompany(s:State,id:number,mode:'light'|'heavy'|'walker'|'repair'){
+ const a=s.realm.armies.find(a=>a.id===id)
+ if(!a||s.battle||a.spent||!([CAPITAL,...s.realm.cities].includes(a.tile)||s.realm.villages[a.tile]?.status==='Claimed'))return s
+ if(mode==='heavy'&&!hasTechnology(s,'ironsides')||mode==='walker'&&(!hasTechnology(s,'walkers')||s.stock.materials<100||a.walker)||mode==='repair'&&(!hasTechnology(s,'modular')||s.stock.materials<30||!a.casualties?.length))return s
+ const n=structuredClone(s),unit=n.realm.armies.find(a=>a.id===id)!
+ if(mode==='repair'){const restored=unit.casualties!.splice(0,2);unit.roster=[...companyRoster(unit),...restored];unit.count+=restored.length;n.troops+=restored.length;n.stock.materials-=30}
+ else {unit.heavy=mode!=='light';unit.walker=mode==='walker';if(mode==='walker')n.stock.materials-=100}
+ unit.spent=99 // Refit consumes this turn; normal march refresh restores movement.
+ return n
+}
