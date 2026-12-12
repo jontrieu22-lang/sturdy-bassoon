@@ -1,3 +1,4 @@
+import {borderLayer} from './territory'
 import {rivalLand} from './game'
 import {landscape} from './game'
 import {markers} from './markers'
@@ -13,6 +14,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,300)
  const target=new T.Vector3(),canvas=renderer.domElement
  host.append(canvas)
+ const borders=borderLayer(host)
  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
  renderer.setClearColor(0xbba67c)
  const sun=new T.DirectionalLight(0xffedc6,2.25)
@@ -51,6 +53,12 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    camera.position.copy(target).add(new T.Vector3(0,100*Math.sin(tilt),100*Math.cos(tilt)))
    camera.lookAt(target);camera.updateProjectionMatrix()
    renderer.render(scene,camera)
+   borders.draw(latest.current.state,t=>{
+     const point=pos(t)
+     point.y=.27
+     point.project(camera)
+     return {x:(1+point.x)*w/2,y:(1-point.y)*h/2}
+   },scale,scale*Math.sin(tilt))
    host.style.setProperty('--mark-size',Math.min(14,scale*.218)+'px')
    host.dataset.detail=scale<32?'far':scale<48?'mid':'near'
    for(const {node,at} of labels){
@@ -205,7 +213,6 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          }
          node.setAttribute('aria-label',marks.units)
        }
-       if(rivalLand(s,t)||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,!influence(s,t)?0xa93725:0xebaf39)
      }
 
      const cost=latest.current.targets.get(t.id)
@@ -258,7 +265,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    const {state,selected}=latest.current
    target.copy(pos(tileById(action==='selection'?selected:action==='scout'?state.scout.tile:CAPITAL,state)!));draw()
  },angle(){tilt=tilt<1?1.32:.94;draw()},destroy(){
-   observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
+   borders.remove();observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
  }}
 }
 export function WorldMap(props:Props){

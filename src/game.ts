@@ -273,6 +273,7 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
   if(c.skip)return held('Skipped this turn','Your override takes priority.');
   if(role==='marshal') {
     if(!s.scout.moves)return held('Pioneer awaiting next turn','You already used its remaining walking range.');
+    if(c.mode==='automate'&&s.scout.moves<SCOUT_MOVES)return held('Pioneer moved manually','The Marshal leaves the Pioneer where you placed it.')
     const cost={materials:0,supplies:4,data:0},limit=allowance(s,role,cost);if(limit)return held('Journey held',limit);
     const flight=scoutDestination(s,c.priority);if(!flight)return held('No safe unexplored route','Change direction or take manual control. Known rival territory is avoided.');
     return {role,status:'ready',summary:`Scout sector ${flight}`,reason:'Chart unknown ground using remaining walking range. Pathfinder halves the 8-supply expedition cost.',cost,flight};

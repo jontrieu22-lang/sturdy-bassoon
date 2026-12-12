@@ -1,3 +1,4 @@
+import {borderLayer} from './territory'
 import {rivalLand} from './game'
 import {landscape} from './game'
 import type {Controls} from './movement'
@@ -21,10 +22,13 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
   const host=useRef<HTMLDivElement>(null), scene=useRef<Frontier|null>(null);
   const latest=useRef({...controls,state,selected,onSelect,disabled}); latest.current={...controls,state,selected,onSelect,disabled};
   class Frontier extends Phaser.Scene {
+    borders!:ReturnType<typeof borderLayer>;
     ink!:Phaser.GameObjects.Graphics;
     labels:Phaser.GameObjects.Text[]=[];
     dragStart={x:0,y:0,scrollX:0,scrollY:0}; dragging=false; lastSeed=-1; dirty=true;
     create() {
+      this.borders=borderLayer(host.current!)
+      this.events.once('destroy',this.borders.remove)
       scene.current=this; this.ink=this.add.graphics();
       this.cameras.main.setBounds(0,0,DX*SIZE*1.5+PAD*2,DY*SIZE+PAD*2);
       this.cameras.main.setZoom(1.34); this.focus(CAPITAL); this.paint();
@@ -46,6 +50,10 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
       const width=c.width/c.zoom,height=c.height/c.zoom;
       // Calculate bounds directly: the camera matrix updates after the scene update.
       const left=c.scrollX+(c.width-width)/2-R*2,right=left+width+R*4,up=c.scrollY+(c.height-height)/2-R*2,down=up+height+R*4;
+      this.borders.draw(s,t=>{
+        const p=position(t)
+        return {x:(p.x-left-2*R)*c.zoom,y:(p.y-up-2*R)*c.zoom}
+      },R*c.zoom,R*c.zoom)
       const text=(x:number,y:number,label:string,units=false)=>{
         const tag=this.add.text(x,y,label,{fontFamily:'Barlow, sans-serif',fontSize:'10px',fontStyle:'bold',color:units?'#fff5cb':'#ffedc4',backgroundColor:units?'#833928':'#193633',padding:{x:3,y:1}}).setOrigin(.5)
         tag.setScale(Math.min(1,48/tag.width))
@@ -57,10 +65,8 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
         const known=explored.has(t.id),live=visible.has(t.id);
         if(!known){g.fillStyle(0xbab38b);g.fillPoints(polygon(x,y),true);g.lineStyle(1,0x594d32,.13);g.strokePoints(polygon(x,y),true);}
         else {
-          const owned=influence(s,t);
           g.fillStyle(t.terrain==='water'?0x83a69b:t.terrain==='ridge'?0xd9ae6c:t.terrain==='ruins'?0xe5bf82:0xedd092);g.fillPoints(polygon(x,y),true);
           g.lineStyle(1,0x624221,.26);g.strokePoints(polygon(x,y),true);
-          if(owned||rivalLand(s,t)){g.fillStyle(owned?0xcb8229:0xb56a59,.14);g.fillPoints(polygon(x,y),true);g.lineStyle(1.5,owned?0x974624:0xb16c5a,.7);g.strokePoints(polygon(x,y,R-1),true);}
           // Engraved relief and field marks are stable as the chart scrolls.
           const ink=0x50351f;
           g.lineStyle(.8,ink,.34);

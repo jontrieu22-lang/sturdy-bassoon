@@ -1,3 +1,4 @@
+import {councilRoles,leaders} from './game'
 import {confront,attackReason,outcomes} from './realm'
 import {distance,rivalLand} from './game'
 import {landscape,harvest,cultivate} from './game'
@@ -71,6 +72,13 @@ function App(){
  const city=()=>{show('City');open('Ironhaven')}
  const windowOpen=!!panel&&panel!=='Sector'
  const header=[['Gold',r.gold,goldRate(s),Coins],['Food',s.stock.supplies,rate.supplies,Wheat],['Materials',s.stock.materials,rate.materials,Box],['Knowledge',s.stock.data,rate.data,Book]] as const
+ const enabled=councilRoles.filter(role=>s.council[role].mode==='automate')
+ const end=()=>{
+   const next=endTurn(s)
+   commit(next)
+   const summary=next.councilReports[0].entries.filter((_,i)=>enabled.includes(councilRoles[i])).map(entry=>entry.split('. ')[0])
+   tell([next.log[0],...summary].join(' · '))
+ }
  const close=()=>open('')
  const orders=<>{s.jobs.map(j=><div className="line" key={j.id}>{titles[j.kind]} {j.tile} · {j.remaining} turns<button onClick={()=>commit(cancelJob(s,j.id))}>Cancel & refund</button></div>)}</>
  function choose(key:string,unit:number){
@@ -108,10 +116,11 @@ function App(){
  <button onClick={()=>visit(id)}>Inspect</button><button onClick={()=>aim(null)}>Cancel</button></div>}
  <div className="chart-overlay"/>
  <header><b>ASHFALL</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{show('Economy');open('Ironhaven')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
- <button className="people" onClick={()=>open('Council')}><span> Council </span>{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
+ <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
- <svg className="mini" viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
- {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={r.villages[key]?'#fff3ce':rivalLand(s,v)?'#bd5641':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
+ <div className="territory-key"><span>Yours</span><span>Rival</span></div>
+ <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
+ {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {[CAPITAL,s.scout.tile,id].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===2?2:1} fill={['gold','white','none'][i]} stroke={i===2?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
  <h2>{known?village?.name||t.name||site||land||(s.outposts.includes(id)?'Checkpoint':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
@@ -127,7 +136,7 @@ function App(){
  {!nearby.length&&<button onClick={()=>open('Armies')}>Manage armies</button>}
  </>:<p>{village.status==='Claimed'?'Provides 12 food each turn.':village.status==='Subjugated'?'Pays 6 gold each turn.':'Loot taken. This village remains independent.'}</p>}
  </section>}
- {known&&!village&&<p>{land||t.terrain} · {influence(s,t)?'Controlled':rivalLand(s,t)?'Rival empire · expanding':'Frontier'} {s.extractors.includes(id)&&' · Extracting'}</p>}
+ {known&&!village&&<p>{land||t.terrain} · {influence(s,t)?'Your territory':rivalLand(s,t)?'Rival empire · expanding':'Frontier'} {s.extractors.includes(id)&&' · Extracting'}</p>}
  {d.worked.filter(p=>p.t.id===id).map(p=><p key={id}>Worked by Ironhaven · {p.food} food · {p.production} production · {p.knowledge} knowledge</p>)}
  {land&&<div className="relic"><strong>Land use · {harvest(t,c.land[id]).name}</strong>
  <p>{!influence(s,t)?'Claim this land to cultivate it.':d.worked.some(p=>p.t.id===id)?'Your crew works this tile each turn.':'Yields apply when staffed. Choose Growth in the city to prioritize food.'}</p>
@@ -155,7 +164,7 @@ function App(){
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
  {enemy&&<p>Rival empire · claims one available tile every four turns until captured. Capture with 60 strength. Costs 10 troops. Adds 20 gold per turn.</p>}</aside>}
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} onClick={()=>{if(i===0)city();else if(i===1){choose(s.scout.tile,0);focus('scout')}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[stage(s)],'Pioneer · '+s.scout.moves,'Armies','Research'][i]}</button>)}</nav>
- <button className="turn" onClick={()=>{const n=endTurn(s);commit(n);tell(n.log[0])}}>End turn · {s.turn}</button>
+ <button className="turn" onClick={end}>End turn · {s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
  <strong>{idle?'Choose production →':active>=0?civicPlans[active][0]+' · '+turns(active)+' turns':'Manage Ironhaven'}</strong>
  {idle?'Ironhaven has idle builders':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
@@ -192,7 +201,7 @@ function App(){
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
  {panel==='Council'&&<>{suggestion&&<div className="line">Calder recommends a checkpoint at {suggestion.id} for {names[suggestion.resource!]}.<button onClick={()=>center(suggestion.id)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
  {panel==='Orders'&&<><p>{s.jobs.length}/4 crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
- {panel==='Menu'&&<>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved campaign</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land, then establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save campaign</button><button onClick={()=>open('New world')}>New world</button></>}
+ {panel==='Menu'&&<><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved campaign</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land, then establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save campaign</button><button onClick={()=>open('New world')}>New world</button></>}
  {panel==='New world'&&<><p>Replace this campaign with a new random map?</p><button onClick={()=>{commit(initialState());pick(0);select(CAPITAL);focus('home');close()}}>Replace campaign</button></>}
  </Modal>}
  {note&&<div className="toast" role="status">{note}</div>}</>

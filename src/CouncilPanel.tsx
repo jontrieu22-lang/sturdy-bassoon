@@ -5,7 +5,17 @@ const roleIcons = {marshal:Shield,steward:Factory,scholar:Cpu};
 export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>void}) {
   const preview=useMemo(()=>councilPreview(state),[state]);
   return <div className="council-delegation">
-    <p>Set the direction. Let your council handle the routine. Automated orders resolve when you end the turn, before production is collected.</p>
+    <h3>End-turn automation</h3>
+    <p>Make your moves first. When you press End turn, each enabled advisor may take one action before income arrives. These settings carry over between turns.</p>
+    <div className="auto-switches">{preview.plans.map(plan=>{
+      const role=plan.role,order=state.council[role],enabled=order.mode==='automate'
+      const task={steward:'Build industry',scholar:'Research extraction',marshal:'Explore with Pioneer'}[role]
+      return <button key={role} type="button" role="switch" aria-checked={enabled} aria-label={'Automate '+leaders[role].title} onClick={()=>onChange(setCouncilOrder(state,role,{mode:enabled?'off':'automate',skip:false}))}>
+        <span>{leaders[role].title} <b>{enabled?'On':'Off'}</b></span>
+        <strong>{task}</strong>
+        <small>{enabled?plan.summary:order.mode==='advise'?'Advice only':'Manual control'}</small>
+      </button>
+    })}</div>
     <section className="personal-command"><div><h3><UserRound size={18}/> Your personal command</h3><p>Military 5 · Development 5 · Science 5. Choose one focus for a 5% resource discount on manual projects in that discipline. Your focus locks after your first manual project until the next turn.</p></div><label>Personal focus<select aria-label="Personal focus" value={state.personalFocus} disabled={state.focusLocked} onChange={e=>onChange(setPersonalFocus(state,e.target.value as State['personalFocus']))}><option value="none">No assignment</option><option value="marshal">Military training</option><option value="steward">Development</option><option value="scholar">Research</option></select><small>{state.focusLocked?'Assignment locked this turn':'Choose before commissioning projects'}</small></label></section>
     <p className="council-explainer">Order: Steward → Scholar → Marshal. The preview accounts for earlier automated spending. Each position takes at most one action per turn. Manual orders remain under your control.</p>
     <div className="leader-grid">{councilRoles.map(role=>{
@@ -22,6 +32,6 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
       </section>;
     })}</div>
     <section className="council-reports"><h3>Turn reports</h3>{state.councilReports.length?state.councilReports.map(report=><article key={report.turn}><h4>Turn {report.turn}</h4><ul>{report.entries.map((entry,i)=><li key={i}>{entry}</li>)}</ul></article>):<p>End a turn to see each leader’s actions and reasons here.</p>}</section>
-    <p className="muted">The Marshal moves the Pioneer to explore. Take manual control to build checkpoints or restart facilities.</p>
+    <p className="muted">The Marshal explores only if you left the Pioneer unmoved. Checkpoints, facility restarts and battles stay under your control.</p>
   </div>;
 }
