@@ -1,0 +1,34 @@
+import {it,expect} from 'vitest'
+import {assemble,quote} from '../src/assembly'
+import {initialState,CAPITAL,serialize,deserialize} from '../src/game'
+import {beginBattle,exercise,resolveBattle} from '../src/battle'
+import {reserve} from '../src/realm'
+import {markers} from '../src/markers'
+import {tileById} from '../src/game'
+
+it('buys the quoted company at home and deploys the chosen roles after loading',()=>{
+ const s=initialState(42),order={line:1,rider:3,battery:0}
+ expect(quote(s,order).cost).toBe(90)
+ const n=deserialize(serialize(assemble(s,order)))
+ expect(n.realm.gold).toBe(30)
+ expect(reserve(n)).toBe(0)
+ expect(markers(n,tileById(CAPITAL,n)!).troops).toBe(20)
+ const demo=exercise(s)
+ n.realm.armies[0].tile=demo.realm.armies[0].tile
+ n.explored=demo.explored
+ const next=beginBattle(n,demo.battle!.target,1)
+ const ours=next.battle!.squads.filter(u=>!u.enemy)
+ expect(ours.map(u=>u.role)).toEqual(['line','rider','rider','rider'])
+ ours[1].hp-=2
+ expect(resolveBattle(next,'Retreat').realm.armies[0].roster?.length).toBe(18)
+})
+it('only converts missing reserves and blocks invalid purchases',()=>{
+ const s=initialState(42),order={line:5,rider:0,battery:0}
+ const n=assemble(s,order)
+ expect(n.civilians).toBe(s.civilians-5)
+ expect(n.troops).toBe(25)
+ expect(assemble(n,order)).toBe(n)
+ for(const line of [0,-1,1.5,10])expect(assemble(s,{...order,line})).toBe(s)
+ s.civilians=4
+ expect(assemble(s,order)).toBe(s)
+})

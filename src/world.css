@@ -93,3 +93,12 @@
 .auto-switches [aria-checked=true] b,.auto-count{color:#133b33;background:#a8e2b0}
 .modal .auto-switches small{color:#e7cf97;letter-spacing:normal;font:14px Barlow;text-transform:none}
 @media(max-width:680px){.auto-switches{grid-template-columns:1fr}.board .people:has(.auto-count) svg{display:none}}
+.assembler{padding:14px;background:#101f1dbd;border:1px solid #947950;border-radius:8px;color:#f1deb7}
+.assembler h3{font:24px Georgia;margin:0;color:#f4ce83}
+.squad-option{display:grid;grid-template-columns:clamp(36px,7vw,76px) 1fr auto 1.5em auto;align-items:center;border-block-start:1px solid #826d455e;padding:8px 0;gap:6px}
+.squad-option>span{position:relative;aspect-ratio:1}
+.squad-option small{display:block;color:#c9cbb4;margin-top:3px}
+.squad-option strong{text-align:center}
+.modal .assembler .squad-option button{margin:0;padding:0;width:34px;height:36px;font-size:20px}
+.modal .assembler>button:enabled{background:#e8bc72;color:#182721;font-weight:bold}
+@media(max-width:500px){.assembler{padding:8px}.squad-option{gap:2px;font-size:14px}.squad-option>span{display:none}.squad-option{grid-template-columns:1fr auto 1.3em auto}}

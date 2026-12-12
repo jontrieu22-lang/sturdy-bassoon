@@ -21,7 +21,7 @@ function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
    transform:flip?'scaleX(-1)':undefined
  }}/>
 }
-function Miniature({kind,enemy=false,face}:{kind:Role,enemy?:boolean,face?:Facing}){
+export function Miniature({kind,enemy=false,face}:{kind:Role,enemy?:boolean,face?:Facing}){
  return <Piece name={enemy?`red${kind}`:kind} flip={enemy?face==='E':face==='W'}/>
 }
 

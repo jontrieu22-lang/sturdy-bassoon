@@ -4,7 +4,7 @@ import {speed,strength,outcomes} from './realm'
 export const columns=9, cells=72, squadSize=5
 export type Squad={role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
- target:string,company:number,name:string,city:boolean,round:number,serial:number,
+ waiting?:Role[],target:string,company:number,name:string,city:boolean,round:number,serial:number,
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
  walls:number[],cover:number[],stride:number,bonus:number,log:string[]
 }
@@ -23,9 +23,16 @@ function deploy(b:Battle,enemy:boolean){
  for(const pos of spaces){
    if(!b[pool]||b.squads.filter(u=>u.enemy===enemy).length>=8)break
    if(b.walls.includes(pos)||b.squads.some(u=>u.pos===pos))continue
-   const hp=Math.min(b[pool],squadSize)
+   const queue=enemy?undefined:b.waiting
+   const next=queue?.[0]
+   let hp=Math.min(b[pool],squadSize)
+   if(queue&&next){
+     const boundary=queue.slice(0,hp).findIndex(k=>k!==next)
+     if(boundary>0)hp=boundary
+     queue.splice(0,hp)
+   }
    const index=b.squads.filter(u=>u.enemy===enemy).length
-   const kind=rotation[index%rotation.length]
+   const kind=next??rotation[index%rotation.length]
    b.squads.push({id:b.serial++,pos,enemy,hp,role:kind,face:enemy?'W':'E',ap:roles[kind].ap})
    b[pool]-=hp
  }
@@ -38,7 +45,7 @@ export function beginBattle(s:State,target:string,company:number){
  const defense=city?60:v.defense
  const flip=(s.seed+t.q+t.r)%2
  const layout=(list:number[])=>list.map(i=>flip?71-i:i)
- const b:Battle={target,company,name:city?t.name!:v.name,city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
+ const b:Battle={waiting:a.roster?.slice(),target,company,name:city?t.name!:v.name,city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    walls:layout(city?[12,14,22,39,41,49,58]:[13,21,32,39,58]),
    cover:layout([2,6,16,19,23,29,34,37,42,47,52,56,60,65,69]),
    stride:a.heavy?2:3,bonus:strength(s,a)/a.count,log:['Your turn. Select a blue squad, then a highlighted square.']}
@@ -195,6 +202,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
  if(outcome==='Victory'&&!b.city&&(!choice||choice==='Retreat'))return s
  const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)!
  const lost=a.count-remaining(b)
+ if(b.waiting)a.roster=[...b.squads.filter(u=>!u.enemy).flatMap(u=>Array<Role>(u.hp).fill(role(u))),...b.waiting].sort()
  a.count-=lost;n.troops-=lost
  if(!a.count)n.realm.armies=n.realm.armies.filter(u=>u.id!==a.id)
  if(outcome==='Victory'){
