@@ -28,7 +28,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
  const meshes=new Map<Shape,T.InstancedMesh>()
  const dummy=new T.Object3D(),color=new T.Color()
  const ids:string[]=[],labels:{node:HTMLElement;at:T.Vector3}[]=[]
- let scale=48,tilt=.76
+ let scale=66,tilt=.76
  function add(k:Shape,x:number,y:number,z:number,w:number,h:number,d:number,tint:number,rot=0){
    let mesh=meshes.get(k)
    if(!mesh||mesh.count===mesh.instanceMatrix.count){
@@ -50,7 +50,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    renderer.render(scene,camera)
    for(const {node,at} of labels){
      const p=at.clone().project(camera)
-     node.style.display=scale<26 && node.className!=='scout-pin'?'none':'block'
+     node.style.display=scale<26 && node.className==='place-name'?'none':'block'
      node.style.left=(p.x+1)*50+'%';node.style.top=(1-p.y)*50+'%'
    }
  }
@@ -60,6 +60,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    labels.splice(0).forEach(l=>l.node.remove())
    for(const t of world(s)){
      const {x,z}=pos(t),charted=known.has(t.id),live=seen.has(t.id),sea=charted&&t.terrain==='water'
+     const captured=s.realm.cities.includes(t.id)
      const n=(Math.sin(t.q*237+t.r*47+s.seed)*1271%1+1)%1
      const y=!charted?0:sea?.04:t.terrain==='ridge'?.48:.21+n*.12
      const base=!charted?0xb4a37f:!live?0x958871:sea?0x388c99:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
@@ -67,14 +68,14 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      if(charted){
        const settlement=t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
        if(settlement){
-         for(let i=0;i<(t.id===CAPITAL?7:3);i++){
+         for(let i=0;i<(t.id===CAPITAL?3+s.factory+Number(s.realm.market):3);i++){
            const a=x+.49*Math.cos(i*2.4),b=z+.46*Math.sin(i*2.4),h=.28+i%3*.09
            add('beam',a,y+h/2,b,.34,h,.32,0xe8c68a,.24)
            add('roof',a,y+h+.12,b,.32,.29,.31,i%2?0xa03922:0x593632,.24)
            add('beam',a,y+.12,b+.165,.08,.2,.035,0x422c22)
          }
          add('beam',x,y+.53,z,.055,1.06,.055,0x4c3323)
-         add('beam',x+.19,y+.94,z,.38,.22,.04,t.rival?0xb7321e:0x14515a)
+         add('beam',x+.19,y+.94,z,.38,.22,.04,t.rival&&!captured?0xb7321e:0x14515a)
        }else if(t.terrain==='ridge'){
          for(let i=0;i<3;i++){
            const a=x+(i-1)*.4,b=z+i%2*.26-.13,h=i===1?1.15+n:.78+n*.44
@@ -94,13 +95,21 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
            }else add('rock',a,y+.04,b,.12,.08,.1,0x988367,i)
          }
        }
-       if(t.resource||settlement||s.jobs.some(j=>j.tile===t.id)){
+       if(t.id===CAPITAL){
+           for(let i=1;i<s.factory+Number(s.realm.market);i++){
+             const a=x-.55+i*.21
+             add('beam',a,y+.49,z-.22,.16,.98,.16,0x694c38)
+             add('beam',a,y+.98,z-.22,.22,.12,.22,0xc89951)
+           }
+         }
+         const soldiers=s.realm.armies.filter(a=>a.tile===t.id).reduce((v,a)=>v+a.count,0)
+         if(soldiers||t.resource||settlement||s.jobs.some(j=>j.tile===t.id)){
          const node=document.createElement('span'),job=s.jobs.find(j=>j.tile===t.id)
          node.className='place-name'+(settlement?' town':'')
-         node.textContent=[settlement?t.name||'Outpost':'',t.resource||'',s.extractors.includes(t.id)?'✓':'',job?job.remaining+'T':''].filter(Boolean).join(' · ')
+         node.textContent=[soldiers?'⚑ '+soldiers:'',settlement?t.name||'Camp':'',t.resource==='supplies'?'Food':t.resource==='data'?'Knowledge':t.resource||'',s.extractors.includes(t.id)?'✓':'',job?job.remaining+'T':''].filter(Boolean).join(' · ')
          node.style.opacity=live?'1':'.65';host.append(node);labels.push({node,at:new T.Vector3(x,y+.03,z+.48)})
        }
-       if(t.rival||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,t.rival?0xa93725:0xebaf39)
+       if(t.rival||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,!influence(s,t)?0xa93725:0xebaf39)
      }
      if(distance(ship,t)<=s.scout.moves)add('rim',x,y+.02,z,.84,1,.84,0x66b8b0)
      if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)
