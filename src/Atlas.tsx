@@ -1,3 +1,4 @@
+import {landscape} from './game'
 import type {Controls} from './movement'
 import {markers} from './markers'
 import {stage,stages} from './realm'
@@ -100,7 +101,21 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
           if(t.terrain==='water'){g.lineStyle(1,0x244c45,.4);for(let k=-1;k<=1;k++)g.lineBetween(x-13,y+k*8,x+13,y+k*8);}
           const site=facility(t)
 
-          if(!site&&t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
+          if(landscape(t)){
+            const forest=landscape(t)==='Forest'
+            g.fillStyle(forest?0x628951:0xc1bd68,.85);g.fillPoints(polygon(x,y,R-4),true)
+            for(let i=-2;i<=2;i++){
+              const px=x+i*9,py=y-4+(i%2)*6
+              if(forest){g.fillStyle(0x235644);g.fillTriangle(px-6,py+8,px,py-10,px+6,py+8)}
+              else {g.lineStyle(2,0x7a652a);g.lineBetween(px,py+6,px+3,py-5)}
+            }
+            if(s.city.land[t.id]==='farm'){
+              g.lineStyle(3,0x934f2f)
+              for(let k=0;k<3;k++)g.lineBetween(x-15,y+11+k*4,x+15,y+8+k*4)
+            }else if(!forest||s.city.land[t.id]==='graze'){
+              for(const dx of [-10,9]){g.fillStyle(0xfff2cb);g.fillRect(x+dx-6,y+9,12,7);g.fillStyle(ink);g.fillRect(x+dx+4,y+7,5,6)}
+            }
+          }else if(!site&&t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
           if(t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2;for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
           const marks=markers(s,t)

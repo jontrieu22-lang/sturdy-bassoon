@@ -1,3 +1,4 @@
+import {landscape} from './game'
 import {markers} from './markers'
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps} from 'react'
 import * as T from 'three'
@@ -66,7 +67,8 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      const captured=s.realm.cities.includes(t.id)
      const n=(Math.sin(t.q*237+t.r*47+s.seed)*1271%1+1)%1
      const y=!charted?0:sea?.04:t.terrain==='ridge'?.48:.21+n*.12
-     const base=!charted?0xb4a37f:!live?0x958871:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
+     const land=charted?landscape(t):undefined
+     const base=!charted?0xb4a37f:!live?0x958871:land==='Forest'?0x588349:land?0xb5be59:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
      ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
        const site=facility(t),online=s.city.online.includes(t.id)
@@ -132,6 +134,8 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
            const angle=i*2.4+n
            add('rock',x+.6*Math.cos(angle),y+.05,z+.44*Math.sin(angle),.13,.08,.1,[iron,copper,0x566445,shell][i%4],angle)
          }
+       }else if(land){
+         // Leave the foreground open for the chosen crop or herd.
        }else{
          for(let i=0;i<5;i++){
            const a=x+.57*Math.sin(i*1.4+n),b=z+.54*Math.cos(i*1.4+n)
@@ -148,6 +152,29 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
              add('beam',a,y+.98,z-.22,.22,.12,.22,0xc89951)
            }
          }
+       if(land){
+         const use=s.city.land[t.id],forest=land==='Forest'
+         const lush=forest?0x245740:0xd7bd58
+         for(let i=0;i<7;i++){
+           const dx=(i%4-1.5)*.35+(i>3?.16:0),dz=i>3?-.12:-.42
+           const h=.37+.18*Math.sin(i*2+n)
+           if(forest){
+             add('beam',x+dx,y+.16,z+dz,.07,.32,.07,0x714832)
+             add('rock',x+dx,y+.26+h*.34,z+dz,.23,h*.64,.22,i%2?lush:0x498b43)
+             if(use==='farm')add('rock',x+dx,y+.36,z+dz+.2,.058,.06,.06,0xff672d)
+           }else for(let k=-1;k<=1;k++)add('beam',x+dx+k*.065,y+.085,z+dz,.028,.18,.028,k?lush:0x699638,0,k*.38)
+         }
+         if(use==='farm'){
+           for(let i=0;i<4;i++)add('beam',x,y+.055,z+.09+i*.14,1-i*.09,.095,.095,i%2?0xdfab45:0x804421)
+         }else if(use==='graze'||!forest){
+           for(const side of [-1,1]){
+             const px=x+side*.29,pz=z+.25+side*.08
+             for(const k of [-1,1])add('beam',px+k*.1,y+.09,pz,.05,.18,.1,0x4a3023)
+             add('beam',px,y+.2,pz,.34,.19,.18,forest?0xcf8875:0xffefd1)
+             add('beam',px+side*.18,y+.25,pz,.13,.16,.16,0x543728)
+           }
+         }
+       }
        const marks=markers(s,t)
        function badge(kind:string,offset:number){
          const node=document.createElement('span')

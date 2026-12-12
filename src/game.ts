@@ -42,6 +42,8 @@ export function world(s: Pick<State, 'seed'>): Tile[] {
   (['materials','supplies','data'] as Resource[]).forEach((type, i) => { const [q,r] = neighbors[(offset + i * 2) % 6]; const t = result[r * SIZE + q]; t.resource = type; if(type === 'data') t.terrain = 'ruins'; });
   const [fq,fr]=neighbors[offset]
   result[(2*fr-25)*SIZE+2*fq-25].terrain='ruins'
+  const pasture=result.find(t=>distance(t,home)===2&&!t.resource&&t.terrain==='waste')
+  if(pasture)pasture.resource='supplies'
   // Remote rival enclaves remain entirely hidden until scouted.
   for (const [q,r,name] of [[5,7,'Redridge'],[43,12,'Brasswatch'],[37,43,'Cinderhold']] as const) {
     for (const t of result) if (distance(t,{q,r}) <= 1) t.rival = true;
@@ -201,6 +203,8 @@ export function deserialize(raw: string): State {
   s.realm ??= realm();
   s.city ??= cityState();
   const c=s.city
+  c.land ??= {}
+  if(Object.entries(c.land).some(([id,v])=>!['farm','graze'].includes(v)||tileById(id,s)?.resource!=='supplies'))throw Error('Invalid land use')
   c.online ??= []
   if(!Number.isInteger(c.focus)||!priorities[c.focus]||!Number.isInteger(c.active)||c.active < -1||c.active>=civicPlans.length||!Array.isArray(c.progress)||c.progress.length!==civicPlans.length||!c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<=civicPlans[i][1])||!Number.isSafeInteger(c.growth)||c.growth<0)throw Error('Invalid city data')
   const tiles = world(s);
@@ -311,7 +315,7 @@ export const civicPlans = [
 ] as const
 export const priorities=['Growth','Construction','Discovery'] as const
 function cityState(){
-  return {online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
+  return {land:{} as Record<string,Cultivation>,online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
 }
 export function built(s:State,i:number){
   return s.city.progress[i]>=civicPlans[i][1]
@@ -319,8 +323,9 @@ export function built(s:State,i:number){
 export function district(s:State){
   const home=tileById(CAPITAL,s)!
   const plots=world(s).filter(t=>t.id!==CAPITAL&&t.terrain!=='water'&&influence(s,t)).map(t=>{
-    const food=t.resource==='supplies'?16:t.terrain==='waste'?5:0
-    const production=t.resource==='materials'||t.terrain==='ridge'?4:1
+    const crop=landscape(t)?harvest(t,s.city.land[t.id]):undefined
+    const food=crop?crop.food:t.terrain==='waste'?5:0
+    const production=crop?crop.production:t.resource==='materials'||t.terrain==='ridge'?4:1
     const knowledge=t.resource==='data'?9:t.terrain==='ruins'?4:0
     return {t,food,production,knowledge,score:[food,production,knowledge][s.city.focus]}
   })
@@ -378,4 +383,26 @@ export function groundRoutes(s:State){
 export const maintenance=4
 export function protectedByCheckpoint(s:State,id:string){
   return s.outposts.some(home=>distance(tileById(home,s)!,tileById(id,s)!)<=1)
+}
+
+export type Cultivation='farm'|'graze'
+export function landscape(t:Tile){
+  if(t.resource!=='supplies')return
+  const ring=distance(t,{q:25,r:25})
+  if(ring===1)return 'Forest'
+  if(ring===2)return 'Plains'
+  return (t.q*31+t.r*13)%7<3?'Forest':'Plains'
+}
+export function harvest(t:Tile,use?:Cultivation){
+  const forest=landscape(t)==='Forest'
+  if(use==='farm')return {name:forest?'Orchard · fruit':'Fields · grain',food:forest?30:20,production:1}
+  if(use==='graze')return {name:forest?'Woodland pigs':'Pasture · cattle',food:forest?18:27,production:3}
+  return {name:'Foraging',food:16,production:1}
+}
+export function cultivate(s:State,id:string,use:Cultivation){
+ const t=tileById(id,s)
+ if(!t||!landscape(t)||!influence(s,t)||!s.explored.includes(id))return s
+ const n=structuredClone(s)
+ n.city.land[id]=use
+ return n
 }

@@ -75,3 +75,5 @@
 .move-hint{position:absolute;z-index:4;top:85px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:#142d2bf5;color:#f2e4bc;border:1px solid #d5b373;box-shadow:0 4px 12px #0004;font-size:14px;width:max-content;max-width:75vw}
 .move-hint button{padding:6px 10px}
 @media(max-width:620px){.move-hint{top:105px;gap:4px;max-width:65vw;font-size:12px}.move-hint span{display:none}}
+.relic .crop{display:block;width:100%;text-align:left;margin:6px 0;color:#efe4c3;background:#192c25;border:1px solid #917b55}
+.relic .crop[aria-pressed=true]{background:#355a3d;border-color:#f6d689}

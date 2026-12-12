@@ -1,3 +1,4 @@
+import {landscape,harvest,cultivate} from './game'
 import {destinations,moveUnit,tokenUnit} from './movement'
 import {occupants} from './markers'
 import React, { useEffect, useRef, useState } from 'react';
@@ -55,6 +56,7 @@ function App(){
  const project=(kind:JobKind,tile?:string)=><ProjectCard state={s} kind={kind} tile={tile} onStart={(k,i)=>{commit(startJob(s,k,i));tell(titles[k]+' queued')}}/>
 
  const stack=occupants(s,id)
+ const land=known?landscape(t):undefined
  const site=known?facility(t):undefined,online=s.city.online.includes(id)
  const enemy=known&&t.rival&&t.name&&!r.cities.includes(id)
  const suggestion=world(s).find(v=>seen.has(v.id)&&v.resource&&!influence(s,v)&&!blocked(s,'outpost',v.id))
@@ -105,10 +107,17 @@ function App(){
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={v.rival?'#bd5641':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {[CAPITAL,s.scout.tile,id].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===2?2:1} fill={['gold','white','none'][i]} stroke={i===2?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
- <h2>{known?t.name||site||(s.outposts.includes(id)?'Checkpoint':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
- {known&&<p>{t.terrain} · {influence(s,t)?'Controlled':t.rival?'Rival lands':'Frontier'} {s.extractors.includes(id)&&' · Extracting'}</p>}
+ <h2>{known?t.name||site||land||(s.outposts.includes(id)?'Checkpoint':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
+ {known&&<p>{land||t.terrain} · {influence(s,t)?'Controlled':t.rival?'Rival lands':'Frontier'} {s.extractors.includes(id)&&' · Extracting'}</p>}
  {d.worked.filter(p=>p.t.id===id).map(p=><p key={id}>Worked by Ironhaven · {p.food} food · {p.production} production · {p.knowledge} knowledge</p>)}
- {known&&t.resource&&(site||s.outposts.includes(id)||t.name)&&<p>{names[t.resource]} deposit</p>}
+ {land&&<div className="relic"><strong>Land use · {harvest(t,c.land[id]).name}</strong>
+ <p>{!influence(s,t)?'Claim this land to cultivate it.':d.worked.some(p=>p.t.id===id)?'Your crew works this tile each turn.':'Yields apply when staffed. Choose Growth in the city to prioritize food.'}</p>
+ {(['farm','graze'] as const).map(use=>{
+   const h=harvest(t,use)
+   return <button className="crop" key={use} disabled={!influence(s,t)} aria-pressed={c.land[id]===use} onClick={()=>commit(cultivate(s,id,use))}>
+   <b>{use==='farm'?'Farm':'Graze'} · {h.name}</b><br/>{h.food} food · {h.production} production / turn</button>
+ })}</div>}
+ {known&&!land&&t.resource&&(site||s.outposts.includes(id)||t.name)&&<p>{names[t.resource]} deposit</p>}
  {s.jobs.filter(j=>j.tile===id).map(j=><p key={j.id}>{titles[j.kind]} · {j.remaining} turns left</p>)}
  {id===CAPITAL&&<button onClick={city}>Manage Ironhaven · {reserve(s)} in reserve</button>}
  {stack.count>0&&<section className="roster"><strong>Choose unit · {stack.count} {stack.count===1?'unit':'units'}</strong>
