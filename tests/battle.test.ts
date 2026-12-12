@@ -1,3 +1,4 @@
+import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
 import {moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
@@ -8,7 +9,7 @@ it('opens with four squads and spends AP only on legal moves',()=>{
  expect(b.squads.filter(x=>!x.enemy).map(x=>x.hp)).toEqual([5,5,5,5])
  expect(act(b,u.id,b.walls[0])).toBe(b)
  expect(act(b,u.id,b.squads[1].pos)).toBe(b)
- expect(act(b,u.id,71)).toBe(b)
+ expect(act(b,u.id,120)).toBe(b)
  const n=act(b,u.id,u.pos+1)
  expect(n.squads[0].ap).toBe(1)
  expect(deserialize(serialize({...s,battle:n})).battle).toEqual(n)
@@ -113,7 +114,8 @@ it('arc artillery ignores walls but cannot fire close or after moving',()=>{
 })
 it('plays legal paths around walls and occupied squares',()=>{
  const b=demo().battle!,beats:Beat[]=[]
- b.walls=[34]
+ b.squads.forEach(u=>u.pos-=22)
+ b.troughs=[];b.walls=[34]
  expect(route(b,33,35)).toEqual([])
  b.squads=b.squads.filter(u=>u.pos!==22)
  const path=route(b,33,35)
@@ -131,7 +133,7 @@ it('shows enemy cavalry approach, attack and withdrawal in order',()=>{
  const b=demo().battle!,beats:Beat[]=[]
  const rider=b.squads.find(u=>u.enemy&&u.role==='rider')!
  b.squads=[b.squads[0],rider]
- rider.pos=37;b.troughs=[]
+ b.squads[0].pos=33;rider.pos=37;b.troughs=[]
  b.walls=[];b.cover=[]
  const end=nextRound(b,beats)
  expect(end).toEqual(nextRound(b))
@@ -218,4 +220,29 @@ it('limits artillery at close range and reduces long shots on both sides',()=>{
    expect(damage(b,u,v)).toBe(3)
    expect(damage(b,u,{...v,pos:51})).toBe(2)
  }
+})
+it('keeps every layout connected with open deployment lanes',()=>{
+ expect(cells).toBe(121)
+ const b=demo().battle!
+ b.squads=[]
+ const names=new Set<string>()
+ for(const fortified of [false,true])for(let seed=0;seed<12;seed++){
+   const map=battlefield(seed,fortified)
+   names.add(map.layout)
+   const ground=[...map.hills,...map.troughs,...map.cover,...map.walls]
+   expect(new Set(ground).size).toBe(ground.length)
+   expect(ground.every(p=>p>=0&&p<cells&&p%11!==0&&p%11!==10)).toBe(true)
+   expect(reach({...b,...map},0,cells).size).toBe(cells-map.walls.length-1)
+ }
+ expect(names.size).toBe(4)
+})
+it('limits city protection to defenders holding the fortified columns',()=>{
+ const b=demo().battle!,u=b.squads[0],v=b.squads.find(x=>x.enemy)!
+ u.pos=59;v.pos=62;b.cover=[]
+ const base=damage(b,u,v)
+ b.fortified=true
+ expect(damage(b,u,v)).toBe(base-1)
+ expect(forecast(b,u,v).detail).toContain('city defense')
+ u.pos--;v.pos--
+ expect(damage(b,u,v)).toBe(base)
 })

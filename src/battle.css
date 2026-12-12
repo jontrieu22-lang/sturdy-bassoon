@@ -29,12 +29,12 @@
 .battle .facing button{padding:4px 9px;font-weight:bold}
 .battle .facing button[aria-pressed=true]{background:#ebc27a;color:#122322}
 .battle aside p{margin:8px 0;font-size:14px}
-.battle .field{width:min(62vw,calc(114dvh - 250px))}
+.battle .field{width:min(62vw,calc(100dvh - 235px))}
 @media(max-width:800px){.battle .field{width:95vw;min-width:0}.battle .prediction{font-size:12px}.battle aside h2{font-size:19px}.battle .facing{float:right}.battle .facing button{padding:3px 6px}}
 .battle h1 span{font:italic 17px Georgia;color:#c6ac7e}
 .battle .gridfield{
  display:grid;grid-template-columns:repeat(11,minmax(0,1fr));grid-auto-rows:1fr;
- aspect-ratio:11/9;border:4px ridge #c9a370;position:relative;isolation:isolate;
+ aspect-ratio:1;border:4px ridge #c9a370;position:relative;isolation:isolate;
  background:linear-gradient(#1824261a,#2c21193b),url('./art/railyard.webp') center/100% 100% #896637;
  box-shadow:0 0 0 2px #201c12,0 14px 28px #0008,inset 0 0 32px #1a120d99
 }
@@ -93,3 +93,5 @@
 .square .dip{color:#9fe8ff}
 .square.walk:after{z-index:1}
 @media(max-width:620px){.square .ground-mark b{display:none}.square .ground-mark{bottom:0}.square .ground-mark svg{width:10px;height:10px}}
+.battle-perk{color:#f4d49d;font:600 14px Barlow;text-align:center;padding:4px 0 7px}
+.battle .square.fortified{border-bottom:2px solid #ffc58299;background-image:linear-gradient(#9b381533,#9b381533)}

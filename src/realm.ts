@@ -74,7 +74,7 @@ export function march(s:State,a:Army,id:string){
  const cost=t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1
  if(a.spent+cost>speed(s,a))return 'Insufficient movement'
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
- if(enemy&&strength(s,a)<60)return 'Requires 60 strength'
+ if(enemy&&strength(s,a)<69)return 'Requires 69 strength including city defense'
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
  unit.tile=id;unit.spent+=cost
  if(enemy){breakPact(n,id);promote(unit);recordLosses(unit,companyRoster(unit).slice(0,-10));n.troops-=10;n.realm.cities.push(id);for(const [key,owner] of Object.entries(n.realm.frontier))if(owner===id)delete n.realm.frontier[key]}

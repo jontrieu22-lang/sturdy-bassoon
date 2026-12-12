@@ -1,3 +1,4 @@
+import {advantage} from './battleMap'
 import {Treasury} from './Treasury'
 import {adjusted} from './tax'
 import {ResearchPanel} from './ResearchPanel'
@@ -131,6 +132,7 @@ function App(){
  }
  if(s.battle)return <Battlefield state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
  const engage=<div className="relic">
+ <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id)),!!contact)}</p>
  {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {u.count} troops</option>)}</select>}
  {attacker?<><p>Company {attacker.id} · {Math.ceil(attacker.count/5)} squads · {attacker.count} troops against {contact?.count??village?.defense??60}</p>
  <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>{commit(beginBattle(s,id,attacker.id));close()}}>{attacker.spent>=speed(s,attacker)?'No moves left':'Command battle · 1 move'}</button>
@@ -200,7 +202,7 @@ function App(){
  {id===s.scout.tile&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
   {enemy&&<><p>Rival empire · expands every four turns. Capture for +20 gold per turn.</p>{engage}
- {attacker&&<button disabled={typeof march(s,attacker,id)==='string'} onClick={()=>{const n=march(s,attacker,id);if(typeof n!=='string'){commit(n);tell('City captured · 10 troops lost')}}}>Auto-resolve · requires 60 strength · lose 10</button>}</>}</aside>}
+ {attacker&&<button disabled={typeof march(s,attacker,id)==='string'} onClick={()=>{const n=march(s,attacker,id);if(typeof n!=='string'){commit(n);tell('City captured · 10 troops lost')}}}>Auto-resolve · requires 69 strength (+15% city defense) · lose 10</button>}</>}</aside>}
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} onClick={()=>{if(i===0)city();else if(i===1){choose(s.scout.tile,0);focus('scout')}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[stage(s)],'Pioneer · '+s.scout.moves,'Armies','Research'][i]}</button>)}</nav>
  <button className="turn" onClick={()=>s.campaign.result?open('Campaign'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>

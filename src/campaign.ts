@@ -163,9 +163,10 @@ function battle(s:State,f:Force,id:string,news:string[]){
  const capital=id===CAPITAL,local=s.realm.villages[id]
  const base=capital?8+reserve(s):local?.protected?local.defense:local?.status==='Claimed'?6+6*(local.level??0):s.realm.cities.includes(id)?14:0
  const pass=hex(s,id).terrain==='ridge'
- const defense=base+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1)
+ const fortified=capital||s.realm.cities.includes(id)||!!local?.level
+ const defense=(base+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1))*(fortified?1.15:1)
  const name=hex(s,id).name??local?.name??id
- const win=defense>=f.count
+ const win=defense>=f.count*(!fortified&&!local?1.15:1)
  let harm=Math.ceil(f.count*(win?.18:.55))
  for(const a of defenders){
    const hit=Math.min(harm,a.count)

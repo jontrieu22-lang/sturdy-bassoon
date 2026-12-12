@@ -2,7 +2,7 @@ import {learn} from './researchFixtures'
 import {it,expect} from 'vitest'
 import {initialState,CAPITAL,serialize,deserialize,endTurn,world,facility,income} from '../src/game'
 import {assemble} from '../src/assembly'
-import {beginBattle,resolveBattle} from '../src/battle'
+import {beginBattle,resolveBattle,roles,role,nextRound} from '../src/battle'
 import {checkResult,connected,expenses,exploreSite,promote,reorganize,repair,specialize,treaty,truce,visibleForce} from '../src/campaign'
 import {reserve,strength} from '../src/realm'
 import {buildTown} from '../src/towns'
@@ -22,6 +22,8 @@ it('allows field battles and removes only the defeated force',()=>{
  expect(destinations(s,1).get('26,25')).toBe('Encounter')
  const n=beginBattle(s,'26,25',1),b=n.battle!
  expect(b.force).toBe(10)
+ for(const u of b.squads)expect(u.ap).toBe(roles[role(u)].ap+Number(!u.enemy))
+ for(const u of nextRound(b).squads)expect(u.ap).toBe(roles[role(u)].ap)
  b.squads=b.squads.filter(u=>!u.enemy)
  const won=resolveBattle(n)
  expect(won.campaign.forces).toHaveLength(0)

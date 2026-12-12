@@ -1,3 +1,4 @@
+import {advantage} from './battleMap'
 import {researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
@@ -55,12 +56,13 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  }
  const finish=(choice?:keyof typeof outcomes|'Retreat')=>commit(resolveBattle(state,choice))
  return <main className="battle">
- <header><div><small>STEEL AND ALLOY · COMPANY {b.company}</small><h1>{b.name} <span> / {b.city?'Foundry district':'Old rail yard'}</span></h1></div>
+ <header><div><small>STEEL AND ALLOY · COMPANY {b.company}</small><h1>{b.name} <span> / {b.layout??'Old rail yard'}</span></h1></div>
  <div className="round">Round {b.round}<small>{actor?.enemy?'Enemy turn':outcome||'Your turn'}</small></div>
  {beat?<button onClick={skip}>Skip playback</button>:<button onClick={()=>confirm(true)} disabled={!!outcome}><Flag size={15}/> Retreat</button>}</header>
  <section className="arena" inert={!!beat}>
  <div className="field">
  <div className="balance"><span>Ironhaven · {remaining(b)} {b.reserve>0&&'('+b.reserve+' reserve)'}</span><span>{b.force?'Field force':b.city?'Empire':'Village'} · {remaining(b,true)} {b.reinforcements>0&&'('+b.reinforcements+' reserve)'}</span></div>
+ <div className="battle-perk">{advantage(b.fortified??b.city,!!b.force,b.round)}</div>
  <div className="gridfield" ref={board}>
  {Array.from({length:cells},(_,i)=>{
    const u=b.squads.find(v=>v.pos===i),cover=b.cover.includes(i),wall=b.walls.includes(i)
@@ -73,7 +75,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
    const action=hit?'Attack · '+hit+' damage':moves.has(i)?'Move · '+moves.get(i)+' AP':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
    return <button key={i} data-cost={moves.get(i)} disabled={!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!u.ap))}
     onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · '+u.hp+'/5 troops · '+attackPercent(u.hp)+'% attack power · ':'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(effect?' · '+effect:'')}
-    className={['square',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
+    className={['square',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active)animate(i)}}>
     {(hill||trough)&&<span className={hill?'rise':'hollow'}/>}
     {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?'½':hill?(role(u)==='rider'?'':'+1'):'+1'}</b>}</span>}

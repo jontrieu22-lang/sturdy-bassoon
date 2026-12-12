@@ -5,11 +5,12 @@ import {speed,strength,outcomes,settleVillage} from './realm'
 
 import {rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize}
-export const columns=11, cells=columns*9
+import {battlefield,columns,cells} from './battleMap'
+export {columns,cells}
 export type Squad={xp?:number[],role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  researchAbilities?:string[];usedResearchAbilities?:string[];
- force?:number,waitingXP?:number[],
+ layout?:string,fortified?:boolean,force?:number,waitingXP?:number[],
  waiting?:Role[],target:string,company:number,name:string,city:boolean,round:number,serial:number,
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
  hills:number[],troughs:number[],walls:number[],cover:number[],stride:number,bonus:number,log:string[]
@@ -24,7 +25,7 @@ export function result(b:Battle){
 }
 function deploy(b:Battle,enemy:boolean){
  const pool=enemy?'reinforcements':'reserve'
- const order=[3,4,2,5,1,6,0,7].map(row=>row*columns+(enemy?columns-1:0))
+ const order=[5,6,4,7,3,8,2,9].map(row=>row*columns+(enemy?columns-1:0))
  const spaces=[...order,...positions.filter(i=>!order.includes(i)).sort((a,c)=>enemy?c%columns-a%columns:a%columns-c%columns)]
  for(const pos of spaces){
    if(!b[pool]||b.squads.filter(u=>u.enemy===enemy).length>=8)break
@@ -50,14 +51,12 @@ export function beginBattle(s:State,target:string,company:number){
  const city=!contact&&!!(t.rival&&t.name&&!s.realm.cities.includes(target))
  if(!contact&&!city&&v?.status!=='Neutral')return s
  const defense=contact?.count??(city?60:v.defense)
- const flip=(s.seed+t.q+t.r)%2
- const layout=(list:number[])=>list.map(i=>flip?cells-1-i:i)
+ const fortified=city||!!(contact&&t.rival&&t.name&&!s.realm.cities.includes(target))
  const b:Battle={force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
-   walls:layout(city?[15,17,27,47,51,71,81]:[16,26,39,59,72,82]),
-   cover:layout([3,8,14,23,29,35,41,46,52,57,63,69,75,84,90,95]),
-   hills:layout([12,19,36,62,79,86]),troughs:layout([5,28,38,48,50,60,70,93]),
+   fortified,...battlefield(s.seed+t.q*17+t.r*31+s.turn,fortified),
    researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a)/a.count,log:['Your turn. Select a blue squad, then a highlighted square.']}
  deploy(b,false);deploy(b,true)
+ if(contact&&!fortified)for(const u of b.squads)if(!u.enemy)u.ap++
  if(commander(a)===2)b.stride=3
  const n=structuredClone(s)
  breakPact(n,contact?.owner??v?.patron??target)
@@ -138,10 +137,11 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const charge=kind==='rider'&&role(v)==='line'&&flank?1:0
  const drop=(kind==='line'&&d>=5)||(kind==='battery'&&d>=7)?1:0
  const cover=Number(b.cover.includes(v.pos))
+ const fort=Number((b.fortified??b.city)&&v.enemy&&v.pos%columns>=7)
  const percent=attackPercent(u.hp)
  const power=Math.round((base+flank+charge)*percent/100)
- const loss=percent?Math.min(v.hp,Math.max(1,power-drop-cover)):0
- const detail=[d+' tiles',kind==='battery'?'Arc':angle,base+' base',flank&&'+'+flank+' angle',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',cover&&'−1 half cover'].filter(Boolean).join(' · ')
+ const loss=percent?Math.min(v.hp,Math.max(1,power-drop-cover-fort)):0
+ const detail=[d+' tiles',kind==='battery'?'Arc':angle,base+' base',flank&&'+'+flank+' angle',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
  return {loss,detail}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
@@ -280,12 +280,14 @@ export function exercise(s:State,ironbridge=false){
  village.defense=20
  const scenario=beginBattle(n,target,1)
  const b=scenario.battle!
+ b.layout="Bridge crossing"
  b.walls=[5,15,17,37,61,81,83,93]
  b.cover=[2,8,23,27,31,35,41,45,53,57,63,67,71,75,90,96]
  b.hills=[13,19,47,51,79,85]
  b.troughs=[16,28,38,48,50,60,70,82]
  const starts=[35,57,12,44,63,41,86,54]
- b.squads.forEach((u,i)=>{u.pos=starts[i]})
+ for(const key of ['walls','cover','hills','troughs'] as const)b[key]=b[key].map(p=>p+columns)
+ b.squads.forEach((u,i)=>{u.pos=starts[i]+columns})
  return scenario
 }
 
@@ -298,6 +300,6 @@ export function researchAbility(b:Battle,id:keyof typeof researchAbilities):Batt
  if(result(b)||!b.researchAbilities?.includes(id)||b.usedResearchAbilities?.includes(id)||(id==='siegecraft'&&!b.walls.length))return b
  const n=structuredClone(b);(n.usedResearchAbilities??=[]).push(id)
  if(id==='siegecraft')n.walls.shift()
- else for(const u of n.squads)if(!u.enemy)u.ap=Math.min(roles[role(u)].ap,id==='ai'?roles[role(u)].ap:u.ap+1)
+ else for(const u of n.squads)if(!u.enemy)u.ap=Math.max(u.ap,Math.min(roles[role(u)].ap,id==='ai'?roles[role(u)].ap:u.ap+1))
  n.log=[researchAbilities[id].name+' used.',...n.log].slice(0,8);return n
 }
