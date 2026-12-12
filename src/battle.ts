@@ -213,12 +213,22 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
  return n
 }
 
-export function exercise(s:State){
+export function exercise(s:State,ironbridge=false){
  const target=Object.keys(s.realm.villages)[0],v=tileById(target,s)!
  const home=tileById(CAPITAL,s)!
  const hex=world(s).find(t=>distance(t,v)===1&&distance(t,home)===2)!
  const n=structuredClone(s)
  n.realm.armies.push({id:n.realm.serial++,tile:hex.id,count:20,spent:0,leader:false,heavy:false})
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
- return beginBattle(n,target,1)
+ if(!ironbridge)return beginBattle(n,target,1)
+ const village=n.realm.villages[target]
+ village.name="Ironbridge"
+ village.defense=20
+ const scenario=beginBattle(n,target,1)
+ const b=scenario.battle!
+ b.walls=[4,12,14,30,41,57,59,67]
+ b.cover=[2,7,19,22,25,29,34,37,42,46,49,52,64,69]
+ const starts=[29,46,10,36,42,25,61,35]
+ b.squads.forEach((u,i)=>{u.pos=starts[i]})
+ return scenario
 }

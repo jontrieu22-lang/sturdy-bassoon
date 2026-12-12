@@ -22,7 +22,7 @@ import './style.css';
 const KEY='ashfall-save-v2';
 const demo=new URLSearchParams(window.location.search).has("battle")
 const firstPlay = demo|| new URLSearchParams(window.location.search).get('fresh') === '1';
-function loadCampaign(){if(demo)return {state:exercise(initialState(42)),message:''};if(firstPlay)return {state:initialState(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:initialState(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:initialState(),message:'The saved campaign could not be loaded. A new world has been generated.'};}}
+function loadCampaign(){if(demo)return {state:exercise(initialState(42),new URLSearchParams(window.location.search).get("battle")==="2"),message:''};if(firstPlay)return {state:initialState(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:initialState(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:initialState(),message:'The saved campaign could not be loaded. A new world has been generated.'};}}
 const icons={materials:Box,supplies:Droplets,data:Cpu};
 const jobIcons={factory:Factory,research:Cpu,recruit:Users,generator:Zap,outpost:Flag,extractor:Pickaxe};
 function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:string;onStart:(kind:JobKind,tile?:string)=>void}){

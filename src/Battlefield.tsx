@@ -100,6 +100,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  {(outcome||leaving)&&<div className="report" role="dialog" aria-modal="true"><section>
  <small>{b.name} · ROUND {b.round}</small>
  <h2>{outcome||'Withdraw company?'}</h2>
+ {outcome&&new URLSearchParams(window.location.search).has("battle")&&<button onClick={()=>window.location.reload()}>Replay battle</button>}
  <p><Users size={17}/> {remaining(b)} survivors · {original-remaining(b)} lost</p>
  {outcome==='Victory'&&!b.city?(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>finish(k)}>{outcomes[k]}</button>):
  outcome?<button onClick={()=>finish()}>{outcome==='Victory'?'Take city':'Return to campaign'}</button>:<>

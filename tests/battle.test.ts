@@ -139,3 +139,13 @@ it('shows enemy cavalry approach, attack and withdrawal in order',()=>{
  expect(beats[2].before.squads[0].hp).toBe(5-beats[1].loss)
  expect(beats[2].path.at(-1)).toBe(end.squads[1].pos)
 })
+it('opens Ironbridge with eight distinct playable starting positions',()=>{
+ const b=exercise(initialState(42),true).battle!
+ expect(b.name).toBe('Ironbridge')
+ expect(result(b)).toBeNull()
+ expect(new Set(b.squads.map(u=>u.pos)).size).toBe(8)
+ for(const u of b.squads){
+   expect(b.walls).not.toContain(u.pos)
+   expect(reach(b,u.pos,1).size).toBeGreaterThan(0)
+ }
+})
