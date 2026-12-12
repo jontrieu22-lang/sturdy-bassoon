@@ -11,3 +11,7 @@ Keep the current research tree for the MVP. In a later milestone, prototype a St
 - Save the current choices and random state so reloading preserves the offer.
 
 Playtest whether two campaigns lead to different strategies while players can still pursue a long-term goal.
+
+## Future unit art
+
+See [Unit inspiration](docs/unit-inspiration.md) for the Iron Couriers, mounted walker drones, and the proposed visual language for the roster.

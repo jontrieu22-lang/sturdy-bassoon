@@ -1,4 +1,3 @@
-import {unitDrag} from './drag'
 import {markers} from './markers'
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps} from 'react'
 import * as T from 'three'
@@ -68,7 +67,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      const n=(Math.sin(t.q*237+t.r*47+s.seed)*1271%1+1)%1
      const y=!charted?0:sea?.04:t.terrain==='ridge'?.48:.21+n*.12
      const base=!charted?0xb4a37f:!live?0x958871:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
-     heights.set(t.id,y);ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
+     ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
        const site=facility(t),online=s.city.online.includes(t.id)
        const settlement=t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
@@ -169,7 +168,8 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
            const part=document.createElement('b')
            part.dataset.unit=key==='worker'?'0':'army'
            part.dataset.tile=t.id
-           part.title=key==='worker'?'Drag Pioneer':'Drag company · tap a stack to choose'
+           part.title=key==='worker'?'Select Pioneer':'Select company'
+           part.onclick=()=>latest.current.onToken(t.id,key==='worker')
            part.className=key
            part.textContent=value
            node.append(part)
@@ -179,6 +179,15 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        if(t.rival||influence(s,t))add('rim',x,y+.017,z,.97,1,.97,!influence(s,t)?0xa93725:0xebaf39)
      }
 
+     const cost=latest.current.targets.get(t.id)
+     if(cost){
+       const attack=cost.startsWith('Capture')
+       add('rim',x,y+.048,z,.92,1,.92,attack?0xff692b:0x65ffea)
+       const node=document.createElement('span')
+       node.className='move-cost'+(attack?' attack':'')
+       node.textContent=attack?'−10':cost.split(' ')[0]
+       host.append(node);labels.push({node,at:new T.Vector3(x,y+.03,z)})
+     }
      if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)
      if(t.id===ship.id){
        const px=x+.42,pz=z+.23
@@ -210,17 +219,9 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster()
    ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
    const index=ray.intersectObject(meshes.get('tile')!)[0]?.instanceId
-   if(index!==undefined){latest.current.onSelect(ids[index]);if(ids[index]===CAPITAL)latest.current.onManage()}
+   if(index!==undefined){latest.current.onSelect(ids[index])}
  }
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?-5:5)}
- const heights=new Map<string,number>()
- const detach=unitDrag(host,()=>latest.current,id=>{
-   const v=pos(tileById(id,latest.current.state)!)
-   v.y=heights.get(id)??0
-   v.project(camera)
-   const box=canvas.getBoundingClientRect()
-   return {x:box.left+(1+v.x)*box.width/2,y:box.top+(1-v.y)*box.height/2,rx:scale*Math.sqrt(3)/2,ry:scale*Math.sin(tilt)}
- })
  const resize=()=>{renderer.setSize(host.clientWidth,host.clientHeight);draw()}
  const observer=new ResizeObserver(resize);observer.observe(host);resize();rebuild()
  return {rebuild,command({action}:MapCommand){
@@ -228,7 +229,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    const {state,selected}=latest.current
    target.copy(pos(tileById(action==='selection'?selected:action==='scout'?state.scout.tile:CAPITAL,state)!));draw()
  },angle(){tilt=tilt<1?1.32:.94;draw()},destroy(){
-   detach();observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
+   observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
  }}
 }
 export function WorldMap(props:Props){
@@ -242,7 +243,7 @@ export function WorldMap(props:Props){
    view.current=terrain(host.current!,renderer,latest)
    return()=>{view.current?.destroy();view.current=null}
  },[flat])
- useEffect(()=>view.current?.rebuild(),[props.state,props.selected])
+ useEffect(()=>view.current?.rebuild(),[props.state,props.selected,props.targets])
  useEffect(()=>view.current?.command(props.command),[props.command])
  if(flat)return <Suspense fallback="Loading atlas…"><Atlas {...props}/></Suspense>
  return <><div ref={host} className="map-canvas relief"/><button className="tilt" onClick={()=>{view.current?.angle();setHigh(!high)}}>{high?'Angled view':'Overhead view'}</button></>

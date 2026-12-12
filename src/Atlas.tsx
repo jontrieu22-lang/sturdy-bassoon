@@ -1,4 +1,4 @@
-import {unitDrag,type Controls} from './drag'
+import type {Controls} from './movement'
 import {markers} from './markers'
 import {stage,stages} from './realm'
 import { useEffect, useRef } from 'react';
@@ -15,9 +15,9 @@ function hexAt(x: number, y: number) {
   return `${rx},${rz}`;
 }
 const polygon = (x: number,y: number,r=R) => Array.from({length:6},(_,i)=>new Phaser.Math.Vector2(x+Math.cos((i*60-30)*Math.PI/180)*r,y+Math.sin((i*60-30)*Math.PI/180)*r));
-export function WorldMap({state,selected,onSelect,onManage,command,disabled,...controls}: Controls & {state:State;selected:string;onSelect:(id:string)=>void;onManage:()=>void;command:MapCommand;disabled:boolean}) {
+export function WorldMap({state,selected,onSelect,command,disabled,...controls}: Controls & {state:State;selected:string;onSelect:(id:string)=>void;command:MapCommand;disabled:boolean}) {
   const host=useRef<HTMLDivElement>(null), scene=useRef<Frontier|null>(null);
-  const latest=useRef({...controls,state,selected,onSelect,onManage,disabled}); latest.current={...controls,state,selected,onSelect,onManage,disabled};
+  const latest=useRef({...controls,state,selected,onSelect,disabled}); latest.current={...controls,state,selected,onSelect,disabled};
   class Frontier extends Phaser.Scene {
     ink!:Phaser.GameObjects.Graphics;
     labels:Phaser.GameObjects.Text[]=[];
@@ -28,7 +28,7 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled,...c
       this.cameras.main.setZoom(1.34); this.focus(CAPITAL); this.paint();
       this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{ if(latest.current.disabled)return; this.dragging=true; this.dragStart={x:p.x,y:p.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY}; });
       this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{ if(!this.dragging || latest.current.disabled)return; const c=this.cameras.main; c.setScroll(this.dragStart.scrollX-(p.x-this.dragStart.x)/c.zoom,this.dragStart.scrollY-(p.y-this.dragStart.y)/c.zoom); this.dirty=true; });
-      this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{const was=this.dragging;this.dragging=false;if(!was || latest.current.disabled)return;if(Math.hypot(p.x-this.dragStart.x,p.y-this.dragStart.y)>7)return;const pos=this.cameras.main.getWorldPoint(p.x,p.y);const id=hexAt(pos.x,pos.y);if(tileById(id,latest.current.state)){latest.current.onSelect(id);if(id===CAPITAL)latest.current.onManage();}});
+      this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{const was=this.dragging;this.dragging=false;if(!was || latest.current.disabled)return;if(Math.hypot(p.x-this.dragStart.x,p.y-this.dragStart.y)>7)return;const pos=this.cameras.main.getWorldPoint(p.x,p.y);const id=hexAt(pos.x,pos.y);if(tileById(id,latest.current.state)){latest.current.onSelect(id);}});
       this.input.on('gameout',()=>{this.dragging=false;});
       this.input.on('wheel',(_p:Phaser.Input.Pointer,_o:unknown,_dx:number,dy:number)=>{if(!latest.current.disabled)this.zoom(dy>0?-.15:.15);});
       this.scale.on('resize',()=>{this.dirty=true;});
@@ -115,11 +115,18 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled,...c
               if(unit==='0'?!marks.pioneer:!marks.army)continue
               const part=document.createElement('b')
               part.dataset.tile=t.id;part.dataset.unit=unit;part.textContent=value
+              part.onclick=()=>latest.current.onToken(t.id,unit==='0')
               tag.append(part)
             }
             host.current?.append(tag)
           }
           if(!live){g.fillStyle(0x564a37,.4);g.fillPoints(polygon(x,y),true);}
+        }
+        const cost=latest.current.targets.get(t.id)
+        if(cost){
+          const attack=cost.startsWith('Capture')
+          g.lineStyle(3,attack?0xd03915:0x057e72);g.strokePoints(polygon(x,y,R-3),true)
+          text(x,y,attack?'−10':cost.split(' ')[0],true)
         }
         if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
 
@@ -128,14 +135,9 @@ export function WorldMap({state,selected,onSelect,onManage,command,disabled,...c
   }
   useEffect(()=>{
     const game=new Phaser.Game({type:Phaser.AUTO,parent:host.current!,backgroundColor:'#9a916d',scale:{mode:Phaser.Scale.RESIZE,width:host.current!.clientWidth,height:host.current!.clientHeight},scene:Frontier,render:{antialias:true},banner:false,audio:{noAudio:true}});
-    const detach=unitDrag(host.current!,()=>latest.current,id=>{
-      const c=scene.current!.cameras.main,origin=c.getWorldPoint(0,0)
-      const p=position(tileById(id,latest.current.state)!),box=host.current!.getBoundingClientRect()
-      return {x:box.left+(p.x-origin.x)*c.zoom,y:box.top+(p.y-origin.y)*c.zoom,rx:DX*c.zoom/2,ry:R*c.zoom}
-    })
-    return()=>{detach();scene.current=null;game.destroy(true);};
+    return()=>{scene.current=null;game.destroy(true);};
   },[]);
-  useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected]);
+  useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected,controls.targets]);
   useEffect(()=>{const sc=scene.current;if(!sc)return;if(command.action==='home')sc.focus(CAPITAL);if(command.action==='scout')sc.focus(latest.current.state.scout.tile);if(command.action==='selection')sc.focus(latest.current.selected);if(command.action==='in')sc.zoom(.2);if(command.action==='out')sc.zoom(-.2);},[command]);
   return <div className="map-canvas" ref={host} role="img" aria-label="Scrollable 50 by 50 hex world with fog of war. Drag to pan and scroll to zoom. Use sector coordinates and the scout controls for keyboard navigation."/>;
 }
