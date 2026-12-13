@@ -10,8 +10,20 @@ export const ranks=[
 export const rank=(score:number)=>ranks.filter(r=>score>=r.xp).at(-1)??ranks[0]
 export const nextRank=(score:number)=>ranks.find(r=>r.xp>score)
 export const specialties={Scout:'+1 tile per movement AP',Sentinel:'−1 incoming damage'} as const
-export type Honors={regiment?:number,nickname?:string,specialty?:keyof typeof specialties}
-export const awards={Hit:2,Elimination:10,Assist:3,Construction:2,Upgrade:3,Protection:1,Capture:5,Victory:5}
+export const perkLevels=[150,250,350] as const
+export const perks={
+ Vanguard:'Deploy in column D as well as A–C',
+ Pathfinder:'Ignore the extra AP cost of troughs',
+ Courier:'Move through allies, ending on an empty tile',
+ Mentor:'On victory, allies below 100 XP gain 3 extra XP. Mentors do not stack.'
+} as const
+export type Perk=keyof typeof perks
+export type Honors={regiment?:number,nickname?:string,specialty?:keyof typeof specialties,perks?:Perk[]}
+export function nextReward(u:Squad){
+ const xp=xpOf(u),next=nextRank(xp),level=perkLevels[u.perks?.length??0]
+ return level!==undefined&&(!next||level<next.xp)?{name:'Elite perk',xp:level}:next
+}
+export const awards={Hit:2,Elimination:10,Assist:3,Construction:2,Upgrade:3,Protection:1,Capture:5,Victory:5,Mentor:3}
 export type Gains=Partial<Record<keyof typeof awards,number>>
 export const score=(xp?:number[])=>Math.max(0,...(xp??[]))
 export const xpOf=(u:Squad)=>u.enemy?0:score(u.xp)
@@ -24,23 +36,31 @@ export function serviceRecord(b:Battle,u:Squad,captured=false){
  const gains={...u.gains}
  if(!b.reinforcements&&!b.squads.some(v=>v.enemy)){
    gains.Victory=awards.Victory
+   if(xpOf(u)<100&&b.squads.some(a=>!a.enemy&&a.id!==u.id&&a.perks?.includes('Mentor')))gains.Mentor=awards.Mentor
    if(captured&&!b.force&&b.captor===u.id)gains.Capture=awards.Capture
  }
  const before=xpOf(u),earned=total(gains),xp=before+earned
  return {u,gains,earned,xp,previous:rank(before),current:rank(xp),
+   perkDue:perkLevels.slice(u.perks?.length??0).filter(level=>xp>=level),
    nameDue:xp>=50&&(before<50||!u.nickname),choiceDue:xp>=100&&!u.specialty}
 }
-export type Decisions=Record<number,Honors>
+export type Decisions=Record<number,Honors & {picks?:Partial<Record<number,Perk>>}>
 export function graduate(b:Battle,captured:boolean,decisions:Decisions){
  const graduates:Squad[]=[]
  for(const u of b.squads){
    if(u.enemy)continue
    if((u.source??1)<=0){graduates.push(u);continue}
-   const {xp,nameDue,choiceDue}=serviceRecord(b,u,captured)
+   const {xp,nameDue,choiceDue,perkDue}=serviceRecord(b,u,captured)
    const nickname=nameDue?decisions[u.id]?.nickname?.trim().slice(0,22):u.nickname
    const specialty=choiceDue?decisions[u.id]?.specialty:u.specialty
    if((nameDue&&!nickname)||(choiceDue&&(!specialty||!Object.hasOwn(specialties,specialty))))return
-   graduates.push({...u,nickname,specialty,xp:Array(u.crew??5).fill(xp)})
+   const learned=[...(u.perks??[])]
+   for(const level of perkDue){
+     const pick=decisions[u.id]?.picks?.[level]
+     if(!pick||!Object.hasOwn(perks,pick)||learned.includes(pick))return
+     learned.push(pick)
+   }
+   graduates.push({...u,nickname,specialty,perks:learned.length?learned:undefined,xp:Array(u.crew??5).fill(xp)})
  }
  return graduates
 }

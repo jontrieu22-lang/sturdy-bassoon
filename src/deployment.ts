@@ -1,14 +1,15 @@
-import type {Battle} from './battle'
+import type {Battle,Squad} from './battle'
 import {cells,columns} from './battleMap'
 
 export const formations=['Line','Wedge','Spread'] as const
-export function canPlace(b:Battle,pos:number){
- return !!b.deploying&&Number.isInteger(pos)&&pos>=0&&pos<cells&&pos%columns<3&&!b.walls.includes(pos)&&!b.squads.some(u=>u.pos===pos&&u.enemy)
+export function canPlace(b:Battle,pos:number,unit?:Squad){
+ return !!b.deploying&&Number.isInteger(pos)&&pos>=0&&pos<cells&&pos%columns<(unit?.perks?.includes('Vanguard')?4:3)&&!b.walls.includes(pos)&&!b.squads.some(u=>u.pos===pos&&u.enemy)
 }
 export function place(b:Battle,id:number,pos:number){
- if(!canPlace(b,pos))return b
  const unit=b.squads.find(u=>!u.enemy&&u.id===id)
- if(!unit||unit.pos===pos)return b
+ if(!unit||!canPlace(b,pos,unit)||unit.pos===pos)return b
+ const other=b.squads.find(u=>u.pos===pos)
+ if(other&&!canPlace(b,unit.pos,other))return b
  return {...b,squads:b.squads.map(u=>u.id===id?{...u,pos}:u.pos===pos?{...u,pos:unit.pos}:u)}
 }
 export function formation(b:Battle,shape:typeof formations[number]){

@@ -1,31 +1,88 @@
-import {practiceBudget,squadCosts} from './battle'
-import {useRef,useState} from 'react'
+import {Piece} from './Piece'
+import {artilleryDeadZone,columns,role,roles,squadName,type Squad,practiceBudget,squadCosts} from './battle'
+import {useState} from 'react'
 
 const lessons=[
  ['Build your company',`You have ${practiceBudget} resources. Recruit as many units as you can afford, or deploy with fewer.`,`Each unit costs ${squadCosts.line} for Laser musketeers, ${squadCosts.rider} for Iron Couriers, ${squadCosts.sapper} for Sappers or ${squadCosts.battery} for Arc artillery.`,'Preview a battlefield before recruiting. Use the shuffle button for a different district in standard practice. Select a unit to recruit it. Select a recruited unit to refund it. Choose Deploy company when ready. You command blue. Defeat all red units to win.'],
- ['Read the ground','Pick Line, Wedge or Spread. Select a unit, then an empty teal square in columns A–C. Placement is free until you press Start battle.','Crates give half cover and reduce incoming damage by one. Hills add one tile of ranged reach. Troughs cost one extra action point to enter. Ruins block movement and direct fire.','Try placing a musketeer on a hill or behind crates.'],
- ['Spend action points','AP means action points. Outside practice, attackers get 1 extra AP in the first round. Musketeers, Sappers and artillery start each round with 2 AP; cavalry starts with 3. Hover over a tile to see its cost. On touch, tap once to preview and again to move. Each move costs at least 1 AP.','Dotted movement tiles preserve an attack if a target is in range. Diamonds mean movement only. Gold marks attack range. A red “−3” on an enemy means it will lose 3 HP if you attack. Each unit attacks at most once per round.','With 2 AP, a musketeer can move to a “1 AP” square and then shoot. A “2 AP” move leaves no AP to shoot.'],
- ['Know your units','Musketeers move two tiles per AP and fire up to four tiles away. A volley ends their activation. Iron Couriers can move six tiles on open ground and strike an adjacent enemy even at 0 AP. A strike spends 1 AP if available, then grants 1 movement AP immediately. Ride back on the same turn, even after a full charge.','Sappers move two tiles per AP, reach three tiles and absorb one damage per hit. Arc artillery fires over ruins up to six tiles away. The striped 5×5 square around it is too close, even diagonally. It needs 2 AP to fire. Ranged units lose one damage at their normal maximum range and beyond.','Keep artillery behind the line and use cavalry to reach exposed units.'],
+ ['Read the ground','You command blue. Defeat the red units to win. Pick Line, Wedge or Spread. Select a unit, then an empty teal square in columns A–C. Placement is free until you press Start battle.','Crates give half cover and reduce incoming damage by one. Hills add one tile of ranged reach. Troughs cost one extra action point to enter. Ruins block movement and direct fire.','Try placing a musketeer on a hill or behind crates.'],
+ ['Move and fire','Select a blue unit. Count the marks on a teal tile to see the cost in action points (AP). Their shape tells you whether you can still attack.','Musketeers and Sappers normally start with 2 AP. Campaign attackers get 1 extra AP in round one. Cavalry can strike even at 0 AP. Hover to check a move. On touch, tap once to preview and again to move.','Gold tiles show attack range. A red −3 means the enemy would lose 3 HP. Select the enemy to preview, then choose Attack.'],
+ ['Artillery needs distance','Arc artillery needs 2 AP to fire. With 3 AP in the opening round, you can spend 1 AP moving and still fire.','The striped 5×5 square is too close, including its corners. A target must be at least 3 columns away or 3 rows away. Normal maximum range is 6 steps, counting across and down.','Keep artillery behind your line. It can fire over ruins. If an enemy gets too close, move away and fire next round.'],
+ ['Know your units','Musketeers move two tiles per AP and fire up to four tiles away. A volley ends their activation. Iron Couriers can move six tiles on open ground and strike an adjacent enemy even at 0 AP. A strike spends 1 AP if available, then grants 1 movement AP immediately. Ride back on the same turn, even after a full charge.','Sappers move two tiles per AP, reach three tiles and absorb one damage per hit. Ranged units lose one damage at their normal maximum range and beyond.','Keep artillery behind the line and use cavalry to reach exposed units.'],
  ['Read the damage preview','The number under a unit shows its current HP. Each bright vertical bar is 1 HP. Bars are grouped in fives. Wounds reduce attack power. At half health, a unit deals 60% of base damage before rounding and defenses. Cavalry deals 1.5× damage before defenses unless facing a Sapper.','Cover, armor and distance reduce damage to a minimum of 1 HP. In the campaign, end a turn at a claimed village or friendly city to heal 20% of each surviving unit’s max HP, rounded to the nearest point.','Select a marked enemy to preview losses beside it. Open Damage breakdown to see each modifier. Choose Attack to commit or Cancel to keep your AP.'],
  ['Build cover','Select a Sapper and choose Sandbags. A plus sign marks flat ground where you can build half cover. An up arrow upgrades existing cover to full.','Build on your own square or an adjacent square, including one held by a friendly unit. This costs 1 AP and replaces your attack.','Half cover blocks one damage and full cover blocks two. Both sides can use it. Hits still deal at least one damage.'],
- ['Earn a name','Each hit earns 2 XP. Finishing an enemy adds 10 XP. Other survivors who damaged it earn 3 assist XP each. Victory gives survivors 5 XP. Defeat the final defender of a claimed village or captured city for 5 more.','Building cover earns 2 XP and upgrading it earns 3. Each point of damage your layer prevents earns 1 XP. Survivors keep XP on withdrawal.','Promotions apply after battle. At 25 XP gain 1 max HP. At 50, choose a nickname and gain 1 damage. At 100, pick a specialization. At 200, carry a standard that boosts adjacent allies.'],
- ['Finish the round','Hover over the selected unit or tap it for orders. Hold position finishes one unit and selects the next. Select a holding unit and choose Undo hold to use it again. Next unit switches without holding. End round finishes all units. Red units act, then your units recover their AP. Unused AP does not carry over.','Check the banner above the board for battle bonuses. These village demos give neither side a bonus. Eliminate all red units to win.','Continue with your company to keep XP and names. New demo battle starts from scratch.']
+ ['Earn a name','Each hit earns 2 XP. Finishing an enemy adds 10 XP. Other survivors who damaged it earn 3 assist XP each. Victory gives survivors 5 XP. Defeat the final defender of a claimed village or captured city for 5 more.','Building cover earns 2 XP and upgrading it earns 3. Each point of damage your layer prevents earns 1 XP. Survivors keep XP on withdrawal.','Promotions apply after battle. At 25 XP gain 1 max HP. At 50, choose a nickname and gain 1 damage. Gold chevrons show rank. Veterans wear one, Elites two and Legends three. At 100, pick a specialization. At 200, carry a standard that boosts adjacent allies. At 150, 250 and 350 XP, choose a different perk for deployment, movement or training each time. Undo any new choice before leaving the report.'],
+ ['Finish the round','Hover over the selected unit or tap it for orders. Hold position finishes one unit and selects the next. Select a holding unit and choose Undo hold to use it again. Next unit switches without holding. End round finishes all units. Red units act, then your units recover their AP. Unused AP does not carry over.','Check the banner above the board for battle bonuses. Eliminate all red units to win.','Continue with your company to keep XP and names. New demo battle starts from scratch.']
 ]
 
-export function CombatGuide({start=0}:{start?:number}){
- const dialog=useRef<HTMLDialogElement>(null)
- const [step,setStep]=useState(start)
+export function MoveMarks({cost,moveOnly}:{cost:number,moveOnly:boolean}){
+ return <span className={'move-marks'+(moveOnly?' move-only':'')} aria-hidden="true">
+   {Array.from({length:cost},(_,i)=><i key={i}/>)}
+ </span>
+}
+
+function RangeExample(){
+ return <div className="range-example">
+  <div className="range-grid" aria-hidden="true">{Array.from({length:49},(_,i)=>{
+    const pos=Math.floor(i/7)*columns+i%7
+    const near=artilleryDeadZone(3*columns+3,pos)
+    return <i key={i} className={near?'dead-zone':''}>{i===24?<Piece name="battery"/>:i===26?'×':i===27?'✓':''}</i>
+  })}</div>
+  <div><b>Arc artillery</b><br/>× Two tiles away<br/>Too close<br/>✓ Three tiles away<br/>Can fire</div>
+ </div>
+}
+
+export function CombatGuide({start=0,campaign=false}:{start?:number,campaign?:boolean}){
+ const [step,go]=useState(start)
+ const [open,setOpen]=useState(false)
  const [title,first,second,tip]=lessons[step]
- const close=()=>dialog.current?.close()
+ const begin=campaign?1:0,end=lessons.length-1
+ const close=()=>setOpen(false)
  return <>
-  <button className="guide-open" onClick={()=>{setStep(start);dialog.current?.showModal()}}>Tutorial</button>
-  <dialog ref={dialog} className="combat-guide" aria-labelledby="lesson">
-   <small>COMBAT SCHOOL · {step+1} / {lessons.length}</small>
-   <div aria-live="polite"><h2 id="lesson">{title}</h2><p>{first}</p><p>{second}</p><p className="lesson-tip">{tip}</p></div>
-   <div className="lesson-actions"><button onClick={close}>Close</button>
-    <button disabled={!step} onClick={()=>setStep(step-1)}>Back</button>
-    <button onClick={()=>step===lessons.length-1?close():setStep(step+1)}>{step===lessons.length-1?'Finish':'Next'}</button>
+  <button className="guide-open" aria-expanded={open} onClick={()=>{go(start);setOpen(!open)}}>Field manual</button>
+  {open&&<div className="field-manual">
+   <small>COMBAT SCHOOL · {step-begin+1} / {end-begin+1}</small>
+   <div aria-live="polite"><h2 id="lesson">{title}</h2><p>{first}</p>
+    {step===2&&<div className="move-examples">
+      <b>Musketeer · 2 AP ready</b>
+      <div><MoveMarks cost={1} moveOnly={false}/>1 AP · Move and still shoot if in range</div>
+      <div><MoveMarks cost={2} moveOnly/>2 AP · Move only, no shot left</div>
+      <div><MoveMarks cost={1} moveOnly/>1 AP · Last AP spent, no shot left</div>
+    </div>}
+    {step===3&&<RangeExample/>}
+    <p>{second}</p><p className="lesson-tip">{campaign&&step===lessons.length-1?'The battle report shows XP and promotions. Confirm your choices to return to the campaign.':tip}</p>
    </div>
-  </dialog>
+   <div className="lesson-actions"><button onClick={close}>Close</button>
+    <button disabled={step===begin} onClick={()=>go(step-1)}>Back</button>
+    <button onClick={()=>step===end?close():go(step+1)}>{step===end?'Finish':'Next'}</button>
+   </div>
+  </div>}
  </>
+}
+
+export type TourStep='deploy'|'unit'|'move'|'attack'|'artillery'
+
+export function FieldTour({step,unit,price,canFire,sample,skip,advance}:{
+ step:TourStep,unit:Squad,price?:number,canFire:boolean,sample:boolean,skip:()=>void,advance:()=>void
+}){
+ const kind=role(unit),spec=roles[kind]
+ const title={deploy:'Order your troops',unit:spec.name,move:'Read your moves',attack:'Find a target',artillery:'Mind the blind spot'}[step]
+ const button={deploy:'Confirm positions',unit:'Show moves',move:'Attack range',attack:'Artillery',artillery:'Finish'}[step]
+ return <section className={'field-tour tour-'+step} aria-label="Battle walkthrough">
+   <div className="tour-heading"><small>FIELD TRAINING · {['deploy','unit','move','attack','artillery'].indexOf(step)+1}/5</small>
+     {step!=='artillery'&&<button onClick={skip}>Skip</button>}
+   </div>
+   <div aria-live="polite">
+    <h2>{title}</h2>
+    {step==='deploy'&&<p>Select a blue unit, then an empty teal tile. Try a formation or keep your positions. Confirm to start the battle.</p>}
+    {step==='unit'&&<p>Hover over or tap the highlighted unit, <b>{squadName(unit)}</b>. The bars show its {unit.hp} HP. You have {unit.ap} action points (AP).</p>}
+    {step==='move'&&<>
+      <p><b>Each mark costs 1 AP.</b> ● keeps an attack available. ◇ means move only.</p>
+      <p>{kind==='rider'?'Cavalry can strike once even at 0 AP, then ride back.':kind==='battery'?'Artillery needs 2 AP to fire. Keep 2 AP after moving to shoot.':'With 2 AP, ● lets you move and shoot. With 3 AP, even ●● leaves a shot.'}</p>
+      <p className="tour-hint">{price===undefined?'Hover or tap once to preview. Click or tap again to move.':price+' AP move · '+(unit.ap-price)+' left · '+(canFire?'Can attack in range':'Move only')}</p>
+    </>}
+    {step==='attack'&&<p>Gold outlines show attack range. {canFire?'':'No target in reach yet. '}A red −3 means 3 HP lost. Select a marked enemy to preview, then Attack to confirm. Hold position ends one unit’s turn. End round lets the enemy act.</p>}
+    {step==='artillery'&&<p>{sample&&<b>This example shows where artillery can’t fire. </b>}The striped 5×5 area is too close, even diagonally. Aim at least 3 rows or columns away, within 6 steps on flat ground. Keep 2 AP to fire.</p>}
+   </div>
+   <button className="tour-next" onClick={advance}>{button} {'→'}</button>
+ </section>
 }

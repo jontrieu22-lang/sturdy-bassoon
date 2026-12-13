@@ -114,6 +114,7 @@
 .battle .combat-guide .lesson-tip{padding:12px;border-left:3px solid #e9bc75;background:#24443f;color:#ffe8b9}
 .lesson-actions button:first-child{margin-right:auto}
 .lesson-actions button:last-child{background:#e9bc75;color:#11211f}
+.battle .lesson-actions button:last-child:hover:enabled{background:#ffda94;color:#11211f}
 .order-status{clear:both;margin:12px 0;padding:12px;border:1px solid #b99964;background:#1d3833}
 .order-status>strong{display:block;font-size:16px;color:#ffdc8a}
 .order-status>span,.battle .prediction>span{display:block;margin-top:5px;font-size:13px;line-height:1.4}
@@ -123,8 +124,18 @@
 .damage-rows dd{margin:0;font-weight:700;white-space:nowrap}
 .damage-total{border-top:1px solid #957c52;margin-top:8px;color:#ffda92;font-size:20px}
 .battle .square.walk{background-color:#18696147;box-shadow:inset 0 0 0 1px #75dacf50}
-.square.walk:after{content:'';position:absolute;width:13%;min-width:4px;aspect-ratio:1;border-radius:50%;background:#b6f7e9;box-shadow:0 0 2px 1px #11251e}
-.square.walk[data-move-only]:after{background:#213932ad;border:1px solid #e8dfbf;border-radius:1px;transform:rotate(45deg)}
+.move-marks{display:inline-flex;align-items:center;justify-content:center;gap:4px;pointer-events:none}
+.square .move-marks{position:absolute;inset:0;gap:clamp(3px,.33vw,5px)}
+.move-marks i{width:clamp(4px,.48vw,7px);aspect-ratio:1;border-radius:50%;background:#b6f7e9;box-shadow:0 0 2px 1px #11251e}
+.move-marks.move-only i{background:#213932db;border:1px solid #e8dfbf;border-radius:1px;transform:rotate(45deg)}
+.move-examples,.range-example{background:#112320;border:1px solid #55736a;border-radius:5px;padding:10px;font-size:15px}
+.move-examples>div{display:flex;align-items:center;gap:10px;margin-top:8px}
+.move-examples .move-marks{flex:0 0 36px;height:34px;background:#28544d;border:1px solid #65a498;gap:6px}
+.move-examples .move-marks i{width:7px}
+.range-example{display:flex;gap:14px;align-items:center;line-height:1.45}
+.range-grid{flex:none;display:grid;grid-template-columns:repeat(7,1fr);width:min(34vw,154px);gap:1px}
+.range-grid i{display:grid;place-content:center;aspect-ratio:1;line-height:1;font-style:normal;font-weight:bold;background:#765d2b;color:#fff1b6}
+.range-grid i.dead-zone{background-color:#49362e}
 .battle .square.walk:is(:hover,:focus){z-index:4}
 .move-price{position:absolute;bottom:93%;z-index:4;pointer-events:none;color:#fff4d7;background:#102927;border:1px solid #89caba;border-radius:5px;padding:4px 7px;font:600 13px Barlow;white-space:nowrap}
 .move-price.below{bottom:auto;top:93%}
@@ -180,13 +191,17 @@
 .unit-health{position:absolute;bottom:0;left:2%;width:96%;display:flex;align-items:center;justify-content:center;gap:4cqw;background:#101b20f5;border-radius:5cqw;box-shadow:0 1px 2px #120f0b;color:#fff;font:800 clamp(8px,26cqw,15px)/1.12 Barlow,sans-serif;font-variant-numeric:tabular-nums}
 .unit-health svg{width:54%;height:26cqw;stroke:#475457;stroke-width:2.6;stroke-linecap:round}
 .unit-health .lit{stroke:var(--team)}
-.battle .square.dead-zone{background-image:repeating-linear-gradient(135deg,#39201b44 0 3px,#ffd8b017 3px 7px)}
+.range-grid i.dead-zone,.battle .square.dead-zone{background-image:repeating-linear-gradient(135deg,#39201b44 0 3px,#ffd8b017 3px 7px)}
 .xp-line,.name-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .xp-readout{margin:8px 0;color:#c5d4c4;font-size:13px}
 .xp-readout progress{display:block;width:100%;height:6px;margin:4px 0;accent-color:#edc978}
 .xp-line b,.rank-up{color:#f7d28c}
 .square .counter.legend:before{border-color:#ffd676;box-shadow:0 0 6px #fff09c99}
-.counter .legend-standard{position:absolute;left:0;top:0;width:31%;height:36%;fill:#efc459;color:#fff0b1;filter:drop-shadow(0 1px 2px black)}
+.rank-badge{width:14px;height:auto;vertical-align:middle;margin-right:4px;filter:drop-shadow(0 1px 1px #171007cc)}
+.fieldkey .rank-badge{width:13px;height:auto;margin:0}
+.counter .rank-badge{position:absolute;left:0;top:0;width:clamp(11px,31%,21px);margin:0}
+.counter.legend em{top:auto;bottom:32%}
+.counter .legend-standard{position:absolute;right:0;top:0;width:31%;height:36%;fill:#efc459;color:#fff0b1;filter:drop-shadow(0 1px 2px black)}
 .service-report{margin:auto;width:min(460px,94vw);max-height:91dvh;overflow:auto;background:#122523;color:#ffe9c2;border:3px double #bd995d;padding:20px;box-shadow:0 18px 60px #0008}
 .service-report::backdrop{background:#051211cf}
 .service-report article{padding:12px 0;border-top:1px solid #90795380}
@@ -195,7 +210,11 @@
 .service-report article p{font-size:13px;margin:4px 0}
 .service-report button{width:100%;margin:6px 0;justify-content:center}
 .service-report fieldset,.ceremony{background:#213a33;border:1px solid #aa8857;margin:10px 0 0;padding:12px}
-.service-report button[aria-pressed=true]{background:#415942;border-color:#f2cf7c}
+.service-report .specialty-locked{border-color:#95d8b6;background:#193e34;min-width:0}
+.specialty-locked legend,.specialty-summary>svg{color:#a2e3c8}
+.specialty-summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;min-height:72px;font-size:14px}
+.specialty-summary strong{display:block;color:#ffe297;font:19px Georgia;margin-bottom:4px}
+.specialty-summary button{width:auto;display:flex;align-items:center;gap:5px;padding:9px}
 .ceremony h3{display:flex;gap:8px;align-items:center;margin:0 0 8px;color:#f7d28c;font:22px Georgia}
 .name-row input{min-width:0;flex:1;background:#0a1e1b;color:#ffe9c2;border:1px solid #bd995d;font:16px Barlow,sans-serif;padding:9px}
 .name-row button{width:auto}
@@ -224,3 +243,41 @@
  .map-picker p{font-size:13px;line-height:1.25}
  .district-controls select{font-size:16px}
 }
+
+.training-board{position:relative}
+.training-board[data-tour] .square:not([data-spot]){background-color:#06161496}
+.training-board[data-tour] .square:not([data-spot])>*{filter:brightness(.55)}
+.training-board[data-tour=unit] .square[data-spot]{outline:3px solid #ffdb75;box-shadow:0 0 18px 4px #ffd978;z-index:3}
+.training-board[data-tour=attack] .square.zone{outline:2px solid #ffda80;outline-offset:-2px}
+.training-board[data-tour=artillery] .square[data-spot]{box-shadow:inset 0 0 0 1px #ffbb8d;background-color:#732a1888}
+.sample-zone{position:absolute;inset:0;display:grid;place-items:center;background:repeating-linear-gradient(135deg,#43180899 0 4px,#ffd8b02b 4px 8px);color:#fff3bc;font:bold 20px Georgia;z-index:3;pointer-events:none}
+.field-tour,.field-manual{background:#112b27;color:#ffe6b5;border:1px solid #bc995b;padding:14px;border-radius:6px;margin:8px 0;box-shadow:0 6px 18px #08121170}
+.field-tour{position:relative;z-index:5;border-top:3px solid #efc577}
+.tour-deploy,.tour-unit{position:absolute;right:4%;top:50%;transform:translateY(-50%);width:min(300px,55%);margin:0}
+.tour-heading{display:flex;align-items:center;justify-content:space-between}
+.battle .tour-heading button{padding:4px 8px;font-size:13px}
+.battle .field-tour h2{font:22px Georgia;margin:4px 0}
+.battle .field-tour p{margin:6px 0 10px;line-height:1.32}
+.battle .field-tour .tour-hint{color:#9de9d7}
+.battle .field-tour .tour-next{background:#edc77e;color:#172920;font-weight:700;width:100%;justify-content:center}
+.battle .field-tour .tour-next:hover{background:#ffe4aa}
+.battle .field-manual .lesson-actions{flex-wrap:wrap}
+.battle .field-manual .range-example{flex-wrap:wrap}
+.battle .guide-open{margin-right:4px}
+@media(max-width:800px){
+ .battle .field-tour{padding:10px}
+ .battle .field-tour h2{font-size:18px}
+ .battle .field-tour p{font-size:14px}
+ .battle .field-tour small{font-size:10px;letter-spacing:1px}
+}
+.training-board[data-dock] .tour-unit{position:relative;inset:auto;transform:none;width:100%;margin:8px 0}
+.range-grid i:has(.piece),.sample-zone:has(.piece){background:#192b2d;box-shadow:inset 0 0 0 1px #ffce6b}
+.range-grid i{position:relative}
+.artillery-pin{position:absolute;width:calc(100% / 11);aspect-ratio:1;pointer-events:none;z-index:6;outline:2px solid #ffdc7d;box-shadow:0 0 12px #ffd778}
+.artillery-pin span{position:absolute;bottom:calc(100% + 7px);width:max-content;background:#102724;border:1px solid #ffdc7d;color:#fff0ca;font:600 clamp(12px,1vw,15px) Barlow,sans-serif;padding:6px 9px;border-radius:5px;box-shadow:0 3px 8px #0009}
+.artillery-pin span[data-align=left]{left:0}
+.artillery-pin span[data-align=center]{left:50%;transform:translateX(-50%)}
+.artillery-pin span[data-align=right]{right:0}
+.artillery-pin span.below{bottom:auto;top:calc(100% + 7px)}
+.artillery-pin:after{content:'';position:absolute;left:50%;transform:translateX(-50%);bottom:100%;border:6px solid transparent;border-top-color:#ffdc7d;height:0;margin-bottom:-5px}
+.artillery-pin:has(.below):after{top:100%;bottom:auto;transform:translate(-50%,-5px) rotate(180deg)}
