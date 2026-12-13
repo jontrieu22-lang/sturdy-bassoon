@@ -104,7 +104,7 @@
 .muster h1{font-size:clamp(26px,4vw,40px);margin-top:10px}
 .muster h2{margin-top:22px}
 .muster .slots,.muster .choices{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.muster .choices{grid-template-columns:repeat(3,1fr)}
+.muster .choices{grid-template-columns:repeat(4,1fr)}
 .muster .slots button,.muster .choices button{display:grid;justify-items:center;align-content:start;gap:6px;padding:8px 3px;min-width:0}
 .muster button span{display:block;position:relative;width:min(100%,68px);aspect-ratio:1}
 .muster .slots button[aria-pressed=true]{border-color:#ffd380;background:#29534b;box-shadow:inset 0 0 0 1px #ffd380}

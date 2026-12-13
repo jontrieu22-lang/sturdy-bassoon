@@ -33,6 +33,14 @@ function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
  }}/>
 }
 export function Miniature({kind,enemy=false}:{kind:Role,enemy?:boolean}){
+ if(kind==='sapper')return <svg aria-hidden="true" viewBox="0 0 80 80" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}} fill={enemy?'#a6382d':'#326180'} stroke="#201c1a" strokeWidth="2.4" strokeLinejoin="round">
+  <path fill="#514336" d="M18 32V9h7v23h30V9h7v23l6 29H12Z"/>
+  <path fill="#ce9451" d="M24 29V18Q40 -2 56 18v11L40 39Z"/>
+  <path fill="#152831" d="M24 20h32l-4 9H28Z"/><path stroke="#9bf9ed" d="M31 24h18"/>
+  <path d="M17 33l23 6 23-6 5 24-14 4 5 13H41l-1-12-2 12H21l4-14-14-3Z"/>
+  <path fill="#daa65e" d="M5 43l5-13 16-4 4 14-15 7Zm70 0-5-13-16-4-4 14 15 7Z"/>
+  <path d="M23 35h34v19L40 68 23 54Z" stroke="#ecc27b"/><path fill="none" stroke="#ffdb91" strokeWidth="4" d="M30 48l10-7 10 7m-20 7 10-7 10 7"/>
+ </svg>
  return <Piece name={enemy?`red${kind}`:kind}/>
 }
 
@@ -47,10 +55,10 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[])=>void}){
  <div className="slots">{order.map((k,i)=><button key={i} aria-label={'Squad '+(i+1)+' '+roles[k].name} aria-pressed={slot===i} onClick={()=>select(i)}><span><Miniature kind={k}/></span>{roles[k].symbol}{i+1}</button>)}</div>
  <h2>Assign squad {slot+1}</h2>
  <p>Pick a unit below to fill this slot and advance. Select any slot above to change it.</p>
- <div className="choices">{(['line','rider','battery'] as const).map(k=><button key={k} onClick={()=>{setOrder(order.map((v,i)=>i===slot?k:v));select((slot+1)%order.length)}}>
+ <div className="choices">{(['line','rider','battery','sapper'] as const).map(k=><button key={k} onClick={()=>{setOrder(order.map((v,i)=>i===slot?k:v));select((slot+1)%order.length)}}>
  <span><Miniature kind={k}/></span><strong>{roles[k].name}</strong>
  <small>{roles[k].ap} AP · Range {roles[k].min}–{roles[k].max}</small>
- {k==='line'?'Ranged volleys':k==='rider'?'Strike and reposition':'Long range · 2 AP to fire'}
+ {k==='line'?'Ranged volleys':k==='rider'?'Strike and reposition':k==='sapper'?'Armored · Move 2/AP':'Long range · 2 AP to fire'}
  </button>)}</div>
  <button className="advance" onClick={()=>onReady(order)}>Deploy company <ChevronRight size={18}/></button>
  </section></main>
@@ -116,7 +124,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    </button>
  })}
  </div>
- <div className="prediction" aria-live="polite">{deploying?<b>Select a squad, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active&&moves.has(hover)?<b>Move · {moves.get(hover)} AP · {terrain(b,hover,active)||'Open ground'}</b>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · −{forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:<span>M · Laser musketeers &nbsp; C · Mechanical cavalry &nbsp; A · Arc artillery</span>}</div>
+ <div className="prediction" aria-live="polite">{deploying?<b>Select a squad, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active&&moves.has(hover)?<b>Move · {moves.get(hover)} AP · {terrain(b,hover,active)||'Open ground'}</b>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · −{forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:<span>M · Laser musketeers &nbsp; C · Mechanical cavalry &nbsp; A · Arc artillery &nbsp; S · Sappers</span>}</div>
  <div className="fieldkey"><span>Gold · attack range</span><span>Numbers · AP cost</span><span>Bars · troops</span><span>Red −N · damage</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1 damage</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> Trough +1 AP to enter</span></div>
  </div>
  <aside aria-label="Squad orders">

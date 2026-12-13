@@ -24,7 +24,7 @@ import { createRoot } from 'react-dom/client';
 import { Factory, Cpu, Users, Zap, Box, Droplets, Flag, X, Plus, Check, Save, RotateCcw, BookOpen, Shield, Pickaxe, Radio, Crosshair, Home, Compass, Minus, Eye, EyeOff, Navigation } from 'lucide-react';
 import { WorldMap, type MapCommand } from './Map';
 import { CouncilPanel } from './CouncilPanel';
-import { maintenance, protectedByCheckpoint, facility, facilities, restart, restartReason, district, civicPlans, built, priorities, initialState, world, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
+import { checkpointBuilder, maintenance, protectedByCheckpoint, facility, facilities, restart, restartReason, district, civicPlans, built, priorities, initialState, world, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
@@ -120,7 +120,7 @@ function App(){
        const next=moveUnit(s,moving,key)
        commit(next);select(key)
        if(next.troops<s.troops)tell('City captured · 10 troops lost')
-       if(moving&&next.realm.villages[key]?.status==="Claimed")visit(key)
+       if(moving&&(next.realm.villages[key]?.status==="Claimed"||next.realm.armies.find(u=>u.id===moving)?.roster?.includes('sapper')&&!blocked(next,'outpost',key)))visit(key)
        if(!moving&&facility(tileById(key,next)!))visit(key)
      }else{
        aim(null)
@@ -195,7 +195,7 @@ function App(){
  {stack.pioneer&&<button data-unit="0" data-tile={id} aria-pressed={!a} onClick={()=>{choose(id,0)}}>⚒ Pioneer <span>{s.scout.moves}/4 moves</span></button>}
  {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {stack.troops} troops</small>}
  {stack.companies.map(u=><button data-unit={u.id} data-tile={id} key={u.id} aria-pressed={u.id===army} onClick={()=>{choose(id,u.id)}}>
- <span>Company {u.id} · {u.count} troops{u.casualties?.length&&canRecover(s,u)?' · +1 next turn':''}<br/>{u.heavy?'Heavy':'Light'}{u.leader?' · Marshal':''}</span><span>{mobility(s,u)} · {pace(s,u)}</span></button>)}
+ <span>Company {u.id} · {u.count} troops{u.casualties?.length&&canRecover(s,u)?' · +1 next turn':''}<br/>{u.heavy?'Heavy':'Light'}{u.roster?.includes('sapper')?' · Sappers':''}{u.leader?' · Marshal':''}</span><span>{mobility(s,u)} · {pace(s,u)}</span></button>)}
  </section>}
  {s.outposts.includes(id)&&<p>Checkpoint · −4 gold per turn</p>}
  {known&&protectedByCheckpoint(s,id)&&<p>Checkpoint territory · +10% strength for attacks from here.</p>}
@@ -203,7 +203,7 @@ function App(){
  <p>{site==='Laboratory'?'A fractured data ring surrounds a sealed research vault.':'A cracked furnace feeds a row of automated presses.'}</p>
  {!online&&<><button disabled={!!restartReason(s,id)} onClick={()=>{commit(restart(s,id));tell(site+' online')}}>Restart · {facilities[site].cost} gold</button><p>{restartReason(s,id)??'Inside your borders · No Pioneer needed.'}</p></>}</div>}
  {!village&&seen.has(id)&&!['water','ridge'].includes(t.terrain)&&(!rivalLand(s,t)||influence(s,t))&&<>
- {id===s.scout.tile&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
+ {checkpointBuilder(s,id)&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
   {enemy&&<><p>Rival empire · expands every four turns. Capture for +20 gold per turn.</p>{engage}
  {attacker&&<button disabled={typeof march(s,attacker,id)==='string'} onClick={()=>{const n=march(s,attacker,id);if(typeof n!=='string'){commit(n);tell('City captured · 10 troops lost')}}}>Auto-resolve · requires 69 strength (+15% city defense) · lose 10</button>}</>}</aside>}
@@ -254,7 +254,7 @@ function App(){
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
  {panel==='Council'&&<>{suggestion&&<div className="line">Calder recommends a checkpoint at {suggestion.id} for {names[suggestion.resource!]}.<button onClick={()=>center(suggestion.id)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
  {panel==='Orders'&&<><p>{s.jobs.length}/{hasTechnology(s,'mass-production')?5:4} crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
- {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, logistics and reports</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · 6 vs 7</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land, then establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
+ {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, logistics and reports</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · 6 vs 7</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
  {panel==='New world'&&<><p>Replace this world with a new random map?</p><button onClick={()=>{commit(initialState());pick(0);select(CAPITAL);focus('home');close()}}>Replace world</button></>}
  </Modal>}
  {note&&<div className="toast" role="status">{note}</div>}</>

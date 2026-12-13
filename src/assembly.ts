@@ -6,7 +6,9 @@ import type {Role} from './battle'
 import {prices,kinds,materialCosts} from './roster'
 export {prices,kinds,materialCosts}
 export type Order=Record<Role,number>
-export function quote(s:State,order:Order){
+type OrderInput=Omit<Order,'sapper'>&{sapper?:number}
+export function quote(s:State,input:OrderInput){
+ const order={sapper:0,...input}
  const count=kinds.reduce((sum,k)=>sum+5*order[k],0)
  const cost=kinds.reduce((sum,k)=>sum+prices[k]*order[k],0)
  const materials=kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
@@ -19,7 +21,8 @@ export function quote(s:State,order:Order){
    recruits>s.civilians?'Need '+(recruits-s.civilians)+' more civilians':''
  return {count,cost,materials,recruits,error}
 }
-export function assemble(s:State,order:Order){
+export function assemble(s:State,input:OrderInput){
+ const order={sapper:0,...input}
  const {count,cost,materials,recruits,error}=quote(s,order)
  if(error||s.battle)return s
  const n=structuredClone(s)

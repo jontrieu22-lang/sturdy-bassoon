@@ -106,6 +106,7 @@ A victory lets you decide a village’s fate or capture a city. Retreat keeps su
 | --- | --- | --- | --- |
 | Laser musketeers | 2 | 1–5 | A volley ends activation. At maximum range, damage drops by one. Ruins block the beam. |
 | Iron Couriers | 3 | 1 | Mounted mechanical cavalry can move after a strike. One strike per round even at zero AP, with +1 base damage against musketeers. |
+| Sappers | 2 | 1–6 | Move 2 tiles per AP and absorb 1 damage per hit. A company with a surviving Sapper can build a connected checkpoint on its tile. |
 | Arc artillery | 2 | 4–8 | Ignores ruins. Requires both points to fire. |
 
 Damage depends on squad strength, unit matchup, range and terrain. Attacks from every side deal equal damage under the same conditions.

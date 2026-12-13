@@ -3,7 +3,7 @@ import {breakPact,removeForce,visibleForce,commander} from './campaign'
 import {distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
-import {rotation,squadSize,companyRoster,recordLosses} from './roster'
+import {kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize}
 import {battlefield,columns,cells} from './battleMap'
 export {columns,cells}
@@ -91,10 +91,11 @@ function paths(b:Battle,origin:number,limit:number,movement=true){
 export function reach(b:Battle,origin:number,limit:number,movement=true){
  return paths(b,origin,limit,movement).seen
 }
-export type Role='line'|'rider'|'battery'
+export type Role='line'|'rider'|'battery'|'sapper'
 export const roles={
  line:{name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles.'},
  rider:{name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Strike once, even after moving at full range. Costs 1 AP if available. +1 base damage against musketeers.'},
+ sapper:{name:'Sappers',symbol:'S',min:1,max:6,ap:2,move:2,tip:'Armor absorbs 1 damage per hit. Firing ends activation. Builds checkpoints on the world map.'},
  battery:{name:'Arc artillery',symbol:'A',min:4,max:8,ap:2,move:1,tip:'Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
 }
 export function role(u:Squad){return u.role??'line'}
@@ -126,13 +127,14 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const kind=role(u),d=range(u.pos,v.pos)
  const base=Math.ceil((kind==='battery'?3:kind==='rider'?2:3)*(u.enemy?1:b.bonus))
  const charge=kind==='rider'&&role(v)==='line'?1:0
- const drop=(kind==='line'&&d>=5)||(kind==='battery'&&d>=7)?1:0
+ const drop=((kind==='line'||kind==='sapper')&&d>=roles[kind].max)||(kind==='battery'&&d>=7)?1:0
+ const armor=Number(role(v)==='sapper')
  const cover=Number(b.cover.includes(v.pos))
  const fort=Number((b.fortified??b.city)&&v.enemy&&v.pos%columns>=7)
  const percent=attackPercent(u.hp)
  const power=Math.round((base+charge)*percent/100)
- const loss=percent?Math.min(v.hp,Math.max(1,power-drop-cover-fort)):0
- const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
+ const loss=percent?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
+ const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',armor&&'−1 armor',cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
  return {loss,detail}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
@@ -304,7 +306,7 @@ export function researchAbility(b:Battle,id:keyof typeof researchAbilities):Batt
 
 export function chooseDemoRoster(s:State,order:Role[]){
  const b=s.battle
- if(!b?.deploying||order.some(k=>!rotation.includes(k)))return s
+ if(!b?.deploying||order.some(k=>!kinds.includes(k)))return s
  const ours=b.squads.filter(u=>!u.enemy)
  if(order.length!==ours.length)return s
  const n=structuredClone(s)

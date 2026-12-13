@@ -132,6 +132,9 @@ export function income(s: State): Stock {
   rate.materials+=built(s,1)?10:0
   return rate;
 }
+export function checkpointBuilder(s:State,id:string){
+ return s.scout.tile===id||s.realm.armies.some(a=>a.tile===id&&a.roster?.includes('sapper'))
+}
 export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRole): string | null {
   const { cost } = quote(s, kind, actor);
   if (s.jobs.length >= (hasTechnology(s,'mass-production')?5:4)) return 'All project crews are occupied.';
@@ -151,7 +154,7 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
     if (t.terrain === 'ridge' || t.terrain === 'water') return 'This terrain cannot support construction.';
     if (s.jobs.some(j => j.tile === id)) return 'Construction is already underway here.';
     if (kind === 'outpost') {
-      if(id!==s.scout.tile)return 'Move the Pioneer here to establish a checkpoint.';
+      if(!checkpointBuilder(s,t.id))return 'Move the Pioneer or a company with Sappers here to establish a checkpoint.';
       if (id === CAPITAL || s.realm.cities.includes(id!) || s.outposts.includes(id!)) return 'This sector already has a settlement.';
       if (![CAPITAL, ...s.realm.cities, ...s.outposts].some(home => distance(tileById(home,s)!, t) <= (hasTechnology(s,'frontier-charter')?5:home===CAPITAL&&built(s,3)?4:3))) return 'Connect to a city or completed checkpoint within 3 hexes.';
       if(goldRate(s)<maintenance*(1+s.jobs.filter(j=>j.kind==='outpost').length))return 'Increase gold income to cover checkpoint upkeep.';

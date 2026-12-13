@@ -1,7 +1,7 @@
 import type {Role} from './battle'
-export const prices={line:15,rider:25,battery:35}
+export const prices={line:15,rider:25,battery:35,sapper:30}
 export const kinds=Object.keys(prices) as Role[]
-export const materialCosts:Record<Role,number>={line:0,rider:30,battery:50}
+export const materialCosts:Record<Role,number>={line:0,rider:30,battery:50,sapper:40}
 
 import type {Army} from './realm'
 export const squadSize=5
