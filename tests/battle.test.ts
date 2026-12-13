@@ -1,7 +1,7 @@
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {toggleHold,canAct,chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {buildCover,renameSquad,isVeteran,toggleHold,canAct,chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
@@ -348,4 +348,37 @@ it('holds a squad without spending AP, persists it and clears holds next round',
  const resumed=toggleHold(held,u.id)
  expect(act(resumed,u.id,enemy.pos).squads[0].attacked).toBe(true)
  expect(nextRound(held).squads.every(v=>!v.holding)).toBe(true)
+})
+
+it('spends one AP and the attack to build and later upgrade cover for either side',()=>{
+ const state=demo(),b=state.battle!,[u,ally]=b.squads,foe=b.squads.find(x=>x.enemy)!
+ b.squads=[u,ally,foe];u.role='sapper';u.pos=55;ally.pos=56;foe.pos=66
+ b.walls=[44];b.cover=[];b.troughs=[];b.hills=[]
+ for(const pos of [44,54,57,66])expect(buildCover(b,u.id,pos)).toBe(b)
+ expect(buildCover(b,ally.id,56)).toBe(b)
+ expect(buildCover(toggleHold(b,u.id),u.id,55).cover).toEqual([])
+ const half=buildCover(b,u.id,56)
+ expect(half.squads[0]).toMatchObject({ap:1,attacked:true})
+ expect(damage(half,foe,ally)).toBe(2)
+ expect(act(half,u.id,66)).toBe(half)
+ expect(buildCover(half,u.id,56)).toBe(half)
+ const later=nextRound(half)
+ const full=buildCover(later,u.id,56)
+ expect(full.fullCover).toEqual([56])
+ expect(forecast(full,foe,ally)).toMatchObject({cover:2,loss:1})
+ expect(damage(full,ally,{...foe,pos:56})).toBe(1)
+ expect(deserialize(serialize({...state,battle:full})).battle).toEqual(full)
+ expect(buildCover(nextRound(full),u.id,56).fullCover).toEqual([56])
+})
+it('keeps a surviving squad nickname across battles and grants veteran opening AP only once',()=>{
+ const state=demo(),b=state.battle!,u=b.squads[0]
+ u.xp=Array(5).fill(2)
+ const named=renameSquad(b,u.id,'  Riveters  ')
+ const n=deserialize(serialize(resolveBattle({...state,battle:named},'Retreat')))
+ n.realm.armies[0].spent=0
+ const again=startCombat(beginBattle(n,b.target,b.company).battle!)
+ const returned=again.squads.find(v=>v.nickname==='Riveters')!
+ expect(returned).toMatchObject({role:'line',ap:3})
+ expect(isVeteran(returned)).toBe(true)
+ expect(nextRound(again).squads.find(v=>v.id===returned.id)?.ap).toBe(2)
 })

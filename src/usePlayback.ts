@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react'
-import {columns,role,roles,type Beat} from './battle'
+import {columns,role,squadName,type Beat} from './battle'
 
 export function usePlayback(){
  const [queue,setQueue]=useState<Beat[]>([])
@@ -43,6 +43,6 @@ export function usePlayback(){
    const timer=window.setTimeout(()=>setQueue(q=>q.slice(1)),duration+45)
    return ()=>{clearTimeout(timer);animations.forEach(a=>a.cancel())}
  },[beat,actor])
- const caption=actor?roles[role(actor)].name+' '+actor.id+(beat.loss?' · Attack':' · Moving'):''
+ const caption=actor?squadName(actor)+(beat.loss?' · Attack':' · Moving'):''
  return {beat,actor,board,caption,play:setQueue,skip:()=>setQueue([])}
 }

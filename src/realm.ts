@@ -6,7 +6,7 @@ import {seededRandom} from './random'
 import {kinds,companyRoster,recordLosses} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
@@ -175,7 +175,7 @@ export function splitCompany(s:State,id:number){
  const a=s.realm.armies.find(a=>a.id===id)
  if(s.battle||!a||a.count<2||!hasTechnology(s,'militia'))return s
  const n=structuredClone(s),v=n.realm.armies.find(a=>a.id===id)!,count=Math.floor(v.count/2)
- v.count-=count;n.realm.armies.push({...v,experience:v.experience?.splice(v.count),commander:v.commander??(v.id-1)%3,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false});return n
+ v.count-=count;n.realm.armies.push({...v,squadNames:undefined,experience:v.experience?.splice(v.count),commander:v.commander??(v.id-1)%3,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false});return n
 }
 export function assignCommander(s:State,id:number){
  if(s.battle||!hasTechnology(s,'professional')||!s.realm.armies.some(a=>a.id===id))return s
