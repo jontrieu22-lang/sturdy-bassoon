@@ -100,7 +100,7 @@ it('uses the same damage from every side for both teams',()=>{
    for(const kind of ['line','rider','battery'] as const){
      const distance=kind==='rider'?1:3
      for(const step of [-11,-1,1,11]){
-       const u={...v,enemy:!enemy,role:kind,pos:60+distance*step}
+       const u={...v,enemy:!enemy,role:kind,hp:maxHP[kind],pos:60+distance*step}
        for(const role of ['line','rider','battery','sapper'] as const){
          const expected={line:4,rider:6,battery:5}[kind]-Number(role==='sapper')
          expect(damage(b,u,{...v,role})).toBe(expected)
@@ -187,8 +187,8 @@ it('applies the cavalry multiplier before cover even at low health and zero AP',
  for(const kind of ['line','rider','battery','sapper'] as const){
    target.role=kind;target.hp=maxHP[kind]
    rider.hp=1
-   const loss=kind==='sapper'?4:5
-   expect(forecast(b,rider,target)).toMatchObject({base:4,multiplier:1.5,power:6,cover:1,loss})
+   const loss=1
+   expect(forecast(b,rider,target)).toMatchObject({base:4,multiplier:1.5,power:2,cover:1,loss})
    expect(act(b,rider.id,target.pos).squads[1].hp).toBe(target.hp-loss)
  }
 })
@@ -197,7 +197,7 @@ it('applies the wounded artillery preview exactly when firing',()=>{
  b.squads=[u,v];b.walls=[];b.cover=[37];b.bonus=1
  u.pos=33;u.role='battery';u.hp=2;v.pos=37
  const preview=forecast(b,u,v)
- expect(preview.loss).toBe(4)
+ expect(preview.loss).toBe(1)
  expect(act(b,u.id,v.pos).squads[1].hp).toBe(v.hp-preview.loss)
 })
 it('spends multiple AP on a single legal path with an obstacle detour',()=>{
@@ -475,5 +475,27 @@ it('keeps map changes in practice deployment and avoids repeating the previous d
  }
  for(const locked of [exercise(initialState(42)).battle!,exercise(initialState(42),true,42,true).battle!]){
    expect(practiceMap(locked,'Brassmarket',42)).toBe(locked)
+ }
+})
+
+it('resets health for every practice role swap, removal and reorder',()=>{
+ for(const kind of ['sapper','battery','rider','line'] as const){
+   let s=exercise(initialState(42),false,42,true)
+   for(const order of [[kind,kind,kind,kind],['rider',kind], [kind,'battery','sapper']] as const){
+     s=chooseDemoRoster(s,[...order])
+     const ours=s.battle!.squads.filter(u=>!u.enemy)
+     expect(ours.map(u=>u.hp)).toEqual(order.map(k=>maxHP[k]))
+   }
+ }
+})
+it('scales both teams at half HP before cover and uses rank-adjusted maximum',()=>{
+ const b=demo().battle!
+ b.cover=[];b.bonus=1
+ for(const enemy of [true,false]){
+   const u={...b.squads[0],enemy,role:'battery' as const,pos:33,hp:4}
+   const v={...b.squads[0],enemy:!enemy,pos:37}
+   expect(forecast(b,u,v)).toMatchObject({power:3,loss:3})
+   expect(forecast(b,{...u,hp:8},v).loss).toBe(5)
+   if(!enemy)expect(forecast(b,{...u,xp:[25]},v).condition).toBeCloseTo(.2+.8*4/9)
  }
 })

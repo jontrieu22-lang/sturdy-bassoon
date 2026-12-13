@@ -4,7 +4,7 @@ import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} fr
 import {speed,strength,outcomes,settleVillage} from './realm'
 
 import {earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
-import {healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
+import {effectiveness,healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize,maxHP}
 import {battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
 export {columns,cells}
@@ -167,10 +167,11 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const standard=Number(!u.enemy&&b.squads.some(a=>xpOf(a)>=200&&a.id!==u.id&&range(a.pos,u.pos)===1))
  const cover=coverLevel(b,v.pos)
  const fort=Number((b.fortified??b.city)&&v.enemy&&v.pos%columns>=7)
- const power=Math.round(base*multiplier)+veteran+standard
+ const condition=effectiveness(u.hp,unitMax(u))
+ const power=Math.round(base*multiplier*condition)+veteran+standard
  const loss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
- const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',multiplier>1&&'×1.5 cavalry',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
- return {loss,detail,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
+ const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
+ return {loss,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
 export type Beat={before:Battle,actor:number,path:number[],loss:number}
@@ -439,7 +440,7 @@ export function chooseDemoRoster(s:State,order:Role[]){
    const index=b.rosterChosen?previous.findIndex(u=>role(u)===kind):0
    if(index<0||!previous.length)return undefined
    const [unit]=previous.splice(index,1)
-   return {...unit,hp:unitMax(unit),role:kind,ap:roles[kind].ap}
+   return {...unit,hp:healthCap(kind,xpOf(unit)),role:kind,ap:roles[kind].ap}
  })
  const occupied=new Set(chosen.map(u=>u?.pos))
  const ours=order.map((kind,i)=>{

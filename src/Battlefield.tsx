@@ -45,7 +45,7 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
    panel.current?.focus({preventScroll:true})
    panel.current?.scrollIntoView({block:'nearest'})
  },[target.pos])
- const {base,multiplier,power,veteran,standard,drop,cover,fort,armor,loss}=forecast(battle,attacker,target)
+ const {base,multiplier,condition,power,veteran,standard,drop,cover,fort,armor,loss}=forecast(battle,attacker,target)
  const adjusted=power-drop-cover-fort-armor
  return <div ref={panel} className={'attack-preview '+(below?'below':'above')} role="group" tabIndex={-1} aria-label="Attack preview"
   style={{left:'clamp(0px, calc('+center+'% - 112px), 100% - 224px)',
@@ -58,6 +58,7 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
   <dl className="damage-rows">
    <div><dt>Base damage</dt><dd>{base}</dd></div>
    {multiplier>1&&<div><dt>Cavalry bonus</dt><dd>{base} × 1.5 = {Math.round(base*multiplier)}</dd></div>}
+   {condition<1&&<div><dt>Wounded</dt><dd>{Math.round(condition*100)}% → {power-veteran-standard}</dd></div>}
    {!!veteran&&<div><dt>Veteran</dt><dd>+1</dd></div>}
    {!!standard&&<div><dt>Legendary standard</dt><dd>+1</dd></div>}
    {!!drop&&<div><dt>Long range</dt><dd>−1</dd></div>}

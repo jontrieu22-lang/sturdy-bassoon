@@ -3,7 +3,7 @@ import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './res
 import {breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
-import {kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
+import {effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
 export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
@@ -71,7 +71,9 @@ export function pace(s:State,a:Pick<Army,'count'|'heavy'>){
  const rate=marchRate(s,a)
  return rate>=6?rate/6+' AP/turn':rate===2||rate===3?'1 AP every '+6/rate+' turns':rate+'/6 AP/turn'
 }
-export const strength=(s:State,a:Army,tactical=false)=>Math.floor(a.count*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+(tactical?0:veteran(a)*.1)+.15*Number(commander(a)===1)+.35*Number(a.heavy&&!a.walker)+.6*Number(!!a.walker)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(hasTechnology(s,'autonomous'))))
+// Tactical combat applies wounds per strike. Strategic combat uses crew-weighted strength.
+export const strength=(s:State,a:Army,tactical=false)=>Math.floor((tactical||!a.wounds?a.count:
+ companyUnits(a).reduce((sum,u)=>sum+u.size*effectiveness(u.hp,u.max),0))*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+(tactical?0:veteran(a)*.1)+.15*Number(commander(a)===1)+.35*Number(a.heavy&&!a.walker)+.6*Number(!!a.walker)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(hasTechnology(s,'autonomous'))))
 // Legacy API now queues an offered breakthrough instead of buying it instantly.
 export function study(s:State,b:number){
  const id=legacyBranches[b]?.find(id=>researchChoices(s).includes(id))

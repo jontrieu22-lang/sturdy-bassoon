@@ -9,6 +9,8 @@ import type {Army} from './realm'
 export const squadSize=5
 export const maxHP:Record<Role,number>={line:10,rider:12,battery:8,sapper:15}
 export const healthCap=(kind:Role,xp=0)=>maxHP[kind]+Number(xp>=25)
+// Scale offensive output once per living unit, independent of the strategic reserve.
+export const effectiveness=(hp:number,max:number)=>hp<=0?0:.2+.8*Math.min(1,hp/max)
 export const healAmount=(kind:Role,xp=0)=>Math.round(healthCap(kind,xp)*0.2)
 export function unitGroups(roster:Role[]){
  const groups:{kind:Role,start:number,size:number}[]=[]
