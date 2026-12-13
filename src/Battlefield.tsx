@@ -1,7 +1,7 @@
 import {CombatGuide} from './CombatGuide'
 import {canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage} from './battleMap'
-import {canAct,chooseDemoRoster,researchAbilities,researchAbility} from './battle'
+import {toggleHold,canAct,chooseDemoRoster,researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useRef,useState} from 'react'
@@ -96,6 +96,17 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const [selected,pick]=useState(0),[leaving,confirm]=useState(false)
  const ours=b.squads.filter(u=>!u.enemy)
  const active=beat?undefined:ours.find(u=>u.id===selected)||ours.find(u=>canAct(b,u))||ours[0]
+ const ready=ours.filter(u=>canAct(b,u))
+ const start=active?ours.indexOf(active)+1:0
+ const nextSquad=[...ours.slice(start),...ours.slice(0,start)].find(u=>u!==active&&canAct(b,u))
+ function selectSquad(id:number){
+   point(-1)
+   pick(id)
+ }
+ function hold(u:Squad){
+   update(toggleHold(b,u.id))
+   selectSquad(u.holding?u.id:nextSquad?.id??u.id)
+ }
  const deploying=!!b.deploying
  const moves=active&&!deploying?moveCosts(b,active):new Map()
  const spec=active&&roles[role(active)]
@@ -139,21 +150,27 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    return <button key={i} data-cost={moves.get(i)} disabled={deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy))}
     onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · '+u.hp+'/5 troops · '+attackPercent(u.hp)+'% attack power · ':'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(effect?' · '+effect:'')}
     className={['square',deployTile&&'deploy-tile',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
-    onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active&&deploying)update(place(b,active.id,i));else if(hit){setTargetPos(i);attackDialog.current?.showModal()}else if(active)animate(i)}}>
+    onClick={()=>{if(u&&!u.enemy)selectSquad(u.id);else if(active&&deploying)update(place(b,active.id,i));else if(hit){setTargetPos(i);attackDialog.current?.showModal()}else if(active)animate(i)}}>
     {(hill||trough)&&<span className={hill?'rise':'hollow'}/>}
     {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?'½':hill?(role(u)==='rider'?'':'+1'):'+1'}</b>}</span>}
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
     <Miniature kind={role(u)} enemy={u.enemy}/><b className="number">{roles[role(u)].symbol}{u.id}</b><span className="pips">{Array.from({length:u.hp},(_,j)=><i key={j}/>)}</span>
-    {!u.enemy&&<em>{u.ap} AP</em>}</span>}
+    {!u.enemy&&<em>{u.holding?'Hold':u.ap+' AP'}</em>}</span>}
     {beat&&beat.loss>0&&actor&&role(actor)!=='rider'&&i===beat.path[0]&&<span className="pulse"/>}
     {beat&&beat.loss>0&&i===beat.path[1]&&<strong className="hit-loss" key={beat.actor}>−{beat.loss}</strong>}
     {!!hit&&<strong>−{hit}</strong>}
    </button>
  })}
  </div>
- <div className="prediction" aria-live="polite">{deploying?<b>Select a squad, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'} · Attack still needs a target in range.</span></>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · Enemy troops {preview.hp} → {preview.hp-forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:active?<b>{active.ap} AP left · {attackAvailability(active)}</b>:<span>Select a blue squad to see its orders.</span>}</div>
+ {active&&!deploying&&!outcome&&<div className="squad-turn">
+   <b aria-live="polite">{roles[role(active)].symbol}{active.id} · {active.holding?'Holding':canAct(b,active)?active.ap+' AP':'Done'}</b>
+   {(active.holding||canAct(b,active))&&<button className="hold-order" onClick={()=>hold(active)}>{active.holding?'Undo hold':'Hold position'}</button>}
+   {nextSquad&&<button onClick={()=>selectSquad(nextSquad.id)}>Next squad</button>}
+   {!ready.length&&<button className="finish-orders" onClick={()=>{selectSquad(0);animate()}}>End round</button>}
+ </div>}
+ <div className="prediction" aria-live="polite">{deploying?<b>Select a squad, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this squad again.</b>:active&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'} · Attack still needs a target in range.</span></>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · Enemy troops {preview.hp} → {preview.hp-forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:active?<b>{active.ap} AP left · {attackAvailability(active)}</b>:<span>Select a blue squad to see its orders.</span>}</div>
  <div className="fieldkey"><span>AP = action points</span><span>Empty tile “2 AP” · costs 2 AP to move there</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 troops</span><span>Bars · surviving troops</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1 damage</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> Trough +1 AP to enter</span></div>
  </div>
  <aside aria-label="Squad orders">
@@ -165,7 +182,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <p>Choose a formation or place squads individually. Select a squad, then an empty teal tile. Changes cost no AP.</p>
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
  <p>{spec?.name} · Squad {active?.id}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  <button className="advance" onClick={()=>{point(-1);update(startCombat(b))}}>Start battle <ChevronRight size={18}/></button>
  </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?'DEFENDERS':'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
@@ -173,19 +190,21 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
  <div className="order-status" aria-live="polite">
+ {active.holding?<><strong>Holding position</strong><p>{active.ap} AP left. Undo hold to resume orders this round.</p></>:<>
  <strong>{active.ap} AP left</strong><span>Action points · refresh to {spec.ap} each round</span>
  <p>{active.ap?`Move up to ${stride(b,active)} ${stride(b,active)===1?'tile':'tiles'} per AP on open ground.`:'No movement left this round.'} Each move click costs at least 1 AP.</p>
  <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'A strike costs 1 AP if available. +1 vs musketeers and artillery.'}</p>
  {!active.attacked&&(role(active)==='rider'||active.ap>=(role(active)==='battery'?2:1))&&<span>{targets.length?`${targets.length} ${targets.length===1?'enemy is':'enemies are'} in range. Select a marked enemy to preview damage.`:'No enemy in attack range from here.'}</span>}
  {role(active)==='line'&&active.ap===2&&!active.attacked&&<span>Move to a “1 AP” tile, then shoot. A “2 AP” move leaves no shot.</span>}
  {role(active)==='battery'&&active.ap===2&&!active.attacked&&<span>Choose movement or firing this round.</span>}
+ </>}
  </div>
  <div className="stats">Attack range: {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)} {maxRange(b,active)===1?'tile':'tiles'}<br/>{active.xp?.slice(0,active.hp).every(x=>x>=2)?'Veteran · ':''}{active.hp}/5 troops · {attackPercent(active.hp)}% attack power{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
  </>}
- <p>Each squad attacks once per round. Select another squad to give it orders.</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{!u.ap&&canAct(b,u)?'0 AP · Strike':u.ap+' AP left'}</span></button>)}</div>
+ <p aria-live="polite">{ready.length?ready.length+' of '+ours.length+' squads can still act. Hold position finishes one squad with AP left.': 'All squads are done. Choose End round below the board.'}</p>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP left'}</span></button>)}</div>
  <div className="research-tactics">{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilities[key].description} disabled={!!outcome||b.usedResearchAbilities?.includes(key)||(key==='siegecraft'&&!b.walls.length)} onClick={()=>update(researchAbility(b,key))}>{researchAbilities[key].name} · once per battle</button>})}</div>
- <button className="advance" disabled={!!outcome} onClick={()=>{pick(0);animate()}}>End round <ChevronRight size={18}/></button>
+ {!!ready.length&&<button className="advance" disabled={!!outcome} onClick={()=>{selectSquad(0);animate()}}>End round <ChevronRight size={18}/></button>}
  <p className="round-help">End round lets the enemy act, then restores your squads’ AP and attacks.</p>
  </>}
  {!deploying&&<><small>FIELD REPORT</small>

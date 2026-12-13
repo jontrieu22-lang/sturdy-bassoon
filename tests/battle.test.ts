@@ -1,7 +1,7 @@
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {canAct,chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {toggleHold,canAct,chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
@@ -333,4 +333,19 @@ it('allows one adjacent cavalry strike after a full 12-tile move',()=>{
  }
  expect(inRange(moved,{...spent,role:'line'},43)).toBe(false)
  expect(inRange(moved,{...spent,role:'battery'},46)).toBe(false)
+})
+
+it('holds a squad without spending AP, persists it and clears holds next round',()=>{
+ const s=demo(),b=s.battle!,u=b.squads[0],enemy=b.squads.find(v=>v.enemy)!
+ b.walls=[];b.troughs=[];enemy.pos=u.pos+2
+ const moved=act(b,u.id,u.pos+1)
+ const held=deserialize(serialize({...s,battle:toggleHold(moved,u.id)})).battle!
+ const unit=held.squads[0]
+ expect(unit.ap).toBe(1)
+ expect(moveCosts(held,unit).size).toBe(0)
+ expect(act(held,u.id,enemy.pos)).toBe(held)
+ expect(toggleHold(held,enemy.id)).toBe(held)
+ const resumed=toggleHold(held,u.id)
+ expect(act(resumed,u.id,enemy.pos).squads[0].attacked).toBe(true)
+ expect(nextRound(held).squads.every(v=>!v.holding)).toBe(true)
 })

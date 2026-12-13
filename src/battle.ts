@@ -7,7 +7,7 @@ import {kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize}
 import {battlefield,columns,cells} from './battleMap'
 export {columns,cells}
-export type Squad={xp?:number[],role?:Role,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
+export type Squad={xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  researchAbilities?:string[];usedResearchAbilities?:string[];
  deploying?:boolean,layout?:string,fortified?:boolean,force?:number,waitingXP?:number[],
@@ -114,9 +114,10 @@ export function maxRange(b:Battle,u:Squad){
 }
 export function inRange(b:Battle,u:Squad,pos:number){
  const kind=role(u),spec=roles[kind],d=range(u.pos,pos)
- return !u.attacked&&u.ap>=(kind==='battery'?2:kind==='rider'?0:1)&&d>=spec.min&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'||clear(b,u.pos,pos))
+ return !u.holding&&!u.attacked&&u.ap>=(kind==='battery'?2:kind==='rider'?0:1)&&d>=spec.min&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'||clear(b,u.pos,pos))
 }
 export function canAct(b:Battle,u:Squad){
+ if(u.holding)return false
  return u.ap>0||(role(u)==='rider'&&!u.attacked&&b.squads.some(v=>v.enemy!==u.enemy&&inRange(b,u,v.pos)))
 }
 // One HP represents one surviving troop. Apply the same multiplier to positional bonuses.
@@ -156,6 +157,7 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
 }
 export function moveCosts(b:Battle,u:Squad){
+ if(u.holding)return new Map<number,number>()
  const step=stride(b,u)
  const costs=reach(b,u.pos,step*u.ap)
  for(const [pos,d] of costs)costs.set(pos,Math.ceil(d/step))
@@ -178,6 +180,11 @@ export function act(b:Battle,id:number,pos:number,beats?:Beat[]){
    walk(n,u,pos,beats,cost)
  }
  return n
+}
+export function toggleHold(b:Battle,id:number):Battle{
+ const squad=b.squads.find(u=>u.id===id)
+ if(b.deploying||result(b)||!squad||squad.enemy||(!squad.holding&&!canAct(b,squad)))return b
+ return {...b,squads:b.squads.map(u=>u===squad?{...u,holding:!u.holding}:u)}
 }
 export function nextRound(b:Battle,beats?:Beat[]){
  if(b.deploying||result(b))return b
@@ -228,7 +235,7 @@ export function nextRound(b:Battle,beats?:Beat[]){
  }
  deploy(n,false);deploy(n,true)
  n.round++
- for(const u of n.squads){u.ap=roles[role(u)].ap;u.attacked=false}
+ for(const u of n.squads){u.ap=roles[role(u)].ap;u.attacked=false;delete u.holding}
  n.log=['Defenders acted · '+(before-remaining(n))+' troops lost.',...n.log].slice(0,8)
  return n
 }

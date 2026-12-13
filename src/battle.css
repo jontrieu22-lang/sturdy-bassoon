@@ -130,3 +130,8 @@
 .damage-rows>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0}
 .damage-rows dd{margin:0;font-weight:700;white-space:nowrap}
 .damage-total{border-top:1px solid #957c52;margin-top:8px;color:#ffda92;font-size:20px}
+.squad-turn{display:flex;align-items:center;gap:6px;padding:8px;background:#122321}
+.squad-turn b{margin-right:auto;color:#ffdc8a}
+.squad-turn .hold-order{background:#305967;border-color:#8bdad3}
+.squad-turn .finish-orders{background:#ddb872;color:#26271f}
+@media(max-width:800px){.squad-turn{font-size:13px;flex-wrap:wrap}.squad-turn button{padding:8px;font-size:13px}}
