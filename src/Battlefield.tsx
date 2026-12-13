@@ -1,7 +1,7 @@
 import {CombatGuide} from './CombatGuide'
 import {canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage} from './battleMap'
-import {chooseDemoRoster,researchAbilities,researchAbility} from './battle'
+import {canAct,chooseDemoRoster,researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useState} from 'react'
@@ -62,7 +62,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const b=beat?.before??state.battle!,outcome=beat?null:result(b)
  const [selected,pick]=useState(0),[leaving,confirm]=useState(false)
  const ours=b.squads.filter(u=>!u.enemy)
- const active=beat?undefined:ours.find(u=>u.id===selected&&u.ap)||ours.find(u=>u.ap)
+ const active=beat?undefined:ours.find(u=>u.id===selected&&canAct(b,u))||ours.find(u=>canAct(b,u))
  const deploying=!!b.deploying
  const moves=active&&!deploying?moveCosts(b,active):new Map()
  const spec=active&&roles[role(active)]
@@ -99,7 +99,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    const effect=terrain(b,i,u??active)
    const Icon=cover?ShieldHalf:hill?Mountain:Waves
    const action=deployTile&&!u?'Deploy selected squad':hit?'Attack · '+hit+' damage':moves.has(i)?'Move · '+moves.get(i)+' AP':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
-   return <button key={i} data-cost={moves.get(i)} disabled={deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!u.ap))}
+   return <button key={i} data-cost={moves.get(i)} disabled={deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!canAct(b,u)))}
     onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · '+u.hp+'/5 troops · '+attackPercent(u.hp)+'% attack power · ':'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(effect?' · '+effect:'')}
     className={['square',deployTile&&'deploy-tile',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active&&deploying)update(place(b,active.id,i));else if(active)animate(i)}}>
@@ -107,9 +107,9 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?'½':hill?(role(u)==='rider'?'':'+1'):'+1'}</b>}</span>}
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
-    {u&&<span data-squad={u.id} className={'counter '+(u.enemy?'foe':u.ap?'ally':'tired')}>
+    {u&&<span data-squad={u.id} className={'counter '+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
     <Miniature kind={role(u)} enemy={u.enemy} face={facing(u)}/><b className="number">{roles[role(u)].symbol}{u.id}</b><i className={'bearing '+facing(u)}>{arrows[facing(u)]}</i><span className="pips">{Array.from({length:u.hp},(_,j)=><i key={j}/>)}</span>
-    {!u.enemy&&<em>{'•'.repeat(u.ap)||'–'}</em>}</span>}
+    {!u.enemy&&<em>{'•'.repeat(u.ap)||(canAct(b,u)?'⚡':'–')}</em>}</span>}
     {beat&&beat.loss>0&&actor&&role(actor)!=='rider'&&i===beat.path[0]&&<span className="pulse"/>}
     {beat&&beat.loss>0&&i===beat.path[1]&&<strong className="hit-loss" key={beat.actor}>−{beat.loss}</strong>}
     {!!hit&&<strong>−{hit}</strong>}
@@ -128,7 +128,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <p>Choose a formation or place squads individually. Select a squad, then an empty teal tile. Changes cost no AP.</p>
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
  <p>{spec?.name} · Squad {active?.id}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{u.ap} AP</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  <button className="advance" onClick={()=>{point(-1);update(startCombat(b))}}>Start battle <ChevronRight size={18}/></button>
  </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?'DEFENDERS':'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
@@ -136,11 +136,11 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
  <div className="stats">Move {stride(b,active)}/AP · Range {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)}<br/>{active.xp?.slice(0,active.hp).every(x=>x>=2)?'Veteran · ':''}{active.hp}/5 troops · {attackPercent(active.hp)}% attack power{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
- <p>{active.attacked?'Strike spent. Use remaining AP to reposition.':role(active)==='battery'&&active.ap<2?'Artillery moved. Fire available next round.':spec.tip}</p>
- <div className="facing">Face {(Object.keys(arrows) as Facing[]).map(f=><button key={f} aria-pressed={f===facing(active)} aria-label={'Face '+f} onClick={()=>update(turnTo(b,active.id,f))}>{arrows[f]}</button>)}</div>
+ <p>{!active.ap?'Charge ready · Click an adjacent enemy to strike at 0 AP.':active.attacked?'Strike spent. Use remaining AP to reposition.':role(active)==='battery'&&active.ap<2?'Artillery moved. Fire available next round.':spec.tip}</p>
+ <div className="facing">Face {(Object.keys(arrows) as Facing[]).map(f=><button key={f} disabled={!active.ap} aria-pressed={f===facing(active)} aria-label={'Face '+f} onClick={()=>update(turnTo(b,active.id,f))}>{arrows[f]}</button>)}</div>
  </>}
  <p>{active?'Numbers show AP cost. Click a tile to move or a marked enemy to attack.':'End the round to let the defenders act.'}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} disabled={!u.ap} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{u.ap} AP</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} disabled={!canAct(b,u)} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  <div className="research-tactics">{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilities[key].description} disabled={!!outcome||b.usedResearchAbilities?.includes(key)||(key==='siegecraft'&&!b.walls.length)} onClick={()=>update(researchAbility(b,key))}>{researchAbilities[key].name} · once per battle</button>})}</div>
  <button className="advance" disabled={!!outcome} onClick={()=>{pick(0);animate()}}>End round <ChevronRight size={18}/></button>
  <p>Front · normal damage<br/>Flank · +1 &nbsp; Rear · +2<br/>Shields reduce damage by 1. Facing is free while a squad has AP.</p>

@@ -95,7 +95,7 @@ export type Role='line'|'rider'|'battery'
 export type Facing='N'|'E'|'S'|'W'
 export const roles={
  line:{name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles. Set facing to guard your front.'},
- rider:{name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Mechanical cavalry. Strike once for 1 AP, then move again. Extra damage against musketeers from the side or rear.'},
+ rider:{name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Strike once, even after moving at full range. Costs 1 AP if available. Extra damage against musketeers from the side or rear.'},
  battery:{name:'Arc artillery',symbol:'A',min:4,max:8,ap:2,move:1,tip:'Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
 }
 export const arrows:Record<Facing,string>={N:'↑',E:'→',S:'↓',W:'←'}
@@ -125,7 +125,10 @@ export function maxRange(b:Battle,u:Squad){
 }
 export function inRange(b:Battle,u:Squad,pos:number){
  const kind=role(u),spec=roles[kind],d=range(u.pos,pos)
- return !u.attacked&&u.ap>=(kind==='battery'?2:1)&&d>=spec.min&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'||clear(b,u.pos,pos))
+ return !u.attacked&&u.ap>=(kind==='battery'?2:kind==='rider'?0:1)&&d>=spec.min&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'||clear(b,u.pos,pos))
+}
+export function canAct(b:Battle,u:Squad){
+ return u.ap>0||(role(u)==='rider'&&!u.attacked&&b.squads.some(v=>v.enemy!==u.enemy&&inRange(b,u,v.pos)))
 }
 // One HP represents one surviving troop. Apply the same multiplier to positional bonuses.
 export function attackPercent(hp:number){
@@ -164,7 +167,7 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
  const loss=damage(b,u,v)
  u.face=direction(u.pos,v.pos)
  beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,v.pos],loss})
- u.ap=role(u)==='rider'?u.ap-1:0
+ u.ap=role(u)==='rider'?Math.max(0,u.ap-1):0
  u.attacked=true
  v.hp-=loss
  b.log=[roles[role(u)].name+' '+u.id+' hit squad '+v.id+' for '+loss+(v.hp?'.':' · squad lost.'),...b.log].slice(0,8)
@@ -185,7 +188,7 @@ function walk(b:Battle,u:Squad,p:number,beats?:Beat[],cost=1){
 export function act(b:Battle,id:number,pos:number,beats?:Beat[]){
  if(b.deploying)return b
  const n=structuredClone(b),u=n.squads.find(x=>x.id===id)
- if(!u||u.enemy||!u.ap||result(b))return b
+ if(!u||u.enemy||!canAct(b,u)||result(b))return b
  const v=n.squads.find(x=>x.pos===pos)
  if(v?.enemy&&inRange(n,u,pos))strike(n,u,v,beats)
  else {
@@ -207,12 +210,14 @@ export function nextRound(b:Battle,beats?:Beat[]){
    let best= -Infinity,move=u.pos,target:Squad|undefined
    for(const [pos,cost] of options){
      // Keep the usual one-stride approach, paying the surcharge for a trough.
-     if(cost>1&&!n.troughs.includes(pos))continue
+     if(cost>1&&role(u)!=='rider'&&!n.troughs.includes(pos))continue
      const probe={...u,pos,ap:u.ap-cost}
      for(const v of friends){
        const hit=inRange(n,probe,v.pos)
+       if(!hit&&cost>1&&!n.troughs.includes(pos))continue
        const dist=range(pos,v.pos)
-       const score=(hit?100+damage(n,probe,v)*10:0)+(n.cover.includes(pos)?(hit?2:0.4):0)
+       const retreatBonus=hit&&role(u)==='rider'&&probe.ap>1?40:0
+       const score=retreatBonus+(hit?100+damage(n,probe,v)*10:0)+(n.cover.includes(pos)?(hit?2:0.4):0)
          -(battery?Math.abs(6-dist):hit?-dist:dist)+(pos===u.pos?0.25:0)
        if(score>best){best=score;move=pos;target=hit?v:undefined}
      }

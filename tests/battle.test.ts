@@ -1,7 +1,7 @@
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {canAct,chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
@@ -290,4 +290,24 @@ it('lets demo players customize six squads against larger opposing forces',()=>{
    expect(b.squads.every(u=>!b.walls.includes(u.pos))).toBe(true)
    expect(b.squads.filter(u=>u.enemy)).toEqual(s.battle!.squads.filter(u=>u.enemy))
  }
+})
+it('allows one adjacent cavalry strike after a full 12-tile move',()=>{
+ const b=demo().battle!,r=b.squads.find(u=>!u.enemy&&u.role==='rider')!
+ const [v,w]=b.squads.filter(u=>u.enemy)
+ b.squads=[r,v,w];b.walls=[];b.troughs=[];b.cover=[]
+ r.pos=0;v.pos=43;w.pos=53
+ const moved=act(b,r.id,42),spent=moved.squads[0]
+ expect(spent).toMatchObject({pos:42,ap:0})
+ expect(canAct(moved,spent)).toBe(true)
+ expect(act(moved,r.id,41)).toBe(moved)
+ expect(inRange(moved,spent,44)).toBe(false)
+ for(const enemy of [v,w]){
+   const hit=act(moved,r.id,enemy.pos)
+   expect(remaining(hit,true)).toBeLessThan(remaining(moved,true))
+   expect(hit.squads[0]).toMatchObject({attacked:true,ap:0})
+   expect(canAct(hit,hit.squads[0])).toBe(false)
+   expect(act(hit,r.id,enemy===v?w.pos:v.pos)).toBe(hit)
+ }
+ expect(inRange(moved,{...spent,role:'line'},43)).toBe(false)
+ expect(inRange(moved,{...spent,role:'battery'},46)).toBe(false)
 })
