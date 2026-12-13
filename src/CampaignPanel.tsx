@@ -6,8 +6,8 @@ import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {deals,trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplyText,withdrawalPrice,negotiateWithdrawal,treaty,truce,visibleForce,connected} from './campaign'
-import {companyWages,deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
+import {deals,trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,factions,fieldNames,ownerName,reorganize,upkeepText,withdrawalPrice,negotiateWithdrawal,treaty,truce,visibleForce,connected} from './campaign'
+import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
 
@@ -74,11 +74,11 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<price} onClick={()=>commit(truce(s,f.home))}>Truce · {price} gold<Forecast s={s} next={truce(s,f.home)}/></button>}</div>})}
  <p>Station a company on a rival frontier deposit to stop its output. Truces pay the rival, restore deposits and pause invasions and training for eight turns. Occupied towns need a separate withdrawal. Each repeat truce costs 40 more gold. Attacking breaks the pact.</p>
  </>:tab==='Logistics'?<>
- <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
- <p>Start a turn on a working road for +1 AP. Settlements, connected checkpoints and nearby working roads refill supplies when food is available. In the wild, each company spends 1 supply plus 1 material and 2 food per unit each turn. Hostile territory doubles those costs. A shortfall drains 1 extra supply in the field. Empty supply or unpaid wages cause attrition.</p>
+ <p>Per turn · +{e.trade} trade · −{e.wages} wages · −{e.field} field surcharge · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
+ <p>Friendly territory grants +10% strength at normal wages. Neutral ground adds 25% to wages and enemy land adds 50%, rounded per company. Unpaid wages cause attrition. Settlements, connected checkpoints and working roads extend friendly support. Start a turn on a working road for +1 AP.</p>
  <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A rail junction adds 12 more. Township specialties depend on nearby terrain.</p>
  {Object.entries(s.realm.villages).filter(([,v])=>v.road||v.trade).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {v.trade?blockaded(s,id)?'Blockaded':'Trade partner':roadImpact(s,id)}</button>)}
- {s.realm.armies.map(a=><div key={a.id} className="line"><span>Company {a.id} · {a.supply??capacity(a)}/{capacity(a)} supply<br/>{supplyText(s,a)}</span> <button onClick={()=>center(a.tile)}>Locate</button></div>)}
+ {s.realm.armies.map(a=><div key={a.id} className="line"><span>Company {a.id} · {upkeepText(s,a)}</span> <button onClick={()=>center(a.tile)}>Locate</button></div>)}
  </>:tab==='Chronicle'?<section className="chronicle">
  <h3>Ironhaven · World {s.seed}</h3>
  {!events.length&&<p>Build your first civic project, restore a landmark or bring a company home from battle to start your history.</p>}
@@ -128,8 +128,8 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  const battles=s.legacy?.events.filter(e=>e.company===a.id)??[]
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
  return <div className="company-tools">
- <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
- <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplyText(s,a)} · {companyWages(a)} gold/turn</p>
+ <p>{fieldNames[commander(a)]} · {['+1 extra AP on working roads','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
+ <p>{upkeepText(s,a)}</p>
  {battles.length>0&&<details><summary>Service history · {battles.length}</summary>{battles.map((e,i)=><p key={i}>Turn {e.turn} · {e.title}<br/>{e.detail}</p>)}</details>}
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
  <p>Destroyed units are lost permanently. End a turn in a claimed village or friendly city to heal 20% of each unit’s max HP for free, rounded to the nearest point. Field Medicine doubles base healing. Trauma Care and Garrisons each add 1 HP. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>

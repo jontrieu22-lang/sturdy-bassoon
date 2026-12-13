@@ -1,5 +1,5 @@
 import {output} from './development'
-import {pioneerMoves,civicPlans,CAPITAL,built,facility,influence,tileById,type State} from './game'
+import {pioneerMoves,cityPlans,CAPITAL,built,facility,influence,tileById,type State} from './game'
 import {connected,forceAt,mergedCompany} from './campaign'
 import {remember} from './legacy'
 import {civiliansAt,changePopulation} from './manpower'
@@ -65,7 +65,7 @@ export function capacityAt(s:State,site:string){
  const works=s.mobilization.works.includes(site)
  const sources={
    Base:home?2:1,
-   Barracks:home?Number(built(s,6))+output(s.city,civicPlans,Math.floor(s.civilians/90)).training:0,
+   Barracks:home?Number(built(s,6))+output(s.city,cityPlans,Math.floor(s.civilians/90)).training:0,
    Population:Number((home||industrial)&&civiliansAt(s,site)>=(home?360:180)),
    Industry:Number(home?s.factory>=3:industrial&&workshop),
    Road:Number(industrial&&linked),

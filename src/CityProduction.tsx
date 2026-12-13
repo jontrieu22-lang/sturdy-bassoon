@@ -1,10 +1,10 @@
 import {useState} from 'react'
-import {ArrowUpToLine,X,BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
+import {Layers,ArrowUpToLine,X,BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
 import {Forecast} from './Forecast'
-import {CAPITAL,civicCost,availableBuildings,buildingPaths,civicPlans,district,income,type State} from './game'
+import {CAPITAL,civicCost,availableBuildings,buildingPaths,district,income,type State} from './game'
 import {goldRate} from './realm'
 import {capacityAt} from './mobilization'
-import {buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
+import {levelAt,deckCost,upperPlots,buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
 import {changeConstruction,develop,settlement,production} from './construction'
 import {Townscape} from './Townscape'
 
@@ -18,11 +18,19 @@ function changes(s:State,n:State,id:string){
  return Object.entries(deltas).filter(([,d])=>d).map(([k,d])=>(d>0?'+':'')+d+' '+k).join(' · ')
 }
 export function CityProduction({s,id=CAPITAL,commit,end}:Props){
- const {home,plans,plots,layout,c,workers,population}=settlement(s,id)
+ const {home,plans,plots,ground,deck,raised,filled,required,layout,c,workers,population}=settlement(s,id)
  const [view,toggle]=useState(false)
  const [picked,select]=useState<number>()
  const active=c.active,queue=buildQueue(c)
- const plot=picked??plots[layout.indexOf(active)]??plots[layout.indexOf(-1)]??plots[0]
+ const selected=picked??plots[layout.indexOf(active)]??plots[layout.indexOf(-1)]
+ const upper=raised&&upperPlots.includes(selected)
+ const floor=upper?upperPlots:ground
+ const firstPlot=(ids:number[])=>ids.find(p=>layout[plots.indexOf(p)]===-1)??ids[0]
+ const plot=floor.includes(selected)?selected:firstPlot(floor)
+ const full=floor.every(p=>layout[plots.indexOf(p)]>=0)
+ const raising=queue.includes(deck)
+ const extension=raised||raising||filled<deck?s:develop(s,id,deck,'build')
+ const icon=(j:number)=>j===deck?Layers:j>deck?[Wheat,Factory,BookOpen,Coins][j-deck-1]:icons[!home&&j===3?4:j]
  const i=layout[plots.indexOf(plot)],occupied=i>=0,area=districts[plot]
  const {staff}=output(c,plans,workers),assigned=staff.filter(j=>j===i).length
  const rate=production(s,id),normalRate=home?district(s).normalProduction:rate
@@ -38,12 +46,12 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    return time+(time===1?' turn':' turns')
  }
  const act=active>=0?workOrder(c,plans,active):undefined
- const options=(home?availableBuildings(s):plans.map((_,j)=>j)).filter(j=>!layout.includes(j))
+ const options=(upper?plans.slice(deck+1).map((_,j)=>j+deck+1):home?availableBuildings(s):ground.map((_,j)=>j)).filter(j=>!layout.includes(j))
  const place=(p:number)=>{select(p);toggle(false)}
  const modal=(next:State)=>{select(plot);commit(next)}
  function plan(j:number){
-   const [name,cost,benefit]=plans[j],Icon=icons[!home&&j===3?4:j]
-   const materials=home?civicCost(s,j):0
+   const [name,cost,benefit]=plans[j],Icon=icon(j)
+   const materials=home&&!upper?civicCost(s,j):0
    const next=develop(s,id,j,'build',plot)
    const path=home?buildingPaths.find(line=>line.includes(j)):undefined
    const unlock=path?.[path.indexOf(j)+1]
@@ -90,10 +98,10 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    <div><b>Construction queue · {projects.length}</b><small>~{turns(ahead)} at current output · × refunds costs and clears progress</small></div>
    <ol>{projects.map(({index,position,total,done,level,eta})=>{
      const name=plans[index][0]+(level?' '+['','I','II','III'][level+1]:'')
-     const Icon=icons[!home&&index===3?4:index]
-     const parcel=plots[layout.indexOf(index)]
+     const Icon=icon(index)
+     const parcel=index===deck?ground[0]:plots[layout.indexOf(index)]
      return <li key={index}>
-       <button className="order-plot" onClick={()=>place(parcel)} aria-label={'Show '+name+' on plot'}>
+       <button className="order-plot" onClick={()=>place(parcel)} aria-label={index===deck?'Show upper deck project':'Show '+name+' on plot'}>
          <b><Icon size={15}/> {position+1}. {name}</b>
          <progress value={done} max={total} aria-label={name+' construction'}/>
          <small>{done}/{total} · ~{eta}</small>
@@ -103,16 +111,28 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
      </li>
    })}</ol>
  </section>}
+ {raised?<div className="floor-switch" role="group" aria-label="City level">
+   <Layers size={17}/>
+   {[ground,upperPlots].map((ids,k)=><button key={k} aria-pressed={upper===!!k} onClick={()=>select(firstPlot(ids))}>
+     {k?'II · Upper deck':'I · Street level'} <small>{ids.filter(p=>{const j=layout[plots.indexOf(p)];return j>=0&&levelAt(c,plans,j)}).length}/{ids.length}</small>
+   </button>)}
+ </div>:raising?<div className="deck-build"><Layers size={20}/> Raising the upper deck · {c.progress[deck]} / {deckCost.production} work · 3 new plots</div>:
+ filled>=deck-1&&<div className="deck-build">
+   <Layers size={20}/><div><b>Upper deck · 3 new plots</b>
+   <small>{filled<deck?filled+'/'+deck+' street buildings · ':''}{population<required?required+' residents required · ':''}{deckCost.gold} gold · {deckCost.materials} materials</small>
+   {filled===deck&&population>=required&&extension===s&&<small>Save more gold or materials to expand.</small>}</div>
+   <button disabled={extension===s} onClick={()=>{select(upperPlots[0]);commit(extension)}}>Build upper deck · ~{turns(ahead+deckCost.production)}</button>
+ </div>}
  <section className={'town-builder'+(view?' town-wide':'')}>
  <div className="town-top">
    <span><b>{rate} production / turn</b><small>{population} residents · +{populationWork(population)} production</small></span>
    <span>{workers-staff.length} crews {home?'on land':'building'} · {staff.length} assigned<small>Next +1 at {(populationWork(population)+1)*residentsPerPoint} residents</small></span>
  </div>
- <Townscape {...{plans,c,local:!home,workers,plots,layout,selected:plot,view,choose:place}}/>
+ <Townscape {...{plans,c,local:!home,workers,plots,layout,upper,raised,raising,selected:plot,view,choose:place}}/>
  <div className="town-status">
- {act?<button onClick={()=>place(plots[layout.indexOf(active)])}><b>{plans[active][0]}{act.level?' upgrade':''} · {turns(act.total-act.done)}</b><progress value={act.done} max={act.total}/></button>:
- <b>{view?plans.filter(([,cost],j)=>c.progress[j]>=cost).length+' / '+plots.length+' buildings':layout.includes(-1)?'Choose a plot, then a building':'Select a building to upgrade or staff it'}</b>}
- <button onClick={()=>{select(plot);end()}}>End turn · {s.turn}</button>
+ {act?<button onClick={()=>place(active===deck?ground[0]:plots[layout.indexOf(active)])}><b>{plans[active][0]}{act.level?' upgrade':''} · {turns(act.total-act.done)}</b><progress value={act.done} max={act.total}/></button>:
+ <b>{view?layout.filter(j=>j>=0&&levelAt(c,plans,j)).length+' / '+plots.length+' buildings':!full?upper?'Choose 3 of 4 industries':'Choose a plot, then a building':'Select a building to upgrade or staff it'}</b>}
+ <button onClick={()=>{select(raising?upperPlots[0]:plot);end()}}>End turn · {s.turn}</button>
  </div>
  {!view&&<>
  <div className="plot-title"><b>{area.name}</b><span>+{area.amount} {area.bonus} when staffed</span></div>

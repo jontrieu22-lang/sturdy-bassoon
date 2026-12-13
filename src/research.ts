@@ -30,12 +30,12 @@ export const technologies:Technology[]=[
  t('terrain','All-terrain Drives','engineering',['cavalry'],120,['mobility','exploration'],'Companies cross ridges for 1 movement instead of 2.'),
  t('logistics','Logistics Engines','engineering',['cavalry','roads'],160,['logistics','mobility'],'Increase strategic march speed across all companies.'),
  t('bridges','Mobile Bridges','engineering',['terrain','metallurgy'],240,['engineering','exploration'],'Pioneers and companies can cross water.'),
- t('walkers','Armored Walkers','engineering',['ironsides','electricity'],480,['armor','energy'],'Walker chassis: absorb 2 incoming damage, normal tactical stride, heavy strategic pace and extra field supply cost. Refit costs 100 materials.'),
+ t('walkers','Armored Walkers','engineering',['ironsides','electricity'],480,['armor','energy'],'Walker chassis: absorb 2 incoming damage, normal tactical stride, heavy strategic pace and double wages. Refit costs 100 materials.'),
  t('mathematics','Mathematics','lost',[],40,['knowledge'],'Restart reclaimed laboratories; +8 knowledge/turn.'),
  t('chemistry','Chemistry','lost',['mathematics','agriculture'],100,['food','knowledge'],'Synthesize 50 food from 30 knowledge; +15 food/turn.'),
  t('electricity','Electricity','lost',['mathematics','steam'],180,['energy','engineering'],'+40 power capacity; opens powered walker development.'),
  t('computing','Computing','lost',['mathematics'],240,['knowledge','automation'],'Survey a radius of five around the Pioneer for 30 knowledge; +20 knowledge/turn.'),
- t('autonomous','Autonomous Machinery','lost',['computing','mass-production'],400,['automation','engineering'],'Automated military works gain 2 training points; unmanned logistics halves field transport costs.'),
+ t('autonomous','Autonomous Machinery','lost',['computing','mass-production'],400,['automation','engineering'],'Automated military works gain 2 training points; automated logistics halve field wage surcharges.'),
  t('ai','Recovered AI','lost',['autonomous','electricity'],800,['automation','command'],'Restore a selected friendly unit to full AP once per battle, without refreshing attacks; +40 gold/turn.'),
 ]
 const improvements:Technology[]=[

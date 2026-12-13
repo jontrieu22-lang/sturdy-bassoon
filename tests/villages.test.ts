@@ -22,8 +22,8 @@ it('shows an encounter before combat and applies each reward only once',()=>{
  const claimed=confront(s,id,1,'Claimed')
  expect(influence(claimed,v)).toBe(true)
  expect(world(s).filter(t=>influence(claimed,t)&&!influence(s,t))).toEqual([v])
- // The company also stops paying for transport on its new home tile.
- expect(income(claimed).supplies-income(s).supplies).toBe(12+8)
+ // The village exports food. The field surcharge is paid in gold.
+ expect(income(claimed).supplies-income(s).supplies).toBe(12)
  expect(claimed.realm.cities).toHaveLength(0)
  const subject=confront(s,id,1,'Subjugated')
  expect(goldRate(subject)-goldRate(s)).toBe(6)

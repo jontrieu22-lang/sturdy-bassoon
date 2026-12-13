@@ -61,7 +61,7 @@ Breakthroughs introduce capabilities. Improvements refine an unlocked specialty 
 | All-terrain Drives | Breakthrough | Mechanical Cavalry | 120 | Companies cross ridges for 1 movement instead of 2. |
 | Logistics Engines | Breakthrough | Mechanical Cavalry + Road Networks | 160 | Increase strategic march speed across all companies. |
 | Mobile Bridges | Breakthrough | All-terrain Drives + Metallurgy | 240 | Pioneers and companies can cross water. |
-| Armored Walkers | Breakthrough | Ironsides + Electricity | 480 | Walker chassis: absorb 2 incoming damage, normal tactical stride, heavy strategic pace and extra field supply cost. Refit costs 100 materials. |
+| Armored Walkers | Breakthrough | Ironsides + Electricity | 480 | Walker chassis: absorb 2 incoming damage, normal tactical stride, heavy strategic pace and double wages. Refit costs 100 materials. |
 | Cavalry Drive Tuning | Improvement | Mechanical Cavalry | 50 | Couriers gain 1 tactical movement tile per AP. |
 | Sapper Fortification Training | Improvement | Organized Militia | 60 | Sappers build full cover in one action. |
 | Composite Armor Linings | Improvement | Ironsides | 70 | Armored companies gain 1 additional damage absorption; total armor capped at 3. |
@@ -74,12 +74,12 @@ Breakthroughs introduce capabilities. Improvements refine an unlocked specialty 
 | Chemistry | Breakthrough | Mathematics + Agriculture | 100 | Synthesize 50 food from 30 knowledge; +15 food/turn. |
 | Electricity | Breakthrough | Mathematics + Steam Power | 180 | +40 power capacity; opens powered walker development. |
 | Computing | Breakthrough | Mathematics | 240 | Survey a radius of five around the Pioneer for 30 knowledge; +20 knowledge/turn. |
-| Autonomous Machinery | Breakthrough | Computing + Mass Production | 400 | Automated military works gain 2 training points; unmanned logistics halves field transport costs. |
+| Autonomous Machinery | Breakthrough | Computing + Mass Production | 400 | Automated military works gain 2 training points; automated logistics halve field wage surcharges. |
 | Recovered AI | Breakthrough | Autonomous Machinery + Electricity | 800 | Restore a selected friendly unit to full AP once per battle, without refreshing attacks; +40 gold/turn. |
 
 ## Combat rules and costs
 
-- Ironsides absorb 1 incoming damage and slow movement. Walkers replace that equipment with 2 absorption, normal tactical stride, heavy strategic pace, and one extra unit-equivalent of transport cost when outside supply. Walker refits cost 100 materials. Neither adds tactical attack power. Strategic auto-resolution approximates equipment protection with +20% strength for heavy equipment and another +20% for walkers.
+- Ironsides absorb 1 incoming damage and slow movement. Walkers replace that equipment with 2 absorption, normal tactical stride, heavy strategic pace and double wages. Walker refits cost 100 materials. Neither adds tactical attack power. Strategic auto-resolution approximates equipment protection with +20% strength for heavy equipment and another +20% for walkers.
 - Composite Armor adds 1 absorption only to armored companies. Total absorption from equipment, Sapper armor and Sentinel specialty is capped at 3; damage retains its normal minimum of 1.
 - Combined Arms restores up to 1 AP only to non-holding friendly units adjacent to a different friendly role. It works once per battle and cannot exceed normal AP or refresh attacks.
 - Siegecraft requires selecting a Sapper or artillery unit with an unspent attack and 2 AP, then selecting a wall within 3 Manhattan tiles. Breaching consumes those AP and the attack. Only that wall is removed, once per battle.
@@ -87,7 +87,7 @@ Breakthroughs introduce capabilities. Improvements refine an unlocked specialty 
 - Sapper Fortification Training builds full cover in one action, still consuming the unit's construction/attack allowance. Weapon and movement improvements apply only to the specified role.
 - Field Medicine doubles base healing at friendly settlements. Trauma Care and Garrison each add 1 HP per wounded unit after doubling.
 - Modular Fabrication fully heals up to two wounded units for 20 materials, prioritizing the most missing HP. Destroyed units are permanently lost. Refits consume the company's turn and require a friendly settlement.
-- Autonomous Machinery adds two training points at military works only when connected and supported by a working materials extractor. It halves transport material costs, rounded up, and food follows the reduced material cost. It does not remove supply drain or grant attack power.
+- Autonomous Machinery adds two training points at military works only when connected and supported by a working materials extractor. It halves the extra wage rate on neutral and enemy land before rounding the surcharge per company.
 - Industrial Automation adds two construction points per staffed capital Workshop slot. Its provisioning operation and gold income remain.
 - Strategic conversions, trade, survey and settlement sponsorship share one operation allowance per turn and pay their listed costs.
 

@@ -6,7 +6,7 @@ import {learn} from './researchFixtures'
 import {technologies,refitCompany} from '../src/research'
 import {recoverTroops,strength} from '../src/realm'
 import {capacityAt} from '../src/mobilization'
-import {transport} from '../src/campaign'
+import {upkeep} from '../src/campaign'
 function field(){
  const b=startCombat(exercise(initialState(42)).battle!)
  b.walls=[];b.cover=[];b.fullCover=[];b.hills=[];b.troughs=[];b.bonus=1
@@ -82,23 +82,23 @@ it('modular fabrication fully heals a veteran without recruiting',()=>{
  const automatic=structuredClone(s);recoverTroops(automatic)
  expect(automatic.stock.materials).toBe(100)
 })
-it('automation improves staffed production and autonomous works and transport rather than damage',()=>{
+it('automation improves staffed production and autonomous works and upkeep rather than damage',()=>{
  const s=initialState(42);s.city.progress[1]=20;s.city.development={lots:{1:{plot:2,level:1}},staff:[1]}
  const before=district(s).production;learn(s,'automation');expect(district(s).production).toBe(before+2)
  s.mobilization.works=[CAPITAL];
  // No extractor: automated works cannot conjure a working supply chain.
  const training=capacityAt(s,CAPITAL).points
  const a={id:1,tile:'0,0',count:10,spent:0,heavy:false,leader:false,roster:Array(10).fill('line') as ('line')[]}
- const power=strength(s,a,true),cost=transport(s,a).materials
+ const power=strength(s,a,true),cost=upkeep(s,a).surcharge
  learn(s,'autonomous')
- expect(strength(s,a,true)).toBe(power);expect(transport(s,a).materials).toBe(Math.ceil(cost/2))
+ expect(strength(s,a,true)).toBe(power);expect(upkeep(s,a).surcharge).toBe(Math.ceil(cost/2))
  expect(capacityAt(s,CAPITAL).points).toBe(training)
  const ore=world(s).find(t=>distance(t,tileById(CAPITAL,s)!)===1&&t.resource==='materials')!
  s.extractors=[ore.id]
  const advanced=capacityAt(s,CAPITAL).points
  const old=structuredClone(s);old.research.completed=old.research.completed.filter(id=>id!=='autonomous')
  expect(advanced-capacityAt(old,CAPITAL).points).toBe(2)
- expect(transport(old,{...a,walker:true,heavy:true}).materials).toBeGreaterThan(transport(old,a).materials)
+ expect(upkeep(old,{...a,walker:true,heavy:true}).surcharge).toBeGreaterThan(upkeep(old,a).surcharge)
 })
 it('old completed catalogs gain new eligible cards and keep saves readable',()=>{
  const s=learn(initialState(42),...technologies.filter(t=>t.kind==='breakthrough').map(t=>t.id))

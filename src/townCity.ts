@@ -1,4 +1,4 @@
-import {populationWork,buildQueue,queueBuilding,advanceConstruction,townPlots,output,reservePlot,emptyDevelopment} from './development'
+import {catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,townPlots,output,reservePlot,emptyDevelopment} from './development'
 import {adjusted} from './tax'
 import {hasTechnology} from './research'
 import type {Village} from './realm'
@@ -10,6 +10,7 @@ export const townBuildings=[
  ['Archive',36,'+8 knowledge per turn'],
  ['Exchange',44,'+10 gold per turn']
 ] as const
+export const localPlans=catalog(townBuildings)
 export const focuses=['Balanced','Growth','Construction','Discovery'] as const
 export function newTown(){
  return {development:emptyDevelopment(),population:60,growth:0,focus:0,active:-1,progress:townBuildings.map(()=>0)}
@@ -20,7 +21,7 @@ export function localEconomy(v:Village,index=1){
  const c=v.city??newTown(),level=v.level??0
  const done=(i:number)=>c.progress[i]>=townBuildings[i][1]
  const workers=Math.floor(c.population/60)
- const extra=output(c,townBuildings,workers)
+ const extra=output(c,localPlans,workers)
  const boost=v.road?1.25:1
  const food=(extra.food+12+8*level+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost
  const net=food-(level?workers*4:0)
@@ -56,5 +57,5 @@ export function advanceTown(v:Village,messages:string[],blocked=false,index=1){
    c.population+=60
    messages.push(v.name+' grew by 60 residents.')
  }
- for(const {name} of advanceConstruction(c,townBuildings,d.production))messages.push(v.name+' completed its '+name+'.')
+ for(const {name} of advanceConstruction(c,localPlans,d.production))messages.push(v.name+' completed its '+name+'.')
 }

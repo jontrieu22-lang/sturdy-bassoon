@@ -1,5 +1,5 @@
 import {assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
-import {populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
+import {catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
 import {deposit,loadRival} from './rivalIndustry'
 import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
@@ -9,7 +9,7 @@ import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
 import {numberRecruits,deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {migrateCatalog,initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
-import {factions,campaign,checkResult,campaignTurn,transport,connected,forceAt,type Campaign} from './campaign'
+import {factions,campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown,townBuildings} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
@@ -167,11 +167,6 @@ export function income(s: State): Stock {
   }
   const fieldUnits=deployedUnits(s.realm.armies)
   rate.materials-=equipmentUpkeep(fieldUnits)
-  for(const a of s.realm.armies){
-    const cost=transport(s,a)
-    rate.materials-=cost.materials
-    rate.supplies-=cost.food
-  }
   rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
   rate.supplies+=s.realm.farm*15+(learned('agriculture')?15:0)+(learned('chemistry')?15:0)
   rate.materials+=(learned('metallurgy')?12:0)+(learned('mass-production')?25:0)+s.factory*5*(Number(learned('steam'))+Number(learned('factory-1')))
@@ -212,7 +207,7 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
       if(!checkpointBuilder(s,t.id))return 'Move the Pioneer or a company with Sappers here to establish a checkpoint.';
       if (id === CAPITAL || s.realm.cities.includes(id!) || s.outposts.includes(id!)) return 'This sector already has a settlement.';
       if (![CAPITAL, ...s.realm.cities, ...s.outposts].some(home => distance(tileById(home,s)!, t) <= (hasTechnology(s,'frontier-charter')?5:home===CAPITAL&&built(s,3)?4:3))) return 'Connect to a city or completed checkpoint within 3 hexes.';
-      if(goldRate(s)<maintenance*(1+s.jobs.filter(j=>j.kind==='outpost').length))return 'Increase gold income to cover checkpoint upkeep.';
+      if(goldRate({...s,outposts:[...s.outposts,t.id]})<maintenance*s.jobs.filter(j=>j.kind==='outpost').length)return 'Increase gold income to cover checkpoint upkeep.';
     } else {
       if (s.campaign.forces.some(f=>f.patrol&&f.goal===id))return 'Clear the Automata patrol to extract here.';
       if (!t.resource) return 'This sector has no resource deposit.';
@@ -266,9 +261,9 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
     n.civilians+=90
     messages.push('Ironhaven grew by 90 villagers. Another crew can work the land.')
   }
-  for(const {name,index} of advanceConstruction(c,civicPlans,d.production)){
+  for(const {name,index} of advanceConstruction(c,cityPlans,d.production)){
     messages.push(name+' complete.')
-    remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+civicPlans[index][2]})
+    remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+cityPlans[index][2]})
   }
   for(const v of Object.values(n.realm.villages)){
     advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]),n.tax.index)
@@ -287,9 +282,8 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   if(n.campaign.machinery)n.campaign.machinery--
   if(n.campaign.caravan)n.campaign.caravan--
   n.turn++; for(const {p} of pioneers(n))p.moves=pioneerMoves(n);
-  const shortage=n.stock.materials+rate.materials<0||n.stock.supplies+rate.supplies<0
   for (const key of Object.keys(rate) as Resource[]) n.stock[key] = Math.max(0, n.stock[key] + rate[key]);
-  if (n.stock.supplies === 0 && rate.supplies < 0) messages.push('Supply shortage: recruitment is constrained until reserves recover.');
+  if (n.stock.supplies === 0 && rate.supplies < 0) messages.push('Food shortage · Recruitment is constrained until reserves recover.');
   for (const job of n.jobs) {
     job.remaining--;
     if (job.remaining > 0) continue;
@@ -305,7 +299,7 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   advanceResearch(n,messages);
   if(n.turn===10&&!hasTechnology(n,'ironsides'))messages.push('Ironsides is now available as a guaranteed research choice.');
   if(defense==='ask')n.incoming=[]
-  campaignTurn(n,messages,unpaid,shortage)
+  campaignTurn(n,messages,unpaid)
   for(const id of n.explored)if(!s.explored.includes(id)&&isRelic(n.campaign.sites[id]))messages.push(n.campaign.sites[id]+' discovered at '+id+'.')
   n.log = [`Turn ${n.turn}: ${messages.join(' ') || 'Production collected. The frontier holds.'}`, ...n.log].slice(0, 30);
   if((n.turn-1)%4===0)expandRivals(n)
@@ -382,7 +376,10 @@ export function deserialize(raw: string): State {
   if(!Number.isInteger(index)||!policies[index]||!Number.isSafeInteger(unlock)||unlock<1||unlock>s.turn+5||!Number.isInteger(carry)||carry<0||carry>=100)throw Error('Invalid tax policy')
   s.realm ??= realm();
   // Discard legacy replacement queues without changing the surviving roster.
-  for(const army of s.realm.armies)Reflect.deleteProperty(army,'casualties')
+  for(const army of s.realm.armies){
+    Reflect.deleteProperty(army,'casualties')
+    Reflect.deleteProperty(army,'supply')
+  }
   s.realm.frontier ??= {}
   if(s.nextRegiment===undefined){
     for(const a of s.realm.armies)numberRecruits(s,a)
@@ -412,7 +409,7 @@ export function deserialize(raw: string): State {
   if(oldOpening&&Number.isInteger(s.scout?.moves)&&s.scout.moves>=0&&s.scout.moves<=4){
     s.scout.moves=Math.max(0,pioneerMoves(s)-(4-s.scout.moves))
   }
-  if(!Number.isInteger(c.focus)||!priorities[c.focus]||!Number.isInteger(c.active)||c.active < -1||c.active>=civicPlans.length||!Array.isArray(c.progress)||c.progress.length!==civicPlans.length||!c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<=civicPlans[i][1])||!Number.isSafeInteger(c.growth)||c.growth<0)throw Error('Invalid city data')
+  if(!Number.isInteger(c.focus)||!priorities[c.focus]||!Number.isInteger(c.active)||c.active < -1||c.active>=cityPlans.length||!Array.isArray(c.progress)||!Number.isSafeInteger(c.growth)||c.growth<0)throw Error('Invalid city data')
   const tiles = world(s);
   const integer = (n: unknown, min = 0) => Number.isSafeInteger(n) && (n as number) >= min;
   const ids = (a: unknown) => Array.isArray(a) && new Set(a).size === a.length && a.every(id => typeof id === 'string' && tiles.some(t => t.id === id && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge'));
@@ -651,12 +648,13 @@ export const civicPlans = [
   ['Trading Post', 20, '+5 gold each turn'],
   ['Barracks', 54, '+1 training point in Ironhaven and 20% off unit gold costs'],
 ] as const
+export const cityPlans=catalog(civicPlans)
 // Keep the saved plan indices stable. Each line offers just its next building.
 export const buildingPaths=[[0,6],[1,2,3],[5,4]]
 export function availableBuildings(s:State):number[]{
   const options=buildingPaths.flatMap(path=>path.filter(i=>!built(s,i)).slice(0,1))
   // A player may have started a later building before prerequisites existed.
-  s.city.progress.forEach((v,i)=>{
+  s.city.progress.slice(0,civicPlans.length).forEach((v,i)=>{
     if((v>0||s.city.active===i)&&!built(s,i)&&!options.includes(i))options.push(i)
   })
   return options
@@ -681,7 +679,7 @@ function cityState(){
   return {development:emptyDevelopment(),planVersion:3,funded:[] as number[],land:{} as Record<string,Cultivation>,online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
 }
 export function built(s:State,i:number){
-  return s.city.progress[i]>=civicPlans[i][1]
+  return s.city.progress[i]>=cityPlans[i][1]
 }
 export function district(s:State){
   const home=tileById(CAPITAL,s)!
@@ -695,7 +693,7 @@ export function district(s:State){
   })
   plots.sort((a,b)=>b.score-a.score||distance(home,a.t)-distance(home,b.t))
   const workers=Math.floor(s.civilians/90)
-  const extra=output(s.city,civicPlans,workers)
+  const extra=output(s.city,cityPlans,workers)
   const worked=plots.slice(0,workers-extra.staff.length)
   const online=s.city.online.filter(id=>influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation)
   const labs=online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
@@ -754,10 +752,6 @@ export function groundRoutes(s:State,unit=0){
 }
 
 export const maintenance=4
-export function protectedByCheckpoint(s:State,id:string){
-  return s.outposts.some(home=>!forceAt(s,home)?.occupation&&distance(tileById(home,s)!,tileById(id,s)!)<=1)
-}
-
 export type Cultivation='farm'|'graze'
 export function landscape(t:Tile){
   if(t.resource!=='supplies')return

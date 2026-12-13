@@ -33,7 +33,7 @@ it('requires a connection and charges upkeep for local support',()=>{
  expect(blocked(far,'outpost',far.scout.tile)).toMatch(/Connect/)
  const n=endTurn(endTurn(startJob(moveScout(s,'27,25'),'outpost','27,25')))
  expect(goldRate(n)).toBe(goldRate(s)-4)
- const a={id:1,tile:'28,25',count:50,heavy:false,leader:false,spent:0}
+ const a={id:1,tile:'27,26',count:50,heavy:false,leader:false,spent:0}
  expect(strength(n,a)).toBe(55)
  expect(strength(n,{...a,tile:'29,25'})).toBe(50)
 })

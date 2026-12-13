@@ -51,6 +51,7 @@
  .plot-options strong{font-size:12px}
 }
 @media(max-width:410px){.modal .plot-options button{display:flex}.town-top{font-size:12px}.modal:has(.town-builder) .council-tabs button{margin:0;padding:7px 5px}}
+.modal-backdrop:has(.town-builder)~.toast{top:2px;bottom:auto;padding:4px 10px;width:max-content;font-size:13px;max-height:45px;overflow:hidden}
 .town-toolbar{display:flex;justify-content:space-between;align-items:center;color:#e8c788;font-size:14px}
 .modal .town-toolbar button{padding:6px 12px;margin:0}
 .town-builder.town-wide{display:flex;flex-direction:column}
@@ -76,3 +77,25 @@
 .modal .construction-orders li .order-plot{flex-direction:column;align-items:stretch;gap:5px;min-width:113px;text-align:left;padding:6px 8px}
 .order-plot b{display:flex;gap:4px;align-items:center;font:600 16px 'Barlow Condensed',sans-serif}
 .order-plot progress{width:100%;height:5px;accent-color:#7fcefa}
+.floor-switch,.deck-build{display:flex;align-items:center;margin:8px 0 0;gap:10px;color:#ffda91;font-size:15px}
+.modal .floor-switch button,.modal .deck-build button{margin:0;padding:7px 14px;border:1px solid #776244;color:#e7d9bc;background:#142420}
+.modal .floor-switch button[aria-pressed=true],.modal .deck-build button:enabled{background:#edc988;color:#1a2b28;border-color:#ffdfac}
+.modal .floor-switch small{color:inherit;letter-spacing:0;font-size:13px;margin-left:7px}
+.deck-build{padding:10px 14px;background:linear-gradient(100deg,#284a42,#163032);border-left:3px solid #cea566}
+.deck-build div{flex:1}
+.modal .deck-build small{display:block;font:14px/1.4 Barlow,sans-serif;text-transform:none;letter-spacing:0;color:#dce4cc}
+.town-view.high-city .parcel{width:27%}
+.high-city .parcel .lot-face{fill:#19363480;stroke-width:2.5}
+.high-city .parcel[aria-pressed=true] .lot-face{fill:#eda95088;stroke:#fffaca;stroke-width:4}
+@media(max-width:550px){
+ .floor-switch,.deck-build{gap:6px;flex-wrap:wrap}
+ .modal .floor-switch button{flex:1;padding:8px 2px;font-size:13px}
+ .modal .deck-build button{width:100%}
+ .modal .floor-switch small{margin-left:1px;font-size:11px}
+ .floor-switch svg{display:none}
+}
+.skyline-works{position:absolute;inset:0;width:100%;pointer-events:none}
+.deck-tram{offset-path:path('M-30 346Q409 244 850 346');animation:run-rail 19s -7s linear infinite}
+.deck-lift{animation:lift 7s ease-in-out alternate infinite}
+@keyframes lift{from{transform:translateY(62px)}to{transform:translateY(164px)}}
+@media(prefers-reduced-motion:reduce){.deck-tram,.deck-lift{animation:none}.deck-lift{transform:translateY(90px)}}

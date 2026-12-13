@@ -3,22 +3,22 @@ import {healingBonus} from './manpower'
 import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
-import {initiative,conquerCapital,breakPact,commander,expenses,forceAt,promote,roadBonus,veteran} from './campaign'
+import {initiative,conquerCapital,breakPact,commander,friendlyTerritory,expenses,forceAt,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
 import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
-import {civicPlans,maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
+import {cityPlans,maintenance,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=skyline
 export function ledger(s:State){
- const {wages,administration,trade}=expenses(s)
+ const {wages,field,administration,trade}=expenses(s)
  const villages=Object.values(s.realm.villages)
  const income={
    'Population taxes':assessment(s).gold,
    'Capital revenue':8,
-   'District commerce':output(s.city,civicPlans,Math.floor(s.civilians/90)).gold,
+   'District commerce':output(s.city,cityPlans,Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
    'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
    'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'&&v.level?localEconomy(v).gold:0),0),
@@ -27,7 +27,7 @@ export function ledger(s:State){
    'Captured capitals':20*s.realm.cities.length,
    'Technology':30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))
  }
- const costs={'Army wages':wages,'Reserve upkeep':Math.floor(reserve(s)/25),'Checkpoints':maintenance*s.outposts.length,'Administration':administration}
+ const costs={'Army wages':wages,'Field surcharge':field,'Reserve upkeep':Math.floor(reserve(s)/25),'Checkpoints':maintenance*s.outposts.length,'Administration':administration}
  const sum=(rows:Record<string,number>)=>Object.values(rows).reduce((a,b)=>a+b,0)
  return {income,costs,net:sum(income)-sum(costs)}
 }
@@ -62,7 +62,7 @@ export function refreshMarch(s:State,a:Army){
  const rate=marchRate(s,a)
  if(rate<=6)a.marchCredit=Math.min(12,Math.max(0,credit(s,a)-6*a.spent)+rate)
  else delete a.marchCredit
- a.roadMove=roadBonus(s,a.tile)
+ a.roadMove=roadBonus(s,a.tile)*(commander(a)===0?2:1)
  a.spent=0
 }
 export function mobility(s:State,a:Army){
@@ -75,8 +75,11 @@ export function pace(s:State,a:Pick<Army,'count'|'heavy'>){
  return rate>=6?rate/6+' AP/turn':rate===2||rate===3?'1 AP every '+6/rate+' turns':rate+'/6 AP/turn'
 }
 // Tactical combat applies wounds per strike. Strategic combat uses crew-weighted strength.
-export const strength=(s:State,a:Army,tactical=false)=>Math.floor((tactical||!a.wounds?a.count:
- companyUnits(a).reduce((sum,u)=>sum+u.size*effectiveness(u.hp,u.max),0))*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+(tactical?0:veteran(a)*.1)+.15*Number(commander(a)===1)+(tactical?0:.2*Number(a.heavy)+.2*Number(!!a.walker))+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)))
+export const strength=(s:State,a:Army,tactical=false)=>{
+ const value=(tactical||!a.wounds?a.count:
+ companyUnits(a).reduce((sum,u)=>sum+u.size*effectiveness(u.hp,u.max),0))*(friendlyTerritory(s,a.tile)?1.1:1)*(1+(tactical?0:veteran(a)*.1)+.15*Number(commander(a)===1)+(tactical?0:.2*Number(a.heavy)+.2*Number(!!a.walker))+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4))
+ return tactical?value:Math.round(value*10)/10
+}
 // Legacy API now queues an offered breakthrough instead of buying it instantly.
 export function study(s:State,b:number){
  const id=legacyBranches[b]?.find(id=>researchChoices(s).includes(id))

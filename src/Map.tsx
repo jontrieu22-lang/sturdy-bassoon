@@ -1,4 +1,5 @@
 import {pioneers} from './pioneers'
+import {elevated} from './development'
 import {formationBadge,settlementButton} from './mapButtons'
 import {skyline,isRelic} from './legacy'
 import {isAnomaly} from './expeditions'
@@ -154,6 +155,17 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
              add('beam',x,y+1.31,z,.06,.42,.06,0x60442f)
              add('rock',x,y+1.56,z,.08,.11,.08,0x8affff)
            }
+         }
+         if(elevated(t.id===CAPITAL?s.city:village?.city,t.id===CAPITAL)){
+           const height=industrial?1.03:.83
+           for(const side of [-1,1]){
+             add('beam',x+side*.47,y+height/2,z+.18,.10,height,.15,0x2c4951)
+             add('beam',x+side*.47,y+height,z+.18,.48,.12,.5,0xd49b56)
+             add('beam',x+side*.47,y+height+.18,z+.18,.3,.34,.31,0x326161)
+             add('beam',x+side*.47,y+height+.18,z+.34,.2,.07,.02,0x94ebdf)
+             add('roof',x+side*.47,y+height+.41,z+.18,.26,.18,.26,0xd3964d)
+           }
+           add('beam',x,y+height,z+.18,.98,.075,.17,0xd6ae68)
          }
          const houses=industrial?3+level:t.id===CAPITAL?4:village?2+level:3
          for(let i=0;i<houses;i++){

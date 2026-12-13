@@ -4,7 +4,7 @@ import {useState} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,ChevronUp} from 'lucide-react'
 import {Miniature} from './Battlefield'
 import {roles} from './battle'
-import {capacity,supplyText} from './campaign'
+import {upkeep} from './campaign'
 import {canRecover,mobility,pace,strength,type Army} from './realm'
 import {unitLabel} from './roster'
 import type {State} from './game'
@@ -34,7 +34,7 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
  const [folded,fold]=useState(false)
  const {hp,max,units,wounded,closest}=companyHealth(a)
  const last=s.legacy?.events.find(e=>e.company===a.id)
- const supply=a.supply??capacity(a)
+ const {zone,effect,total}=upkeep(s,a)
  const cycle=(delta:number)=>select(companies[(companies.indexOf(a)+delta+companies.length)%companies.length].id)
  const Toggle=folded?ChevronDown:ChevronUp
  return <aside className="army-preview" aria-label="Army status">
@@ -50,9 +50,9 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
    {!folded&&<>
      <div className="preview-stats">
        <span>{unitLabel(units.length)}</span><span>{strength(s,a)} strength</span>
-       <span className={supply<=2?'low-supply':''}>{supply}/{capacity(a)} supply</span>
+       <span data-zone={zone}>{zone}</span>
      </div>
-     <small className="recent-deed">{supplyText(s,a)}</small>
+     <small className="recent-deed">{effect} · {total} gold/turn</small>
      {last&&<small className="recent-deed">Turn {last.turn} · {last.title}</small>}
      <div key={a.id} className="preview-body" tabIndex={0} aria-label="Unit health and experience">
        {units.map(unit=>{

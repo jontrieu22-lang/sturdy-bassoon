@@ -40,9 +40,11 @@ export function connected(s:State,id:string){
  }
  return true
 }
-export function supplied(s:State,id:string){
+export function friendlyTerritory(s:State,id:string){
+ const tile=hex(s,id)
+ if(s.realm.villages[id]?.status==='Occupied'||rivalLand(s,tile)&&!influence(s,tile))return false
  if(Object.entries(s.realm.villages).some(([key,v])=>v.road&&connected(s,key)&&v.road.some(p=>dist(s,p,id)<=1)))return true
- if(!influence(s,hex(s,id)))return false
+ if(!influence(s,tile))return false
  if(dist(s,CAPITAL,id)<=(built(s,3)?2:1)||s.realm.cities.some(city=>dist(s,city,id)<=1)||
     Object.entries(s.realm.villages).some(([key,v])=>v.status==='Claimed'&&dist(s,key,id)<=(v.level??0)))return true
  // Flood from cities so an isolated group of posts cannot supply itself.
@@ -57,25 +59,35 @@ export function supplied(s:State,id:string){
  }
  return false
 }
-export function transport(s:State,a:Army){
- const drain=supplied(s,a.tile)?0:rivalLand(s,hex(s,a.tile))?2:1
- const materials=Math.ceil((companyUnits(a).length+Number(!!a.walker))*drain*(hasTechnology(s,'autonomous')?.5:1))
- return {drain,materials,food:2*materials}
+function territory(s:State,id:string){
+ if(friendlyTerritory(s,id))return 'Friendly'
+ return s.realm.villages[id]?.status==='Occupied'||rivalLand(s,hex(s,id))?'Enemy':'Neutral'
 }
-export function supplyText(s:State,a:Army){
- const {drain,materials,food}=transport(s,a)
- return drain?'−'+drain+' supply · −'+materials+' materials · −'+food+' food / turn':'Supplied · no transport cost'
+export function fieldConditions(s:State,id:string){
+ const zone=territory(s,id)
+ const percent=(zone==='Friendly'?0:zone==='Enemy'?50:25)*(hasTechnology(s,'autonomous')?.5:1)
+ const effect=percent?'+'+percent+'% wages':'+10% strength'
+ return {zone,percent,effect}
+}
+export function upkeep(s:State,a:Army){
+ const conditions=fieldConditions(s,a.tile),base=companyWages(a)
+ const surcharge=Math.round(base*conditions.percent/100)
+ return {...conditions,base,surcharge,total:base+surcharge}
+}
+export function upkeepText(s:State,a:Army){
+ const {zone,effect,total}=upkeep(s,a)
+ return zone+' · '+effect+' · '+total+' gold/turn'
 }
 export function expenses(s:State){
  const villages=Object.values(s.realm.villages),towns=villages.filter(v=>v.status==='Claimed')
  const size=towns.length+s.realm.cities.length
- return {wages:s.realm.armies.reduce((n,a)=>n+companyWages(a),0),
+ const payroll=s.realm.armies.map(a=>upkeep(s,a))
+ return {wages:payroll.reduce((n,u)=>n+u.base,0),field:payroll.reduce((n,u)=>n+u.surcharge,0),
    administration:towns.reduce((n,v)=>n+2+4*(v.level??0),0)+Math.max(0,size-1)**2,
    trade:Object.entries(s.realm.villages).filter(([id,v])=>v.trade&&!v.patron&&!blockaded(s,id)).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?(v.specialization===3?15:3):0),0)}
 }
 export const fieldNames=['Vale · Quartermaster','Soren · Vanguard','Iris · Engineer']
 export function commander(a:Army){return a.commander??(a.id-1)%3}
-export function capacity(a:Army){return commander(a)===0?10:7}
 export function veteran(a:Army){
  return (a.experience??[]).reduce((n,x)=>n+Math.min(2,Math.floor(x/50)),0)/Math.max(1,a.count)
 }
@@ -86,7 +98,6 @@ export function mergedCompany(s:State,from:Army,to:Army):Army{
  const combined:Army={
    ...to,count:to.count+from.count,roster:[...companyRoster(to),...companyRoster(from)],
    heavy:to.heavy||from.heavy,walker:to.walker||from.walker,leader:to.leader||from.leader,
-   supply:Math.min(to.supply??capacity(to),from.supply??capacity(from)),
  }
  for(const key of ['experience','wounds'] as const){
    if(to[key]||from[key])combined[key]=[to,from].flatMap(a=>Array.from({length:a.count},(_,i)=>a[key]?.[i]??0))
@@ -133,7 +144,6 @@ export function reorganize(s:State,from:number,to:number,kind?:Role){
    dest.splice(j,0,batch[i]);other.splice(j,0,scores[i])
  }
  b.roster=dest;b.experience=other;b.count+=count;a.count-=count;a.roster=source;a.experience=xp
- b.supply=Math.min(b.supply??capacity(b),a.supply??capacity(a))
  if(!a.count){
    b.leader||=a.leader
    units.splice(units.indexOf(a),1)
@@ -572,17 +582,12 @@ function frontier(s:State,news:string[]){
    if(v.protected&&!blockaded(s,id))v.trust=(v.trust??0)+1
  }
 }
-export function campaignTurn(s:State,news:string[],unpaid=false,shortage=false){
+export function campaignTurn(s:State,news:string[],unpaid=false){
  const events:string[]=[],c=s.campaign
  const links=Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].road)
  const before=new Set(links.filter(id=>connected(s,id)))
- for(const a of [...s.realm.armies]){
-   const {drain}=transport(s,a)
-   a.supply=!drain&&s.stock.supplies>0?capacity(a):Math.max(0,(a.supply??capacity(a))-(drain||1)-Number(!!drain&&shortage))
-   if(!a.supply||unpaid){
-     const hit=Math.ceil(a.count*.08)
-     events.push('Company '+a.id+(!a.supply?' · Attrition':' · Unpaid wages')+' · '+losses(s,a,hit))
-   }else if(a.supply<=2)events.push('Company '+a.id+' has '+a.supply+' supply remaining.')
+ if(unpaid)for(const a of [...s.realm.armies]){
+   events.push('Company '+a.id+' · Unpaid wages · '+losses(s,a,Math.ceil(a.count*.08)))
  }
  // Frontier signals vary with the world seed and pause while sites await exploration.
  const signal=seededRandom(s.seed^Math.imul(s.turn,0x9e3779b1))
@@ -644,7 +649,7 @@ export function roadImpact(s:State,id:string){
  const v=s.realm.villages[id]
  if(!v?.road)return ''
  const linked=localEconomy(v),base=localEconomy({...v,road:undefined})
- return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+(v.specialization===3?15:3)+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials'+(v.specialization===2?', 3 knowledge':'')+' and road supply.'
+ return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+(v.specialization===3?15:3)+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials'+(v.specialization===2?', 3 knowledge':'')+' and friendly road support.'
 }
 export function siteRequirement(s:State,id:string,k:number){
  const adjacent=neighbors(s,id).filter(t=>s.explored.includes(t.id))

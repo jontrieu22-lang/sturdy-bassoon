@@ -74,7 +74,7 @@ it('merges only companies on the same tile, retaining their roster, equipment an
  expect(n.realm.armies).toHaveLength(1)
  const merged=n.realm.armies[0]
  expect(merged).toMatchObject({id:2,tile:'26,25',count:25,spent:2,heavy:true,walker:true,leader:true,commander:2,
-   supply:4,roadMove:0,squadNames:{line:['','First','Second']}})
+   roadMove:0,squadNames:{line:['','First','Second']}})
  expect(merged.wounds).toEqual([...Array(5).fill(0),...a.wounds!])
  expect(merged.experience).toEqual([...Array(5).fill(0),...a.experience!])
  expect(merged.roster).toEqual([...b.roster!,...a.roster!])
@@ -113,9 +113,9 @@ it('annexes after three protected turns and can specialize a linked town',()=>{
  expect(connected(n,id)).toBe(false)
  expect(income(n).supplies).toBeLessThan(food)
 })
-it('handles attrition, recovery, fort repairs and one-time expeditions',()=>{
+it('handles unpaid wage losses, recovery, fort repairs and one-time expeditions',()=>{
  const s=army(),a=s.realm.armies[0]
- a.tile='12,12';a.supply=1
+ a.tile='12,12';s.realm.gold=0;s.outposts=['27,25','28,25','29,25','30,25','31,25']
  const n=endTurn(s)
  expect(n.troops).toBe(20)
  expect(n.realm.armies[0].wounds).toEqual(Array(20).fill(0).fill(4,15))

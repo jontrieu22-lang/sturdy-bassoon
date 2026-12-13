@@ -1,7 +1,7 @@
-import {CAPITAL,buildingMaterials,district,civicPlans,startBuilding,type State} from './game'
+import {CAPITAL,buildingMaterials,district,cityPlans,startBuilding,type State} from './game'
 import {civiliansAt} from './manpower'
-import {localEconomy,newTown,manageTown,townBuildings} from './townCity'
-import {buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
+import {localEconomy,newTown,manageTown,localPlans} from './townCity'
+import {deckCost,hasDeck,upperPlots,buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
 
 // Construction uses the local population after enlistment. Preview the exact
 // loss, including any crews that will stop working and the current tax policy.
@@ -20,16 +20,37 @@ export function settlement(s:State,id:string){
  const home=id===CAPITAL,v=s.realm.villages[id]
  const c=home?s.city:v?.city??newTown()
  const population=civiliansAt(s,id)
- const plans=home?civicPlans:townBuildings,plots=home?capitalPlots:townPlots
- return {home,plans,plots,c,population,workers:Math.floor(population/(home?90:60)),layout:plotLayout(c,plots)}
+ const plans=home?cityPlans:localPlans,ground=home?capitalPlots:townPlots
+ const deck=ground.length,raised=hasDeck(c,deck),plots=raised?[...ground,...upperPlots]:ground
+ const filled=ground.filter((_,i)=>levelAt(c,plans,i)).length
+ const required=home?270:120
+ return {home,plans,plots,ground,deck,raised,filled,required,c,population,workers:Math.floor(population/(home?90:60)),layout:plotLayout(c,plots)}
 }
 
 export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'assign'|'release',plot?:number){
  const v=s.realm.villages[id]
- if(s.battle||s.campaign.result||id!==CAPITAL&&(!v?.level||v.status!=='Claimed'))return s
- const {home,plans,c,workers,layout,plots}=settlement(s,id)
+ if(s.battle||s.incoming?.length||s.campaign.result||id!==CAPITAL&&(!v?.level||v.status!=='Claimed'))return s
+ const {home,plans,c,workers,layout,plots,deck,raised,filled,required,population}=settlement(s,id)
  if(!Number.isInteger(i)||!plans[i])return s
- if(action==='build')return home?startBuilding(s,i,plot):manageTown(s,id,'active',i,plot)
+ if(i===deck){
+   if(action!=='build'||filled<deck||population<required||c.progress.length!==deck||
+      s.realm.gold<deckCost.gold||s.stock.materials<deckCost.materials)return s
+   const n=structuredClone(s),city=settlement(n,id).c
+   n.realm.gold-=deckCost.gold
+   n.stock.materials-=deckCost.materials
+   city.progress.push(...plans.slice(deck).map(()=>0))
+   queueBuilding(city,i)
+   return n
+ }
+ if(i>deck&&!raised)return s
+ if(action==='build'){
+   if(i<deck)return home?startBuilding(s,i,plot):manageTown(s,id,'active',i,plot)
+   if(layout.includes(i)||plot===undefined||!upperPlots.includes(plot)||layout[plots.indexOf(plot)]!==-1)return s
+   const n=structuredClone(s),city=settlement(n,id).c
+   city.development.lots[i]={plot,level:0}
+   queueBuilding(city,i)
+   return n
+ }
  const level=levelAt(c,plans,i)
  if(!level)return s
  const n=structuredClone(s),city=settlement(n,id).c
@@ -61,13 +82,17 @@ export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'ass
 export function changeConstruction(s:State,id:string,i:number,action:'first'|'cancel'){
  const v=s.realm.villages[id]
  if(s.battle||s.incoming?.length||s.campaign.result||id!==CAPITAL&&(!v?.level||v.status!=='Claimed'))return s
- const n=structuredClone(s),{home,c,plans}=settlement(n,id)
+ const n=structuredClone(s),{home,c,plans,deck}=settlement(n,id)
  const queue=buildQueue(c),position=queue.indexOf(i)
  if(position<0||action==='first'&&position===0)return s
  queue.splice(position,1)
  const dev=c.development??=emptyDevelopment()
  if(action==='first')queue.unshift(i)
- else{
+ else if(i===deck){
+   c.progress.splice(deck)
+   n.realm.gold+=deckCost.gold
+   n.stock.materials+=deckCost.materials
+ }else{
    const level=levelAt(c,plans,i)
    if(level){
      const cost=upgradeCosts[level-1]

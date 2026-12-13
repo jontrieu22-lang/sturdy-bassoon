@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {assemble,enqueueUnit} from '../src/assembly'
-import {factions,negotiateWithdrawal,transport,truce,withdrawalPrice,type Force} from '../src/campaign'
+import {factions,negotiateWithdrawal,upkeep,truce,withdrawalPrice,type Force} from '../src/campaign'
 import {CAPITAL,civicPlans,deserialize,distance,endTurn,facility,income,initialState,serialize,tileById,world} from '../src/game'
 import {buildWorks,cancelBatch,capacityAt,schedule,train} from '../src/mobilization'
 import {refitCompany} from '../src/research'
@@ -112,19 +112,19 @@ it('heals wounded units in every visiting company for free and reports actual HP
  expect(s.stock).toEqual(stock)
  expect(a.wounds!.every(x=>!x)).toBe(true)
 })
-it('charges transport once, doubles hostile costs and cuts off distant checkpoint chains',()=>{
+it('charges only a territory premium on wages and cuts off disconnected checkpoints',()=>{
  const s=rich(),a=s.realm.armies[0],home=income(s)
+ expect(upkeep(s,a)).toMatchObject({zone:'Friendly',percent:0,total:7})
  a.tile='31,25'
- expect(transport(s,a)).toEqual({drain:1,materials:3,food:6})
- expect(income(s).materials).toBe(home.materials-3)
- expect(income(s).supplies).toBe(home.supplies-6)
+ expect(upkeep(s,a)).toMatchObject({zone:'Neutral',percent:25,total:9})
+ expect(income(s)).toEqual(home)
  s.realm.frontier[a.tile]=factions[0].home
- expect(transport(s,a)).toEqual({drain:2,materials:6,food:12})
+ expect(upkeep(s,a)).toMatchObject({zone:'Enemy',percent:50,total:11})
  delete s.realm.frontier[a.tile]
  s.outposts=['28,25','31,25']
- expect(transport(s,a).drain).toBe(0)
+ expect(upkeep(s,a).zone).toBe('Friendly')
  s.campaign.forces.push({...legion('28,25'),occupation:2})
- expect(transport(s,a).drain).toBe(1)
+ expect(upkeep(s,a).zone).toBe('Neutral')
 })
 it('requires rival budgets, charges once and deploys the paid roster',()=>{
  const s=rich(),r=s.campaign.rivals[0],f=factions[0]

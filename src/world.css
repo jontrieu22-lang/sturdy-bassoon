@@ -177,7 +177,9 @@
 .readiness-bar.critical>span{background:#ff816c}
 .army-preview>.readiness-bar{margin-top:5px;height:7px}
 .preview-stats{margin:9px 0;color:#dfdfc8;font-weight:500}
-.preview-stats .low-supply{color:#ff917e}
+.preview-stats [data-zone=Enemy]{color:#ff917e}
+.preview-stats [data-zone=Friendly]{color:#96e0bc}
+.preview-stats [data-zone=Neutral]{color:#ffd793}
 .preview-body{min-height:49px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c6a365 #172421}
 .preview-row{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:10px;border-top:1px solid #ac995340;padding:7px 2px}
 .preview-art{position:relative;aspect-ratio:1;background:radial-gradient(#cfb57950,transparent 74%)}

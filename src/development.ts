@@ -10,6 +10,21 @@ export type Plan=readonly [string,number,string]
 export const emptyDevelopment=():Development=>({lots:{},staff:[]})
 export const capitalPlots=[0,1,2,3,4,5,6]
 export const townPlots=[0,2,5,6]
+// Upper projects follow the original plans so ground plots keep their save IDs.
+export const deckCost={gold:60,materials:180,production:48}
+export const upperPlots=[7,8,9]
+export const deckPlan:Plan=['Upper deck',deckCost.production,'Opens three elevated plots above the original city.']
+export const upperPlans:readonly Plan[]=[
+ ['Glasshouse',36,'+16 food per turn'],
+ ['Steelworks',46,'+12 materials and +2 production per turn'],
+ ['Observatory',44,'+10 knowledge per turn'],
+ ['Sky market',48,'+6 gold per turn']
+]
+export const catalog=(base:readonly Plan[])=>[...base,deckPlan,...upperPlans]
+export const hasDeck=(c:Site,base:number)=>c.progress[base]===deckCost.production
+export function elevated(city:Site|undefined,capital:boolean){
+ return !!city&&hasDeck(city,capital?capitalPlots.length:townPlots.length)
+}
 export const upgradeCosts=[{gold:35,materials:100,production:36},{gold:75,materials:240,production:64}]
 export const districts=[
  {name:'North bank',bonus:'food',amount:4},
@@ -18,14 +33,18 @@ export const districts=[
  {name:'Orchard',bonus:'food',amount:4},
  {name:'Signal hill',bonus:'knowledge',amount:3},
  {name:'Quayside',bonus:'gold',amount:1},
- {name:'Coal yard',bonus:'materials',amount:4}
+ {name:'Coal yard',bonus:'materials',amount:4},
+ {name:'West gantry',bonus:'materials',amount:5},
+ {name:'Meridian tower',bonus:'knowledge',amount:4},
+ {name:'East lift',bonus:'gold',amount:2}
 ] as const
 export const bonusNames=['food','materials','production','knowledge','gold','training'] as const
 type Yield=Record<typeof bonusNames[number],number>
 const rates:Record<string,Partial<Yield>>={
  Granary:{food:16},Workshop:{materials:12,production:2},Archive:{knowledge:8},
  'Survey office':{knowledge:5,production:2},Exchange:{gold:4},'Trading Post':{gold:3},
- Barracks:{training:1}
+ Barracks:{training:1},Glasshouse:{food:16},Steelworks:{materials:12,production:2},
+ Observatory:{knowledge:10},'Sky market':{gold:6}
 }
 export function bonusText(name:string){
  return Object.entries(rates[name]).map(([k,n])=>'+'+n+' '+k).join(' · ')
@@ -35,9 +54,12 @@ export function levelAt(c:Site,plans:readonly Plan[],i:number){
 }
 export function plotLayout(c:Site,plots:number[]){
  const layout=plots.map(()=>-1)
- for(const [key,lot] of Object.entries(c.development?.lots??{}))layout[plots.indexOf(lot.plot)]=Number(key)
+ for(const [key,lot] of Object.entries(c.development?.lots??{})){
+   const slot=plots.indexOf(lot.plot)
+   if(slot>=0)layout[slot]=Number(key)
+ }
  // Include buildings commissioned by older versions, including paused construction.
- c.progress.forEach((n,i)=>{
+ c.progress.slice(0,plots.filter(p=>!upperPlots.includes(p)).length).forEach((n,i)=>{
    if((n>0||c.active===i)&&!layout.includes(i))layout[layout.indexOf(-1)]=i
  })
  return layout
@@ -59,7 +81,7 @@ export function output(c:Site,plans:readonly Plan[],workers:number){
    if(!level)continue
    const assigned=staff.filter(j=>j===i).length
    const rate=rates[plans[i][0]]
-   for(const k of bonusNames)extra[k]+=(rate[k]??0)*(level-1+assigned)
+   for(const k of bonusNames)extra[k]+=(rate[k]??0)*(level-1+assigned+Number(upperPlots.includes(lot.plot)))
    const district=districts[lot.plot]
    if(assigned)extra[district.bonus]+=district.amount
  }
@@ -106,13 +128,20 @@ export function advanceConstruction(c:Site,plans:readonly Plan[],production:numb
  }
  return finished
 }
-export function validateDevelopment(c:Site,plans:readonly Plan[],plots:number[]){
+export function validateDevelopment(c:Site,base:readonly Plan[],ground:number[]){
+ if(!Array.isArray(c.progress))throw Error('Invalid construction progress')
+ const deck=base.length,plans=catalog(base),extended=c.progress.length===plans.length
+ const plots=hasDeck(c,deck)?[...ground,...upperPlots]:ground
+ if((!extended&&c.progress.length!==deck)||
+    !c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<=plans[i][1]))throw Error('Invalid construction progress')
+
  const dev=c.development??=emptyDevelopment()
  if(!dev.lots||typeof dev.lots!=='object'||Array.isArray(dev.lots)||!Array.isArray(dev.staff))throw Error('Invalid town layout')
  const used=new Set<number>()
  for(const [key,lot] of Object.entries(dev.lots)){
    const i=Number(key)
-   if(!Number.isInteger(i)||String(i)!==key||!plans[i]||!lot||!plots.includes(lot.plot)||used.has(lot.plot)||
+   if(!Number.isInteger(i)||String(i)!==key||!plans[i]||i===deck||!lot||!plots.includes(lot.plot)||used.has(lot.plot)||
+      (i>deck)!==upperPlots.includes(lot.plot)||
       !Number.isInteger(lot.level)||lot.level<0||lot.level>3||!!lot.level!==(c.progress[i]>=plans[i][1])||
       (lot.work!==undefined&&(!upgradeCosts[lot.level-1]||!Number.isInteger(lot.work)||lot.work<0||lot.work>=upgradeCosts[lot.level-1].production)))throw Error('Invalid building')
    used.add(lot.plot)
@@ -121,11 +150,15 @@ export function validateDevelopment(c:Site,plans:readonly Plan[],plots:number[])
  const waiting=dev.queue??[]
  // A pre-plot save can have an active site with no explicit lot. Pin it
  // before a change of priority could otherwise move the scaffold.
- if(c.active>=0&&plans[c.active]&&!dev.lots[c.active]&&!levelAt(c,plans,c.active)){
+ if(c.active>=0&&c.active<deck&&plans[c.active]&&!dev.lots[c.active]&&!levelAt(c,plans,c.active)){
    const slot=plotLayout(c,plots).indexOf(c.active)
    if(slot>=0)dev.lots[c.active]={plot:plots[slot],level:0}
  }
  if(!Array.isArray(waiting)||waiting.length&&c.active<0||!Number.isInteger(c.active)||c.active< -1||
-    waiting.some(i=>!Number.isInteger(i)||!dev.lots[i])||new Set(buildQueue(c)).size!==buildQueue(c).length||
-    buildQueue(c).some(i=>!plans[i]||levelAt(c,plans,i)&&dev.lots[i]?.work===undefined))throw Error('Invalid construction queue')
+    waiting.some(i=>!Number.isInteger(i)||i!==deck&&!dev.lots[i])||new Set(buildQueue(c)).size!==buildQueue(c).length||
+    buildQueue(c).some(i=>!plans[i]||i>=c.progress.length||i>deck&&!dev.lots[i]||levelAt(c,plans,i)&&dev.lots[i]?.work===undefined))throw Error('Invalid construction queue')
+ if(extended&&(!base.every(([,cost],i)=>c.progress[i]===cost)||
+   (!hasDeck(c,deck)&&!buildQueue(c).includes(deck))||
+   c.progress.some((v,i)=>i>deck&&v>0&&!dev.lots[i])))throw Error('Invalid upper deck')
+
 }

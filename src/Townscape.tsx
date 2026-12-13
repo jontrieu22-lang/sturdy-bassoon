@@ -1,8 +1,8 @@
 import {memo} from 'react'
-import {buildQueue,districts,levelAt,type Plan,type Site} from './development'
+import {upperPlots,buildQueue,districts,levelAt,type Plan,type Site} from './development'
 import './townscape.css'
 
-const parcels=[[205,158],[410,137],[615,158],[156,263],[664,263],[282,358],[538,358]]
+const parcels=[[205,158],[410,137],[615,158],[156,263],[664,263],[282,358],[538,358],[163,226],[410,142],[657,226]]
 const roofs={
  Granary:'#bb5932',Workshop:'#435465',Archive:'#397575','Survey office':'#365677',
  Exchange:'#468977','Trading Post':'#b74d37',Barracks:'#863a2d',Hall:'#356f6a'
@@ -141,13 +141,87 @@ const Valley=memo(function Valley({population,local,buildings,growth}:{populatio
  <g transform="translate(410 264)"><path d="M-97 0L0 -40L97 0L0 40Z" fill="#be9e6c" stroke="#765235" strokeWidth="5"/>{growth===0?<><House w={1.18} h={1.1} roof="#356f6a"/><path d="M0 -58V-89l21 7 -21 4" fill="#b7452b" stroke="#643820" strokeWidth="2"/></>:<Building name="Hall" level={growth>=6?3:growth>=3?2:1}/>}</g>
  </svg>
 })
-export function Townscape({c,plans,plots,layout,selected,choose,workers,local,view}:{view:boolean,c:Site,plans:readonly Plan[],plots:number[],layout:number[],selected:number,choose:(plot:number)=>void,workers:number,local:boolean}){
+// The lower streets remain visible between the elevated stations.
+function HighCity({streets}:{streets:{name:string,level:number}[]}){
+ return <svg className="town-valley" viewBox="0 0 820 428" aria-hidden="true">
+ <defs>
+   <linearGradient id="haze" x2="0" y2="1"><stop stopColor="#446e79"/><stop offset=".27" stopColor="#f4c98c"/><stop offset=".65" stopColor="#897960"/><stop offset="1" stopColor="#152e39"/></linearGradient>
+   <linearGradient id="copper" x2="1" y2="0"><stop stopColor="#563628"/><stop offset=".24" stopColor="#f1ba71"/><stop offset=".48" stopColor="#96643c"/><stop offset="1" stopColor="#45262a"/></linearGradient>
+   <pattern id="gallery" width="21" height="20" patternUnits="userSpaceOnUse"><path d="M0 1H21M2 3L18 19M2 19L18 3" stroke="#c5995c" strokeWidth="2"/></pattern>
+   <pattern id="windows" width="13" height="17" patternUnits="userSpaceOnUse"><path d="M5 3v7" stroke="#ffdc94" strokeWidth="4"/></pattern>
+   <g id="spire-city"><path fill="#364647" d="M-22 0v-122h8v-26h8l6-58 6 58h8v26h8V0Z"/><path fill="url(#windows)" d="M-18 -114h36V0h-36Z"/><path fill="#1c3033" d="M0 0v-200l6 52h8v26h8V0Z"/><path stroke="#ca9152" strokeWidth="4" d="M-26-120h52M-16-146h32M-25-76h50"/></g>
+   <g id="sky-pier" stroke="#1a2526" strokeWidth="3">
+    <path d="M-43 0h86l-10 240h-66Z" fill="#253739"/>
+    <path d="M-30 0h60v241h-60Z" fill="url(#gallery)"/>
+    {[-39,39].map(x=><rect key={x} x={x-7} width="14" height="246" fill="url(#copper)"/>)}
+    <path d="M-113 0l65 65h96l65-65M-96 9l48 85h96L96 9" stroke="#273535" strokeWidth="14" fill="none"/>
+    <path d="M-107 0l59 61h96l59-61M-49 100h98M-49 186h98" stroke="#d89852" strokeWidth="6" fill="none"/>
+    <path d="M0 0v252" stroke="#132b33" strokeWidth="25"/>
+    <path d="M-10 0v252M10 0v252" stroke="#78cbba" strokeWidth="2"/>
+    <g className="deck-lift"><rect x="-12" width="24" height="30" rx="4" fill="#c87938"/><path stroke="#fff2b9" d="M-7 8h14M-7 15h14"/></g>
+    <path d="M-127 0v23L0 72l127-49V0Z" fill="#385150"/>
+    <path d="M-127 13L0 64l127-51" fill="none" stroke="#eca854" strokeWidth="5"/>
+    <path d="M-130 0L0-49 130 0 0 50Z" fill="#cea677" strokeWidth="5"/>
+    <path d="M-118 0L0-43 118 0 0 44Z" fill="#826946" stroke="#f4ce83" strokeWidth="2"/>
+    {[-1,1].map(sign=><g key={sign} transform={'scale('+sign+' 1)'}><path d="M107 7v-21h9V3Z" fill="#384747"/><circle cx="111" cy="-16" r="5" fill="#ffeb9b"/></g>)}
+   </g>
+ </defs>
+ <rect width="820" height="428" fill="url(#haze)"/>
+ <circle cx="568" cy="77" r="49" fill="#ffe6a6"/>
+ {each(4,i=><path d={'M'+(i*215-60)+' '+(46+i%3*24)+'l180 -5 -80 -4 -12 -7 -32 7Z'} fill="#fff1c7" opacity=".32"/>)}
+ {each(28,i=><use href="#spire-city" opacity=".23" transform={'translate('+i*31+' 187) scale('+(0.45+i*7%11*.044)+')'}/>)}
+ {each(16,i=><use href="#spire-city" opacity=".58" transform={'translate('+i*54+' 264) scale('+(0.66+i*5%7*.073)+')'}/>)}
+ <path d="M0 250Q294 163 820 274" fill="none" stroke="#403a33" strokeWidth="10"/>
+ {each(12,i=><use href="#spire-city" transform={'translate('+i*74+' 407) scale('+(0.6+i*3%8*.11)+')'}/>)}
+ {each(29,i=><House x={i*30} y={290+i*13%82} w={.68} h={.85+i%4*.12} roof={i%2?'#395963':'#964d36'}/>)}
+ <path d="M0 313Q409 252 820 305V428H0Z" fill="#132b36" opacity=".38"/>
+ <g strokeLinecap="round" fill="none">
+ {[24,17,10].map((width,i)=><path key={i} d="M-14 162L163 226L410 142L657 226L835 162" stroke={['#172929','#cf9351','#465a56'][i]} strokeWidth={width}/>)}
+ <path d="M0 150L163 214L410 130L657 214L820 150" stroke="#ffdf94" strokeWidth="3"/>
+ </g>
+ {upperPlots.map(i=><use key={i} href="#sky-pier" x={parcels[i][0]} y={parcels[i][1]}/>)}
+ <path d="M-30 353Q409 251 850 353" stroke="#202b28" strokeWidth="17" fill="none"/>
+ <path d="M-30 346Q409 244 850 346" stroke="#f1ba6d" strokeWidth="3" fill="none"/>
+ <g className="deck-tram"><rect x="-34" y="-16" width="68" height="16" rx="6" fill="#924737" stroke="#1d2829" strokeWidth="3"/><path d="M-28 -9h56" strokeDasharray="6 3" strokeWidth="6" stroke="#ffedaa"/></g>
+ {streets.map(({name,level},i)=><g key={i} transform={'translate('+(65+i*690/Math.max(1,streets.length-1))+' '+(414-i%2*17)+') scale(.83)'}><Building name={name} level={level}/></g>)}
+ {each(15,i=><House x={i*60} y={454-i%3*8} w={1.06} h={1.1} roof={i%3?'#344950':'#943e32'}/>)}
+ </svg>
+}
+
+function ElevatedBuilding({name,level}:{name:string,level:number}){
+ const type=name==='Glasshouse'?'Granary':name==='Steelworks'?'Workshop':name==='Observatory'?'Archive':'Exchange'
+ return <>
+  <g transform="translate(0 3) scale(.92)"><Building name={type} level={level}/></g>
+  {name==='Glasshouse'&&<g stroke="#e0d4a5" strokeWidth="2">
+    <path d="M-59-8a59 64 0 0 1 118 0Q0 20-59-8Z" fill="#3eaca8" fillOpacity=".68"/>
+    <path d="M-35-2Q-35-72 0-72T35-2M0-72V6M-52-38Q0-20 52-38" fill="none"/>
+    {each(5,i=><path fill="#799642" stroke="#24423b" d={'M'+(i*17-36)+' 2l-9 -20 9 4 5 -12 6 12Z'}/>)}
+   </g>}
+  {name==='Observatory'&&<g transform="translate(23 -48)" stroke="#282e34" strokeWidth="2">
+   <path d="M-27 0a27 28 0 0 1 54 0Z" fill="#4ea3a3"/><path d="M-31 0h62" stroke="#e6ac56" strokeWidth="6"/>
+   <path d="M-4 -23l41 -29 9 13L3 -13Z" fill="#ce8b41"/><path d="M34-56l16 21" strokeWidth="7"/>
+  </g>}
+  {name==='Steelworks'&&<g transform="translate(32 -6)"><path d="M-12 1v-41h27V1Z" fill="#493d39" stroke="#191e20" strokeWidth="3"/><path d="M-7-3v-19H9v19Z" fill="#ff8232"/><path d="M-2-3v-14H5v14Z" fill="#ffe37a"/></g>}
+  {name==='Sky market'&&<g><Spire x={-38} y={-6} size={.8}/><Spire x={38} y={-6} size={.8}/><path d="M-37 -66Q0 -42 37 -66" fill="none" stroke="#ffd483" strokeWidth="4" strokeDasharray="4 3"/></g>}
+ </>
+}
+export function Townscape({c,plans,plots,layout,selected,choose,workers,local,view,upper,raised,raising}:{upper:boolean,raised:boolean,raising:boolean,view:boolean,c:Site,plans:readonly Plan[],plots:number[],layout:number[],selected:number,choose:(plot:number)=>void,workers:number,local:boolean}){
  const order=buildQueue(c)
  const finished=plans.filter((_,i)=>levelAt(c,plans,i)).map(p=>p[0])
  const growth=plans.reduce((sum,_,i)=>sum+levelAt(c,plans,i),0)
- return <div className="town-view" role="group" aria-label="Building plots">
- <Valley buildings={finished.join()} growth={growth} population={Math.min(12,workers)} local={local}/>
+ return <div className={'town-view'+(upper?' high-city':'')} role="group" aria-label={upper?'Upper deck plots':'Building plots'}>
+ {upper?<HighCity streets={layout.slice(0,local?4:7).map(i=>({name:plans[i][0],level:levelAt(c,plans,i)}))}/>:
+ <Valley buildings={finished.join()} growth={growth} population={Math.min(12,workers)} local={local}/>}
+ {!upper&&(raised||raising)&&<svg className="skyline-works" viewBox="0 0 820 428" aria-hidden="true">
+   {[0,1].map(i=><g key={i} transform={i?'translate(820) scale(-1 1)':''}>
+     <path d="M15 0V310H43V0M0 6L135 0 33 87Z" stroke="#2d3636" strokeWidth="6" fill="#8b633e"/>
+     {each(8,j=><path d={'M14 '+j*38+'l30 38m-30 0 30 -38'} stroke="#f5bd6f" strokeWidth="3"/>)}
+     {raised&&<path d="M29 15V302" stroke="#81e4d7" strokeWidth="4"/>}
+   </g>)}
+   {raised?<path d="M0 0H820L700 29H120Z" fill="#244448" stroke="#ce9450" strokeWidth="5"/>:<path d="M0 0Q410 96 820 0" fill="none" stroke="#33281e" strokeWidth="4"/>}
+ </svg>}
  {plots.map((plot,slot)=>{
+ if(upper!==upperPlots.includes(plot))return null
  const i=layout[slot],level=i<0?0:levelAt(c,plans,i),active=i>=0&&c.active===i
  const name=i<0?'':plans[i][0],label=i<0?'Open plot':name+(level?' · '+['','I','II','III'][level]:'')
  if(view&&i<0)return null
@@ -156,7 +230,7 @@ export function Townscape({c,plans,plots,layout,selected,choose,workers,local,vi
   className={'parcel'+(active?' constructing':'')} style={{left:x/8.2+'%',top:y/4.28+'%'}} onClick={()=>choose(plot)}>
  <svg viewBox="-96 -110 192 158" aria-hidden="true">
  {!view&&<path className="lot-face" d="M-86 0L0 -38L86 0L0 38Z"/>}
- {i<0?<g><circle r="16" fill="#162f2a" stroke="#ffde91" strokeWidth="2"/><path fill="none" d="M-9 0H9M0 -9V9" stroke="#ffe4a6" strokeWidth="4"/></g>:level?<Building name={name} level={level}/>:<Scaffold progress={c.progress[i]/plans[i][1]}/>}
+ {i<0?<g><circle r="16" fill="#162f2a" stroke="#ffde91" strokeWidth="2"/><path fill="none" d="M-9 0H9M0 -9V9" stroke="#ffe4a6" strokeWidth="4"/></g>:level?upper?<ElevatedBuilding name={name} level={level}/>:<Building name={name} level={level}/>:<Scaffold progress={c.progress[i]/plans[i][1]}/>}
  {active&&level>0&&<g transform="translate(49 -10) scale(.64)"><Scaffold progress={0}/></g>}
  </svg>
  {!view&&i>=0&&<span>{active?'⚒ ':order.includes(i)?(order.indexOf(i)+1)+' · ':''}{label}</span>}
