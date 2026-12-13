@@ -387,14 +387,19 @@ it('enforces practice budgets and resizes both companies without changing defend
  for(const bridge of [false,true]){
    const s=exercise(initialState(42),bridge,19,true)
    expect(chooseDemoRoster(s,[])).toBe(s)
-   expect(chooseDemoRoster(s,Array(5).fill('battery'))).toBe(s)
-   const large=chooseDemoRoster(s,Array(8).fill('line'))
+   expect(chooseDemoRoster(s,Array(6).fill('battery'))).toBe(s)
+   const large=chooseDemoRoster(s,Array(10).fill('line'))
    const b=large.battle!
-   expect(remaining(b)).toBe(40)
-   expect(large.realm.armies[0].roster).toHaveLength(40)
+   expect(remaining(b)).toBe(50)
+   expect(large.realm.armies[0].roster).toHaveLength(50)
    expect(new Set(b.squads.map(u=>u.id)).size).toBe(b.squads.length)
    expect(new Set(b.squads.map(u=>u.pos)).size).toBe(b.squads.length)
    expect(b.squads.every(u=>!b.walls.includes(u.pos))).toBe(true)
+   for(const shape of ['Line','Spread','Wedge'] as const){
+     const slots=formation(b,shape).squads.filter(u=>!u.enemy).map(u=>u.pos)
+     expect(new Set(slots).size).toBe(10)
+     expect(slots.every(p=>p>=0&&p<cells&&!b.walls.includes(p))).toBe(true)
+   }
    const small=chooseDemoRoster(large,['sapper'])
    expect(small.troops).toBe(5)
    expect(small.realm.armies[0].count).toBe(5)

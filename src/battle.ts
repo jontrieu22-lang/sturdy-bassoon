@@ -372,7 +372,7 @@ export function researchAbility(b:Battle,id:keyof typeof researchAbilities):Batt
  n.log=[researchAbilities[id].name+' used.',...n.log].slice(0,8);return n
 }
 
-export const practiceBudget=160
+export const practiceBudget=200
 export const squadCosts:Record<Role,number>={line:20,rider:25,battery:35,sapper:30}
 export function resourcesLeft(order:Role[]){
  return order.reduce((left,k)=>left-squadCosts[k],practiceBudget)
@@ -380,7 +380,7 @@ export function resourcesLeft(order:Role[]){
 
 export function chooseDemoRoster(s:State,order:Role[]){
  const b=s.battle
- if(!b?.practice||!b.deploying||!order.length||order.length>8||
+ if(!b?.practice||!b.deploying||!order.length||
     order.some(k=>!kinds.includes(k))||resourcesLeft(order)<0)return s
  const n=structuredClone(s),battle=n.battle!
  const army=n.realm.armies.find(a=>a.id===b.company)!
