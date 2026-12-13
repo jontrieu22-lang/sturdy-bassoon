@@ -167,7 +167,12 @@ function App(){
    else if(!group.count&&key===CAPITAL)city()
    else visit(key)
  }
- if(s.battle)return <Battlefield demo={demo} state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
+ if(s.battle)return <Battlefield demo={demo} state={s} commit={n=>{commit(n);if(!n.battle){
+   const returning=n.realm.armies.find(u=>u.id===s.battle!.company)
+   if(returning&&s.campaign.forces.some(f=>f.id===s.battle!.force&&f.patrol))choose(returning.tile,returning.id)
+   else {close();select(s.battle!.target)}
+   focus('selection');tell(n.log[0])
+ }}}/>
  function confirmEncounter(target:string,company:NonNullable<typeof a>){
    const force=visibleForce(s,target),v=r.villages[target],health=companyHealth(company)
    const name=force?.kind??v?.name??tileById(target,s)?.name

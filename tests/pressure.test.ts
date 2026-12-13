@@ -3,6 +3,7 @@ import {initialState,deserialize,serialize,endTurn} from '../src/game'
 import {blockaded,expenses,guardCost,hireGuard,treaty,threatened} from '../src/campaign'
 import {setCouncilOrder,councilPlan,approveAdvice,councilPreview,CAPITAL,world,facility,income} from '../src/game'
 import {factions,objective,specialize,truce,connected,forceStrength,contested} from '../src/campaign'
+import {localOpportunity} from '../src/research'
 import {recoverTroops,strength,goldRate} from '../src/realm'
 import {newTown} from '../src/townCity'
 import {assemble} from '../src/assembly'
@@ -121,4 +122,33 @@ it('targets distinct interests and lifts a road occupation after a truce',()=>{
  const linked=truce(n,factions[1].home)
  expect(connected(linked,id)).toBe(true)
  expect(contested(linked)).toEqual([])
+})
+
+it('prioritizes the village over a scout and replays the same end turn after reloading',()=>{
+ const {s,id}=opening()
+ const n=setCouncilOrder(s,'marshal',{mode:'automate',priority:'defend',autoCombat:true,company:1})
+ n.campaign.forces.push({kind:'Scout',id:203,goal:CAPITAL,tile:'26,25',owner:factions[0].home,count:1})
+ const next=endTurn(n)
+ expect(next.realm.villages[id].trade).toBe(true)
+ expect(next).toEqual(endTurn(deserialize(serialize(n))))
+})
+it('uses charted opportunities and keeps uncharted sites off discovery cards',()=>{
+ const s=initialState(42)
+ expect(localOpportunity(s,'mathematics')).toMatch(/lab/)
+ s.explored=[CAPITAL]
+ expect(localOpportunity(s,'mathematics')).toBeUndefined()
+})
+it('reopens an occupied extractor after three collection cycles without destroying it',()=>{
+ let s=initialState(42)
+ const site=world(s).find(t=>t.resource==='materials'&&s.explored.includes(t.id)&&['25,24','25,26','26,25','24,25','26,24','24,26'].includes(t.id))!.id
+ s.extractors.push(site)
+ const expected=income(s).materials
+ s.realm.armies=[]
+ s.campaign.forces.push({kind:'Legion',tile:site,id:400,goal:site,occupation:3,owner:factions[2].home,count:20})
+ for(let i=0;i<3;i++){
+   expect(income(s).materials).toBe(expected-25)
+   s=endTurn(s)
+ }
+ expect(income(s).materials).toBe(expected)
+ expect(s.extractors).toContain(site)
 })

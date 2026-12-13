@@ -63,7 +63,7 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
    {!!veteran&&<div><dt>Veteran</dt><dd>+1</dd></div>}
    {!!standard&&<div><dt>Legendary standard</dt><dd>+1</dd></div>}
    {!!drop&&<div><dt>Long range</dt><dd>−1</dd></div>}
-   {!!armor&&<div><dt>Sapper armor</dt><dd>−1</dd></div>}
+   {!!armor&&<div><dt>Armor</dt><dd>−{armor}</dd></div>}
    {!!cover&&<div><dt>{cover===2?'Full':'Half'} cover</dt><dd>−{cover}</dd></div>}
    {!!fort&&<div><dt>City defense</dt><dd>−1</dd></div>}
    {adjusted<1&&<div><dt>Minimum damage</dt><dd>1</dd></div>}

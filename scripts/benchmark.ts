@@ -1,6 +1,6 @@
 // Deterministic action policies. Run via npm run benchmark > results.log or vite-node directly for JSON.
 import {execFileSync} from 'node:child_process'
-import {initialState,endTurn,availableBuildings,startBuilding,setCouncilOrder,councilRoles,world,influence,facility,restart,startJob,built,income,CAPITAL} from '../src/game'
+import {initialState,endTurn,availableBuildings,startBuilding,setCouncilOrder,councilRoles,world,influence,facility,restart,startJob,built,income} from '../src/game'
 import {truce,contested,hireGuard,threatened,treaty,visibleForce,exploreSite,connected} from '../src/campaign'
 import {buildTown} from '../src/towns'
 import {moveUnit} from '../src/movement'

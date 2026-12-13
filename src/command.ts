@@ -5,7 +5,7 @@ import {forceStrength,visibleForce,patrolReward,removeForce,promote,reorganize,t
 import {canRecover,goldRate,speed,strength,type Army} from './realm'
 import {companyRoster,recordLosses} from './roster'
 
-export type Order={company:number,destination?:string,contact?:number,recruit?:boolean}
+export type Order={company:number,recruit:true}|{company:number,recruit?:false,destination:string,contact?:number}
 const reinforcement={line:1,rider:0,battery:0}
 function distanceTo(s:State,from:string,to:string){
  return distance(tileById(from,s)!,tileById(to,s)!)
@@ -63,7 +63,7 @@ export function executeCommand(s:State,order:Order){
    const n=assemble(s,reinforcement)
    return n===s?s:reorganize(n,s.realm.serial,order.company)
  }
- const n=moveUnit(s,order.company,order.destination!)
+ const n=moveUnit(s,order.company,order.destination)
  if(order.contact===undefined)return n
  const next=n===s?structuredClone(s):n
  const a=next.realm.armies.find(u=>u.id===order.company)!

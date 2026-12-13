@@ -1,9 +1,9 @@
 import {initialState} from '../src/game'
-import {practiceMap,resourcesLeft,exercise,chooseDemoRoster,inRange,damage,remaining,moveCosts,range,nextRound,act,role,canAct,coverLevel,result,roles} from '../src/battle'
+import {type Role,practiceMap,resourcesLeft,exercise,chooseDemoRoster,inRange,damage,remaining,moveCosts,range,nextRound,act,role,canAct,coverLevel,result,roles} from '../src/battle'
 import {startCombat,formation} from '../src/deployment'
 import {openLayouts} from '../src/battleMap'
 const line='line', rider='rider',gun='battery', sap='sapper'
-const teams={mixed:[line,rider,rider,gun,line,line,sap,line],muskets:Array(10).fill(line),couriers:Array(8).fill(rider),artillery:[...Array(5).fill(gun),line],sappers:[...Array(6).fill(sap),line]}
+const teams:Record<string,Role[]>={mixed:[line,rider,rider,gun,line,line,sap,line],muskets:Array(10).fill(line),couriers:Array(8).fill(rider),artillery:[...Array(5).fill(gun),line],sappers:[...Array(6).fill(sap),line]}
 export function battles(){
 const results=[]
 for(let i=1;i<=12;i++)for(const bridge of [false,true]){

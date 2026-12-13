@@ -28,6 +28,15 @@ npm run build
 
 Production files are emitted to `dist/` and can be served by any static host.
 
+## First 30 turns
+
+The sandbox has no deadline. Try [a fresh world](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?fresh=1) without changing your save.
+
+- Open **Frontier** when Hearth signals trouble. A patrol threatens local trade. You have three turns to intervene before the blockade pauses trade, recruitment and trust. Win in battle for salvage, pay 55 gold to secure trade immediately, or come back later. The blockade is reversible.
+- Check **Treasury** for the next collection after council orders. The first three capital buildings cost production alone. Later projects require materials upfront. Switching back to a funded project is free. The first three field units consume one food each, additional units consume three each.
+- Inspect a village to see potential specialties before annexation. Breadbasket, Manufacturing, Research and Rail junction boost different yields. Garrison increases recruit recovery and restores an extra casualty to each company in town. Roads supply troops and boost output while connected.
+- Open **Frontier** for rival targets. Redridge favors checkpoints, Brasswatch trade routes, and Cinderhold industry. A legion occupying a site can disrupt it for three turns. Intercept it or negotiate a truce to restore access earlier.
+
 ## Play the frontier update
 
 Play is open-ended. You can continue past turn 50, complete research and conquer rival capitals without ending your world. Losing Ironhaven ends play. Find frontier reports, logistics and repairs under Menu → Realm. Select Knowledge or Research to choose a discovery.
@@ -49,15 +58,15 @@ Older saves retain their terrain and existing armies. Construction progress scal
 
 Open **Council & delegation** beside Manage village. Every leader starts **Off**. **Advise** proposes a project without spending; **Approve current advice** executes it immediately. **Automate** carries out one eligible order at turn end. You can skip a leader for one turn or switch them off at any time.
 
-- **Mara Voss, Marshal:** explores nearby or toward a chosen direction using the Pioneer's remaining movement. Pathfinder reduces delegated scouting cost from 8 to 4 supplies. Known rival territory is avoided; unseen terrain/resources are not used to choose routes. Manual scouting remains free.
+- **Mara Voss, Marshal:** choose **Defend and reinforce** or **Regroup and replenish** and assign a company. The Marshal can reinforce up to 40 troops at Ironhaven. Low-risk automatic battles require a separate checkbox and a 40% strength advantage. Manual moves override orders. In scouting mode, Mara explores using the Pioneer's remaining movement. Pathfinder reduces delegated scouting cost from 8 to 4 supplies. Known rival territory is avoided; unseen terrain/resources are not used to choose routes. Manual scouting remains free.
 - **Ivo Calder, Steward:** prioritizes balanced development, towns, materials, food or gold. Salvage Engineer saves 10% of materials on delegated construction. Only visible, controlled deposits are eligible. The Steward does not recruit troops or found outposts.
 - **Dr. Elara Quill, Scholar:** prioritizes discoveries in one of five disciplines, balances exploration, improves extraction, or conserves knowledge. Priorities bias future discoveries. Archive Specialist advances delegated breakthroughs 25% faster and reduces extraction refinements by one turn.
 
-Set separate material, supply, and data spending caps and reserves for each leader. Orders resolve in **Steward → Scholar → Marshal** order **before production income**, using the same validation and forecast as the displayed plan. Each leader can act once per turn, including approved advice. Cancelling a commissioned project refunds resources but does not restore that council action or allowance during the same turn. Reports retain the most recent eight turns and explain executions, advice, and blocked orders.
+Set spending caps and reserves for each leader. The Steward can expand township budgets on request. Orders resolve in **Steward → Scholar → Marshal** order **before production income**, using the same validation and forecast as the displayed plan. Each leader can act once per turn, including approved advice. Cancelling a commissioned project refunds resources but does not restore that council action or allowance during the same turn. Reports retain the most recent eight turns and explain executions, advice, and blocked orders.
 
 Personal command has 5 proficiency in every discipline, represented by a 5% resource discount on manual projects in one chosen focus. Choose Development, Military training, or Research before commissioning a manual project. The focus locks on that first manual project and unlocks next turn. Council perks apply only to delegated orders, not to every project in the village.
 
-Existing world saves automatically gain the council with all positions Off; their maps, resources, exploration, and jobs are preserved. Combat automation and army command remain future work.
+Existing world saves automatically gain the council with all positions Off; their maps, resources, exploration, and jobs are preserved.
 
 ## Saves and new worlds
 
@@ -77,6 +86,10 @@ Fonts are bundled locally. There is no backend, account, analytics, or external 
 
 UI commands call the simulation's validation rules; the same rules determine whether an action is available. The React state is the source of truth, with Phaser only rendering it and sending selection events.
 
+## Reproduce the balance review
+
+Run `npm run --silent benchmark > /tmp/steel-results.json` followed by `python3 scripts/summary.py /tmp/steel-results.json`. The default compares seven policies on 30 identical seeds through turn 50 and five rosters on 24 battle maps. Set `WORLDS=2` for a smoke test, or `ONLY=world` or `ONLY=combat` to isolate a suite. The tactics script favors immediate eliminations, damage and cover. It does not use construction, withdrawal or special abilities. Human playtesting is still needed.
+
 ## Validation
 
 `npm test` covers 2,500-tile generation, seeded reproducibility, viable openings across 50 seeds, visibility and remembered terrain, movement limits and reset, hidden construction rejection, outpost sight, investment accounting, recruitment, refunds, power, the opening loop, and exact world/save restoration. `npm run build` performs strict TypeScript checking and a production build. Phaser emits the expected engine bundle-size advisory.
@@ -89,7 +102,7 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 ## Unit battles
 
-[Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. Survivors carry damage into the next fight and recover 20% of maximum HP per turn in a friendly city or claimed village.
+[Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. A unit at half health deals 60% of base damage before rounding and defenses. Strategic auto-resolution weights the same health multiplier by surviving crew. Survivors carry damage into the next fight and recover 20% of maximum HP per turn in a friendly city or claimed village.
 
 Select a company on the map to preview its health, strength, supply and unit ranks. Each unit has a short label within its company (M1, M2, C1, A1, S1). The blue bar under each unit’s health shows total XP against the next rank threshold and how much more the unit needs. Folded cards and shared tiles highlight the unit closest to promotion. Legendary units keep earning XP at max rank. Veterans and higher ranks show a gold star and their saved name or current battle callsign. Use the arrows to switch between companies on the same tile. Click the company heading to fold the preview.
 
@@ -101,10 +114,10 @@ You can also select a visible rival scout and choose **Attack scout**. A company
 
 | Unit | HP | AP | Reach | Special rule |
 | --- | --- | --- | --- | --- |
-| Laser musketeers | 10 | 2 | 1–5 | A volley ends activation. |
+| Laser musketeers | 10 | 2 | 1–4 | A volley ends activation. |
 | Iron Couriers | 12 | 3 | 1 | Can strike once even at zero AP and reposition with remaining moves. |
-| Sappers | 15 | 2 | 1–6 | Build cover in battle and connected checkpoints on the map. |
-| Arc artillery | 8 | 2 | 3–8 | Fires over ruins. Requires two AP. Cannot fire inside its 5×5 blind spot. |
+| Sappers | 15 | 2 | 1–3 | Resists the Courier damage bonus. Build cover in battle and connected checkpoints on the map. |
+| Arc artillery | 8 | 2 | 3–6 | Fires over ruins. Requires two AP. Cannot fire inside its 5×5 blind spot. |
 
 ## Research MVP
 
