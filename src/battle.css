@@ -198,7 +198,11 @@
 .service-report article p{font-size:13px;margin:4px 0}
 .service-report button{width:100%;margin:6px 0;justify-content:center}
 .service-report fieldset,.ceremony{background:#213a33;border:1px solid #aa8857;margin:10px 0 0;padding:12px}
-.service-report button[aria-pressed=true]{background:#415942;border-color:#f2cf7c}
+.service-report .specialty-locked{border-color:#95d8b6;background:#193e34;min-width:0}
+.specialty-locked legend,.specialty-summary>svg{color:#a2e3c8}
+.specialty-summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;min-height:72px;font-size:14px}
+.specialty-summary strong{display:block;color:#ffe297;font:19px Georgia;margin-bottom:4px}
+.specialty-summary button{width:auto;display:flex;align-items:center;gap:5px;padding:9px}
 .ceremony h3{display:flex;gap:8px;align-items:center;margin:0 0 8px;color:#f7d28c;font:22px Georgia}
 .name-row input{min-width:0;flex:1;background:#0a1e1b;color:#ffe9c2;border:1px solid #bd995d;font:16px Barlow,sans-serif;padding:9px}
 .name-row button{width:auto}

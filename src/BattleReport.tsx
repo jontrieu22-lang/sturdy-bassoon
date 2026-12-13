@@ -1,6 +1,6 @@
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
-import {Medal,Shuffle} from 'lucide-react'
+import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
 import {continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,type Squad} from './battle'
 import {graduate,ranks,serviceRecord,specialties,type Decisions,type Honors} from './experience'
 import {outcomes} from './realm'
@@ -45,7 +45,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Lost units return as recruits.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
    {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue})=>{
-     const draft=decisions[u.id]
+     const draft=decisions[u.id],specialty=draft?.specialty
      return <article key={u.id}>
       <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name}</b><strong>+{earned} XP</strong></div>
       <div className="xp-line"><span>{current.xp>=50?'★ ':''}{current.name}</span><span>{xp} XP total</span></div>
@@ -60,8 +60,14 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
         </div>
         {u.nickname&&<button onClick={()=>change(u.id,{nickname:u.nickname})}>Keep {u.nickname}</button>}
       </div>}
-      {choiceDue&&<fieldset><legend>Choose a specialization</legend>
-        {(Object.keys(specialties) as (keyof typeof specialties)[]).map(key=><button key={key} aria-pressed={draft?.specialty===key} onClick={()=>change(u.id,{specialty:key})}>{key} · {specialties[key]}</button>)}
+      {choiceDue&&<fieldset className={specialty?'specialty-locked':undefined}>
+        <legend>{specialty?'Specialization confirmed':'Choose a specialization'}</legend>
+        {specialty?<div className="specialty-summary">
+          <CircleCheck aria-hidden="true" size={26}/>
+          <div role="status"><strong>{specialty} locked in</strong><div>{specialties[specialty]}</div></div>
+          <button autoFocus aria-label={'Undo '+specialty+' for '+(draft.nickname||squadName(u))} onClick={()=>change(u.id,{specialty:undefined})}><Undo2 size={16}/> Undo</button>
+        </div>:(Object.keys(specialties) as (keyof typeof specialties)[]).map(key=>
+          <button key={key} onClick={()=>change(u.id,{specialty:key})}>{key} · {specialties[key]}</button>)}
       </fieldset>}
      </article>
    })}
