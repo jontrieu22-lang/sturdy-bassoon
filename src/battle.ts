@@ -350,7 +350,12 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
      f.count=remaining(b,true)
      f.units=b.squads.filter(u=>u.enemy).map(u=>({role:role(u),hp:u.hp,crew:u.crew??squadSize})).concat(b.enemyUnits??[])
    }
-   if(outcome==='Victory'&&f){salvage=patrolReward(n,f);removeForce(n,b.force)}
+   if(outcome==='Victory'&&f){salvage=patrolReward(n,f)
+       if(f.patrol){
+         const summary=survivors.map(u=>role(u)+' '+u.hp+' HP · '+xpOf(u)+' XP').join(', ')
+         n.campaign.reports=['T'+s.turn+' · Company '+a.id+' secured '+f.goal+salvage+' · '+summary,...n.campaign.reports].slice(0,24)
+       }
+       removeForce(n,b.force)}
  }
  if(outcome==='Victory'){
    if(b.city){

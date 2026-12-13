@@ -9,7 +9,7 @@ import {adjusted} from './tax'
 import {ResearchPanel} from './ResearchPanel'
 import {hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
-import {CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from './CampaignPanel'
+import {PatrolNotice,CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from './CampaignPanel'
 import {visibleForce,exploreSite,ownerName,reorganize} from './campaign'
 import {TownPanel} from './TownPanel'
 import {townNames} from './towns'
@@ -119,7 +119,7 @@ function App(){
  const finds=s.explored.filter(key=>s.campaign.sites[key])
  const localPatrol=s.campaign.forces.find(f=>f.patrol)
  const request=localPatrol?.patrol?r.villages[localPatrol.patrol]:undefined
- const wantsHelp=request?.status==='Neutral'&&!request.patron&&!request.trade
+ const wantsHelp=request?.status==='Neutral'&&!request.patron&&localPatrol?.blockadeTurn
  const enabled=councilRoles.filter(role=>s.council[role].mode==='automate')
  const end=()=>{
    const next=endTurn(s)
@@ -219,17 +219,13 @@ function App(){
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
  {moving===null&&(s.campaign.fort<100||danger)&&<button className="war-status alert" onClick={()=>open('Realm')}>{danger?'⚔ Hostiles in sight · ':''}Ironhaven {s.campaign.fort}%</button>}
  {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0)&&
-   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+' requests help':'Contested materials':'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
+   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+' turns':' · Blockaded'):'Contested materials':'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rival</span></div>
  <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {[CAPITAL,s.scout.tile,id].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===2?2:1} fill={['gold','white','none'][i]} stroke={i===2?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
- {patrol&&<section className="relic">
-   <b>{wantsHelp?request.name+' requests protection':'Contested materials'}</b>
-   <p>Defeat the roaming Automata to secure the deposit at {patrol.goal} and salvage 90 materials and 25 gold.{wantsHelp?' The village will open trade for free (+4 gold per turn).':''}</p>
-   {patrol.tile!==id&&<button onClick={()=>center(patrol.tile)}>Locate patrol</button>}
- </section>}
+ {patrol&&<PatrolNotice s={s} f={patrol} commit={commit} center={center}/>}
  {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>{engage}</section>}
  {known&&s.campaign.sites[id]&&<SiteActions s={s} id={id} preferred={army}
    locate={()=>{choose(s.scout.tile,0);focus('scout')}}

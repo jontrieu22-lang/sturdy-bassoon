@@ -1,3 +1,4 @@
+import {blockaded} from './campaign'
 import {newTown} from './townCity'
 import {distance,tileById,type State} from './game'
 import type {Village} from './realm'
@@ -33,7 +34,7 @@ export function recruitPool(s:State,v:Village){
 }
 export function reinforce(s:State,id:string,company:number,count:number){
  const v=s.realm.villages[id],a=s.realm.armies.find(u=>u.id===company)
- if(s.battle||(v?.status!=='Claimed'&&!v?.trade)||!a||(a.tile!==id&&!(v.trade&&distance(tileById(id,s)!,tileById(a.tile,s)!)===1))||!Number.isInteger(count)||count<1||count>recruitPool(s,v)||count>(v.recruits??5))return s
+ if(s.battle||blockaded(s,id)||(v?.status!=='Claimed'&&!v?.trade)||!a||(a.tile!==id&&!(v.trade&&distance(tileById(id,s)!,tileById(a.tile,s)!)===1))||!Number.isInteger(count)||count<1||count>recruitPool(s,v)||count>(v.recruits??5))return s
  const kind=specialty(s,id),cost=count*localPrice(v,kind)
  const materials=count*localMaterials(kind)
  if(s.realm.gold<cost||s.stock.materials<materials)return s

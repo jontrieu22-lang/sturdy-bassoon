@@ -3,12 +3,21 @@ import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
+import {blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
 import {squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
 
 type Props={s:State;commit:(s:State)=>void}
+export function PatrolNotice({s,f,commit,center}:{f:Force,center:(id:string)=>void}&Props){
+ const id=f.patrol!,v=s.realm.villages[id],active=threatened(s,id),blocked=blockaded(s,id)
+ return <section className="relic patrol-notice">
+   <b>{active?v.name+(blocked?' · Blockaded':' · '+(f.blockadeTurn!-s.turn)+' turns to blockade'):'Contested materials'}</b>
+   {active&&<p>{blocked?'Trade and recruitment are suspended.':'Do nothing and the patrol will block trade (+4 gold/turn), trust and recruitment.'} Clear it at any time to secure trade.</p>}
+   <button className="crop" onClick={()=>center(f.tile)}>Locate patrol · {f.tile}<small>Move a company alongside and win for 90 materials and 25 gold{active?' plus trade':''}.</small></button>
+   {active&&<button className="crop" disabled={s.realm.gold<guardCost} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.</small></button>}
+ </section>
+}
 export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props){
  const [tab,setTab]=useState('Frontier')
  const c=s.campaign,e=expenses(s)
@@ -23,13 +32,7 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
  <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials</button>}</div>
  <div className="council-tabs">{['Frontier','Logistics','Reports'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
- {contacts.filter(f=>f.patrol).map(f=>{
-   const v=s.realm.villages[f.patrol!]
-   return <button className="crop" key={f.id} onClick={()=>center(f.tile)}>
-     <b>{v?.status==='Neutral'&&!v.trade&&!v.patron?v.name+' requests protection · Free trade upon victory':'Contested materials'}</b>
-     <small>Clear the patrol for 90 materials and 25 gold →</small>
-   </button>
- })}
+ {contacts.filter(f=>f.patrol).map(f=><PatrolNotice key={f.id} s={s} f={f} center={center} commit={commit}/>)}
  {sites.length>0&&<><h3>Expedition sites</h3>
  <div className="front-grid">{sites.map(key=><button key={key} onClick={()=>center(key)}>
    <small>{siteKind(c.sites[key])} · {siteAccess(c.sites[key])}</small><br/>
@@ -59,6 +62,7 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
 }
 export function Diplomacy({s,id,commit}:Props&{id:string}){
  const v=s.realm.villages[id],g=s.realm.gold
+ if(blockaded(s,id))return <p>Clear the blockade to resume negotiations.</p>
  if(v.patron)return <p>Under {ownerName(v.patron)} protection. Defeat the defenders or conquer their patron.</p>
  return <section>
  {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn and paid recruitment from adjacent companies</small></button>:

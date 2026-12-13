@@ -1,6 +1,6 @@
 import {companyUnits,unitLabel} from './roster'
 import {hasTechnology} from './research'
-import {connected} from './campaign'
+import {connected,blockaded} from './campaign'
 import {townQuote,buildTown,yields} from './towns'
 import {distance,tileById,type State} from './game'
 import {roles,squadSize,maxHP} from './battle'
@@ -11,6 +11,7 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
  const v=s.realm.villages[id],kind=specialty(s,id),price=localPrice(v,kind),materials=localMaterials(kind)
  const disrupted=v.road&&!connected(s,id),output=yields(disrupted?{...v,road:undefined}:v)
  const available=Math.min(v.recruits??5,recruitPool(s,v)),companies=s.realm.armies.filter(u=>u.tile===id||v.trade&&distance(tileById(u.tile,s)!,tileById(id,s)!)===1)
+ if(blockaded(s,id))return <p>Local recruitment suspended by blockade.</p>
  if(v.status!=='Claimed'&&v.status!=='Neutral')return null
  return <section className="local-training">
  {v.status==='Claimed'&&<>

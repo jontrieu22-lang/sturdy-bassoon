@@ -27,6 +27,8 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
    el.showModal()
    return ()=>el.close()
  },[])
+ const patrol=state.campaign.forces.find(f=>f.id===b.force)?.patrol
+ const partner=patrol&&state.realm.villages[patrol]
  const village=outcome==='Victory'&&!b.practice&&!b.city&&!b.force
  const captured=b.city||choice==='Claimed'||!!b.practice
  const rows=b.squads.filter(u=>!u.enemy).map(u=>serviceRecord(b,u,captured))
@@ -41,6 +43,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
   <small>{b.name} · ROUND {b.round}</small>
   <h2 id="report-title">{outcome||'Withdraw company?'}</h2>
   <p>{unitLabel(unitsLeft(b))} left · {original-unitsLeft(b)} lost</p>
+  {patrol&&outcome==='Victory'&&<p>Company {b.company} · +90 materials · +25 gold{partner&&partner.status==='Neutral'&&!partner.patron&&' · '+partner.name+' trade active (+4 gold/turn)'}</p>}
   {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 5 capture XP.</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Lost units return as recruits.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}

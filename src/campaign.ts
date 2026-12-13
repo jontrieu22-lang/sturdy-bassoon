@@ -11,7 +11,7 @@ export const factions=[
  {home:'43,12',name:'Brasswatch',style:'Mercantile',income:10,size:22},
  {home:'37,43',name:'Cinderhold',style:'Industrial',income:8,size:36}
 ]
-export type Force={patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Force={blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export function campaign(){
  return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>({home:f.home,gold:40,located:false,pact:0})),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
@@ -42,7 +42,7 @@ export function expenses(s:State){
  const size=towns.length+s.realm.cities.length
  return {wages:s.realm.armies.reduce((n,a)=>n+Math.ceil(a.count/5)*(a.heavy?2:1),0),
    administration:towns.reduce((n,v)=>n+2*(v.level??0),0)+Math.max(0,size-1)**2,
-   trade:villages.filter(v=>v.trade&&!v.patron).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?(v.specialization===3?15:3):0),0)}
+   trade:Object.entries(s.realm.villages).filter(([id,v])=>v.trade&&!v.patron&&!blockaded(s,id)).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?(v.specialization===3?15:3):0),0)}
 }
 export const fieldNames=['Vale · Quartermaster','Soren · Vanguard','Iris · Engineer']
 export function commander(a:Army){return a.commander??(a.id-1)%3}
@@ -113,10 +113,39 @@ export function reorganize(s:State,from:number,to:number,kind?:Role){
  }
  return n
 }
+export const guardCost=55
+export function threatened(s:State,id:string){
+ const v=s.realm.villages[id]
+ return v?.status==='Neutral'&&!v.patron?s.campaign.forces.find(f=>f.patrol===id&&f.blockadeTurn!==undefined):undefined
+}
+export function blockaded(s:State,id:string){
+ return (threatened(s,id)?.blockadeTurn??Infinity)<=s.turn
+}
+export function hireGuard(s:State,id:string){
+ const f=threatened(s,id)
+ if(!f||s.battle||s.campaign.result||s.realm.gold<guardCost)return s
+ const n=structuredClone(s),v=n.realm.villages[id]
+ n.realm.gold-=guardCost
+ removeForce(n,f.id)
+ v.trade=true
+ const report=v.name+' secured by local guards · −'+guardCost+' gold · Trade active (+4 gold/turn).'
+ n.campaign.reports=['T'+s.turn+' · '+report,...n.campaign.reports].slice(0,24)
+ n.log=[report,...n.log].slice(0,30)
+ return n
+}
+// Only contest sites a company can approach on known land.
+function reachable(s:State,target:string){
+ const queue=new Set([CAPITAL]),known=new Set(s.explored)
+ for(const from of queue){
+   if(dist(s,from,target)===1)return true
+   for(const t of neighbors(s,from))if(known.has(t.id)&&!s.realm.villages[t.id]&&!forceAt(s,t.id))queue.add(t.id)
+ }
+ return false
+}
 export const deals={trade:30,protect:45,annex:110}
 export function treaty(s:State,id:string,action:keyof typeof deals){
  const v=s.realm.villages[id]
- if(!v||v.status!=='Neutral'||v.patron||!s.explored.includes(id)||s.realm.gold<deals[action]||s.battle)return s
+ if(blockaded(s,id)||!v||v.status!=='Neutral'||v.patron||!s.explored.includes(id)||s.realm.gold<deals[action]||s.battle)return s
  if(action==='trade'?v.trade:action==='protect'?!v.trade||v.protected:!v.protected||(v.trust??0)<3)return s
  const n=structuredClone(s),t=n.realm.villages[id]
  n.realm.gold-=deals[action]
@@ -242,10 +271,10 @@ function localFrontier(s:State,news:string[]){
    if(!village)return
    const vein=world(s).filter(t=>distance(t,home)===3&&t.resource==='materials'&&t.terrain==='waste'&&open(t)&&!s.extractors.includes(t.id))
      .sort((a,b)=>dist(s,a.id,village)-dist(s,b.id,village))[0]
-   if(!vein)return
+   if(!vein||!reachable(s,vein.id))return
    const v=s.realm.villages[village]
-   s.campaign.forces.push({id:s.campaign.serial++,tile:vein.id,goal:vein.id,owner:'',kind:'Automata',count:10,patrol:village})
-   news.push(v.status==='Neutral'&&!v.trade&&!v.patron?v.name+' asks for protection. Clear the Automata at '+vein.id+' to open free trade.':'Automata guard the materials at '+vein.id+'. Defeat them for salvage.')
+   s.campaign.forces.push({id:s.campaign.serial++,tile:vein.id,goal:vein.id,owner:'',kind:'Automata',count:10,patrol:village,blockadeTurn:s.turn+3})
+   news.push(threatened(s,village)?v.name+' trade threatened. Three turns to clear the Automata or hire guards.':'Automata guard the materials at '+vein.id+'. Defeat them for salvage.')
  }
  if(s.turn===scoutTurn&&rng()<.5){
    const rival=s.campaign.rivals[Math.floor(rng()*s.campaign.rivals.length)]
@@ -264,7 +293,7 @@ export function patrolReward(s:State,f:Force){
  s.stock.materials+=90
  s.realm.gold+=25
  let report=' · +90 materials and +25 gold'
- if(v?.status==='Neutral'&&!v.patron&&!v.trade){
+ if(v?.status==='Neutral'&&!v.patron&&(!v.trade||blockaded(s,f.patrol))){
    v.trade=true
    report+=' · '+v.name+' opened trade (+4 gold/turn)'
  }
@@ -274,7 +303,7 @@ export function patrolReward(s:State,f:Force){
 function operate(s:State,f:Force,news:string[]){
  if(f.patrol){
    if(s.realm.armies.some(a=>dist(s,a.tile,f.tile)<=1))return
-   const options=neighbors(s,f.goal).filter(t=>dist(s,t.id,CAPITAL)===3&&!s.realm.villages[t.id]&&
+   const options=neighbors(s,f.goal).filter(t=>dist(s,t.id,CAPITAL)===3&&reachable(s,t.id)&&!s.realm.villages[t.id]&&
      !s.campaign.sites[t.id]&&!forceAt(s,t.id)&&t.id!==s.scout.tile&&!s.outposts.includes(t.id)&&
      !s.realm.armies.some(a=>a.tile===t.id)&&!s.jobs.some(j=>j.tile===t.id))
    if(f.tile===f.goal){
@@ -345,7 +374,10 @@ function frontier(s:State,news:string[]){
  }
  for(const f of [...c.forces])if(c.forces.includes(f))operate(s,f,news)
  for(const r of c.rivals)if(r.pact)r.pact--
- for(const v of Object.values(s.realm.villages))if(v.protected)v.trust=(v.trust??0)+1
+ for(const [id,v] of Object.entries(s.realm.villages)){
+   if(threatened(s,id)?.blockadeTurn===s.turn)news.push(v.name+' blockaded. Trade, recruitment and trust paused until the patrol is cleared.')
+   if(v.protected&&!blockaded(s,id))v.trust=(v.trust??0)+1
+ }
 }
 export function campaignTurn(s:State,news:string[],unpaid=false){
  const events:string[]=[],c=s.campaign
