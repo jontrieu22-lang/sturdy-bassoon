@@ -14,7 +14,8 @@ export type Squad=Honors & {source?:number,gains?:Gains,contributors?:number[],c
 export type Battle={
  // Company ids are positive. Zero denotes capital reserves and −1 local militia.
  autoResolved?:boolean,defending?:boolean,waitingSources?:number[],initialUnits?:number,
- commands?:Record<number,{bonus:number,stride:number}>,
+ equipmentArmor?:number;doctrines?:string[];
+ commands?:Record<number,{bonus:number,stride:number,armor?:number}>,
  captor?:number,builders?:Record<number,number[]>,waitingHonors?:(Honors|null)[],
  waitingWounds?:number[],enemyUnits?:{role:Role,hp:number,crew:number}[],
  practice?:boolean,rosterChosen?:boolean,
@@ -74,7 +75,7 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  const fortified=city||(!contact&&v?.status==='Occupied')||!!(contact&&t.rival&&t.name&&!s.realm.cities.includes(target))
  const b:Battle={deploying:true,waitingHonors:a.honors?.slice(),waitingWounds:a.wounds?.slice(),enemyUnits:structuredClone(contact?.units),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    fortified,...battlefield(terrainSeed??(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+t.q*17+t.r*31+s.turn),fortified),
-   researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a,true)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
+   doctrines:s.research.completed.slice(),equipmentArmor:a.walker?2:a.heavy?1:0,researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a,true)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
  mobilize(b,contact)
  if(commander(a)===2)b.stride=3
  const n=structuredClone(s)
@@ -106,7 +107,7 @@ export function beginDefense(s:State){
  const waiting:Role[]=[],waitingSources:number[]=[],waitingXP:number[]=[],waitingWounds:number[]=[],waitingHonors:(Honors|null)[]=[]
  const commands:NonNullable<Battle['commands']>={}
  for(const a of defenders){
-   commands[a.id]={bonus:strength(s,a,true)/a.count*(pass?1.4:1),stride:a.heavy&&!a.walker&&commander(a)!==2?2:3}
+   commands[a.id]={armor:a.walker?2:a.heavy?1:0,bonus:strength(s,a,true)/a.count*(pass?1.4:1),stride:a.heavy&&!a.walker&&commander(a)!==2?2:3}
    companyRoster(a).forEach((kind,i)=>{
      waiting.push(kind);waitingSources.push(a.id)
      waitingXP.push(a.experience?.[i]??0);waitingWounds.push(a.wounds?.[i]??0);waitingHonors.push(a.honors?.[i]??null)
@@ -126,7 +127,7 @@ export function beginDefense(s:State){
    name,city:false,serial:1,round:1,squads:[],commands,stride:3,bonus:1,
    waiting,waitingSources,waitingXP,waitingWounds,waitingHonors,reserve:waiting.length,
    defense:force.count,reinforcements:force.count,enemyUnits:structuredClone(force.units),
-   researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],
+   doctrines:s.research.completed.slice(),researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],
    log:['Hold '+name+' against the '+force.kind+'.']}
  mobilize(b,force)
  b.initialUnits=unitsLeft(b)
@@ -188,7 +189,12 @@ export function renameSquad(b:Battle,id:number,name:string):Battle{
  if(!nickname||result(b)||!b.squads.some(u=>u.id===id&&!u.enemy&&isVeteran(u)))return b
  return {...b,squads:b.squads.map(u=>u.id===id?{...u,nickname:nickname||undefined}:u)}
 }
-export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
+export function doctrine(b:Battle,id:string){return b.doctrines?.includes(id)??false}
+export function armorValue(b:Battle,u:Squad){
+ const equipment=u.enemy?0:b.commands?.[u.source??0]?.armor??b.equipmentArmor??0
+ return Math.min(3,Number(role(u)==='sapper')+Number(u.specialty==='Sentinel')+equipment+Number(equipment>0&&doctrine(b,'armor-1')))
+}
+export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+Number(!u.enemy&&(role(u)==='rider'&&doctrine(b,'cavalry-drill')||role(u)==='battery'&&doctrine(b,'artillery-deployment')))+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
 function clear(b:Battle,p:number,q:number){
  const dx=q%columns-p%columns,dy=Math.floor(q/columns)-Math.floor(p/columns)
  const steps=Math.max(Math.abs(dx),Math.abs(dy))
@@ -216,18 +222,19 @@ export function canAct(b:Battle,u:Squad){
 }
 export function forecast(b:Battle,u:Squad,v:Squad){
  const kind=role(u),d=range(u.pos,v.pos)
- const base=Math.ceil(roles[kind].power*(u.enemy?1:b.commands?.[u.source??0]?.bonus??b.bonus))
+ const base=Math.ceil((roles[kind].power+Number(!u.enemy&&(kind==='line'&&doctrine(b,'laser-1')||kind==='battery'&&doctrine(b,'artillery-ammunition'))))*(u.enemy?1:b.commands?.[u.source??0]?.bonus??b.bonus))
+ const counter=Number(!u.enemy&&kind==='battery'&&role(v)==='battery'&&doctrine(b,'counter-battery'))*2
  const multiplier=kind==='rider'&&role(v)!=='sapper'?1.5:1
- const drop=Number(kind!=='rider'&&d>=roles[kind].max)
- const armor=Number(role(v)==='sapper')+Number(v.specialty==='Sentinel')
+ const drop=Number(kind!=='rider'&&d>=roles[kind].max&&!(!u.enemy&&kind==='line'&&doctrine(b,'laser-2')))
+ const armor=armorValue(b,v)
  const veteran=Number(isVeteran(u))
  const standard=Number(!u.enemy&&b.squads.some(a=>xpOf(a)>=200&&a.id!==u.id&&range(a.pos,u.pos)===1))
  const cover=coverLevel(b,v.pos)
  const fort=Number(v.enemy!==!!b.defending&&fortifiedCell(b,v.pos))
  const condition=effectiveness(u.hp,unitMax(u))
- const power=Math.round(base*multiplier*condition)+veteran+standard
+ const power=Math.round(base*multiplier*condition)+veteran+standard+counter
  const loss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
- const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
+ const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
  return {loss,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
@@ -303,18 +310,20 @@ export function buildCover(b:Battle,id:number,pos:number):Battle{
  if(!u||!canBuild(b,u,pos))return b
  const n=structuredClone(b),builder=n.squads.find(v=>v.id===id)!
  const upgrade=b.cover.includes(pos)
- if(upgrade)(n.fullCover??=[]).push(pos)
- else n.cover.push(pos)
+ const trained=doctrine(b,'fortifications')
+ if(upgrade||trained)(n.fullCover??=[]).push(pos)
+ if(!upgrade)n.cover.push(pos)
  const layers=(n.builders??={})[pos]??=[]
  const level=upgrade?1:0
  if(layers[level]===undefined){
    layers[level]=id
+   if(trained&&!upgrade)layers[1]=id
    earn(builder,upgrade?'Upgrade':'Construction')
  }
  builder.ap--
  builder.attacked=true
  builder.built=true
- n.log=[squadName(u)+(upgrade?' upgraded sandbags to full cover.':' built half cover.'),...n.log].slice(0,8)
+ n.log=[squadName(u)+(upgrade?' upgraded sandbags to full cover.':trained?' built full cover.':' built half cover.'),...n.log].slice(0,8)
  return n
 }
 export function toggleHold(b:Battle,id:number):Battle{
@@ -493,15 +502,27 @@ export function exercise(s:State,ironbridge=false,terrainSeed=s.seed,demo=false)
 }
 
 export const researchAbilities={
- 'combined-arms':{name:'Rally formations',description:'Restore 1 AP to each friendly unit (up to normal capacity).'},
- siegecraft:{name:'Breach fortifications',description:'Remove the first remaining wall. One breach per battle.'},
- ai:{name:'AI command override',description:'Restore every friendly unit to full AP. Does not reset attacks.'},
+ 'combined-arms':{name:'Coordinated advance',description:'Restore 1 AP to units adjacent to a different friendly type. Once per battle.'},
+ siegecraft:{name:'Targeted breach',description:'Selected Sapper or artillery spends 2 AP; choose a wall within 3 tiles. Once per battle.'},
+ ai:{name:'AI command override',description:'Restore the selected unit to full AP without refreshing attacks. Once per battle.'},
 } as const
-export function researchAbility(b:Battle,id:keyof typeof researchAbilities):Battle{
- if(b.deploying||result(b)||!b.researchAbilities?.includes(id)||b.usedResearchAbilities?.includes(id)||(id==='siegecraft'&&!b.walls.length))return b
+export function researchAbilityReason(b:Battle,id:keyof typeof researchAbilities,unitId?:number,target?:number){
+ if(b.deploying||result(b)||!b.researchAbilities?.includes(id)||b.usedResearchAbilities?.includes(id))return 'Unavailable'
+ const units=b.squads.filter(u=>!u.enemy)
+ const u=units.find(u=>u.id===unitId)
+ if(id==='combined-arms')return units.some(u=>!u.holding&&u.ap<roles[role(u)].ap&&units.some(v=>v.id!==u.id&&role(v)!==role(u)&&range(u.pos,v.pos)===1))?'':'Requires adjacent different unit types with spent AP'
+ if(!u||u.holding)return 'Select an active friendly unit'
+ if(id==='ai')return u.ap>=roles[role(u)].ap?'Unit already has full AP':''
+ if(!['sapper','battery'].includes(role(u))||u.ap<2||u.attacked)return 'Select a Sapper or artillery with 2 AP and no attack spent'
+ return target===undefined||!b.walls.includes(target)||range(u.pos,target)>3?'Choose a wall within 3 tiles':''
+}
+export function researchAbility(b:Battle,id:keyof typeof researchAbilities,unitId?:number,target?:number):Battle{
+ if(researchAbilityReason(b,id,unitId,target))return b
  const n=structuredClone(b);(n.usedResearchAbilities??=[]).push(id)
- if(id==='siegecraft')n.walls.shift()
- else for(const u of n.squads)if(!u.enemy)u.ap=Math.max(u.ap,Math.min(roles[role(u)].ap,id==='ai'?roles[role(u)].ap:u.ap+1))
+ const u=n.squads.find(u=>u.id===unitId)
+ if(id==='siegecraft'){n.walls=n.walls.filter(p=>p!==target);u!.ap-=2;u!.attacked=true}
+ else if(id==='ai')u!.ap=roles[role(u!)].ap
+ else for(const unit of n.squads)if(!unit.enemy&&!unit.holding&&n.squads.some(v=>!v.enemy&&v.id!==unit.id&&role(v)!==role(unit)&&range(unit.pos,v.pos)===1))unit.ap=Math.max(unit.ap,Math.min(roles[role(unit)].ap,unit.ap+1))
  n.log=[researchAbilities[id].name+' used.',...n.log].slice(0,8);return n
 }
 

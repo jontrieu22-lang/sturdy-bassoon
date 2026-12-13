@@ -59,7 +59,7 @@ export function supplied(s:State,id:string){
 }
 export function transport(s:State,a:Army){
  const drain=supplied(s,a.tile)?0:rivalLand(s,hex(s,a.tile))?2:1
- const materials=companyUnits(a).length*drain
+ const materials=Math.ceil((companyUnits(a).length+Number(!!a.walker))*drain*(hasTechnology(s,'autonomous')?.5:1))
  return {drain,materials,food:2*materials}
 }
 export function supplyText(s:State,a:Army){

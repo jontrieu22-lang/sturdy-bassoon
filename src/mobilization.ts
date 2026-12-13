@@ -69,7 +69,8 @@ export function capacityAt(s:State,site:string){
    Population:Number((home||industrial)&&civiliansAt(s,site)>=(home?360:180)),
    Industry:Number(home?s.factory>=3:industrial&&workshop),
    Road:Number(industrial&&linked),
-   'Military works':works&&linked&&iron?2:0
+   'Military works':works&&linked&&iron?2:0,
+   'Autonomous machinery':works&&linked&&iron&&hasTechnology(s,'autonomous')?2:0
  }
  const points=held?Object.values(sources).reduce((a,b)=>a+b,0):0
  return {points,sources,linked,works,iron,fast:(home||industrial)&&linked&&foundries>0}

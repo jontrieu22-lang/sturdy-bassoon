@@ -15,11 +15,11 @@ function finish(s:State){for(let i=0;s.research.active&&i<1000;i++)s=endTurn(s);
 function offer(s:State,id:string){s.research.offers=[id,...eligible(s.research).map(t=>t.id).filter(x=>x!==id)].slice(0,3);return s}
 
 describe('five-discipline research cycle',()=>{
- it('has six reachable technologies in every discipline and no prerequisite cycles',()=>{
-  expect(technologies).toHaveLength(30);expect(new Set(technologies.map(t=>t.id)).size).toBe(30)
-  for(const d of Object.keys(disciplines))expect(technologies.filter(t=>t.discipline===d)).toHaveLength(6)
-  const reached=new Set<string>();for(let i=0;i<30;i++)for(const t of technologies)if(t.requires.every(id=>reached.has(id)))reached.add(t.id)
-  expect(reached.size).toBe(30);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
+ it('has thirty breakthroughs and ten cheaper improvements and no prerequisite cycles',()=>{
+  expect(technologies).toHaveLength(40);expect(new Set(technologies.map(t=>t.id)).size).toBe(40)
+  for(const d of Object.keys(disciplines))expect(technologies.filter(t=>t.discipline===d&&t.kind==='breakthrough')).toHaveLength(6)
+  const reached=new Set<string>();for(let i=0;i<technologies.length;i++)for(const t of technologies)if(t.requires.every(id=>reached.has(id)))reached.add(t.id)
+  expect(reached.size).toBe(40);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
  })
  it('starts any offered card at zero and finishes Agriculture on the fourth turn end',()=>{
   const s=initialState(42)
@@ -94,11 +94,11 @@ describe('five-discipline research cycle',()=>{
  it('allows skipped discoveries to return and completes all thirty across seeded campaigns',()=>{
   for(const seed of [1,42,8192]){
    let s=rich(seed)
-   for(let i=0;i<30;i++){
+   for(let i=0;i<technologies.length;i++){
     const id=researchChoices(s)[0];expect(id).toBeTruthy();s=startDiscovery(s,id);for(let tick=0;s.research.active&&tick<1000;tick++){s.turn++;advanceResearch(s,[])}
     expect(s.research.active).toBeUndefined();expect(deserialize(serialize(s))).toEqual(s)
    }
-   expect(s.research.completed).toHaveLength(30);expect(researchChoices(s)).toEqual([])
+   expect(s.research.completed).toHaveLength(40);expect(researchChoices(s)).toEqual([])
   }
  },15000)
 })
@@ -130,7 +130,7 @@ describe('technology unlocks change playable capabilities',()=>{
  it('gates recruitment, farms, markets, splitting and commanders in simulation rules',()=>{
   let s=rich();expect(assemble(s,{line:0,rider:1,battery:0})).toBe(s);expect(assemble(s,{line:0,rider:0,battery:1})).toBe(s)
   expect(buildFarm(s)).toBe(s);expect(buildMarket(s)).toBe(s)
-  learn(s,'cavalry','artillery','steam','professional');s=deployed(s,{line:1,rider:1,battery:1})
+  learn(s,'agriculture','cavalry','artillery','steam','professional');s=deployed(s,{line:1,rider:1,battery:1})
   expect(s.realm.armies[0].roster).toEqual([...Array(5).fill('line'),...Array(5).fill('rider'),...Array(5).fill('battery')])
   expect(buildFarm(s).realm.farm).toBe(1);expect(buildMarket(s).realm.market).toBe(true)
   expect(splitCompany(s,1).realm.armies).toHaveLength(2);expect(assignCommander(s,1).realm.armies[0].leader).toBe(true)
@@ -177,9 +177,11 @@ describe('technology unlocks change playable capabilities',()=>{
   const target=demo.battle!.target;delete demo.battle;demo.realm.armies[0].spent=0
   const campaign=beginBattle(demo,target,demo.realm.armies[0].id),b=startCombat(campaign.battle!)
   const first=b.squads.find(u=>!u.enemy)!;first.ap=0;first.attacked=true
+  const ally=b.squads.find(u=>!u.enemy&&u.id!==first.id)!;ally.role='sapper';ally.pos=first.pos+1;ally.ap=2;ally.attacked=false
   const rally=researchAbility(b,'combined-arms');expect(rally.squads.find(u=>u.id===first.id)!.ap).toBe(1);expect(researchAbility(rally,'combined-arms')).toBe(rally)
-  const override=researchAbility(rally,'ai');expect(override.squads.find(u=>u.id===first.id)!.ap).toBe(roles[role(first)].ap);expect(override.squads.find(u=>u.id===first.id)!.attacked).toBe(true)
-  const breach=researchAbility(override,'siegecraft');expect(breach.walls).toHaveLength(b.walls.length-1);expect(researchAbility(breach,'siegecraft')).toBe(breach)
+  const override=researchAbility(rally,'ai',first.id);expect(override.squads.find(u=>u.id===first.id)!.ap).toBe(roles[role(first)].ap);expect(override.squads.find(u=>u.id===first.id)!.attacked).toBe(true)
+  override.walls=[ally.pos+1,...override.walls.filter(p=>p!==ally.pos+1)];
+  const breach=researchAbility(override,'siegecraft',ally.id,ally.pos+1);expect(breach.walls).toHaveLength(override.walls.length-1);expect(researchAbility(breach,'siegecraft')).toBe(breach)
   expect(deserialize(serialize({...campaign,battle:breach})).battle).toEqual(breach)
   const locked=exercise(initialState(42)).battle!;expect(researchAbility(locked,'ai')).toBe(locked)
  })

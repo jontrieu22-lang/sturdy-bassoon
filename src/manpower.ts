@@ -1,4 +1,3 @@
-import {hasTechnology} from './research'
 import {CAPITAL,type State} from './game'
 import {newTown} from './townCity'
 
@@ -15,5 +14,5 @@ export function changePopulation(s:State,id:string,delta:number){
 export function replacements(s:State,id:string){
  const v=s.realm.villages[id]
  const size=id===CAPITAL?Math.floor(s.civilians/270):v?.level?Math.floor(civiliansAt(s,id)/120):0
- return 1+Math.min(3,size)+Number(v?.specialization===4)+Number(hasTechnology(s,'field-medicine'))
+ return 1+Math.min(3,size)+Number(v?.specialization===4)
 }

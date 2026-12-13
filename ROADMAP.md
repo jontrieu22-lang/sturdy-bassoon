@@ -10,9 +10,9 @@ Follow the [first 30 turns work plan](docs/first-30-turns.md) for the next playt
 
 ## Implemented — five-discipline research MVP
 
-See [the research catalog and rules](docs/research-mvp.md) for all 30 technologies, prerequisites, costs, and gameplay unlocks.
+See [the research catalog and rules](docs/research-mvp.md) for all 40 technologies, prerequisites, costs, and gameplay unlocks.
 
-- Industry, Military, Civilization, Engineering, and Lost Technology each have six discoveries.
+- Industry, Military, Civilization, Engineering, and Lost Technology each have six breakthroughs, with ten additional cheaper specialty improvements.
 - Three persistent, weighted choices redraw on completion. Prior discoveries, Scholar priorities, reclaimed laboratories, and foundries shape the odds. Skipped ideas can return.
 - Research starts for free and advances over multiple turns using knowledge production. Cancellation loses progress and preserves choices.
 - Agriculture is protected from bad draws. Ironsides is guaranteed as an extra choice from turn 10.

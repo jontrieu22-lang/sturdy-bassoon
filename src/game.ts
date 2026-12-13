@@ -8,7 +8,7 @@ import {seedExpeditions} from './expeditions'
 import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
 import {numberRecruits,deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
-import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
+import {migrateCatalog,initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {factions,campaign,checkResult,campaignTurn,transport,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown,townBuildings} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
@@ -174,7 +174,7 @@ export function income(s: State): Stock {
   }
   rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
   rate.supplies+=s.realm.farm*15+(learned('agriculture')?15:0)+(learned('chemistry')?15:0)
-  rate.materials+=(learned('metallurgy')?12:0)+(learned('mass-production')?25:0)
+  rate.materials+=(learned('metallurgy')?12:0)+(learned('mass-production')?25:0)+s.factory*5*(Number(learned('steam'))+Number(learned('factory-1')))
   rate.data+=(learned('mathematics')?8:0)+(learned('computing')?20:0)
   const city=district(s)
   rate.supplies+=city.food+(built(s,0)?20:0)-city.workers*10-Math.max(0,city.workers-2)*8
@@ -429,7 +429,7 @@ export function deserialize(raw: string): State {
   if(s.council?.steward?.priority==='power')s.council.steward.priority='balanced'
   validateCouncil(s);
   if((s.version as number)===2){migrateResearch(s);s.version=3;}
-  validateResearch(s);
+  migrateCatalog(s);validateResearch(s);
   validateDevelopment(c,civicPlans,capitalPlots)
   for(const v of Object.values(s.realm.villages))if(v.city)validateDevelopment(v.city,townBuildings,townPlots)
   validateMobilization(s)
@@ -698,7 +698,7 @@ export function district(s:State){
   const online=s.city.online.filter(id=>influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation)
   const labs=online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
   const foundries=online.length-labs
-  const base=1+populationWork(s.civilians)+extra.production+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'automation')?extra.staff.filter(i=>i===1).length*2:0)+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const normalProduction=adjusted(base,'production',s.tax.index)
   const production=s.campaign.machinery?adjusted(base+5,'production',s.tax.index):normalProduction
   const food=extra.food+worked.reduce((v,p)=>v+p.food,0)

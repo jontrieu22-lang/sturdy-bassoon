@@ -39,7 +39,7 @@ export function marchRate(s:State,a:Pick<Army,'count'|'heavy'>){
  const size=a.count
  const tier=size<=20?0:size<=40?1:size<=60?2:size<=100?3:size<=150?4:5
  const rates=a.heavy?[12,12,6,3,2,2]:[24,18,12,6,3,2]
- const tech=Number(hasTechnology(s,'steam'))+Number(hasTechnology(s,'logistics'))
+ const tech=Number(hasTechnology(s,'logistics'))
  return rates[tier]+tech*(rates[tier]<6?1:6)
 }
 function credit(s:State,a:Army){
@@ -77,7 +77,7 @@ export function pace(s:State,a:Pick<Army,'count'|'heavy'>){
 }
 // Tactical combat applies wounds per strike. Strategic combat uses crew-weighted strength.
 export const strength=(s:State,a:Army,tactical=false)=>Math.floor((tactical||!a.wounds?a.count:
- companyUnits(a).reduce((sum,u)=>sum+u.size*effectiveness(u.hp,u.max),0))*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+(tactical?0:veteran(a)*.1)+.15*Number(commander(a)===1)+.35*Number(a.heavy&&!a.walker)+.6*Number(!!a.walker)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(hasTechnology(s,'autonomous'))))
+ companyUnits(a).reduce((sum,u)=>sum+u.size*effectiveness(u.hp,u.max),0))*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+(tactical?0:veteran(a)*.1)+.15*Number(commander(a)===1)+(tactical?0:.2*Number(a.heavy)+.2*Number(!!a.walker))+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)))
 // Legacy API now queues an offered breakthrough instead of buying it instantly.
 export function study(s:State,b:number){
  const id=legacyBranches[b]?.find(id=>researchChoices(s).includes(id))
@@ -170,7 +170,7 @@ export function recoverTroops(s:State){
  for(const a of s.realm.armies){
    if(a.wounds?.some(Boolean)&&canRecover(s,a)){
      const roster=companyRoster(a)
-     a.wounds=a.wounds.map((damage,i)=>Math.max(0,damage-healAmount(roster[i],a.experience?.[i])))
+     a.wounds=a.wounds.map((damage,i)=>Math.max(0,damage-healAmount(roster[i],a.experience?.[i])*(hasTechnology(s,'field-medicine')?2:1)-Number(hasTechnology(s,'medical-1'))))
      messages.push('Company '+a.id+' recovered health at a friendly settlement.')
    }
    if(!a.count||!a.casualties?.length||!canRecover(s,a))continue
@@ -178,7 +178,7 @@ export function recoverTroops(s:State){
    const slots=replacements(s,a.tile)-(filled.get(a.tile)??0)
    for(let i=0;i<slots&&a.casualties?.length;i++){
    const index=Math.floor(roll()*a.casualties.length)
-   const cost=healCost(a.casualties[index])
+   const cost=Math.ceil(healCost(a.casualties[index])*(hasTechnology(s,'modular')?.75:1))
    if(s.stock.materials<cost){messages.push('Company '+a.id+' needs '+cost+' materials for repairs.');continue}
    if(s.stock.supplies<replacementFood){messages.push('Company '+a.id+' needs food for replacements.');break}
    if(!civiliansAt(s,a.tile)){messages.push('No civilians available for replacements.');break}
