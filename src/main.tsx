@@ -35,7 +35,7 @@ import './style.css';
 const KEY='ashfall-save-v2';
 const demo=new URLSearchParams(window.location.search).has("battle")
 const firstPlay = demo|| new URLSearchParams(window.location.search).get('fresh') === '1';
-function loadCampaign(){if(demo)return {state:exercise(initialState(42),new URLSearchParams(window.location.search).get("battle")==="2",crypto.getRandomValues(new Uint32Array(1))[0]),message:''};if(firstPlay)return {state:initialState(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:initialState(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:initialState(),message:'The saved campaign could not be loaded. A new world has been generated.'};}}
+function loadCampaign(){if(demo)return {state:exercise(initialState(42),new URLSearchParams(window.location.search).get("battle")==="2",crypto.getRandomValues(new Uint32Array(1))[0],true),message:''};if(firstPlay)return {state:initialState(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:initialState(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:initialState(),message:'The saved campaign could not be loaded. A new world has been generated.'};}}
 const icons={materials:Box,supplies:Droplets,data:Cpu};
 const jobIcons={factory:Factory,research:Cpu,recruit:Users,generator:Zap,outpost:Flag,extractor:Pickaxe};
 function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:string;onStart:(kind:JobKind,tile?:string)=>void}){
@@ -130,7 +130,7 @@ function App(){
    else if(!group.count&&key===CAPITAL)city()
    else visit(key)
  }
- if(s.battle)return <Battlefield state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
+ if(s.battle)return <Battlefield demo={demo} state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
  const engage=<div className="relic">
  <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id)),!!contact)}</p>
  {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {u.count} troops</option>)}</select>}
@@ -250,7 +250,7 @@ function App(){
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
  {panel==='Council'&&<>{suggestion&&<div className="line">Calder recommends a checkpoint at {suggestion.id} for {names[suggestion.resource!]}.<button onClick={()=>center(suggestion.id)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
  {panel==='Orders'&&<><p>{s.jobs.length}/{hasTechnology(s,'mass-production')?5:4} crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
- {panel==='Menu'&&<><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · 4 squads</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved campaign</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land, then establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save campaign</button><button onClick={()=>open('New world')}>New world</button></>}
+ {panel==='Menu'&&<><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · 6 vs 7</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved campaign</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land, then establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save campaign</button><button onClick={()=>open('New world')}>New world</button></>}
  {panel==='New world'&&<><p>Replace this campaign with a new random map?</p><button onClick={()=>{commit(initialState());pick(0);select(CAPITAL);focus('home');close()}}>Replace campaign</button></>}
  </Modal>}
  {note&&<div className="toast" role="status">{note}</div>}</>

@@ -1,6 +1,7 @@
+import {CombatGuide} from './CombatGuide'
 import {canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage} from './battleMap'
-import {researchAbilities,researchAbility} from './battle'
+import {chooseDemoRoster,researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useState} from 'react'
@@ -35,7 +36,28 @@ export function Miniature({kind,enemy=false,face}:{kind:Role,enemy?:boolean,face
  return <Piece name={enemy?`red${kind}`:kind} flip={enemy?face==='E':face==='W'}/>
 }
 
-export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void}){
+function Muster({b,onReady}:{b:Battle,onReady:(order:Role[])=>void}){
+ const [order,setOrder]=useState(()=>b.squads.filter(u=>!u.enemy).map(role))
+ const [slot,select]=useState(0)
+ const enemies=b.squads.filter(u=>u.enemy)
+ return <main className="battle muster"><section>
+ <small>STEEL AND ALLOY · {b.name.toUpperCase()}</small>
+ <div className="muster-title"><h1>Choose your company</h1><CombatGuide/></div>
+ <p>6 squads of 5 against {enemies.length} enemy squads · {b.layout}</p>
+ <div className="slots">{order.map((k,i)=><button key={i} aria-label={'Squad '+(i+1)+' '+roles[k].name} aria-pressed={slot===i} onClick={()=>select(i)}><span><Miniature kind={k}/></span>{roles[k].symbol}{i+1}</button>)}</div>
+ <h2>Assign squad {slot+1}</h2>
+ <p>Pick a unit below to fill this slot and advance. Select any slot above to change it.</p>
+ <div className="choices">{(['line','rider','battery'] as const).map(k=><button key={k} onClick={()=>{setOrder(order.map((v,i)=>i===slot?k:v));select((slot+1)%order.length)}}>
+ <span><Miniature kind={k}/></span><strong>{roles[k].name}</strong>
+ <small>{roles[k].ap} AP · Range {roles[k].min}–{roles[k].max}</small>
+ {k==='line'?'Ranged volleys':k==='rider'?'Strike and reposition':'Long range · 2 AP to fire'}
+ </button>)}</div>
+ <button className="advance" onClick={()=>onReady(order)}>Deploy company <ChevronRight size={18}/></button>
+ </section></main>
+}
+
+export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State,commit:(s:State)=>void}){
+ const [picking,setPicking]=useState(demo)
  const {beat,actor,board,caption,play,skip}=usePlayback()
  const b=beat?.before??state.battle!,outcome=beat?null:result(b)
  const [selected,pick]=useState(0),[leaving,confirm]=useState(false)
@@ -57,6 +79,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
    update(next)
  }
  const finish=(choice?:keyof typeof outcomes|'Retreat')=>commit(resolveBattle(state,choice))
+ if(deploying&&picking)return <Muster b={b} onReady={order=>{commit(chooseDemoRoster(state,order));setPicking(false)}}/>
  return <main className="battle">
  <header><div><small>STEEL AND ALLOY · COMPANY {b.company}</small><h1>{b.name} <span> / {b.layout??'Old rail yard'}</span></h1></div>
  <div className="round">{deploying?'Deployment':'Round '+b.round}<small>{actor?.enemy?'Enemy turn':outcome||'Your turn'}</small></div>
@@ -97,9 +120,11 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  <div className="fieldkey"><span>Gold · attack range</span><span>Numbers · AP cost</span><span>Bars · troops</span><span>Red −N · damage</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1 damage</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> Trough +1 AP to enter</span></div>
  </div>
  <aside aria-label="Squad orders">
+ {demo&&!beat&&<CombatGuide start={deploying?1:2}/>}
  {deploying?<div className="deployment">
  <small>DEPLOYMENT · A–C</small>
  <h2>Arrange your squads</h2>
+ {demo&&<button onClick={()=>setPicking(true)}>Change units</button>}
  <p>Choose a formation or place squads individually. Select a squad, then an empty teal tile. Changes cost no AP.</p>
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
  <p>{spec?.name} · Squad {active?.id}</p>
@@ -127,9 +152,9 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  {(outcome||leaving)&&<div className="report" role="dialog" aria-modal="true"><section>
  <small>{b.name} · ROUND {b.round}</small>
  <h2>{outcome||'Withdraw company?'}</h2>
- {outcome&&new URLSearchParams(window.location.search).has("battle")&&<button onClick={()=>window.location.reload()}>Replay battle</button>}
+
  <p><Users size={17}/> {remaining(b)} survivors · {original-remaining(b)} lost</p>
- {outcome==='Victory'&&!b.city&&!b.force?(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>finish(k)}>{outcomes[k]}</button>):
+ {demo?<>{!outcome&&<button onClick={()=>confirm(false)}>Keep fighting</button>}<button onClick={()=>window.location.reload()}>New demo battle</button></>:outcome==='Victory'&&!b.city&&!b.force?(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>finish(k)}>{outcomes[k]}</button>):
  outcome?<button onClick={()=>finish()}>{outcome==='Victory'&&!b.force?'Take city':'Return to campaign'}</button>:<>
  <p>Your losses and the movement spent will stand. {b.force?'Enemy losses persist.':'The defenders will recover.'}</p>
  <button onClick={()=>confirm(false)}>Keep fighting</button><button onClick={()=>finish('Retreat')}>Withdraw</button></>}

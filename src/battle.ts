@@ -282,21 +282,25 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
  return n
 }
 
-export function exercise(s:State,ironbridge=false,terrainSeed=s.seed){
+export function exercise(s:State,ironbridge=false,terrainSeed=s.seed,demo=false){
  const target=Object.keys(s.realm.villages)[0],v=tileById(target,s)!
  const home=tileById(CAPITAL,s)!
  const hex=world(s).find(t=>distance(t,v)===1&&distance(t,home)===2)!
  const n=structuredClone(s)
- n.realm.armies.push({id:n.realm.serial++,tile:hex.id,count:20,spent:0,leader:false,heavy:false})
+ if(demo){
+   n.troops=30
+   n.realm.villages[target].defense=ironbridge?40:35
+ }
+ n.realm.armies.push({id:n.realm.serial++,tile:hex.id,count:demo?30:20,spent:0,leader:false,heavy:false})
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  if(!ironbridge)return beginBattle(n,target,1,terrainSeed)
  const village=n.realm.villages[target]
  village.name="Ironbridge"
- village.defense=20
+ if(!demo)village.defense=20
  const scenario=beginBattle(n,target,1,terrainSeed)
  const b=scenario.battle!
  Object.assign(b,battlefield(terrainSeed,false,true))
- const starts=[35,57,12,44,63,41,86,54]
+ const starts=demo?[35,57,12,44,78,89,63,41,86,54,20,31,75,97]:[35,57,12,44,63,41,86,54]
  b.squads.forEach((u,i)=>{u.pos=starts[i]+columns})
  return scenario
 }
@@ -312,4 +316,20 @@ export function researchAbility(b:Battle,id:keyof typeof researchAbilities):Batt
  if(id==='siegecraft')n.walls.shift()
  else for(const u of n.squads)if(!u.enemy)u.ap=Math.max(u.ap,Math.min(roles[role(u)].ap,id==='ai'?roles[role(u)].ap:u.ap+1))
  n.log=[researchAbilities[id].name+' used.',...n.log].slice(0,8);return n
+}
+
+export function chooseDemoRoster(s:State,order:Role[]){
+ const b=s.battle
+ if(!b?.deploying||order.some(k=>!rotation.includes(k)))return s
+ const ours=b.squads.filter(u=>!u.enemy)
+ if(order.length!==ours.length)return s
+ const n=structuredClone(s)
+ const army=n.realm.armies.find(a=>a.id===b.company)!
+ army.roster=[]
+ n.battle!.squads.filter(u=>!u.enemy).forEach((u,i)=>{
+   u.role=order[i]
+   u.ap=roles[order[i]].ap
+   army.roster!.push(...Array(u.hp).fill(order[i]))
+ })
+ return n
 }

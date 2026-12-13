@@ -1,7 +1,7 @@
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
@@ -276,4 +276,18 @@ it('allows free deployment only before battle and persists custom positions',()=
  const live=startCombat(custom)
  expect(place(live,u.id,1)).toBe(live)
  expect(formation(live,'Line')).toBe(live)
+})
+it('lets demo players customize six squads against larger opposing forces',()=>{
+ for(const bridge of [false,true]){
+   const s=exercise(initialState(42),bridge,19,true)
+   const n=chooseDemoRoster(s,['rider','battery','line','line','line','rider'])
+   const b=n.battle!
+   expect(remaining(b)).toBe(30)
+   expect(remaining(b,true)).toBe(bridge?40:35)
+   expect(b.squads[0]).toMatchObject({role:'rider',ap:3})
+   expect(n.realm.armies[0].roster?.length).toBe(30)
+   expect(new Set(b.squads.map(u=>u.pos)).size).toBe(b.squads.length)
+   expect(b.squads.every(u=>!b.walls.includes(u.pos))).toBe(true)
+   expect(b.squads.filter(u=>u.enemy)).toEqual(s.battle!.squads.filter(u=>u.enemy))
+ }
 })

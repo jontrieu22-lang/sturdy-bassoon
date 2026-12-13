@@ -99,3 +99,24 @@
 .battle .square.deploy-tile:enabled:hover{background-color:#68dac880}
 .deployment .formations{display:flex;gap:5px}
 .deployment .formations button{flex:1;padding:8px 4px}
+.battle.muster{display:grid;justify-items:center;align-items:safe center}
+.muster>section{width:min(740px,100%);padding:clamp(12px,3vw,32px);border:3px double #ad925d;background:#132522;box-shadow:0 20px 70px #0006}
+.muster h1{font-size:clamp(26px,4vw,40px);margin-top:10px}
+.muster h2{margin-top:22px}
+.muster .slots,.muster .choices{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.muster .choices{grid-template-columns:repeat(3,1fr)}
+.muster .slots button,.muster .choices button{display:grid;justify-items:center;align-content:start;gap:6px;padding:8px 3px;min-width:0}
+.muster button span{display:block;position:relative;width:min(100%,68px);aspect-ratio:1}
+.muster .slots button[aria-pressed=true]{border-color:#ffd380;background:#29534b;box-shadow:inset 0 0 0 1px #ffd380}
+.muster .choices small{letter-spacing:0}
+.muster .advance{margin-top:20px}
+@media(max-width:540px){.muster .choices{grid-template-columns:1fr}.muster .choices button{grid-template-columns:56px 1fr;gap:2px;text-align:left;justify-items:start}.muster .choices button span{grid-row:span 3}}
+.muster-title,.lesson-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.battle .guide-open{border-color:#be9b62;color:#ffda92;margin-bottom:8px}
+.combat-guide{margin:auto;width:min(480px,92vw);max-height:90dvh;background:#152c29;color:#ffe6b5;border:3px double #bd995d;padding:22px;text-align:left}
+.combat-guide::backdrop{background:#051211cf}
+.battle .combat-guide h2{margin:12px 0;font:26px Georgia}
+.battle .combat-guide p{font-size:16px;margin:14px 0}
+.battle .combat-guide .lesson-tip{padding:12px;border-left:3px solid #e9bc75;background:#24443f;color:#ffe8b9}
+.lesson-actions button:first-child{margin-right:auto}
+.lesson-actions button:last-child{background:#e9bc75;color:#11211f}
