@@ -3,6 +3,18 @@ export const columns=11,cells=columns*11
 // Each row describes the interior between the two deployment lanes.
 // # wall, + cover, ^ height, ~ trough. Leave continuous routes along both flanks.
 const layouts={
+ 'Larkspur fields':[
+  '..+...+..','..^...^..','...#.#...','.+.....+.','.........',
+  '....+....','.........','.+.....+.','...#.#...','..^...^..','..+...+..'],
+ 'Frostwater pass':[
+  '..+...+..','.^.~~~.^.','...~~~...','..+...+..','...~~~...',
+  '..#~~~#..','...~~~...','..+...+..','...~~~...','.^.~~~.^.','..+...+..'],
+ 'Brassmarket':[
+  '.+.....+.','..##.##..','..#...#..','.+..+..+.','..##.##..',
+  '.+.....+.','..##.##..','.+..+..+.','..#...#..','..##.##..','.+.....+.'],
+ 'Cinder quarry':[
+  '....+....','...^^^...','..^...^..','.^..+..^.','..#.~.#..',
+  '..+.~.+..','..#.~.#..','.^..+..^.','..^...^..','...^^^...','....+....'],
  'Bridge crossing':[
   '..+...+..','.^..#..^.','..+.~.+..','...#.#...','.+..~..+.',
   '..+...+..','.+..~..+.','...#.#...','..+.~.+..','.^..#..^.','..+...+..'],
@@ -19,7 +31,24 @@ const layouts={
   '...+...^.','.^..~.+..','..^+#..^.','.+..~..+.','..#..+...',
   '..+.^.^..','...+..#..','.+..~..+.','.^..#+^..','..+.~..^.','.^...+...']
 }
-// Use each district as a guide, then vary individual features around their anchors.
+export const openLayouts=['Larkspur fields','Frostwater pass','Brassmarket','Cinder quarry','Ash ravine','Rail junction','Copper heights'] as const
+export type OpenLayout=typeof openLayouts[number]
+export const terrainNotes:Record<keyof typeof layouts,string>={
+ 'Larkspur fields':'Open grassland. The clear middle lanes favor long cavalry runs.',
+ 'Frostwater pass':'Ice troughs slow movement. Cross through the two gaps or skirt the edges.',
+ 'Brassmarket':'Blocks of ruins break sight lines. Watch the long central street.',
+ 'Cinder quarry':'Ridges overlook a sunken basin. Hold the rim for extra range.',
+ 'Ash ravine':'Scattered troughs slow the advance. Look for a dry route.',
+ 'Rail junction':'Ruins interrupt the center. Use the flanks to find a clear shot.',
+ 'Copper heights':'Scattered hills give ranged units extra reach.',
+ 'Bridge crossing':'The central crossing is clear. Watch both approaches.',
+ 'Foundry gates':'The defenders hold the fortified eastern columns.'
+}
+export function differentLayout(current:string|undefined,seed:number){
+ const options=openLayouts.filter(name=>name!==current)
+ return options[Math.floor(seededRandom(seed)()*options.length)]
+}
+
 function connected(walls:number[]){
  const seen=new Set([0])
  for(const p of seen){
@@ -29,18 +58,27 @@ function connected(walls:number[]){
  }
  return seen.size===cells-walls.length
 }
-export function battlefield(seed:number,fortified:boolean,bridge=false){
+export function battlefield(seed:number,fortified:boolean,bridge=false,preferred?:OpenLayout){
  const random=seededRandom(seed)
- const open=['Ash ravine','Rail junction','Copper heights'] as const
- const layout=bridge?'Bridge crossing':fortified?'Foundry gates':open[Math.floor(random()*open.length)]
+ const layout=bridge?'Bridge crossing':fortified?(random()<.5?'Foundry gates':'Brassmarket'):
+   preferred??openLayouts[Math.floor(random()*openLayouts.length)]
+ // Shift whole rows together so each district keeps recognizable routes.
+ const fixed=['Larkspur fields','Frostwater pass','Brassmarket','Cinder quarry'].includes(layout)
  const flip=random()<.5,mirror=!fortified&&random()<.5
+ const rows=[...layouts[layout]]
+ if(fixed){
+   for(const [a,b] of [[2,3],[7,8]]){
+     if(random()<.5)[rows[a],rows[b]]=[rows[b],rows[a]]
+   }
+ }
  const occupied=new Set<number>()
  const walls:number[]=[],cover:number[]=[],hills:number[]=[],troughs:number[]=[]
  for(const [symbol,group] of [['#',walls],['~',troughs],['^',hills],['+',cover]] as const){
-   layouts[layout].forEach((line,y)=>[...line].forEach((c,x)=>{
+   rows.forEach((line,y)=>[...line].forEach((c,x)=>{
      if(c!==symbol)return
      const options:number[]=[]
-     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+     const radius=fixed&&symbol!=='+'?0:1
+     for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
        const row=(flip?10-y:y)+dy,col=(mirror?9-x:x+1)+dx
        const p=row*columns+col
        if(row<0||row>10||col<1||col>9||occupied.has(p))continue

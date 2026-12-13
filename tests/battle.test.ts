@@ -1,8 +1,8 @@
 import {reserveStart} from './reserves'
 import {startCombat,place,formation} from '../src/deployment'
-import {battlefield,cells} from '../src/battleMap'
+import {battlefield,cells,openLayouts} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {buildCover,renameSquad,isVeteran,toggleHold,canAct,chooseDemoRoster,moveCosts,maxHP,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {buildCover,renameSquad,isVeteran,toggleHold,canAct,continuePractice,practiceMap,chooseDemoRoster,moveCosts,maxHP,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
@@ -251,7 +251,7 @@ it('keeps every layout connected with open deployment lanes',()=>{
  const b=demo().battle!
  b.squads=[]
  const names=new Set<string>()
- for(const fortified of [false,true])for(let seed=0;seed<12;seed++){
+ for(const fortified of [false,true])for(let seed=0;seed<50;seed++){
    const map=battlefield(seed,fortified)
    names.add(map.layout)
    const ground=[...map.hills,...map.troughs,...map.cover,...map.walls]
@@ -259,7 +259,7 @@ it('keeps every layout connected with open deployment lanes',()=>{
    expect(ground.every(p=>p>=0&&p<cells&&p%11!==0&&p%11!==10)).toBe(true)
    expect(reach({...b,...map},0,cells).size).toBe(cells-map.walls.length-1)
  }
- expect(names.size).toBe(4)
+ expect(names).toEqual(new Set([...openLayouts,'Foundry gates']))
 })
 it('limits city protection to defenders holding the fortified columns',()=>{
  const b=demo().battle!,u=b.squads[0],v=b.squads.find(x=>x.enemy)!
@@ -442,5 +442,38 @@ it('keeps each role within its open-ground movement and firing limits on either 
      expect(inRange(b,u,55+fire)).toBe(true)
      expect(inRange(b,u,56+fire)).toBe(false)
    }
+ }
+})
+
+it('retains the tactical features of each district across terrain rolls',()=>{
+ for(let seed=0;seed<50;seed++){
+   const map=(name:typeof openLayouts[number])=>battlefield(seed,false,false,name)
+   const fields=map('Larkspur fields'),ice=map('Frostwater pass'),town=map('Brassmarket'),pit=map('Cinder quarry')
+   expect(fields.walls.every(p=>p<44||p>=77)).toBe(true)
+   expect(fields.troughs).toHaveLength(0)
+   expect(ice.troughs).toHaveLength(21)
+   expect(new Set(ice.troughs.map(p=>Math.floor(p/11))).size).toBe(7)
+   expect(town.walls).toHaveLength(20)
+   expect(town.walls.every(p=>Math.floor(p/11)!==5)).toBe(true)
+   expect(pit.hills).toHaveLength(14)
+   expect(pit.troughs).toContain(60)
+ }
+})
+
+it('keeps map changes in practice deployment and avoids repeating the previous district',()=>{
+ const s=chooseDemoRoster(exercise(initialState(42),false,42,true),Array(10).fill('line'))
+ const b=s.battle!
+ const placed=place(b,b.squads[0].id,2)
+ for(const name of openLayouts){
+   const map=practiceMap(placed,name,77)
+   expect(map.layout).toBe(name)
+   expect(map.squads.every(u=>!map.walls.includes(u.pos))).toBe(true)
+   expect(new Set(map.squads.map(u=>u.pos)).size).toBe(map.squads.length)
+   const live=startCombat(map)
+   expect(practiceMap(live,name,21)).toBe(live)
+   expect(continuePractice({...s,battle:live},{},42).battle!.layout).not.toBe(name)
+ }
+ for(const locked of [exercise(initialState(42)).battle!,exercise(initialState(42),true,42,true).battle!]){
+   expect(practiceMap(locked,'Brassmarket',42)).toBe(locked)
  }
 })

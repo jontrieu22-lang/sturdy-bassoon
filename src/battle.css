@@ -29,7 +29,7 @@
 .battle .field{width:min(62vw,calc(100dvh - 235px))}
 @media(max-width:800px){.battle .field{width:95vw;min-width:0}.battle .prediction{font-size:12px}.battle aside h2{font-size:19px}}
 .battle h1 span{font:italic 17px Georgia;color:#c6ac7e}
-.battle .gridfield{
+.battle .gridfield,.terrain-sample{
  display:grid;grid-template-columns:repeat(11,minmax(0,1fr));grid-auto-rows:1fr;
  aspect-ratio:1;border:4px ridge #c9a370;position:relative;isolation:isolate;
  background:linear-gradient(#1824261a,#2c21193b),url('./art/railyard.webp') center/100% 100% #896637;
@@ -77,9 +77,9 @@
 @media(prefers-reduced-motion:reduce){.battle .pulse{display:none}.battle .square .hit-loss{animation:none}}
 .fieldkey span{display:inline-flex;align-items:center;gap:4px}
 .fieldkey svg{width:16px;height:16px}
-.square .hollow{position:absolute;inset:3%;pointer-events:none;border-radius:48% 39% 55% 30%;transform:rotate(-12deg)}
-.square .rise{position:absolute;inset:2% 4% 5%;pointer-events:none;background:url('./art/high-ground.webp') center/contain no-repeat;filter:drop-shadow(1px 2px 1px #26150db3)}
-.square .hollow{background:repeating-linear-gradient(165deg,#193947aa 0 12%,#81b0b18c 14%,#102a39a6 20%);box-shadow:inset 3px 6px 7px #10191c,0 2px 1px #e7cb8a}
+.square .hollow,.terrain-sample .hollow{position:absolute;inset:3%;pointer-events:none;border-radius:48% 39% 55% 30%;transform:rotate(-12deg)}
+.square .rise,.terrain-sample .rise{position:absolute;inset:2% 4% 5%;pointer-events:none;background:url('./art/high-ground.webp') center/contain no-repeat;filter:drop-shadow(1px 2px 1px #26150db3)}
+.square .hollow,.terrain-sample .hollow{background:repeating-linear-gradient(165deg,#193947aa 0 12%,#81b0b18c 14%,#102a39a6 20%);box-shadow:inset 3px 6px 7px #10191c,0 2px 1px #e7cb8a}
 .square .ground-mark{display:flex;align-items:center;position:absolute;z-index:2;bottom:17%;left:0;border:1px solid currentColor;background:#192426;border-radius:3px;color:#e8ffaf;font:700 clamp(9px,.85vw,13px)/1 Barlow;pointer-events:none}
 .square .ground-mark svg{width:1.15em;height:1.15em;stroke-width:2.5}
 .square .ground-mark.peak{color:#ffdb76;top:3%;left:3%;bottom:auto}
@@ -199,3 +199,28 @@
 .ceremony h3{display:flex;gap:8px;align-items:center;margin:0 0 8px;color:#f7d28c;font:22px Georgia}
 .name-row input{min-width:0;flex:1;background:#0a1e1b;color:#ffe9c2;border:1px solid #bd995d;font:16px Barlow,sans-serif;padding:9px}
 .name-row button{width:auto}
+/* The four districts share a texture atlas. Crop just inside each quadrant. */
+[data-district="Larkspur fields"]{--ground:0% 0%}
+[data-district="Frostwater pass"]{--ground:100% 0%}
+[data-district="Brassmarket"]{--ground:0% 100%}
+[data-district="Cinder quarry"]{--ground:100% 100%}
+.battle :is([data-district="Larkspur fields"],[data-district="Frostwater pass"],[data-district="Brassmarket"],[data-district="Cinder quarry"]){
+ background:linear-gradient(#17201c26,#151e2252),url('./art/districts.webp') var(--ground)/201% 201% no-repeat
+}
+[data-district="Frostwater pass"] .rise{filter:grayscale(.75) brightness(1.4) drop-shadow(1px 2px 1px #182636)}
+[data-district="Frostwater pass"] .hollow{border-radius:12%;transform:none;inset:2%;background:repeating-linear-gradient(150deg,#36617b 0 14%,#578eaa 17%,#224865 24%);box-shadow:inset 0 3px 6px #122b46,0 1px 1px #fff}
+[data-district="Cinder quarry"] .rise{filter:saturate(.58) drop-shadow(1px 2px 1px #16111e)}
+.map-picker{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:16px;margin:14px 0;text-align:left}
+.map-picker .terrain-sample{border:1px solid #bd9c61;box-shadow:0 2px 6px #0007}
+.terrain-sample>div{position:relative}
+.terrain-sample .piece{filter:drop-shadow(0 1px 1px #000b)}
+.map-picker p{margin:5px 0 0}
+.district-controls{display:flex;gap:6px;margin-top:6px}
+.district-controls select{min-width:0;flex:1;background:#203733;color:#ffdf9d;border:1px solid #827352;border-radius:4px;padding:6px;font:18px Georgia}
+.battle .district-controls button{display:grid;place-items:center;padding:9px}
+@media(max-width:540px){
+ .map-picker{grid-template-columns:26% minmax(0,1fr);gap:10px}
+ .map-picker small{font-size:10px;letter-spacing:.6px}
+ .map-picker p{font-size:13px;line-height:1.25}
+ .district-controls select{font-size:16px}
+}
