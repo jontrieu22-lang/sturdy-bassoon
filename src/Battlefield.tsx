@@ -1,3 +1,5 @@
+import {autoAttack} from './autoAttack'
+import {AutoResolvePreview} from './AutoResolvePreview'
 import {CombatGuide} from './CombatGuide'
 import {canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage,openLayouts,differentLayout,terrainNotes,type OpenLayout} from './battleMap'
@@ -341,6 +343,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {active&&<Experience unit={active}/>}
  <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&(u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  <button className="advance" onClick={()=>{point(-1);update(startCombat(b))}}>Start battle <ChevronRight size={18}/></button>
+ {!b.practice&&!b.defending&&<><AutoResolvePreview state={state}/><button onClick={()=>commit(autoAttack(state))}>Auto-resolve</button></>}
  </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?(b.defending?'ATTACKERS':'DEFENDERS'):'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
  {active&&<div className="identity"><b>{squadName(active)}</b>{isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</div>}

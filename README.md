@@ -165,7 +165,9 @@ On a shared tile, click the castle or settlement name for town management. The P
 
 Select a company on the map to preview its health, strength, supply and unit ranks. Recruits receive a regiment number such as 1st Laser or 3rd Sapper. The number stays with the unit across battles and transfers. At 50 XP a Veteran earns a nickname and the Rename option. The blue bar under each unit’s health shows total XP against the next rank threshold and how much more the unit needs. Folded cards and shared tiles highlight the unit closest to promotion. Legendary units keep earning XP at max rank. Veterans and higher ranks show a gold star and their saved name or current battle callsign. Use the arrows to switch between companies on the same tile. Click the company heading to fold the preview.
 
-Select a company and click a highlighted ⚔ to see the target and movement cost. **Yes, engage** starts combat. **Cancel** or Escape keeps the company selected without spending movement.
+**Attacking** begins when you select a company and click ⚔, or choose **Engage** in the sector panel. Review the movement cost, predicted result and troop losses. **Cancel** leaves movement and agreements intact. **Command battle** opens deployment. You can choose **Auto-resolve** at either step, until the first round begins.
+
+Auto-resolve compares strength after wounds, initiative and fortifications. A repelled company withdraws with survivors. A defeat wipes out the company. Enemy field losses persist. The report lets you finish promotions and choose whether to claim, subjugate or raid a defeated village. This choice applies to one attack and leaves Marshal automation unchanged.
 
 To merge, move two companies onto the same tile and select their shared badge. Choose the company to keep and click **Merge**. The combined army uses that company's commander, keeps the strongest equipment, and inherits the higher movement expenditure and lower supply. Its new size determines its pace. You can merge after moving. Individual transfers still require two unspent companies.
 
