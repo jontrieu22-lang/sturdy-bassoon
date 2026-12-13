@@ -2,7 +2,7 @@ import {RankBadge} from './RankBadge'
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
-import {continuePractice,resolveBattle,result,remaining,roles,role,squadName,unitsLeft,type Squad} from './battle'
+import {continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Squad} from './battle'
 import {graduate,ranks,serviceRecord,specialties,perks,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
@@ -34,7 +34,8 @@ function PromotionChoice<T extends string>({name,label,options,selected,choose,e
 
 export function BattleReport({state,original,cancel,finish}:{state:State,original:number,cancel:()=>void,finish:(s:State)=>void}){
  const b=state.battle!,outcome=result(b)
- const enemyLost=b.defense-remaining(b,true)
+ const wounded=woundedUnits(b)
+ const enemyLost=(b.initialEnemies??unitsLeft(b,true))-unitsLeft(b,true)
  const [choice,choose]=useState<keyof typeof outcomes>()
  const [decisions,set]=useState<Decisions>({})
  const dialog=useRef<HTMLDialogElement>(null)
@@ -59,15 +60,15 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
  return <dialog className="service-report" ref={dialog} aria-labelledby="report-title" onCancel={e=>{e.preventDefault();if(!outcome)cancel()}}>
   <small>{b.name} · {b.autoResolved?'AUTO-RESOLVE':'ROUND '+b.round}</small>
   <h2 id="report-title">{outcome||'Withdraw company?'}</h2>
-  {b.autoResolved?<p>Company {b.company} · {remaining(b)} troops left · {state.realm.armies.find(a=>a.id===b.company)!.count-remaining(b)} lost<br/>
-   {enemyLost} enemy {enemyLost===1?'troop':'troops'} lost{outcome==='Repelled'&&' · Your survivors withdrew.'}</p>:
-   <p>{unitLabel(unitsLeft(b))} left · {original-unitsLeft(b)} lost</p>}
+  <p>{unitLabel(unitsLeft(b))} left · {original-unitsLeft(b)} lost{wounded>0&&' · '+wounded+' wounded'}
+   {enemyLost>0&&<><br/>Enemy lost {unitLabel(enemyLost)}</>}
+   {outcome==='Repelled'&&' · Your survivors withdrew.'}</p>
   {b.defending&&<p>{outcome==='Victory'?'Attack repelled.':'The attackers broke through.'} Only field companies retain experience.</p>}
   {patrol&&outcome==='Victory'&&<p>Company {b.company} · +90 materials · +25 gold{partner&&partner.status==='Neutral'&&!partner.patron&&' · '+partner.name+' trade active (+4 gold/turn)'}</p>}
   {liberation&&<p>{b.name} is free. Production, trade and recruitment can resume.</p>}
   {village&&!choice?<><p>Choose the village’s fate to review promotions.{!b.autoResolved&&' Claiming it earns the unit that defeated the last defender 5 capture XP.'}</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
-   {!outcome&&<p>Survivors keep their XP. {b.practice?'Lost units return as recruits.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
+   {!outcome&&<p>Survivors keep their XP. {b.practice?'Destroyed units are lost permanently.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
    {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue})=>{
      const draft=decisions[u.id],specialty=draft?.specialty
      return <article key={u.id}>
@@ -91,7 +92,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
         choose={value=>change(u.id,{picks:{...draft?.picks,[level]:value}})}/>)}
      </article>
    })}
-   {b.practice&&outcome!=='Defeat'&&<p>Continue with your company at full HP. Recruits replace losses. Refreshing resets practice progress.</p>}
+   {b.practice&&outcome!=='Defeat'&&<p>Continue with surviving units at full HP. Refreshing resets practice progress.</p>}
    {!ready&&<p role="status">Complete each promotion above to continue.</p>}
    {(!b.practice||outcome!=='Defeat')&&<button className="advance" disabled={!ready} onClick={confirm}>{b.practice?'Continue with company':!outcome?'Withdraw':liberation?'Liberate '+b.name:choice?outcomes[choice].split(' ·')[0]:outcome==='Victory'&&b.city?'Take city':(state.incoming?.length??0)>1?'Continue':'Return to world'}</button>}
    {b.practice&&<button disabled={!ready} onClick={()=>window.location.reload()}>New demo battle</button>}

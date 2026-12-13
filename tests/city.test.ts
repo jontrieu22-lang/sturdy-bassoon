@@ -7,7 +7,6 @@ it('works different tiles by priority and grows another crew',()=>{
  s.city.focus=2
  expect(district(s).knowledge).toBeGreaterThan(base.knowledge)
  s.city.focus=0
- // Isolate growth from automatic casualty replacements after a raid.
  s.realm.armies=[]
  let n=s
  for(let i=0;i<18&&district(n).workers===2;i++)n=endTurn(n,'auto')

@@ -10,7 +10,7 @@ export function VillageDevelopment({s,id,commit,manage}:{manage?:()=>void;s:Stat
  const disrupted=v.road&&!connected(s,id),output=yields(disrupted?{...v,road:undefined}:v)
  if(v.status!=='Claimed'&&v.status!=='Neutral')return null
  return <>
- {v.status==='Claimed'&&<p><b>Healing</b> · End a turn here to restore about 20% HP. Replacing losses uses civilians, food and materials.</p>}
+ {v.status==='Claimed'&&<p><b>Healing</b> · End a turn here to restore about 20% HP. Destroyed units are lost permanently.</p>}
  {v.status==='Claimed'&&!v.level&&<p>A township unlocks building plots, roads and unit training.</p>}
  {!v.level&&<details><summary>Township potential · {v.name}</summary>
  <p>Develop a township, then spend 120 materials to choose one specialty.</p>

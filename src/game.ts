@@ -381,6 +381,8 @@ export function deserialize(raw: string): State {
   const {index,unlock,carry}=s.tax
   if(!Number.isInteger(index)||!policies[index]||!Number.isSafeInteger(unlock)||unlock<1||unlock>s.turn+5||!Number.isInteger(carry)||carry<0||carry>=100)throw Error('Invalid tax policy')
   s.realm ??= realm();
+  // Discard legacy replacement queues without changing the surviving roster.
+  for(const army of s.realm.armies)Reflect.deleteProperty(army,'casualties')
   s.realm.frontier ??= {}
   if(s.nextRegiment===undefined){
     for(const a of s.realm.armies)numberRecruits(s,a)

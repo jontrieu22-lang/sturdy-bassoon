@@ -11,7 +11,6 @@ export const squadSize=5
 export const wages:Record<Role,number>={line:2,rider:4,battery:5,sapper:3}
 export const companyWages=(a:Army)=>unitGroups(companyRoster(a)).reduce((n,u)=>n+wages[u.kind]*(a.heavy?2:1),0)
 export const enlistFood=10
-export const replacementFood=enlistFood/squadSize
 export const deployedUnits=(armies:Army[])=>armies.reduce((n,a)=>n+unitGroups(companyRoster(a)).length,0)
 export const extraUnits=(units:number)=>Math.max(0,units-5)
 export const equipmentUpkeep=(units:number)=>5*extraUnits(units)
@@ -34,8 +33,7 @@ export function regimentLabel(kind:Role,n:number){
  const suffix=n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'} as Record<number,string>)[n%10]??'th'
  return n+suffix+' '+titles[kind]
 }
-// Store the number on the crew alongside XP and honors. Replacements in a
-// surviving unit inherit its number, while a fresh unit gets the next one.
+// Preserve the regiment number on surviving units. New recruits get a fresh one.
 export function numberRecruits(s:State,a:Army){
  const honors=a.honors??=Array(a.count).fill(null)
  const seen=new Set<number>()
@@ -67,24 +65,52 @@ export const rotation:Role[]=['line','line','rider','battery']
 export function companyRoster(a:Army){
  return a.roster??Array.from({length:a.count},(_,i)=>rotation[Math.floor(i/squadSize)%rotation.length])
 }
-export function recordLosses(a:Army,survivors:Role[]){
- const original=companyRoster(a)
- for(const kind of kinds){
-   const lost=original.filter(k=>k===kind).length-survivors.filter(k=>k===kind).length
-   if(lost>0)(a.casualties??=[]).push(...Array<Role>(lost).fill(kind))
+// Each unit has one HP value, mirrored across its strategic manpower slots.
+export function healUnits(a:Army,{bonus=0,double=false,repair=false}:{bonus?:number,double?:boolean,repair?:boolean}){
+ const injured=companyUnits(a).filter(u=>u.hp<u.max)
+ if(repair)injured.sort((x,y)=>(y.max-y.hp)-(x.max-x.hp)).splice(2)
+ let hp=0
+ for(const u of injured){
+   const missing=u.max-u.hp
+   const gain=repair?missing:Math.min(missing,healAmount(u.kind,u.xp)*(double?2:1)+bonus)
+   a.wounds!.fill(missing-gain,u.start,u.start+u.size)
+   hp+=gain
  }
- if(a.wounds){
-   const damage=new Map(kinds.map(k=>[k,a.wounds!.filter((_,i)=>original[i]===k)]))
-   a.wounds=survivors.map(k=>damage.get(k)?.shift()??0)
+ return {units:injured.length,hp}
+}
+// Strategic costs are expressed in manpower. Convert once at line-unit HP
+// rates, then consume whole units from the tail and wound the next survivor.
+export function damagePlan(units:{hp:number}[],cost:number,protectLast=false){
+ let damage=Math.round(cost*maxHP.line/squadSize),lost=0
+ for(let i=units.length-1;i>=0;i--){
+   if(i===0&&protectLast)damage=Math.min(damage,units[i].hp-1)
+   if(damage<units[i].hp)return {lost,damage}
+   damage-=units[i].hp
+   lost++
  }
- if(a.honors){
-   const history=new Map(kinds.map(k=>[k,a.honors!.filter((_,i)=>original[i]===k)]))
-   a.honors=survivors.map(k=>history.get(k)?.shift()??null)
+ return {lost,damage:0}
+}
+export function lossLabel({lost,damage}:ReturnType<typeof damagePlan>){
+ return [lost?unitLabel(lost)+' lost':'',damage?damage+' HP damage':''].filter(Boolean).join(' · ')||'No damage'
+}
+export function damageCompany(s:State,a:Army,cost:number,protectLast=false){
+ const units=companyUnits(a),plan=damagePlan(units,cost,protectLast)
+ const keep=units.length-plan.lost
+ if(plan.lost){
+   const count=units[keep].start
+   s.troops-=a.count-count
+   a.roster=companyRoster(a).slice(0,count)
+   a.count=count
+   for(const records of [a.wounds,a.honors,a.experience])records?.splice(count)
+   if(a.squadNames)for(const k of kinds){
+     a.squadNames[k]?.splice(units.slice(0,keep).filter(u=>u.kind===k).length)
+   }
+   if(!count)s.realm.armies=s.realm.armies.filter(u=>u.id!==a.id)
  }
- if(a.experience){
-   const scores=new Map(kinds.map(k=>[k,a.experience!.filter((_,i)=>original[i]===k)]))
-   a.experience=survivors.map(k=>scores.get(k)?.shift()??0)
+ if(plan.damage){
+   const u=units[keep-1]
+   a.wounds??=Array(a.count).fill(0)
+   a.wounds.fill(u.max-u.hp+plan.damage,u.start,u.start+u.size)
  }
- a.roster=survivors
- a.count=survivors.length
+ return plan
 }

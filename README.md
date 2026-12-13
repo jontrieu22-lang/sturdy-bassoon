@@ -34,7 +34,7 @@ The sandbox has no deadline. Try [a fresh world](https://sturdy-bassoon-git-dev-
 
 - Open **Frontier** when Hearth signals trouble. A patrol threatens local trade. You have three turns to intervene before the blockade pauses trade and trust. Win in battle for salvage, pay 55 gold to secure trade immediately, or come back later. The blockade is reversible.
 - Check **Treasury** for the next collection after council orders. The first three capital buildings cost production alone. Later projects require materials upfront. Switching back to a funded project is free. The first three field units consume one food each, additional units consume three each.
-- Inspect a village to see potential specialties before annexation. Breadbasket, Manufacturing, Research and Rail junction boost different yields. Garrison restores one extra casualty per turn across all companies in town. Roads supply troops and boost output while connected.
+- Inspect a village to see potential specialties before annexation. Breadbasket, Manufacturing, Research and Rail junction boost different yields. Garrison restores 1 extra HP per wounded unit each turn. Roads supply troops and boost output while connected.
 - Open **Frontier** for rival targets. Redridge favors checkpoints, Brasswatch trade routes, and Cinderhold industry. A legion occupying a site can disrupt it for three turns. Intercept it or negotiate a truce to restore access earlier.
 
 ## Landmarks and the Chronicle
@@ -64,7 +64,7 @@ A new game starts with 100 gold, 240 materials, 240 food and zero knowledge. Bef
 | Arc Artillery | 50 | 140 | 10 | 5 |
 | Sappers | 35 | 80 | 10 | 3 |
 
-Heavy companies pay double wages. Each field unit beyond five across all companies consumes 5 extra materials per turn. Restoring a lost crew member takes one civilian, two food and a fifth of the unit's materials. In older saves, check the Marshal's caps before delegating recruitment.
+Heavy companies pay double wages. Each field unit beyond five across all companies consumes 5 extra materials per turn. Destroyed units are permanently lost. Training new units requires a new order. In older saves, check the Marshal's caps before delegating recruitment.
 
 Peaceful annexation costs 80 gold after protection. Claimed villages produce food and heal visiting companies at turn end. Research Township Charters and pay 90 gold, 600 materials and 180 food to unlock building plots, road construction and unit training. The time-to-afford preview estimates how long saving will take before and after a purchase at current income. Industrial towns require another 180 gold, 1,000 materials and 300 food. Roads increase food and materials by 25% and give research towns 3 extra knowledge.
 
@@ -88,7 +88,7 @@ Open **Armies** or click a settlement’s castle and open **Army Assembler**. Cl
 - **Training** starts at two points per turn in Ironhaven. Musketeers and Sappers cost one point each, Iron Couriers cost two and Arc artillery costs four. A linked foundry halves the cost of Couriers and artillery. Barracks, a level 3 workshop and 360 residents each add a point.
 - **Deployment** happens as each unit finishes. Spare points go to the next order immediately. Try ordering two Musketeers followed by artillery. At two points per turn, both Musketeers deploy next turn and the artillery joins them two turns later. A new company forms if the previous one leaves town, reaches 40 troops or the queue empties before you place the next order. Previously saved bulk orders still deploy together.
 - **Townships** train independently at one point per turn. Upgrading to an **industrial town** keeps the queue and unlocks one extra point each for a local Workshop, 180 residents and a working road, plus access to linked foundries. Occupation pauses orders until liberation. After Mass Production, open the training details in Armies to build military works for 140 gold and 420 materials. They add two points while connected to a working materials extractor.
-- **Supply** comes from settlements, connected checkpoints and roads. In the wild each company spends one supply per turn plus one material and two food per unit. Hostile territory doubles these costs. Shortages drain an extra supply in the field. Larger settlements, Garrisons and Field Medicine increase the number of replacements available each turn.
+- **Supply** comes from settlements, connected checkpoints and roads. In the wild each company spends one supply per turn plus one material and two food per unit. Hostile territory doubles these costs. Shortages drain an extra supply in the field. Attrition damages units and can destroy them.
 - **Frontier** shows each rival's war economy. They pay to raise and maintain legions. Holding an enemy frontier deposit cuts its output until you leave or agree to a truce. You can pay a single threatening legion to withdraw. The payment goes to the rival, who can spend it on another army.
 
 ## Play the frontier update
@@ -157,7 +157,7 @@ Run `npm run --silent benchmark > /tmp/steel-results.json` followed by `python3 
 
 ## Unit battles
 
-[Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. A unit at half health deals 60% of base damage before rounding and defenses. Strategic auto-resolution weights the same health multiplier by surviving crew. Survivors carry damage into the next fight and recover 20% of maximum HP per turn in a friendly city or claimed village.
+[Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. A unit at half health deals 60% of base damage before rounding and defenses. Auto-resolve applies damage to unit HP. Only survivors carry their XP and injuries into the next fight. Friendly cities and claimed villages heal each wounded unit by 20% of maximum HP per turn, rounded to the nearest point, for free. Field Medicine doubles that base rate. Trauma Care and Garrison each add 1 HP. Modular Fabrication lets you spend 20 materials and the company’s turn to fully heal up to two survivors.
 
 On a shared tile, click the castle or settlement name for town management. The Pioneer and company buttons above it select units for movement.
 

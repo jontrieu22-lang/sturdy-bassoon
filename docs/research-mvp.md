@@ -20,7 +20,7 @@ Breakthroughs introduce capabilities. Improvements refine an unlocked specialty 
 | Metallurgy | Breakthrough | None | 80 | Salvage materials from knowledge; +12 materials/turn. |
 | Steam Power | Breakthrough | Metallurgy | 140 | Build the Market and improve factory output by 5 materials per factory. |
 | Mass Production | Breakthrough | Steam Power | 240 | Add a fifth project crew, unlock military works and gain 25 materials/turn. |
-| Modular Fabrication | Breakthrough | Metallurgy | 180 | Standardized equipment: replacements cost 25% fewer materials; refit replaces up to two casualties for 20 materials plus manpower and food. |
+| Modular Fabrication | Breakthrough | Metallurgy | 180 | Fully heal the two most damaged surviving units at a friendly settlement for 20 materials. |
 | Industrial Automation | Breakthrough | Mass Production + Computing | 480 | Each staffed capital Workshop slot adds 2 production; convert materials into food; +30 gold/turn. |
 | Factory Efficiency I | Improvement | Steam Power | 60 | Each factory produces 5 additional materials per turn. |
 
@@ -33,13 +33,13 @@ Breakthroughs introduce capabilities. Improvements refine an unlocked specialty 
 | Field Artillery | Breakthrough | Organized Militia + Metallurgy | 140 | Recruit Arc artillery units with indirect fire. |
 | Combined Arms | Breakthrough | Professional Armies | 200 | Coordinated advance: restore 1 AP to units beside a different friendly unit type, once per battle. |
 | Siegecraft | Breakthrough | Field Artillery | 260 | A selected Sapper or artillery unit spends 2 AP to breach a chosen wall within 3 tiles, once per battle. |
-| Field Medicine | Breakthrough | Organized Militia | 100 | Heal surviving wounded veterans twice as quickly at friendly settlements. |
+| Field Medicine | Breakthrough | Organized Militia | 100 | Double base healing for wounded units at friendly settlements. |
 | Laser Musket Improvement I | Improvement | Organized Militia | 50 | Laser musketeers gain +1 attack power. |
 | Laser Musket Improvement II | Improvement | Laser Musket Improvement I | 90 | Laser musketeers ignore the long-range damage penalty. |
 | Artillery Ammunition I | Improvement | Field Artillery | 60 | Arc artillery gains +1 attack power. |
 | Artillery Deployment Drills | Improvement | Field Artillery | 70 | Arc artillery gains 1 tactical movement tile per AP. |
 | Counter-battery Optics | Improvement | Artillery Ammunition I | 110 | Arc artillery deals +2 damage against enemy artillery. |
-| Trauma Care | Improvement | Field Medicine | 60 | Friendly settlements heal 1 extra HP per surviving troop each turn. |
+| Trauma Care | Improvement | Field Medicine | 60 | Friendly settlements heal 1 extra HP per wounded unit each turn. |
 
 ### Civilization
 
@@ -85,8 +85,8 @@ Breakthroughs introduce capabilities. Improvements refine an unlocked specialty 
 - Siegecraft requires selecting a Sapper or artillery unit with an unspent attack and 2 AP, then selecting a wall within 3 Manhattan tiles. Breaching consumes those AP and the attack. Only that wall is removed, once per battle.
 - Recovered AI restores only the selected non-holding friendly unit to full AP, once per battle. It does not refresh attacks or create additional construction actions.
 - Sapper Fortification Training builds full cover in one action, still consuming the unit's construction/attack allowance. Weapon and movement improvements apply only to the specified role.
-- Field Medicine doubles normal healing of surviving wounded troops at friendly settlements, preserving experience. Trauma Care adds 1 HP of healing per troop. Neither increases replacement slots.
-- Modular Fabrication reduces automatic replacement equipment costs by 25%, rounded up. Its immediate refit replaces up to two lost troops for 20 materials plus one civilian and two food each. New replacements have no veteran experience. Refits consume the company's turn and require a friendly settlement.
+- Field Medicine doubles base healing at friendly settlements. Trauma Care and Garrison each add 1 HP per wounded unit after doubling.
+- Modular Fabrication fully heals up to two wounded units for 20 materials, prioritizing the most missing HP. Destroyed units are permanently lost. Refits consume the company's turn and require a friendly settlement.
 - Autonomous Machinery adds two training points at military works only when connected and supported by a working materials extractor. It halves transport material costs, rounded up, and food follows the reduced material cost. It does not remove supply drain or grant attack power.
 - Industrial Automation adds two construction points per staffed capital Workshop slot. Its provisioning operation and gold income remain.
 - Strategic conversions, trade, survey and settlement sponsorship share one operation allowance per turn and pay their listed costs.

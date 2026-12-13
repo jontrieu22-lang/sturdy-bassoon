@@ -30,7 +30,7 @@ it('shows an encounter before combat and applies each reward only once',()=>{
  const raid=confront(s,id,1,'Raided')
  expect(raid.realm.gold-s.realm.gold).toBe(75)
  for(const n of [raid,claimed,subject]){
-   expect(n.troops).toBe(17)
+   expect(n.troops).toBe(20)
    expect(n.realm.armies[0].spent).toBe(1)
    expect(confront(n,id,1,'Raided')).toBe(n)
    expect(deserialize(serialize(n))).toEqual(n)
@@ -62,8 +62,7 @@ it('heals a visiting company on a claim without generating extra troops',()=>{
  const next=endTurn(n),healed=next.realm.armies[0]
  expect(healed.tile).toBe(id)
  expect(healed.wounds?.every(damage=>damage<4)).toBe(true)
- expect(healed.count).toBe(a.count+1)
- expect(healed.casualties).toHaveLength(2)
+ expect(healed.count).toBe(a.count)
  expect(next.mobilization.queue).toEqual([])
 })
 it('removes legacy village hires and improvements on load, keeping the army and its town intact',()=>{

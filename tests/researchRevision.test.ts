@@ -5,7 +5,6 @@ import {exercise,damage,armorValue,buildCover,coverLevel,stride,researchAbility,
 import {learn} from './researchFixtures'
 import {technologies,refitCompany} from '../src/research'
 import {recoverTroops,strength} from '../src/realm'
-import {replacements} from '../src/manpower'
 import {capacityAt} from '../src/mobilization'
 import {transport} from '../src/campaign'
 function field(){
@@ -63,21 +62,25 @@ it('weapon and deployment improvements have role-specific effects',()=>{
  u.role='line';expect(stride(b,u)).toBe(2)
  u.role='rider';b.doctrines=['cavalry-drill'];expect(stride(b,u)).toBe(3)
 })
-it('medicine heals survivors without creating replacement slots or erasing veteran experience',()=>{
+it('medicine heals survivors without erasing veteran experience',()=>{
  const s=initialState(42);s.realm.armies=[{id:1,tile:CAPITAL,count:5,spent:0,heavy:false,leader:false,roster:Array(5).fill('line'),wounds:Array(5).fill(8),experience:Array(5).fill(50)}]
  const normal=structuredClone(s);recoverTroops(normal)
- const slots=replacements(s,CAPITAL);learn(s,'field-medicine');recoverTroops(s)
- expect(replacements(s,CAPITAL)).toBe(slots)
+ learn(s,'field-medicine');recoverTroops(s)
+ expect(s.realm.armies[0].wounds![0]).toBe(4)
+ learn(s,'medical-1');s.realm.armies[0].wounds!.fill(8);recoverTroops(s)
+ expect(s.realm.armies[0].wounds![0]).toBe(3)
  expect(s.realm.armies[0].wounds![0]).toBeLessThan(normal.realm.armies[0].wounds![0])
  expect(s.realm.armies[0].experience).toEqual(Array(5).fill(50))
 })
-it('modular fabrication repairs consume manpower and discounted equipment',()=>{
+it('modular fabrication fully heals a veteran without recruiting',()=>{
  const s=learn(initialState(42),'modular');s.stock.materials=100
- s.realm.armies=[{id:1,tile:CAPITAL,count:5,spent:0,heavy:false,leader:false,roster:Array(5).fill('line'),casualties:['battery','battery'],experience:Array(5).fill(50)}]
+ s.realm.armies=[{id:1,tile:CAPITAL,count:5,spent:0,heavy:false,leader:false,roster:Array(5).fill('line'),wounds:Array(5).fill(7),experience:Array(5).fill(50)}]
  const n=refitCompany(s,1,'repair')
- expect(n.stock.materials).toBe(80);expect(n.civilians).toBe(s.civilians-2);expect(n.realm.armies[0].experience).toEqual([50,50,50,50,50,0,0])
+ expect(n.stock.materials).toBe(80);expect(n.civilians).toBe(s.civilians)
+ expect(n.realm.armies[0].experience).toEqual(Array(5).fill(50))
+ expect(n.realm.armies[0].wounds).toEqual(Array(5).fill(0))
  const automatic=structuredClone(s);recoverTroops(automatic)
- expect(automatic.stock.materials).toBe(79)
+ expect(automatic.stock.materials).toBe(100)
 })
 it('automation improves staffed production and autonomous works and transport rather than damage',()=>{
  const s=initialState(42);s.city.progress[1]=20;s.city.development={lots:{1:{plot:2,level:1}},staff:[1]}

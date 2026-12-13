@@ -21,11 +21,10 @@ import {TownPanel} from './TownPanel'
 import {townNames} from './towns'
 import {VillageDevelopment} from './VillageDevelopment'
 import {deposit,depositBonus} from './rivalIndustry'
-import {replacements} from './manpower'
 import {Assembler,TrainingQueue} from './Assembler'
 import {kinds} from './assembly'
 import {Battlefield} from './Battlefield'
-import {exercise,beginDefense,beginBattle,roles} from './battle'
+import {exercise,beginDefense,beginBattle,roles,unitsLeft} from './battle'
 import {councilRoles,leaders} from './game'
 import {autoAttack} from './autoAttack'
 import {AutoResolvePreview} from './AutoResolvePreview'
@@ -205,7 +204,9 @@ function App(){
  }}}/>
  const incoming=incomingAttack(s)
  if(incoming){
-   const {force,name,tile,defenders,base,fortified,pass,defense}=incoming
+   const {force,name,tile,defenders,base,capital,fortified,pass,defense}=incoming
+   const ready=capital?base-8:0
+   const guards=Math.ceil(ready/squadSize)+Math.ceil((base-ready)/squadSize)
    const attack=forceStrength(force)*initiative
    const resolve=()=>{
      const next=autoDefend(s)
@@ -214,8 +215,8 @@ function App(){
    }
    return <Modal key={force.id} title={'Defend '+name+'?'}>
      <p>Turn {s.turn} · {tile} · {s.incoming!.length} engagement{s.incoming!.length===1?'':'s'} pending</p>
-     <div className="defense-line"><Swords/><div><b>{force.owner?ownerName(force.owner)+' ':''}{force.kind}</b><br/>{force.count} troops attacking from {force.tile}</div></div>
-     <div className="defense-line"><Castle/><div><b>Defending {name}</b><br/>{[...defenders.map(a=>'Company '+a.id+' ('+a.count+')'),base?base+' garrison troops':''].filter(Boolean).join(' · ')}</div></div>
+     <div className="defense-line"><Swords/><div><b>{force.owner?ownerName(force.owner)+' ':''}{force.kind}</b><br/>{unitLabel(force.units?.length??Math.ceil(force.count/squadSize))} attacking from {force.tile}</div></div>
+     <div className="defense-line"><Castle/><div><b>Defending {name}</b><br/>{[...defenders.map(a=>'Company '+a.id+' ('+unitLabel(companyUnits(a).length)+')'),base?unitLabel(guards)+' in garrison':''].filter(Boolean).join(' · ')}</div></div>
      <p>{advantage(fortified,true)}{pass&&defenders.length>0&&' · Ridge boosts company strength by 40%'}</p>
      <p>Set your formation and fight to the finish. No retreat during a defense.</p>
      <details><summary>Auto-resolve · {defense>=attack?'Hold':'Breach'} predicted</summary>
@@ -237,8 +238,8 @@ function App(){
      commit(auto?autoAttack(prepared):prepared)
    }
    return <Modal title={'Engage '+name+'?'} onClose={cancel}>
-     <p>Company {company.id} · {unitLabel(health.units.length)} ({company.count} troops) · {health.hp}/{health.max} HP · {marchCost>0?marchCost+' to march + ':''}1 move to attack</p>
-     {prepared.battle?<><p>{prepared.battle.defense} defending {prepared.battle.defense===1?'troop':'troops'}{prepared.battle.fortified?' · Fortified':''}</p>
+     <p>Company {company.id} · {unitLabel(health.units.length)} · {health.hp}/{health.max} HP · {marchCost>0?marchCost+' to march + ':''}1 move to attack</p>
+     {prepared.battle?<><p>{unitLabel(unitsLeft(prepared.battle,true))} defending{prepared.battle.fortified?' · Fortified':''}</p>
        <p>Manual combat · +1 AP in round 1{prepared.battle.fortified?' · Defenders take −1 damage in H–K':''}</p>
        <AutoResolvePreview state={prepared}/></>:<p>This target is out of reach.</p>}
      {!force&&v?.status==="Occupied"&&<p>Defeat the fortified garrison to restore {v.name} and its buildings.</p>}
@@ -402,13 +403,13 @@ function App(){
  {assembler}
  {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {unitLabel(companyUnits(u).length)} · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
  <CompanyTools s={s} a={u} commit={commit}/>
- {!!u.casualties?.length&&<p>{u.casualties.length} casualties · {canRecover(s,u)?replacements(s,u.tile)+' replacements per turn shared here · Each costs 1 civilian, 2 food and equipment':'Rest in a friendly city or claimed village for replacements'}</p>}
+
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+companyUnits(u).filter(unit=>unit.kind===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
  <p>{u.walker?'Walker chassis · absorbs 2 damage, heavy strategic pace, normal tactical stride, extra field supply':u.heavy?'Ironside armor · absorbs 1 damage, slower movement':'Light equipment'}{(hasTechnology(s,'ironsides')||hasTechnology(s,'modular'))&&' · Refits require a friendly settlement and consume the turn.'}</p>
  {hasTechnology(s,'ironsides')&&<button disabled={!!u.spent||!canRecover(s,u)} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor · double wages'}<Forecast s={s} next={refitCompany(s,u.id,u.heavy?'light':'heavy')}/></button>}
  {hasTechnology(s,'walkers')&&<button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials · double wages<Forecast s={s} next={refitCompany(s,u.id,'walker')}/></button>}
- {hasTechnology(s,'modular')&&<button disabled={refitCompany(s,u.id,'repair')===s} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Replace up to two · 20 materials + 1 civilian and 2 food each<Forecast s={s} next={refitCompany(s,u.id,'repair')}/></button>}
+ {hasTechnology(s,'modular')&&<button disabled={refitCompany(s,u.id,'repair')===s} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Fully heal up to two units · 20 materials<Forecast s={s} next={refitCompany(s,u.id,'repair')}/></button>}
  <button disabled={!hasTechnology(s,'militia')||companyUnits(u).length<2} onClick={()=>commit(splitCompany(s,u.id))}>{hasTechnology(s,'militia')?'Split':'Split · needs Organized Militia'}</button>
  <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Marshal assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign Marshal · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}

@@ -205,6 +205,7 @@
  .preview-recovery b{display:inline;margin-right:6px}
 }
 @media(max-width:700px) and (orientation:portrait){
+ .board:has(.army-preview)~.toast{top:146px;bottom:auto;width:max-content;max-width:88vw;padding:8px 12px}
  .army-preview{width:min(94vw,350px);right:50%;transform:translateX(50%);bottom:134px;max-height:min(32dvh,50dvh - 170px)}
  .preview-body .preview-row{grid-template-columns:32px minmax(0,1fr);padding:5px 0}
  .preview-label{margin-bottom:3px}

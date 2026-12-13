@@ -1,4 +1,5 @@
-import {CAPITAL,type State} from './game'
+import {hasTechnology} from './research'
+import type {State} from './game'
 import {newTown} from './townCity'
 
 // Developed towns draw from their own residents. Smaller posts use the capital pool.
@@ -11,8 +12,6 @@ export function changePopulation(s:State,id:string,delta:number){
  if(v?.level)(v.city??=newTown()).population+=delta
  else s.civilians+=delta
 }
-export function replacements(s:State,id:string){
- const v=s.realm.villages[id]
- const size=id===CAPITAL?Math.floor(s.civilians/270):v?.level?Math.floor(civiliansAt(s,id)/120):0
- return 1+Math.min(3,size)+Number(v?.specialization===4)
+export function healingBonus(s:State,id:string){
+ return Number(s.realm.villages[id]?.specialization===4)+Number(hasTechnology(s,'medical-1'))
 }

@@ -9,10 +9,9 @@ import {exercise,resolveBattle,renameSquad} from '../src/battle'
 import {initialState,serialize,deserialize} from '../src/game'
 import {promote,reorganize} from '../src/campaign'
 
-it('reports current and possible health of surviving units separately from casualties',()=>{
+it('reports current and possible health of surviving units',()=>{
  const a=initialState(42).realm.armies[0]
  a.wounds=[...Array(5).fill(3),...Array(5).fill(0),...Array(5).fill(12)]
- a.casualties=['line','line']
  const result=companyHealth(a)
  expect(result).toMatchObject({hp:20,max:35,wounded:2,veterans:0})
  expect(result.units.map(u=>[u.code,u.hp,u.max,u.rank])).toEqual([

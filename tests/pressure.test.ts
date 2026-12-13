@@ -96,15 +96,18 @@ it('matches the recruitment forecast to the ledger and discounts strategic wound
  expect(n.stock.supplies-s.stock.supplies).toBe(storedFood(income(s).supplies))
  expect(n.realm.gold-s.realm.gold).toBe(goldRate(s))
 })
-it('gives a Garrison one extra casualty replacement per turn',()=>{
+it('stacks Garrison and Field Medicine healing for each wounded survivor',()=>{
  const s=initialState(42),id=Object.keys(s.realm.villages)[0]
  Object.assign(s.realm.villages[id],{status:'Claimed',level:1,city:newTown()})
  const n=specialize(s,id,4),a=n.realm.armies[0]
  expect(n.realm.villages[id].specialization).toBe(4)
- a.tile=id;a.casualties=['line','line','line']
+ a.tile=id;a.wounds=Array(15).fill(8)
  recoverTroops(n)
- expect(a.count).toBe(17)
- expect(a.casualties).toHaveLength(1)
+ expect(a.wounds).toEqual(Array(15).fill(5).fill(4,10))
+ const m=learn(n,'field-medicine')
+ recoverTroops(m)
+ expect(m.realm.armies[0].wounds).toEqual(Array(15).fill(0))
+ expect(m.realm.armies[0].count).toBe(15)
  expect(specialize(n,id,0)).toBe(n)
 })
 it('targets distinct interests and lifts a road occupation after a truce',()=>{

@@ -1,5 +1,6 @@
-import {forceStrength,initiative,interceptionLosses} from './campaign'
-import {remaining,result,squadSize,type Battle} from './battle'
+import {forceStrength,initiative,interceptionLosses,survivingForce} from './campaign'
+import {result,unitsLeft} from './battle'
+import {companyUnits,damagePlan,lossLabel} from './roster'
 import {strength} from './realm'
 import type {State} from './game'
 
@@ -17,47 +18,42 @@ export function attackForecast(s:State){
  const win=attack>=defense
  // Keep existing capture costs and the Marshal's field interception rate.
  const cost=f?interceptionLosses(f):b.city?10:3
- const lost=win?Math.min(a.count-1,cost):Math.min(a.count,Math.ceil(defense*.55))
- const enemyLost=win?b.defense:f?Math.min(b.defense-1,Math.ceil(attack*.45)):0
- return {attack,defense,lost,enemyLost,outcome:win?'Victory':lost===a.count?'Defeat':'Repelled'}
-}
-
-// Trim from the same end as strategic losses, keeping partial crews, honors
-// and waiting reserves aligned for the normal post-battle settlement.
-function applyLosses(b:Battle,enemy:boolean,count:number){
- const removed=Math.min(count,enemy?b.reinforcements:b.reserve)
- if(enemy){
-   b.reinforcements-=removed
-   let left=b.reinforcements
-   b.enemyUnits=b.enemyUnits?.flatMap(u=>{
-     const crew=Math.min(left,u.crew)
-     left-=crew
-     return crew?[{...u,crew}]:[]
-   })
- }else{
-   b.reserve-=removed
-   for(const queue of [b.waiting,b.waitingXP,b.waitingWounds,b.waitingHonors])queue?.splice(b.reserve)
- }
- count-=removed
- for(let i=b.squads.length-1;i>=0&&count;i--){
-   const u=b.squads[i]
-   if(u.enemy!==enemy)continue
-   const crew=u.crew??squadSize,loss=Math.min(count,crew)
-   count-=loss
-   u.crew=crew-loss
-   if(!u.crew)b.squads.splice(i,1)
-   else u.xp?.splice(u.crew)
- }
+ const units=companyUnits(a)
+ const plan=damagePlan(units,win?cost:Math.ceil(defense*.55),win)
+ const enemy=win||!f?[]:survivingForce(f,Math.ceil(attack*.45))
+ const enemyLost=win?unitsLeft(b,true):f?unitsLeft(b,true)-enemy.length:0
+ return {attack,defense,...plan,enemyLost,enemy,units,outcome:win?'Victory':plan.lost===units.length?'Defeat':'Repelled'}
 }
 
 export function autoAttack(s:State):State{
  const prediction=attackForecast(s)
  if(!prediction)return s
  const b=structuredClone(s.battle!)
- applyLosses(b,false,prediction.lost)
- applyLosses(b,true,prediction.enemyLost)
+ const {units,lost,damage,enemy,outcome}=prediction
+ // Deployment takes the front of the roster. Apply the same forecast to the
+ // deployed units and reserves without ever splitting one unit's records.
+ const keep=units.length-lost
+ const field=b.squads.filter(u=>!u.enemy).slice(0,keep)
+ const waiting=units.slice(field.length,keep)
+ b.reserve=waiting.reduce((sum,u)=>sum+u.size,0)
+ for(const queue of [b.waiting,b.waitingXP,b.waitingWounds,b.waitingHonors])queue?.splice(b.reserve)
+ if(damage){
+   const last=waiting.at(-1)
+   if(last){
+     b.waitingWounds??=Array(b.reserve).fill(0)
+     b.waitingWounds.fill(last.max-last.hp+damage,b.reserve-last.size)
+   }else field.at(-1)!.hp-=damage
+ }
+ let defenders=b.squads.filter(u=>u.enemy)
+ if(outcome==='Victory'||b.force){
+   defenders=defenders.slice(0,enemy.length)
+   defenders.forEach((u,i)=>u.hp=enemy[i].hp)
+   b.enemyUnits=enemy.slice(defenders.length)
+   b.reinforcements=b.enemyUnits.reduce((sum,u)=>sum+u.crew,0)
+ }
+ b.squads=[...field,...defenders]
  b.deploying=false
  b.autoResolved=true
- b.log=[prediction.outcome+' · '+remaining(b)+' troops left']
+ b.log=[outcome+' · '+lossLabel(prediction)]
  return {...s,battle:b}
 }

@@ -98,18 +98,18 @@ it('carries partial training across turns and finishes early if a foundry opens'
  train(n,[])
  expect(n.realm.armies[1].count).toBe(15)
 })
-it('shares replacements at a settlement and charges only for actual losses',()=>{
+it('heals wounded units in every visiting company for free and reports actual HP',()=>{
  const s=rich(),a=s.realm.armies[0]
- a.casualties=['line','line'];a.wounds=Array(15).fill(2)
+ a.wounds=Array(15).fill(2)
  s.realm.armies.push({...structuredClone(a),id:2})
  s.troops+=15
- recoverTroops(s)
- expect(s.realm.armies.map(u=>u.count)).toEqual([16,15])
- expect(s.civilians).toBe(179)
- expect(s.stock.supplies).toBe(2998)
  s.civilians=0
- recoverTroops(s)
- expect(s.realm.armies.map(u=>u.count)).toEqual([16,15])
+ const stock={...s.stock}
+ expect(recoverTroops(s)).toEqual(['Company 1 · Healed 3 units for 6 HP.','Company 2 · Healed 3 units for 6 HP.'])
+ expect(recoverTroops(s)).toEqual([])
+ expect(s.realm.armies.map(u=>u.count)).toEqual([15,15])
+ expect(s.civilians).toBe(0)
+ expect(s.stock).toEqual(stock)
  expect(a.wounds!.every(x=>!x)).toBe(true)
 })
 it('charges transport once, doubles hostile costs and cuts off distant checkpoint chains',()=>{
@@ -172,18 +172,19 @@ it('upgrades pre-training worlds without replacing saved treasuries',()=>{
  expect(s.campaign.rivals[0]).toMatchObject({gold:7,pact:3,located:true,population:180,materials:240})
 })
 
-it('charges civilians for manual replacements and keeps the veteran records aligned',()=>{
+it('repairs the two most damaged survivors for materials without recruiting',()=>{
  const s=learn(rich(),'modular'),a=s.realm.armies[0]
- a.casualties=['sapper','sapper'];a.wounds=Array(15).fill(1);a.honors=Array(15).fill(null)
- s.stock.supplies=3
  expect(refitCompany(s,1,'repair')).toBe(s)
- s.stock.supplies=4
+ a.wounds=Array(15).fill(1).fill(5,5,10).fill(6,10)
+ s.stock.supplies=s.civilians=0
  const n=refitCompany(s,1,'repair'),restored=n.realm.armies[0]
+ expect(n.stock.materials).toBe(s.stock.materials-20)
  expect(n.stock.supplies).toBe(0)
- expect(n.civilians).toBe(178)
- expect(restored.count).toBe(17)
- expect(restored.honors).toHaveLength(17)
- expect(restored.wounds?.slice(-2)).toEqual([0,0])
+ expect(n.civilians).toBe(0)
+ expect(restored.count).toBe(15)
+ expect(restored.honors).toEqual(a.honors)
+ expect(restored.wounds).toEqual(Array(15).fill(0).fill(1,0,5))
+ expect(refitCompany(n,1,'repair')).toBe(n)
 })
 it('trains clicked units in order, deploying the first two while the third carries progress',()=>{
  const s=learn(rich(),'artillery')

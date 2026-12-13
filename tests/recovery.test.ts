@@ -1,40 +1,43 @@
 import {companyUnits} from '../src/roster'
 import {expect,it} from 'vitest'
-import {exercise,resolveBattle} from '../src/battle'
+import {exercise,chooseDemoRoster,continuePractice,resolveBattle} from '../src/battle'
 import {CAPITAL,deserialize,endTurn,initialState,serialize} from '../src/game'
 import {confront,reserve} from '../src/realm'
 
-it('recovers actual casualties once per turn and stops at full strength',()=>{
+it('permanently loses a unit and discards old replacement queues across saves',()=>{
  const s=exercise(initialState(42)),b=s.battle!
  b.squads.find(u=>!u.enemy&&u.role==='rider')!.hp-=1
  b.squads=b.squads.filter(u=>u.enemy||u.role!=='battery')
  const n=resolveBattle(s,'Retreat')
- expect(n.realm.armies[0].casualties?.sort()).toEqual(Array(5).fill('battery'))
- expect(endTurn(n).troops).toBe(15)
+ expect(companyUnits(n.realm.armies[0])).toHaveLength(3)
  n.realm.armies[0].tile=CAPITAL
- let saved=deserialize(serialize(n))
- for(let count=16;count<=20;count++){
-   saved=endTurn(saved)
-   expect(saved.troops).toBe(count)
-   expect(saved.realm.armies[0].count).toBe(count)
+ const old=JSON.parse(serialize(n))
+ old.realm.armies[0].casualties=Array(5).fill('battery')
+ let saved=deserialize(JSON.stringify(old))
+ expect(saved.realm.armies[0]).not.toHaveProperty('casualties')
+ for(let turn=0;turn<6;turn++){
+   saved=deserialize(serialize(endTurn(saved)))
+   expect(saved.troops).toBe(15)
    expect(reserve(saved)).toBe(0)
+   const units=companyUnits(saved.realm.armies[0])
+   expect(units.map(u=>u.kind)).toEqual(['line','line','rider'])
+   expect(units.every(u=>u.hp===u.max)).toBe(true)
  }
- expect(saved.realm.armies[0].roster?.filter(k=>k==='rider')).toHaveLength(5)
- expect(saved.realm.armies[0].roster?.filter(k=>k==='battery')).toHaveLength(5)
- expect(endTurn(saved).troops).toBe(20)
 })
-it('allows recovery at claimed villages and conquered cities after auto-resolve',()=>{
+it('heals surviving units only at friendly settlements after auto-resolve',()=>{
  const s=exercise(initialState(42)),id=s.battle!.target
  delete s.battle
  s.realm.armies[0].spent=0
  const n=confront(s,id,1,'Claimed')
- expect(n.troops).toBe(17)
- expect(endTurn(n).troops).toBe(18)
+ const hp=(state:typeof n)=>companyUnits(state.realm.armies[0]).at(-1)!.hp
+ expect(n.troops).toBe(20)
+ expect(hp(n)).toBe(2)
+ expect(hp(endTurn(n))).toBe(4)
  n.realm.villages[id].status='Raided'
- expect(endTurn(n).troops).toBe(17)
+ expect(hp(endTurn(n))).toBe(2)
  n.realm.cities.push('5,7')
  n.realm.armies[0].tile='5,7'
- expect(endTurn(n).troops).toBe(18)
+ expect(hp(endTurn(n))).toBe(4)
 })
 
 it('heals each injured unit at claimed villages, caps health and preserves injuries in the field',()=>{
@@ -62,4 +65,17 @@ it('converts old mid-battle saves once without restoring lost crew',()=>{
    expect(state.battle!.squads.find(u=>u.id===rider.id)).toMatchObject({crew:3,hp:7})
  }
  expect(resolveBattle(again,'Retreat').troops).toBe(s.troops-2)
+})
+
+it('continues practice with the actual survivors even when two units share a role',()=>{
+ const s=chooseDemoRoster(exercise(initialState(42),false,42,true),['line','line','rider'])
+ const b=s.battle!
+ b.squads[0].regiment=11
+ b.squads[1].regiment=12
+ b.squads.shift()
+ const next=continuePractice(s,{},43)
+ const survivors=next.battle!.squads.filter(u=>!u.enemy)
+ expect(survivors.map(u=>u.role)).toEqual(['line','rider'])
+ expect(survivors[0].regiment).toBe(12)
+ expect(companyUnits(next.realm.armies[0])).toHaveLength(2)
 })

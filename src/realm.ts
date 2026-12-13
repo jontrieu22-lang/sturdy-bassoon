@@ -1,15 +1,14 @@
 import {output} from './development'
-import {civiliansAt,changePopulation,replacements} from './manpower'
+import {healingBonus} from './manpower'
 import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
-import {initiative,conquerCapital,breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
+import {initiative,conquerCapital,breakPact,commander,expenses,forceAt,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
-import {seededRandom} from './random'
-import {numberRecruits,replacementFood,effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
+import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
 import {civicPlans,maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=skyline
@@ -97,10 +96,10 @@ export function march(s:State,a:Army,id:string){
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
  unit.tile=id;unit.spent+=cost
  if(enemy){
-   breakPact(n,id);promote(unit);recordLosses(unit,companyRoster(unit).slice(0,-10));n.troops-=10
+   breakPact(n,id);const loss=damageCompany(n,unit,10,true);promote(unit)
    conquerCapital(n,id)
    recordVeterans(n,a,unit,id)
-   remember(n,{tile:id,title:t.name+' captured',detail:'Company '+unit.id+' lost 10 troops taking the capital.',company:unit.id,rival:id})
+   remember(n,{tile:id,title:t.name+' captured',detail:'Company '+unit.id+' · '+lossLabel(loss),company:unit.id,rival:id})
  }
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  return n
@@ -151,13 +150,13 @@ export function confront(s:State,id:string,unit:number,choice:keyof typeof outco
  const a=s.realm.armies.find(u=>u.id===unit)
  if(!a||attackReason(s,id,a))return s
  const n=structuredClone(s),v=n.realm.villages[id],company=n.realm.armies.find(u=>u.id===unit)!
- recordLosses(company,companyRoster(company).slice(0,-3));n.troops-=3;company.spent++
+ const loss=damageCompany(n,company,3,true);company.spent++
  promote(company)
  recordVeterans(n,a,company,id)
  settleVillage(n,id,choice)
  if(choice==='Claimed')company.tile=id
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
- n.log=[v.name+' · '+choice+' · 3 troops lost',...n.log].slice(0,30)
+ n.log=[v.name+' · '+choice+' · '+lossLabel(loss),...n.log].slice(0,30)
  return n
 }
 
@@ -166,39 +165,10 @@ export function canRecover(s:State,a:Army){
 }
 export function recoverTroops(s:State){
  const messages:string[]=[]
- const filled=new Map<string,number>()
  for(const a of s.realm.armies){
-   if(a.wounds?.some(Boolean)&&canRecover(s,a)){
-     const roster=companyRoster(a)
-     a.wounds=a.wounds.map((damage,i)=>Math.max(0,damage-healAmount(roster[i],a.experience?.[i])*(hasTechnology(s,'field-medicine')?2:1)-Number(hasTechnology(s,'medical-1'))))
-     messages.push('Company '+a.id+' recovered health at a friendly settlement.')
-   }
-   if(!a.count||!a.casualties?.length||!canRecover(s,a))continue
-   const roll=seededRandom(s.seed^Math.imul(s.turn,7919)^Math.imul(a.id,104729))
-   const slots=replacements(s,a.tile)-(filled.get(a.tile)??0)
-   for(let i=0;i<slots&&a.casualties?.length;i++){
-   const index=Math.floor(roll()*a.casualties.length)
-   const cost=Math.ceil(healCost(a.casualties[index])*(hasTechnology(s,'modular')?.75:1))
-   if(s.stock.materials<cost){messages.push('Company '+a.id+' needs '+cost+' materials for repairs.');continue}
-   if(s.stock.supplies<replacementFood){messages.push('Company '+a.id+' needs food for replacements.');break}
-   if(!civiliansAt(s,a.tile)){messages.push('No civilians available for replacements.');break}
-   changePopulation(s,a.tile,-1)
-   filled.set(a.tile,(filled.get(a.tile)??0)+1)
-   s.stock.supplies-=replacementFood
-   s.stock.materials-=cost
-   const [kind]=a.casualties.splice(index,1)
-   if(!a.casualties.length)delete a.casualties
-   const roster=companyRoster(a),at=roster.lastIndexOf(kind)
-   a.wounds?.splice(at<0?roster.length:at+1,0,0)
-   a.honors?.splice(at<0?roster.length:at+1,0,null)
-   a.experience?.splice(at<0?roster.length:at+1,0,0)
-   roster.splice(at<0?roster.length:at+1,0,kind)
-   a.roster=roster
-   a.count++
-   numberRecruits(s,a)
-   s.troops++
-   messages.push('Company '+a.id+' recovered 1 '+({line:'musketeer',rider:'cavalry rider',battery:'artillery troop',sapper:'sapper'})[kind]+'.')
-   }
+   if(!canRecover(s,a)||!a.wounds?.some(Boolean))continue
+   const {units,hp}=healUnits(a,{bonus:healingBonus(s,a.tile),double:hasTechnology(s,'field-medicine')})
+   if(hp)messages.push('Company '+a.id+' · Healed '+unitLabel(units)+' for '+hp+' HP.')
  }
  return messages
 }
@@ -227,7 +197,7 @@ export function splitCompany(s:State,id:number){
    if(moved?.length)names[kind]=moved
  }
  n.realm.armies.push({...v,squadNames:names,honors:v.honors?.splice(cut),wounds:v.wounds?.splice(cut),experience:v.experience?.splice(cut),
-   commander:v.commander??(v.id-1)%3,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),
+   commander:v.commander??(v.id-1)%3,
    roster:v.roster.splice(cut),id:n.realm.serial++,count:v.count-cut,leader:false})
  v.count=cut
  return n

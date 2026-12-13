@@ -1,12 +1,12 @@
 import {hasPioneer,pioneer} from './pioneers'
-import {initialRival,rivalTurn} from './rivalIndustry'
+import {initialRival,rivalTurn,legionRoles} from './rivalIndustry'
 import {hasTechnology} from './research'
 import {consumeGoal,trucePrice} from './economy'
 import {remember,isRelic,recordVeterans} from './legacy'
 import {collectFind,isAnomaly} from './expeditions'
 import {CAPITAL,built,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
-import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
+import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,damageCompany,damagePlan,lossLabel,rotation} from './roster'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import type {Role} from './battle'
@@ -87,7 +87,6 @@ export function mergedCompany(s:State,from:Army,to:Army):Army{
    ...to,count:to.count+from.count,roster:[...companyRoster(to),...companyRoster(from)],
    heavy:to.heavy||from.heavy,walker:to.walker||from.walker,leader:to.leader||from.leader,
    supply:Math.min(to.supply??capacity(to),from.supply??capacity(from)),
-   casualties:[...to.casualties??[],...from.casualties??[]]
  }
  for(const key of ['experience','wounds'] as const){
    if(to[key]||from[key])combined[key]=[to,from].flatMap(a=>Array.from({length:a.count},(_,i)=>a[key]?.[i]??0))
@@ -136,7 +135,6 @@ export function reorganize(s:State,from:number,to:number,kind?:Role){
  b.roster=dest;b.experience=other;b.count+=count;a.count-=count;a.roster=source;a.experience=xp
  b.supply=Math.min(b.supply??capacity(b),a.supply??capacity(a))
  if(!a.count){
-   b.casualties=[...b.casualties??[],...a.casualties??[]]
    b.leader||=a.leader
    units.splice(units.indexOf(a),1)
  }
@@ -283,10 +281,22 @@ function spawn(s:State,tile:string,kind:Force['kind'],count:number,goal:string,o
 }
 function losses(s:State,a:Army,count:number){
  const before=structuredClone(a)
- const loss=Math.min(count,a.count)
- recordLosses(a,companyRoster(a).slice(0,a.count-loss));s.troops-=loss
+ const plan=damageCompany(s,a,count)
  recordVeterans(s,before,a,a.tile)
- if(!a.count)s.realm.armies=s.realm.armies.filter(u=>u.id!==a.id)
+ return lossLabel(plan)
+}
+export function forceRoster(f:Force){
+ if(f.units)return f.units
+ const roles=f.kind==='Legion'?legionRoles(factions.findIndex(x=>x.home===f.owner),f.count):
+   Array.from({length:Math.ceil(f.count/squadSize)},(_,i)=>rotation[i%rotation.length])
+ return roles.map((role,i)=>({role,hp:maxHP[role],crew:Math.min(squadSize,f.count-i*squadSize)}))
+}
+export function survivingForce(f:Force,hit:number,protectLast=true){
+ const units=structuredClone(forceRoster(f))
+ const {lost,damage}=damagePlan(units,hit,protectLast)
+ units.splice(units.length-lost)
+ if(damage)units.at(-1)!.hp-=damage
+ return units
 }
 export function removeForce(s:State,id:number){
  const f=s.campaign.forces.find(x=>x.id===id)
@@ -323,7 +333,7 @@ function autoBattle(s:State,f:Force,id:string,news:string[]){
  let harm=Math.ceil(forceStrength(f)*(win?.18:.55))
  for(const a of defenders){
    const hit=Math.min(harm,a.count)
-   if(hit)losses(s,a,hit)
+   if(hit)news.push('Company '+a.id+' · '+losses(s,a,hit))
    if(win&&a.count)promote(a)
    harm-=hit
  }
@@ -334,15 +344,8 @@ function autoBattle(s:State,f:Force,id:string,news:string[]){
    if(f.owner&&(capital||local||defenders.length))remember(s,{tile:id,title:name+' held',
      detail:ownerName(f.owner)+' was repelled by the defenders.',rival:f.owner,company:defenders[0]?.id})
  }else{
-   f.count=Math.max(1,f.count-Math.ceil(defense*.45))
-   if(f.units){
-     let remaining=f.count
-     f.units=f.units.flatMap(u=>{
-       const crew=Math.min(remaining,u.crew)
-       remaining-=crew
-       return crew?[{...u,crew}]:[]
-     })
-   }
+   f.units=survivingForce(f,Math.ceil(defense*.45))
+   f.count=f.units.reduce((n,u)=>n+u.crew,0)
    breach(s,f,id,news)
  }
 }
@@ -451,7 +454,11 @@ function operate(s:State,f:Force,news:string[]){
  const rival=s.campaign.rivals.find(r=>r.home===f.owner)
  if(rival?.pact){
    const core=s.campaign.forces.find(u=>u.kind==='Core'&&dist(s,u.tile,f.tile)<=1)
-   if(core&&f.kind==='Legion'){core.count-=10;if(core.count<=0)removeForce(s,core.id)}
+   if(core&&f.kind==='Legion'){
+     core.units=survivingForce(core,10,false)
+     core.count=core.units.reduce((n,u)=>n+u.crew,0)
+     if(!core.count)removeForce(s,core.id)
+   }
    else if(f.kind==='Legion'&&s.campaign.awakened){
      const goal=s.campaign.forces.find(u=>u.kind==='Core')
      if(goal){
@@ -574,8 +581,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false,shortage=false){
    a.supply=!drain&&s.stock.supplies>0?capacity(a):Math.max(0,(a.supply??capacity(a))-(drain||1)-Number(!!drain&&shortage))
    if(!a.supply||unpaid){
      const hit=Math.ceil(a.count*.08)
-     events.push('Company '+a.id+' lost '+hit+(!a.supply?' to attrition.':' to unpaid wages.'))
-     losses(s,a,hit)
+     events.push('Company '+a.id+(!a.supply?' · Attrition':' · Unpaid wages')+' · '+losses(s,a,hit))
    }else if(a.supply<=2)events.push('Company '+a.id+' has '+a.supply+' supply remaining.')
  }
  // Frontier signals vary with the world seed and pause while sites await exploration.
@@ -619,7 +625,6 @@ export function visibleForce(s:State,id:string){
 export function roadBonus(s:State,id:string){
  return roads(s).some(p=>p.includes(id)&&connected(s,p[0]))?1:0
 }
-export function healCost(role:Role){return materialCosts[role]/5}
 
 export function breakPact(s:State,home?:string){
  const r=s.campaign.rivals.find(x=>x.home===home)
@@ -634,7 +639,7 @@ export function repair(s:State){
  return n
 }
 export const specialties=['Breadbasket','Manufacturing','Research','Rail junction','Garrison'] as const
-export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold while linked','Recover 1 extra casualty here']
+export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold while linked','+1 HP healed per wounded unit here']
 export function roadImpact(s:State,id:string){
  const v=s.realm.villages[id]
  if(!v?.road)return ''

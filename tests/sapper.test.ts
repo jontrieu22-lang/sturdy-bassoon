@@ -4,7 +4,7 @@ import {it,expect} from 'vitest'
 import {blocked,endTurn,influence,initialState,deserialize,serialize,startJob,tileById} from '../src/game'
 import {moveUnit} from '../src/movement'
 import {chooseDemoRoster,damage,exercise,inRange,stride} from '../src/battle'
-import {recordLosses} from '../src/roster'
+import {damageCompany} from '../src/roster'
 
 it('lets a mixed company establish a connected checkpoint without moving the Pioneer',()=>{
  const s=reserveStart(42)
@@ -22,7 +22,7 @@ it('lets a mixed company establish a connected checkpoint without moving the Pio
  expect(influence(n,tileById('27,24',n)!)).toBe(false)
  expect(influence(built,tileById('27,24',built)!)).toBe(true)
  expect(influence(built,tileById('28,25',built)!)).toBe(false) // Neutral village
- recordLosses(n.realm.armies[0],Array(5).fill('line'))
+ damageCompany(n,n.realm.armies[0],8)
  expect(blocked(n,'outpost',id)).toMatch(/Sappers/)
 })
 it('uses armored Sappers with short direct range and minimum one damage',()=>{

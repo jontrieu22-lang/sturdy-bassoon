@@ -1,7 +1,6 @@
 import type {State, CouncilRole} from './game'
 import {facility,district, income, world, tileById, CAPITAL} from './game'
-import {civiliansAt,changePopulation} from './manpower'
-import {numberRecruits,companyRoster,replacementFood} from './roster'
+import {healUnits} from './roster'
 
 export const disciplines = {industry:'Industry',military:'Military',civilization:'Civilization',engineering:'Engineering',lost:'Lost Technology'} as const
 export type Discipline=keyof typeof disciplines
@@ -12,14 +11,14 @@ export const technologies:Technology[]=[
  t('metallurgy','Metallurgy','industry',[],80,['manufacturing','armor'],'Salvage materials from knowledge; +12 materials/turn.'),
  t('steam','Steam Power','industry',['metallurgy'],140,['energy','logistics'],'Build the Market and improve factory output by 5 materials per factory.'),
  t('mass-production','Mass Production','industry',['steam'],240,['manufacturing','logistics'],'Add a fifth project crew, unlock military works and gain 25 materials/turn.'),
- t('modular','Modular Fabrication','industry',['metallurgy'],180,['manufacturing','armor'],'Standardized equipment: replacements cost 25% fewer materials; refit replaces up to two casualties for 20 materials plus manpower and food.'),
+ t('modular','Modular Fabrication','industry',['metallurgy'],180,['manufacturing','armor'],'Fully heal the two most damaged surviving units at a friendly settlement for 20 materials.'),
  t('automation','Industrial Automation','industry',['mass-production','computing'],480,['automation','manufacturing'],'Each staffed capital Workshop slot adds 2 production; convert materials into food; +30 gold/turn.'),
  t('militia','Organized Militia','military',[],40,['infantry','command'],'Split existing companies into independent formations.'),
  t('professional','Professional Armies','military',['militia'],80,['infantry','command'],'Assign a veteran Marshal to a company (+20% strength).'),
  t('artillery','Field Artillery','military',['militia','metallurgy'],140,['artillery','manufacturing'],'Recruit Arc artillery units with indirect fire.'),
  t('combined-arms','Combined Arms','military',['professional'],200,['command','mobility'],'Coordinated advance: restore 1 AP to units beside a different friendly unit type, once per battle.'),
  t('siegecraft','Siegecraft','military',['artillery'],260,['artillery','engineering'],'A selected Sapper or artillery unit spends 2 AP to breach a chosen wall within 3 tiles, once per battle.'),
- t('field-medicine','Field Medicine','military',['militia'],100,['infantry','growth'],'Heal surviving wounded veterans twice as quickly at friendly settlements.'),
+ t('field-medicine','Field Medicine','military',['militia'],100,['infantry','growth'],'Double base healing for wounded units at friendly settlements.'),
  t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Upgrade claimed villages to build and train units.'),
  t('roads','Road Networks','civilization',['townships'],90,['logistics','mobility'],'Connect towns by road for +25% local output.'),
  t('commerce','Commerce','civilization',['roads','steam'],180,['logistics','trade'],'Unlock industrial town training bonuses and sell 40 materials for 25 gold.'),
@@ -49,7 +48,7 @@ const improvements:Technology[]=[
  t('fortifications','Sapper Fortification Training','engineering',['militia'],60,['engineering','armor'],'Sappers build full cover in one action.'),
  t('armor-1','Composite Armor Linings','engineering',['ironsides'],70,['armor'],'Armored companies gain 1 additional damage absorption; total armor capped at 3.'),
  t('factory-1','Factory Efficiency I','industry',['steam'],60,['manufacturing'],'Each factory produces 5 additional materials per turn.'),
- t('medical-1','Trauma Care','military',['field-medicine'],60,['infantry','growth'],'Friendly settlements heal 1 extra HP per surviving troop each turn.')
+ t('medical-1','Trauma Care','military',['field-medicine'],60,['infantry','growth'],'Friendly settlements heal 1 extra HP per wounded unit each turn.')
 ].map(t=>({...t,kind:'improvement'}))
 technologies.forEach(t=>t.kind='breakthrough')
 technologies.push(...improvements)
@@ -203,20 +202,11 @@ export function runOperation(s:State,key:keyof typeof operations):State{
 export function refitCompany(s:State,id:number,mode:'light'|'heavy'|'walker'|'repair'){
  const a=s.realm.armies.find(a=>a.id===id)
  if(!a||s.campaign.result||s.battle||a.spent||!([CAPITAL,...s.realm.cities].includes(a.tile)||s.realm.villages[a.tile]?.status==='Claimed'))return s
- if(mode==='heavy'&&!hasTechnology(s,'ironsides')||mode==='walker'&&(!hasTechnology(s,'walkers')||s.stock.materials<100||a.walker)||mode==='repair'&&(!hasTechnology(s,'modular')||s.stock.materials<20||!a.casualties?.length))return s
+ if(mode==='heavy'&&!hasTechnology(s,'ironsides')||mode==='walker'&&(!hasTechnology(s,'walkers')||s.stock.materials<100||a.walker)||mode==='repair'&&(!hasTechnology(s,'modular')||s.stock.materials<20))return s
  const n=structuredClone(s),unit=n.realm.armies.find(a=>a.id===id)!
  if(mode==='repair'){
-   const count=Math.min(2,unit.casualties!.length)
-   if(civiliansAt(s,a.tile)<count||s.stock.supplies<replacementFood*count)return s
-   changePopulation(n,a.tile,-count)
-   n.stock.supplies-=replacementFood*count
-   const restored=unit.casualties!.splice(0,count)
-   unit.experience?.push(...restored.map(()=>0))
-   unit.wounds?.push(...restored.map(()=>0))
-   unit.honors?.push(...restored.map(()=>null))
-   unit.roster=[...companyRoster(unit),...restored]
-   unit.count+=count;n.troops+=count;n.stock.materials-=20
-   numberRecruits(n,unit)
+   if(!healUnits(unit,{repair:true}).hp)return s
+   n.stock.materials-=20
  }
  else {unit.heavy=mode!=='light';unit.walker=mode==='walker';if(mode==='walker')n.stock.materials-=100}
  unit.spent=99 // Refit consumes this turn; normal march refresh restores movement.
@@ -237,5 +227,5 @@ export function localOpportunity(s:State,id:string){
    if(lab)return 'Restart the lab at '+lab+' once controlled · 60 gold, +15 knowledge per turn.'
  }
  if(id==='cavalry'&&s.campaign.forces.some(f=>f.patrol))return 'Recruit fast Couriers at Ironhaven to pursue the roaming patrol.'
- if(id==='field-medicine'&&s.realm.armies.some(a=>a.casualties?.length))return 'Bring depleted companies home to replace casualties faster.'
+ if(id==='field-medicine'&&s.realm.armies.some(a=>a.wounds?.some(Boolean)))return 'Bring wounded units home to heal faster.'
 }

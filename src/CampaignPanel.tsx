@@ -132,7 +132,7 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplyText(s,a)} · {companyWages(a)} gold/turn</p>
  {battles.length>0&&<details><summary>Service history · {battles.length}</summary>{battles.map((e,i)=><p key={i}>Turn {e.turn} · {e.title}<br/>{e.detail}</p>)}</details>}
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
- <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
+ <p>Destroyed units are lost permanently. End a turn in a claimed village or friendly city to heal 20% of each unit’s max HP for free, rounded to the nearest point. Field Medicine doubles base healing. Trauma Care and Garrisons each add 1 HP. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
  {health.units.map(unit=>{
    const {kind,start,hp,max,nickname,rank,veteran,specialty}=unit
    return <p key={start}>{nickname||unit.designation} · {roles[kind].name} · {hp}/{max} HP · {veteran&&'★ '}{rank} {specialty}

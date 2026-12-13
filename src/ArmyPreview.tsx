@@ -34,7 +34,6 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
  const [folded,fold]=useState(false)
  const {hp,max,units,wounded,closest}=companyHealth(a)
  const last=s.legacy?.events.find(e=>e.company===a.id)
- const casualties=a.casualties?.length??0
  const supply=a.supply??capacity(a)
  const cycle=(delta:number)=>select(companies[(companies.indexOf(a)+delta+companies.length)%companies.length].id)
  const Toggle=folded?ChevronDown:ChevronUp
@@ -70,9 +69,9 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
          </div>
        })}
      </div>
-     {!!(wounded||casualties)&&<div className="preview-recovery">
-       <b>{[wounded?wounded+' wounded':'',casualties?casualties+(casualties===1?' casualty':' casualties'):''].filter(Boolean).join(' · ')}</b>
-       {canRecover(s,a)?'End turn here to recover.':'Rest in a friendly city or claimed village.'}
+     {!!wounded&&<div className="preview-recovery">
+       <b>{wounded} wounded {wounded===1?'unit':'units'} · {max-hp} HP missing</b>
+       {canRecover(s,a)?'End turn here to heal.':'Rest in a friendly city or claimed village.'}
      </div>}
    </>}
  </aside>

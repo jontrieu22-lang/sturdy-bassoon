@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {attackForecast,autoAttack} from '../src/autoAttack'
-import {beginBattle,remaining,resolveBattle,result} from '../src/battle'
+import {beginBattle,remaining,resolveBattle,result,woundedUnits} from '../src/battle'
 import {startCombat} from '../src/deployment'
 import {CAPITAL,deserialize,initialState,serialize,visibleTiles,type State} from '../src/game'
 import {interceptScout} from '../src/movement'
@@ -23,7 +23,7 @@ it.each(['Claimed','Subjugated','Raided'] as const)('preserves the %s choice thr
  const {s,id}=village()
  s.realm.villages[id].trade=true
  const prepared=beginBattle(s,id,1)
- expect(attackForecast(prepared)).toMatchObject({outcome:'Victory',lost:3})
+ expect(attackForecast(prepared)).toMatchObject({outcome:'Victory',lost:0,damage:6})
  expect(s.realm.villages[id].trade).toBe(true)
  expect(s.realm.armies[0].spent).toBe(0)
  const report=deserialize(serialize(autoAttack(prepared)))
@@ -31,10 +31,11 @@ it.each(['Claimed','Subjugated','Raided'] as const)('preserves the %s choice thr
  expect(resolveBattle(report)).toBe(report)
  const n=resolveBattle(report,choice)
  expect(n.realm.villages[id]).toMatchObject({status:choice,trade:false})
- expect(n.realm.armies[0]).toMatchObject({count:12,spent:1,tile:choice==='Claimed'?id:'27,25'})
- expect(n.realm.armies[0].experience).toEqual(Array(12).fill(5))
+ expect(n.realm.armies[0]).toMatchObject({count:15,spent:1,tile:choice==='Claimed'?id:'27,25'})
+ expect(n.realm.armies[0].experience).toEqual(Array(15).fill(5))
+ expect(n.realm.armies[0].wounds).toEqual(Array(15).fill(0).fill(6,10))
  expect(n.realm.gold-s.realm.gold).toBe(choice==='Raided'?75:0)
- expect(n.troops).toBe(s.troops-3)
+ expect(n.troops).toBe(s.troops)
  expect(resolveBattle(n,choice)).toBe(n)
 })
 it('uses the approach and attack movement for a scout and breaks a truce only on commit',()=>{
@@ -62,7 +63,7 @@ it('awards patrol salvage once and preserves promotion choices',()=>{
  expect(n.realm.armies[0].honors?.[0]?.nickname).toMatch(/Guard/)
  expect(autoAttack(n)).toBe(n)
 })
-it('lets wounded attackers be repelled, keeping partial enemy crews and prior injuries',()=>{
+it('lets wounded attackers be repelled, losing whole units and keeping prior injuries',()=>{
  const s=initialState(42),f=force(s,{count:16})
  s.realm.armies[0].wounds=Array(15).fill(4)
  const p=beginBattle(s,f.tile,1),prediction=attackForecast(p)!
@@ -70,10 +71,13 @@ it('lets wounded attackers be repelled, keeping partial enemy crews and prior in
  const report=autoAttack(p)
  expect(result(report.battle!)).toBe('Repelled')
  const n=resolveBattle(report)
- expect(n.realm.armies[0].count).toBe(15-prediction.lost)
- expect(n.realm.armies[0].wounds).toEqual(Array(15-prediction.lost).fill(4))
- expect(n.campaign.forces[0].units!.reduce((sum,u)=>sum+u.crew,0)).toBe(16-prediction.enemyLost)
- expect(n.campaign.forces[0].count).toBe(16-prediction.enemyLost)
+ expect(prediction).toMatchObject({lost:2,damage:1})
+ expect(n.realm.armies[0].count).toBe(5)
+ expect(n.realm.armies[0].wounds).toEqual(Array(5).fill(5))
+ const enemy=n.campaign.forces[0]
+ expect(enemy.units).toHaveLength(4-prediction.enemyLost)
+ expect(enemy.units!.reduce((sum,u)=>sum+u.crew,0)).toBe(enemy.count)
+ expect(enemy.units!.map(u=>u.crew)).toEqual([5,5,5,1].slice(0,4-prediction.enemyLost))
  expect(reserve(n)).toBe(reserve(s))
 })
 it('settles defeat and leaves a surviving enemy reserve intact',()=>{
@@ -117,4 +121,23 @@ it('cannot bypass attack requirements, reroll a started battle or replace defens
  }
  s.realm.armies[0].spent=100
  expect(autoAttack(beginBattle(s,id,1))).toBe(s)
+})
+
+it('counts a wounded reserve once and removes its dead neighbor with its own honors',()=>{
+ const s=initialState(42),a=s.realm.armies[0]
+ a.count=50;s.troops=55
+ a.roster=Array(50).fill('line')
+ a.honors=Array.from({length:50},(_,i)=>({regiment:1+Math.floor(i/5)}))
+ a.wounds=Array(50).fill(0).fill(9,45)
+ s.nextRegiment=11
+ const f=force(s,{count:10})
+ const p=beginBattle(s,f.tile,1)
+ expect(attackForecast(p)).toMatchObject({lost:1,damage:3})
+ const report=deserialize(serialize(autoAttack(p)))
+ expect(woundedUnits(report.battle!)).toBe(1)
+ const n=resolveBattle(report),army=n.realm.armies[0]
+ expect(army.count).toBe(45)
+ expect(army.honors?.at(-1)?.regiment).toBe(9)
+ expect(army.wounds).toEqual(Array(45).fill(0).fill(3,40))
+ expect(reserve(n)).toBe(5)
 })

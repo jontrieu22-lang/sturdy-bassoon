@@ -68,13 +68,13 @@ it('merges only companies on the same tile, retaining their roster, equipment an
  expect(reorganize(s,1,1)).toBe(s)
  b.tile=a.tile
  Object.assign(a,{spent:2,heavy:true,walker:true,leader:true,supply:4,roadMove:1,
-   wounds:Array(20).fill(3),experience:Array(20).fill(2),casualties:['rider'],squadNames:{line:['First','Second']}})
- Object.assign(b,{spent:1,casualties:['battery'],commander:2})
+   wounds:Array(20).fill(3),experience:Array(20).fill(2),squadNames:{line:['First','Second']}})
+ Object.assign(b,{spent:1,commander:2})
  const n=deserialize(serialize(reorganize(s,1,2)))
  expect(n.realm.armies).toHaveLength(1)
  const merged=n.realm.armies[0]
  expect(merged).toMatchObject({id:2,tile:'26,25',count:25,spent:2,heavy:true,walker:true,leader:true,commander:2,
-   supply:4,roadMove:0,casualties:['battery','rider'],squadNames:{line:['','First','Second']}})
+   supply:4,roadMove:0,squadNames:{line:['','First','Second']}})
  expect(merged.wounds).toEqual([...Array(5).fill(0),...a.wounds!])
  expect(merged.experience).toEqual([...Array(5).fill(0),...a.experience!])
  expect(merged.roster).toEqual([...b.roster!,...a.roster!])
@@ -117,7 +117,8 @@ it('handles attrition, recovery, fort repairs and one-time expeditions',()=>{
  const s=army(),a=s.realm.armies[0]
  a.tile='12,12';a.supply=1
  const n=endTurn(s)
- expect(n.troops).toBe(18)
+ expect(n.troops).toBe(20)
+ expect(n.realm.armies[0].wounds).toEqual(Array(20).fill(0).fill(4,15))
  n.campaign.fort=60
  const fixed=repair(n)
  expect(fixed.campaign.fort).toBe(80)

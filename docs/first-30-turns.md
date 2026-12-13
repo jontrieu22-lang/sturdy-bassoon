@@ -65,7 +65,7 @@ Primary files include `game.ts`, `campaign.ts`, `tax.ts`, `research.ts`, `CityPr
 
 ## 3 · Give settlements identities and rivals ambitions
 
-- [x] In `towns.ts`, `townCity.ts` and `TownPanel.tsx`, show specialization eligibility and projected gains before annexation or expensive township development. Keep Breadbasket, Manufacturing, Research and Rail junction. Add Garrison as a fifth option for one extra casualty replacement shared by visiting companies each turn. Preserve existing save IDs.
+- [x] In `towns.ts`, `townCity.ts` and `TownPanel.tsx`, show specialization eligibility and projected gains before annexation or expensive township development. Keep Breadbasket, Manufacturing, Research and Rail junction. Add Garrison as a fifth option for 1 extra HP of healing per visiting wounded unit each turn. Preserve existing save IDs.
 - [x] Make connected, disrupted and restored roads visibly affect income and supply. Show exactly which benefits are lost. Keep unclaimed neutral villages small and static.
 - [x] Extend existing rival goals in `campaign.ts`. Redridge pursues territory and checkpoints, Brasswatch competes for trade and villages, and Cinderhold targets industry and laboratories. Give each a recognizable force composition using existing units.
 - [x] Telegraph actions through visible scouts, border changes and reports. Allow interception, defense, negotiation or withdrawal. Respect fog, truces and travel time. Give warning before a capital emergency.
