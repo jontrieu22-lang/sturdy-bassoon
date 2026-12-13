@@ -144,3 +144,72 @@
 .merge-companies label{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
 .merge-companies select{max-width:80%;padding:4px;background:#263f39;color:#ffe9ba;border:1px solid #54716a}
 .merge-companies button{width:100%;padding:9px;background:#e8bc72;color:#182721;font-weight:bold}
+
+/* On-map company inspection */
+.army-preview{
+ position:absolute;z-index:4;top:142px;right:18px;width:294px;max-height:calc(100dvh - 320px);
+ padding:10px 13px;display:flex;flex-direction:column;overflow:auto;
+ background:linear-gradient(145deg,#25403afc,#102421fa 65%);border:3px double #b89b60;
+ box-shadow:0 6px 18px #21160666;color:#f5dfae;font:14px Barlow,sans-serif;font-variant-numeric:tabular-nums
+}
+.preview-heading,.preview-heading button,.preview-stats,.preview-label,.roster .formation-choice>span:not(.readiness-bar){
+ display:flex;align-items:center;justify-content:space-between;gap:6px
+}
+.preview-heading button{border:0;background:none;min-height:32px;padding:3px;color:#ffdd99}
+.preview-heading .preview-toggle{flex:1;padding:0}
+.preview-toggle strong{font:19px Georgia,serif}
+.preview-toggle b{white-space:nowrap;margin-left:auto;color:#fff4cc;font-size:15px}
+.readiness-bar{display:block;height:5px;background:#0b1817;box-shadow:0 0 0 1px #8c9c833d;flex-shrink:0}
+.readiness-bar>span{display:block;height:100%;background:#85dcac}
+.readiness-bar.wounded>span{background:#f2bd61}
+.readiness-bar.critical>span{background:#ff816c}
+.army-preview>.readiness-bar{margin-top:5px;height:7px}
+.preview-stats{margin:9px 0;color:#dfdfc8;font-weight:500}
+.preview-stats .low-supply{color:#ff917e}
+.preview-body{min-height:49px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c6a365 #172421}
+.preview-row{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:10px;border-top:1px solid #ac995340;padding:7px 2px}
+.preview-art{position:relative;aspect-ratio:1;background:radial-gradient(#cfb57950,transparent 74%)}
+.preview-label{margin-bottom:5px;color:#fff4d8}
+.preview-label b{overflow-wrap:anywhere;font-weight:600}
+.preview-label span{flex-shrink:0;color:#ffdfa0;font-weight:600}
+.preview-row small{display:block;margin-top:3px;color:#bdd0bf;font:12px Barlow,sans-serif;letter-spacing:normal;text-transform:none}
+.preview-recovery{padding:8px 0 1px;border-top:1px solid #ac995366;color:#e0e0ca;font-size:13px}
+.preview-recovery b{display:block;color:#ffcc82;margin-bottom:2px}
+.roster .formation-choice{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:5px}
+.roster .formation-choice>span:last-child{font-weight:400;font-size:13px;flex-wrap:wrap}
+.context:has(.formation-choice) .roster{max-height:none}
+@media(max-width:950px),(max-height:570px){
+ .board:has(.army-preview) .orders{display:none}
+ .army-preview{width:256px;top:auto;bottom:84px;max-height:calc(100dvh - 233px);padding:6px 10px}
+ .preview-heading{gap:2px}
+ .preview-heading button{padding:2px}
+ .preview-toggle strong{font-size:16px}
+ .preview-toggle b{font-size:13px}
+ .board:has(.army-preview) .move-hint span{display:none}
+ .preview-row{grid-template-columns:34px minmax(0,1fr);gap:6px;padding:4px 0}
+ .preview-stats{margin:5px 0;font-size:13px}
+ .preview-recovery b{display:inline;margin-right:6px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ .army-preview{width:min(94vw,350px);right:50%;transform:translateX(50%);bottom:134px;max-height:min(32dvh,50dvh - 170px)}
+ .preview-body .preview-row{grid-template-columns:32px minmax(0,1fr);padding:2px 0}
+ .preview-label{margin-bottom:3px}
+ .preview-row small{font-size:11px}
+ .board:has(.army-preview) :is(.mini,.territory-key,.tilt){display:none}
+ .board:has(.army-preview) .move-hint{top:99px;max-width:calc(100vw - 80px);left:auto;right:10px;transform:none;padding:5px;gap:4px}
+ .board:has(.army-preview) nav .auto-count{position:absolute;top:-3px;right:0}
+ .preview-recovery{font-size:12px;line-height:1.2;padding-top:5px}
+}
+@media(max-width:700px) and (max-height:730px) and (orientation:portrait){
+ .army-preview{padding-block:3px}
+ .preview-heading button{min-height:26px}
+ .preview-stats{font-size:12px}
+ .preview-stats{margin:3px 0}
+ .preview-recovery{padding-top:4px}
+}
+@media(max-height:480px){
+ .army-preview{right:8px;bottom:64px;max-height:calc(100dvh - 202px);width:245px}
+ .preview-recovery{font-size:12px}
+}
+.preview-row small b{color:#f0dcae}
+.army-preview .service-star,.roster .service-star{color:#ffcc6a}

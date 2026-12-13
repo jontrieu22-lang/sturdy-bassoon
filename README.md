@@ -89,6 +89,8 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 [Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. Survivors carry damage into the next fight and recover 20% of maximum HP per turn in a friendly city or claimed village.
 
+Select a company on the map to preview its health, strength, supply and unit ranks. Each unit has a short label within its company (M1, M2, C1, A1, S1). Veterans and elites show a gold star and their saved name or current battle callsign. Use the arrows to switch between companies on the same tile. Click the company heading to fold the preview.
+
 Select a company and click a highlighted ⚔ to see the target and movement cost. **Yes, engage** starts combat. **Cancel** or Escape keeps the company selected without spending movement.
 
 To merge, move two companies onto the same tile and select their shared badge. Choose the company to keep and click **Merge**. The combined army uses that company's commander, keeps the strongest equipment, and inherits the higher movement expenditure and lower supply. Its new size determines its pace. You can merge after moving. Individual transfers still require two unspent companies.

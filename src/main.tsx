@@ -1,3 +1,5 @@
+import {companyHealth} from './armyStatus'
+import {ArmyPreview,FormationButton} from './ArmyPreview'
 import {SiteActions} from './SiteActions'
 import {companyUnits,squadSize,unitLabel} from './roster'
 import {advantage} from './battleMap'
@@ -156,7 +158,7 @@ function App(){
  }
  if(s.battle)return <Battlefield demo={demo} state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
  function confirmEncounter(target:string,company:NonNullable<typeof a>){
-   const force=visibleForce(s,target),v=r.villages[target]
+   const force=visibleForce(s,target),v=r.villages[target],health=companyHealth(company)
    const name=force?.kind??v?.name??tileById(target,s)?.name
    const owner=force?.owner??v?.patron??target
    const truce=s.campaign.rivals.some(f=>f.home===owner&&f.pact)
@@ -169,7 +171,7 @@ function App(){
      commit(next)
    }
    return <Modal title={'Engage '+name+'?'} onClose={cancel}>
-     <p>Company {company.id} · {unitLabel(companyUnits(company).length)} · {marchCost>0?marchCost+' to march + ':''}1 move to attack</p>
+     <p>Company {company.id} · {unitLabel(health.units.length)} · {health.hp}/{health.max} HP · {marchCost>0?marchCost+' to march + ':''}1 move to attack</p>
      {truce&&<p>Attacking breaks your truce with {ownerName(owner)}.</p>}
      {(v?.trade||v?.protected||!!v?.trust)&&<p>Attacking ends village agreements and resets trust.</p>}
      <div className="engage-actions"><button onClick={cancel}>Cancel</button><button onClick={fight}>Yes, engage</button></div>
@@ -203,6 +205,7 @@ function App(){
  {moving!==null&&<div className="move-hint"><b>{moving&&a?'Company '+moving+' · '+mobility(s,a):'Pioneer'}</b>
  <span>{targets.size?'Choose a tile · numbers show move cost · ⚔ engage':'No moves available'}</span>
  <button onClick={()=>visit(id)}>Inspect</button><button onClick={()=>aim(null)}>Cancel</button></div>}
+ {moving!==null&&moving>0&&a&&<ArmyPreview s={s} a={a} companies={stack.companies} select={unit=>choose(id,unit)}/>}
  <div className="chart-overlay"/>
  <header><b>Steel and Alloy</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{if(name==='Gold')return open('Treasury');if(name==='Knowledge')return open('Research');show('Economy');open('Ironhaven')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
  <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
@@ -258,17 +261,16 @@ function App(){
  {known&&!land&&t.resource&&(site||s.outposts.includes(id)||t.name)&&<p>{names[t.resource]} deposit</p>}
  {s.jobs.filter(j=>j.tile===id).map(j=><p key={j.id}>{titles[j.kind]} · {j.remaining} turns left</p>)}
  {id===CAPITAL&&<button onClick={city}>Manage Ironhaven · {reserve(s)} in reserve</button>}
+ {stack.count>0&&<section className="roster"><strong>Select a formation</strong>
+ {stack.pioneer&&<button data-unit="0" data-tile={id} aria-pressed={!a} onClick={()=>{choose(id,0)}}>⚒ Pioneer <span>{s.scout.moves}/4 moves</span></button>}
+ {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {unitLabel(stack.unitCount)}</small>}
+ {stack.companies.map(u=><FormationButton key={u.id} s={s} a={u} selected={u.id===army} choose={()=>choose(id,u.id)}/>)}
+ </section>}
  {stack.companies.length>1&&<MergeCompanies key={id} s={s} companies={stack.companies} preferred={army} onMerge={(from,to)=>{
    const next=reorganize(s,from,to)
    if(next===s)return
    commit(next);pick(to);tell('Company '+from+' merged into Company '+to)
  }}/>}
- {stack.count>0&&<section className="roster"><strong>Select a formation</strong>
- {stack.pioneer&&<button data-unit="0" data-tile={id} aria-pressed={!a} onClick={()=>{choose(id,0)}}>⚒ Pioneer <span>{s.scout.moves}/4 moves</span></button>}
- {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {unitLabel(stack.unitCount)}</small>}
- {stack.companies.map(u=><button data-unit={u.id} data-tile={id} key={u.id} aria-pressed={u.id===army} onClick={()=>{choose(id,u.id)}}>
- <span>Company {u.id} · {unitLabel(companyUnits(u).length)}{u.casualties?.length&&canRecover(s,u)?' · +1 next turn':''}<br/>{u.heavy?'Heavy':'Light'}{u.roster?.includes('sapper')?' · Sappers':''}{u.leader?' · Marshal':''}</span><span>{mobility(s,u)} · {pace(s,u)}</span></button>)}
- </section>}
  {s.outposts.includes(id)&&<p>Checkpoint · −4 gold per turn</p>}
  {known&&protectedByCheckpoint(s,id)&&<p>Checkpoint territory · +10% strength for attacks from here.</p>}
  {site&&<div className="relic"><b>{online?'Online':'Dormant'} · {facilities[site].benefit}</b>

@@ -1,8 +1,9 @@
+import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
 import {mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
-import {squadSize,kinds,unitLabel,companyRoster,companyUnits,maxHP} from './roster'
+import {squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
 
@@ -85,17 +86,16 @@ export function MergeCompanies({s,companies,preferred,onMerge}:{
 }
 
 export function CompanyTools({s,a,commit}:Props&{a:Army}){
- const roster=companyRoster(a),xp=a.experience??[]
+ const roster=companyRoster(a),health=companyHealth(a)
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
  return <div className="company-tools">
  <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
  <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {Math.ceil(a.count/5)*(a.heavy?2:1)} gold/turn</p>
- <details><summary>Unit health & promotions</summary>
+ <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
  <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Veterans get +1 opening AP after two wins.</p>
- {companyUnits(a).map(({kind,start,size,hp})=>{
-   const score=Math.min(...Array.from({length:size},(_,i)=>xp[start+i]??0))
-   return <p key={start}>{roles[kind].name} · {hp}/{maxHP[kind]} HP · {score>=4?'Elite':score>=2?'Veteran':'Regular'}</p>
- })}</details>
+ {health.units.map(({kind,start,hp,max,nickname,code,rank,veteran})=>
+   <p key={start}>{code} · {nickname&&nickname+' · '}{roles[kind].name} · {hp}/{max} HP · {veteran&&'★ '}{rank}</p>)}
+ </details>
  {others.map(b=><section key={b.id}><p>To Company {b.id} · Individual transfers require two unspent companies.</p>
  <button onClick={()=>commit(reorganize(s,a.id,b.id))}>Merge into Company {b.id}</button>
  {kinds.filter(k=>roster.includes(k)).map(k=><button key={k} disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id,k))}>Transfer {roles[k].name}</button>)}</section>)}

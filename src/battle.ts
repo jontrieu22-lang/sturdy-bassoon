@@ -115,8 +115,9 @@ export const roles={
 }
 export function role(u:Squad){return u.role??'line'}
 const callsigns=['Kestrel','Hearth','Falcon','Forge','Ember','Rook','Copper','Storm']
+export const callsign=(id:number)=>callsigns[id-1]??('Reserve '+id)
 export function squadName(u:Squad){
- return u.nickname||(u.enemy?roles[role(u)].name:callsigns[u.id-1]??('Reserve '+u.id))
+ return u.nickname||(u.enemy?roles[role(u)].name:callsign(u.id))
 }
 export function isVeteran(u:Squad){
  return !u.enemy&&!!u.xp&&u.xp.length>0&&u.xp.every(x=>x>=2)
