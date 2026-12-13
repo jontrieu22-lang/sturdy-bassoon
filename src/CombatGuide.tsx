@@ -1,3 +1,4 @@
+import {Piece} from './Piece'
 import {artilleryDeadZone,columns,role,roles,squadName,type Squad,practiceBudget,squadCosts} from './battle'
 import {useState} from 'react'
 
@@ -24,9 +25,9 @@ function RangeExample(){
   <div className="range-grid" aria-hidden="true">{Array.from({length:49},(_,i)=>{
     const pos=Math.floor(i/7)*columns+i%7
     const near=artilleryDeadZone(3*columns+3,pos)
-    return <i key={i} className={near?'dead-zone':''}>{i===24?'A':i===26?'×':i===27?'✓':''}</i>
+    return <i key={i} className={near?'dead-zone':''}>{i===24?<Piece name="battery"/>:i===26?'×':i===27?'✓':''}</i>
   })}</div>
-  <div><b>A · Artillery</b><br/>× Two tiles away<br/>Too close<br/>✓ Three tiles away<br/>Can fire</div>
+  <div><b>Arc artillery</b><br/>× Two tiles away<br/>Too close<br/>✓ Three tiles away<br/>Can fire</div>
  </div>
 }
 
@@ -80,7 +81,7 @@ export function FieldTour({step,unit,price,canFire,sample,skip,advance}:{
       <p className="tour-hint">{price===undefined?'Hover or tap once to preview. Click or tap again to move.':price+' AP move · '+(unit.ap-price)+' left · '+(canFire?'Can attack in range':'Move only')}</p>
     </>}
     {step==='attack'&&<p>Gold outlines show attack range. {canFire?'':'No target in reach yet. '}A red −3 means 3 HP lost. Select a marked enemy to preview, then Attack to confirm. Hold position ends one unit’s turn. End round lets the enemy act.</p>}
-    {step==='artillery'&&<p>{sample&&<b>Example only · A marks artillery. </b>}Artillery needs 2 AP to shoot. The striped 5×5 area is too close, even diagonally. Targets must be at least three rows or columns away, within six steps on flat ground. Moving normally means waiting a round to fire.</p>}
+    {step==='artillery'&&<p>{sample&&<b>This example shows where artillery can’t fire. </b>}The striped 5×5 area is too close, even diagonally. Aim at least 3 rows or columns away, within 6 steps on flat ground. Save both AP to fire.</p>}
    </div>
    <button className="tour-next" onClick={advance}>{button} {'→'}</button>
  </section>

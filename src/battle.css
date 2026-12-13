@@ -270,3 +270,13 @@
  .battle .field-tour small{font-size:10px;letter-spacing:1px}
 }
 .training-board[data-dock] .tour-unit{position:relative;inset:auto;transform:none;width:100%;margin:8px 0}
+.range-grid i:has(.piece),.sample-zone:has(.piece){background:#192b2d;box-shadow:inset 0 0 0 1px #ffce6b}
+.range-grid i{position:relative}
+.artillery-pin{position:absolute;width:calc(100% / 11);aspect-ratio:1;pointer-events:none;z-index:6;outline:2px solid #ffdc7d;box-shadow:0 0 12px #ffd778}
+.artillery-pin span{position:absolute;bottom:calc(100% + 7px);width:max-content;background:#102724;border:1px solid #ffdc7d;color:#fff0ca;font:600 clamp(12px,1vw,15px) Barlow,sans-serif;padding:6px 9px;border-radius:5px;box-shadow:0 3px 8px #0009}
+.artillery-pin span[data-align=left]{left:0}
+.artillery-pin span[data-align=center]{left:50%;transform:translateX(-50%)}
+.artillery-pin span[data-align=right]{right:0}
+.artillery-pin span.below{bottom:auto;top:calc(100% + 7px)}
+.artillery-pin:after{content:'';position:absolute;left:50%;transform:translateX(-50%);bottom:100%;border:6px solid transparent;border-top-color:#ffdc7d;height:0;margin-bottom:-5px}
+.artillery-pin:has(.below):after{top:100%;bottom:auto;transform:translate(-50%,-5px) rotate(180deg)}

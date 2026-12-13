@@ -1,3 +1,4 @@
+import {Piece} from './Piece'
 import {CombatGuide,MoveMarks,FieldTour,type TourStep} from './CombatGuide'
 import {canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage,openLayouts,differentLayout,terrainNotes,type OpenLayout} from './battleMap'
@@ -76,20 +77,6 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
  </div>
 }
 
-// Sample the illustrated sheet with a small gutter around each silhouette.
-const frames={
- line:[30,0,400,408],rider:[410,0,398,408],battery:[812,0,432,408],
- redline:[0,416,398,412],redrider:[416,416,397,412],redbattery:[826,416,428,412],
- boiler:[0,839,410,413],ruin:[412,839,401,413],crates:[821,839,433,413]
-} as const
-function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
- const [x,y,w,h]=frames[name]
- return <span aria-hidden="true" className="piece" style={{
-   backgroundSize:(1254/w*100)+'% '+(1254/h*100)+'%',
-   backgroundPosition:(100*x/(1254-w))+'% '+(100*y/(1254-h))+'%',
-   transform:flip?'scaleX(-1)':undefined
- }}/>
-}
 function Experience({unit}:{unit:Squad}){
  const xp=xpOf(unit),earned=total(unit.gains??{}),next=nextReward(unit)
  return <div className="xp-readout">
@@ -226,6 +213,8 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const student=tour==='unit'?focus:active
  const price=moves.get(hover)
  const artilleryOrigin=battery?.pos??Math.floor(cells/2)
+ const artilleryColumn=artilleryOrigin%columns
+ const sampleArtillery=tour==='artillery'&&!battery
  const beforeArtillery=useRef<number|undefined>(undefined)
  useLayoutEffect(()=>{
    if(tour&&!picking){
@@ -291,19 +280,19 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <div className="battle-perk">{advantage(b.fortified??b.city,!!b.force,b.round)}</div>
  {building&&<div className="build-hint">Choose your tile or an adjacent tile. + builds half cover. ↑ upgrades to full. Uses your attack. {buildButton}</div>}
  <div className="training-board" data-tour={tour} data-dock={tour==='unit'&&student&&student.pos%columns>=4||undefined}>
- <div className="gridfield" data-district={b.layout} ref={board}
+ <div className="gridfield" inert={sampleArtillery} data-district={b.layout} ref={board}
   onPointerLeave={()=>{if(!touch.current){showOrders(false);point(-1)}}}
   onKeyDown={e=>{if(e.key==='Escape'){if(target)dismissAttack();setBuilding(false);showOrders(false);previewMove(-1);point(-1)}}}>
  {Array.from({length:cells},(_,i)=>{
    const u=b.squads.find(v=>v.pos===i),cover=b.cover.includes(i),wall=b.walls.includes(i)
    const deployTile=canPlace(b,i,u??active)
-   const cost=moves.get(i)
+   const cost=sampleArtillery?undefined:moves.get(i)
    const attackCost=active&&role(active)==='battery'?2:active&&role(active)==='rider'?0:1
    const moveOnly=!!active&&cost!==undefined&&(active.attacked||active.ap-cost<attackCost)
    const buildHere=building&&active&&canBuild(b,active,i)
    const full=coverLevel(b,i)===2
    const tooClose=!deploying&&active&&role(active)==='battery'&&i!==active.pos&&artilleryDeadZone(active.pos,i)
-   const zone=!building&&!deploying&&active&&inRange(b,active,i)
+   const zone=!sampleArtillery&&!building&&!deploying&&active&&inRange(b,active,i)
    const hit=active&&u?.enemy&&zone?forecast(b,active,u).loss:0
    const name=String.fromCharCode(65+i%columns)+(1+Math.floor(i/columns))
    const promotion=u&&isVeteran(u)?rank(xpOf(u)).name:undefined
@@ -324,7 +313,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
       showOrders(!tour&&!target&&!building&&!!active&&i===active.pos)
     }}
     onFocus={()=>point(i)} title={moves.has(i)?undefined:name+' · '+(u?squadName(u)+' · '+(promotion?promotion+' · ':'')+u.hp+'/'+unitMax(u)+' HP · '+(tooClose?'Too close for artillery · ':''):'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(promotion?promotion+' ':'')+(u?(u.enemy?squadName(u):roles[role(u)].name)+' ':'')+action+(effect?' · '+effect:'')}
-    className={['square',tooClose?'dead-zone':'',target?.pos===i?'aimed':'',buildHere?'build-here':'',full?'full-cover':'',deployTile&&'deploy-tile',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
+    className={['square',tooClose?'dead-zone':'',target?.pos===i?'aimed':'',buildHere?'build-here':'',full?'full-cover':'',deployTile&&'deploy-tile',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',cost!==undefined?'walk':'',hit?'strike':'',!sampleArtillery&&u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(tour==='unit'&&u&&!u.enemy){
        inspect(u)
      }else if(buildHere&&active){
@@ -342,7 +331,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
        if(touch.current&&pendingMove!==i){point(i);previewMove(i)}
        else animate(i)
      }}}>
-    {tour==='artillery'&&!battery&&spot&&<span className="sample-zone">{i===artilleryOrigin?'A':''}</span>}
+    {sampleArtillery&&spot&&<span className="sample-zone">{i===artilleryOrigin&&<Miniature kind="battery"/>}</span>}
     {(hill||trough)&&<span className={hill?'rise':'hollow'}/>}
     {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?(full?'1':'½'):hill?(role(u)==='rider'?'':'+1'):u.perks?.includes('Pathfinder')?'':'+1'}</b>}</span>}
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
@@ -361,6 +350,12 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {!!hit&&<strong>−{hit}</strong>}
    </button>
  })}
+ {tour==='artillery'&&<div className="artillery-pin" style={{
+   left:artilleryColumn*100/columns+'%',top:Math.floor(artilleryOrigin/columns)*100/columns+'%'
+ }}>
+   <span className={artilleryOrigin<columns?'below':''}
+     data-align={artilleryColumn<3?'left':artilleryColumn>=columns-3?'right':'center'}>{sampleArtillery?'Example artillery':'Arc artillery'} · Stripes are too close</span>
+ </div>}
  {active&&target&&!outcome&&<AttackPreview key={target.id} battle={b} attacker={active} target={target}
    cancel={dismissAttack} attack={()=>{setTargetPos(-1);animate(target.pos)}}/>}
  {active&&!deploying&&!outcome&&orders&&
