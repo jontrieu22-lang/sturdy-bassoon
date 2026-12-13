@@ -12,16 +12,13 @@
 .balance{font:600 17px Barlow;margin-bottom:9px;color:#90d5f1}
 .balance span+span{color:#ffa58c}
 .fieldkey{font-size:13px;flex-wrap:wrap;margin-top:9px}
-.battle aside,.report section{width:min(320px,31vw);padding:18px;background:#122321;border:3px double #957c52}
+.battle aside{width:min(320px,31vw);padding:18px;background:#122321;border:3px double #957c52}
 .squadlist{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .squadlist button{font-size:14px;padding:7px}
 .squadlist [aria-pressed=true]{border-color:#ffdb8a;background:#305967}
 .battle .advance{width:100%;margin:14px 0;background:#ddb872;color:#26271f;font-weight:bold}
 .battle .advance:hover:enabled{background:#f6d594}
 .dispatch{padding:6px 0;font-size:14px;border-bottom:1px solid #39493c}
-.battle .report{position:fixed;inset:0;background:#081515bc;display:grid;place-items:center;z-index:10}
-.report section{width:min(410px,92vw)}
-.report button{display:block;margin:8px 0;width:100%}
 @media(max-width:800px){.battle{padding:8px}.battle .arena{display:grid}.battle .field,.battle aside{width:95vw;min-width:0}.battle h1{font-size:20px}.battle small,.fieldkey{font-size:10px}.balance{font-size:14px}.battle aside{padding:10px}.battle p{margin:6px 0}.squadlist{grid-template-columns:repeat(4,1fr)}.squadlist button{display:grid;font-size:12px}.square strong{font-size:10px}}
 .battle .stats,.battle .prediction b{color:#ffcf77;font-weight:bold}
 .battle .prediction{background:#0e201e;border-bottom:1px solid #716849;padding:10px;font-size:15px}
@@ -182,3 +179,21 @@
 .unit-health svg{width:54%;height:26cqw;stroke:#475457;stroke-width:2.6;stroke-linecap:round}
 .unit-health .lit{stroke:var(--team)}
 .battle .square.dead-zone{background-image:repeating-linear-gradient(135deg,#39201b44 0 3px,#ffd8b017 3px 7px)}
+.xp-line,.name-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.xp-readout{margin:8px 0;color:#c5d4c4;font-size:13px}
+.xp-readout progress{display:block;width:100%;height:6px;margin:4px 0;accent-color:#edc978}
+.xp-line b,.rank-up{color:#f7d28c}
+.square .counter.legend:before{border-color:#ffd676;box-shadow:0 0 6px #fff09c99}
+.counter .legend-standard{position:absolute;left:0;top:0;width:31%;height:36%;fill:#efc459;color:#fff0b1;filter:drop-shadow(0 1px 2px black)}
+.service-report{margin:auto;width:min(460px,94vw);max-height:91dvh;overflow:auto;background:#122523;color:#ffe9c2;border:3px double #bd995d;padding:20px;box-shadow:0 18px 60px #0008}
+.service-report::backdrop{background:#051211cf}
+.service-report article{padding:12px 0;border-top:1px solid #90795380}
+.service-report .xp-line{font-size:14px;line-height:1.5}
+.service-report .xp-line strong{white-space:nowrap;color:#a2e3c8}
+.service-report article p{font-size:13px;margin:4px 0}
+.service-report button{width:100%;margin:6px 0;justify-content:center}
+.service-report fieldset,.ceremony{background:#213a33;border:1px solid #aa8857;margin:10px 0 0;padding:12px}
+.service-report button[aria-pressed=true]{background:#415942;border-color:#f2cf7c}
+.ceremony h3{display:flex;gap:8px;align-items:center;margin:0 0 8px;color:#f7d28c;font:22px Georgia}
+.name-row input{min-width:0;flex:1;background:#0a1e1b;color:#ffe9c2;border:1px solid #bd995d;font:16px Barlow,sans-serif;padding:9px}
+.name-row button{width:auto}

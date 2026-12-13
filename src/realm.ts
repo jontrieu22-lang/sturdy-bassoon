@@ -6,7 +6,7 @@ import {seededRandom} from './random'
 import {kinds,companyRoster,recordLosses,healAmount} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
@@ -58,7 +58,7 @@ export function pace(s:State,a:Pick<Army,'count'|'heavy'>){
  const rate=marchRate(s,a)
  return rate>=6?rate/6+' AP/turn':rate===2||rate===3?'1 AP every '+6/rate+' turns':rate+'/6 AP/turn'
 }
-export const strength=(s:State,a:Army)=>Math.floor(a.count*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+veteran(a)*.1+.15*Number(commander(a)===1)+.35*Number(a.heavy&&!a.walker)+.6*Number(!!a.walker)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(hasTechnology(s,'autonomous'))))
+export const strength=(s:State,a:Army,tactical=false)=>Math.floor(a.count*(protectedByCheckpoint(s,a.tile)?1.1:1)*(1+(tactical?0:veteran(a)*.1)+.15*Number(commander(a)===1)+.35*Number(a.heavy&&!a.walker)+.6*Number(!!a.walker)+.2*Number(a.leader)+.4*Number(s.realm.levels[1]>=4)+.5*Number(hasTechnology(s,'autonomous'))))
 // Legacy API now queues an offered breakthrough instead of buying it instantly.
 export function study(s:State,b:number){
  const id=legacyBranches[b]?.find(id=>researchChoices(s).includes(id))
@@ -144,7 +144,7 @@ export function recoverTroops(s:State){
  for(const a of s.realm.armies){
    if(a.wounds?.some(Boolean)&&canRecover(s,a)){
      const roster=companyRoster(a)
-     a.wounds=a.wounds.map((damage,i)=>Math.max(0,damage-healAmount(roster[i])))
+     a.wounds=a.wounds.map((damage,i)=>Math.max(0,damage-healAmount(roster[i],a.experience?.[i])))
      messages.push('Company '+a.id+' recovered health at a friendly settlement.')
    }
    if(!a.count||!a.casualties?.length||!canRecover(s,a))continue
@@ -158,6 +158,7 @@ export function recoverTroops(s:State){
    if(!a.casualties.length)delete a.casualties
    const roster=companyRoster(a),at=roster.lastIndexOf(kind)
    a.wounds?.splice(at<0?roster.length:at+1,0,0)
+   a.honors?.splice(at<0?roster.length:at+1,0,null)
    a.experience?.splice(at<0?roster.length:at+1,0,0)
    roster.splice(at<0?roster.length:at+1,0,kind)
    a.roster=roster
@@ -181,7 +182,7 @@ export function splitCompany(s:State,id:number){
  const a=s.realm.armies.find(a=>a.id===id)
  if(s.battle||!a||a.count<2||!hasTechnology(s,'militia'))return s
  const n=structuredClone(s),v=n.realm.armies.find(a=>a.id===id)!,count=Math.floor(v.count/2)
- v.count-=count;n.realm.armies.push({...v,squadNames:undefined,wounds:v.wounds?.splice(v.count),experience:v.experience?.splice(v.count),commander:v.commander??(v.id-1)%3,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false});return n
+ v.count-=count;n.realm.armies.push({...v,squadNames:undefined,honors:v.honors?.splice(v.count),wounds:v.wounds?.splice(v.count),experience:v.experience?.splice(v.count),commander:v.commander??(v.id-1)%3,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false});return n
 }
 export function assignCommander(s:State,id:number){
  if(s.battle||!hasTechnology(s,'professional')||!s.realm.armies.some(a=>a.id===id))return s

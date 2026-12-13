@@ -1,0 +1,75 @@
+import {useLayoutEffect,useRef,useState} from 'react'
+import {Medal,Shuffle} from 'lucide-react'
+import {continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,type Squad} from './battle'
+import {graduate,ranks,serviceRecord,specialties,type Decisions,type Honors} from './experience'
+import {outcomes} from './realm'
+import type {State} from './game'
+
+const names={
+ line:['The Copper Guard','Ashfall Regulars','The Last Line'],
+ rider:['Black Hussars','The Storm Riders','Ironhaven Lancers'],
+ sapper:['The Iron Masons','Trench Saints','The Last Wall'],
+ battery:['The Bell Ringers','Copper Thunder','The Long Watch']
+}
+function suggestion(u:Squad,value?:string){
+ const list=names[role(u)]
+ return list[(list.indexOf(value??'')+1)%list.length]
+}
+
+export function BattleReport({state,original,cancel,finish}:{state:State,original:number,cancel:()=>void,finish:(s:State)=>void}){
+ const b=state.battle!,outcome=result(b)
+ const [choice,choose]=useState<keyof typeof outcomes>()
+ const [decisions,set]=useState<Decisions>({})
+ const dialog=useRef<HTMLDialogElement>(null)
+ useLayoutEffect(()=>{
+   const el=dialog.current!
+   el.showModal()
+   return ()=>el.close()
+ },[])
+ const village=outcome==='Victory'&&!b.practice&&!b.city&&!b.force
+ const captured=b.city||choice==='Claimed'||!!b.practice
+ const rows=b.squads.filter(u=>!u.enemy).map(u=>serviceRecord(b,u,captured))
+ const ready=!!graduate(b,captured,decisions)
+ const change=(id:number,fields:Honors)=>set(old=>({...old,[id]:{...old[id],...fields}}))
+ function confirm(){
+   if(!ready)return
+   if(b.practice)finish(continuePractice(state,decisions,crypto.getRandomValues(new Uint32Array(1))[0]))
+   else finish(resolveBattle(state,outcome?choice:'Retreat',decisions))
+ }
+ return <dialog className="service-report" ref={dialog} aria-labelledby="report-title" onCancel={e=>{e.preventDefault();if(!outcome)cancel()}}>
+  <small>{b.name} · ROUND {b.round}</small>
+  <h2 id="report-title">{outcome||'Withdraw company?'}</h2>
+  <p>{unitsLeft(b)} units left · {original-unitsLeft(b)} lost</p>
+  {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 5 capture XP.</p>
+    {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
+   {!outcome&&<p>Survivors keep their XP. {b.practice?'Lost units return as recruits.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
+   {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue})=>{
+     const draft=decisions[u.id]
+     return <article key={u.id}>
+      <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name}</b><strong>+{earned} XP</strong></div>
+      <div className="xp-line"><span>{current.xp>=50?'★ ':''}{current.name}</span><span>{xp} XP total</span></div>
+      {!!earned&&<p>{Object.entries(gains).map(([key,value])=>key+' +'+value).join(' · ')}</p>}
+      {ranks.filter(r=>r.xp>previous.xp&&r.xp<=xp).map(r=><div className="rank-up" key={r.name}>{r.name} · {r.reward}</div>)}
+      {nameDue&&<div className="ceremony">
+        <h3><Medal size={20}/> A name earned</h3>
+        <label htmlFor={'honor-'+u.id}>What will {squadName(u)} be remembered as?</label>
+        <div className="name-row">
+          <input id={'honor-'+u.id} required maxLength={22} placeholder={u.nickname||'Unit nickname'} value={draft?.nickname??''} onChange={e=>change(u.id,{nickname:e.target.value})}/>
+          <button aria-label="Suggest nickname" onClick={()=>change(u.id,{nickname:suggestion(u,draft?.nickname)})}><Shuffle size={16}/></button>
+        </div>
+        {u.nickname&&<button onClick={()=>change(u.id,{nickname:u.nickname})}>Keep {u.nickname}</button>}
+      </div>}
+      {choiceDue&&<fieldset><legend>Choose a specialization</legend>
+        {(Object.keys(specialties) as (keyof typeof specialties)[]).map(key=><button key={key} aria-pressed={draft?.specialty===key} onClick={()=>change(u.id,{specialty:key})}>{key} · {specialties[key]}</button>)}
+      </fieldset>}
+     </article>
+   })}
+   {b.practice&&outcome!=='Defeat'&&<p>Continue with your company at full HP. Recruits replace losses. Refreshing resets practice progress.</p>}
+   {!ready&&<p role="status">Complete each promotion above to continue.</p>}
+   {(!b.practice||outcome!=='Defeat')&&<button className="advance" disabled={!ready} onClick={confirm}>{b.practice?'Continue with company':!outcome?'Withdraw':choice?outcomes[choice].split(' ·')[0]:outcome==='Victory'&&b.city?'Take city':'Return to world'}</button>}
+   {b.practice&&<button disabled={!ready} onClick={()=>window.location.reload()}>New demo battle</button>}
+   {village&&<button onClick={()=>choose(undefined)}>Change village decision</button>}
+   {!outcome&&<button onClick={cancel}>Keep fighting</button>}
+  </>}
+ </dialog>
+}

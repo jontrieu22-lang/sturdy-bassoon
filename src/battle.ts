@@ -1,14 +1,16 @@
 import {hasTechnology} from './research'
 import {breakPact,removeForce,visibleForce,commander} from './campaign'
-import {distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
+import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
-import {maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
+import {earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
+import {healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize,maxHP}
 import {battlefield,columns,cells} from './battleMap'
 export {columns,cells}
-export type Squad={crew?:number,nickname?:string,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
+export type Squad=Honors & {gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
+ captor?:number,builders?:Record<number,number[]>,waitingHonors?:(Honors|null)[],
  waitingWounds?:number[],enemyUnits?:{role:Role,hp:number,crew:number}[],
  practice?:boolean,rosterChosen?:boolean,
  fullCover?:number[],waitingNames?:Partial<Record<Role,string[]>>,
@@ -49,8 +51,10 @@ function deploy(b:Battle,enemy:boolean){
    }
    const index=b.squads.filter(u=>u.enemy===enemy).length
    const kind=defender?.role??next??rotation[index%rotation.length]
-   const hp=defender?.hp??unitHP(kind,enemy?[]:b.waitingWounds?.splice(0,crew)??[])
-   b.squads.push({hp,nickname:enemy?undefined:b.waitingNames?.[kind]?.shift()||undefined,xp:enemy?undefined:b.waitingXP?.splice(0,crew),id:b.serial++,pos,enemy,crew,role:kind,ap:roles[kind].ap})
+   const xp=enemy?undefined:b.waitingXP?.splice(0,crew)
+   const honors=enemy?undefined:b.waitingHonors?.splice(0,crew).find(Boolean)
+   const hp=defender?.hp??unitHP(kind,enemy?[]:b.waitingWounds?.splice(0,crew)??[],score(xp))
+   b.squads.push({hp,nickname:enemy?undefined:b.waitingNames?.[kind]?.shift()||undefined,...honors,xp,id:b.serial++,pos,enemy,crew,role:kind,ap:roles[kind].ap})
    b[pool]-=crew
  }
 }
@@ -62,11 +66,10 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  if(!contact&&!city&&v?.status!=='Neutral')return s
  const defense=contact?.count??(city?60:v.defense)
  const fortified=city||!!(contact&&t.rival&&t.name&&!s.realm.cities.includes(target))
- const b:Battle={deploying:true,waitingWounds:a.wounds?.slice(),enemyUnits:structuredClone(contact?.units),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
+ const b:Battle={deploying:true,waitingHonors:a.honors?.slice(),waitingWounds:a.wounds?.slice(),enemyUnits:structuredClone(contact?.units),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    fortified,...battlefield(terrainSeed??(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+t.q*17+t.r*31+s.turn),fortified),
-   researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
+   researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a,true)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
  deploy(b,false);deploy(b,true)
- for(const u of b.squads)if(isVeteran(u))u.ap++
  if(contact&&!fortified)for(const u of b.squads)if(!u.enemy)u.ap++
  if(commander(a)===2)b.stride=3
  const n=structuredClone(s)
@@ -105,7 +108,7 @@ export function reach(b:Battle,origin:number,limit:number,movement=true){
 export type Role='line'|'rider'|'battery'|'sapper'
 export const roles={
  line:{power:4,name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles.'},
- rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Strike once, even after moving at full range. Costs 1 AP if available. ×1.5 damage against all units.'},
+ rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Strike once, even after moving at full range. Gain 1 movement AP immediately after paying the strike cost. ×1.5 damage against all units.'},
  sapper:{power:3,name:'Sappers',symbol:'S',min:1,max:6,ap:2,move:2,tip:'Armor absorbs 1 damage per hit. Firing ends activation. Builds checkpoints on the world map.'},
  battery:{power:5,name:'Arc artillery',symbol:'A',min:3,max:8,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
 }
@@ -115,14 +118,15 @@ export function squadName(u:Squad){
  return u.nickname||(u.enemy?roles[role(u)].name:callsigns[u.id-1]??('Reserve '+u.id))
 }
 export function isVeteran(u:Squad){
- return !u.enemy&&!!u.xp&&u.xp.length>0&&u.xp.every(x=>x>=2)
+ return xpOf(u)>=50
 }
+export const unitMax=(u:Squad)=>healthCap(role(u),xpOf(u))
 export function renameSquad(b:Battle,id:number,name:string):Battle{
  const nickname=name.trim().slice(0,22)
- if(result(b)||!b.squads.some(u=>u.id===id&&!u.enemy))return b
+ if(result(b)||!b.squads.some(u=>u.id===id&&!u.enemy&&(nickname||!isVeteran(u))))return b
  return {...b,squads:b.squads.map(u=>u.id===id?{...u,nickname:nickname||undefined}:u)}
 }
-export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move-(u.enemy?0:3-b.stride))}
+export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+Number(u.specialty==='Scout')-(u.enemy?0:3-b.stride))}
 function clear(b:Battle,p:number,q:number){
  const dx=q%columns-p%columns,dy=Math.floor(q/columns)-Math.floor(p/columns)
  const steps=Math.max(Math.abs(dx),Math.abs(dy))
@@ -153,13 +157,15 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const base=Math.ceil(roles[kind].power*(u.enemy?1:b.bonus))
  const multiplier=kind==='rider'?1.5:1
  const drop=((kind==='line'||kind==='sapper')&&d>=roles[kind].max)||(kind==='battery'&&d>=7)?1:0
- const armor=Number(role(v)==='sapper')
+ const armor=Number(role(v)==='sapper')+Number(v.specialty==='Sentinel')
+ const veteran=Number(isVeteran(u))
+ const standard=Number(!u.enemy&&b.squads.some(a=>xpOf(a)>=200&&a.id!==u.id&&range(a.pos,u.pos)===1))
  const cover=coverLevel(b,v.pos)
  const fort=Number((b.fortified??b.city)&&v.enemy&&v.pos%columns>=7)
- const power=Math.round(base*multiplier)
+ const power=Math.round(base*multiplier)+veteran+standard
  const loss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
- const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',multiplier>1&&'×1.5 cavalry',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',armor&&'−1 armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
- return {loss,detail,base,multiplier,power,drop,cover,fort,armor}
+ const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',multiplier>1&&'×1.5 cavalry',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
+ return {loss,detail,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
 export type Beat={before:Battle,actor:number,path:number[],loss:number}
@@ -171,10 +177,26 @@ export function route(b:Battle,from:number,to:number){
  return path
 }
 function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
- const loss=damage(b,u,v)
+ const {loss,power,drop,armor,fort,cover}=forecast(b,u,v)
  beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,v.pos],loss})
- u.ap=role(u)==='rider'?Math.max(0,u.ap-1):0
+ // Pay the strike cost, then grant a movement point even after a full charge.
+ u.ap=role(u)==='rider'?Math.max(0,u.ap-1)+1:0
  u.attacked=true
+ if(!u.enemy&&loss){
+   earn(u,'Hit')
+   if(loss===v.hp){
+     earn(u,'Elimination')
+     for(const ally of b.squads)if(!ally.enemy&&ally!==u&&v.contributors?.includes(ally.id))earn(ally,'Assist')
+     if(unitsLeft(b,true)===1&&!b.force)b.captor=u.id
+   }else if(!v.contributors?.includes(u.id))(v.contributors??=[]).push(u.id)
+ }else if(u.enemy&&cover){
+   // Credit each layer only when it changed HP loss, respecting overkill and the damage floor.
+   const at=(level:number)=>Math.min(v.hp,Math.max(1,power-drop-armor-fort-level))
+   for(let i=0;i<cover;i++){
+     const builder=b.squads.find(a=>a.id===b.builders?.[v.pos]?.[i]&&!a.enemy)
+     if(builder&&at(i)>at(i+1))earn(builder,'Protection')
+   }
+ }
  v.hp-=loss
  b.log=[squadName(u)+' hit '+squadName(v)+' for '+loss+(v.hp?'.':' · unit lost.'),...b.log].slice(0,8)
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
@@ -220,6 +242,12 @@ export function buildCover(b:Battle,id:number,pos:number):Battle{
  const upgrade=b.cover.includes(pos)
  if(upgrade)(n.fullCover??=[]).push(pos)
  else n.cover.push(pos)
+ const layers=(n.builders??={})[pos]??=[]
+ const level=upgrade?1:0
+ if(layers[level]===undefined){
+   layers[level]=id
+   earn(builder,upgrade?'Upgrade':'Construction')
+ }
  builder.ap--
  builder.attacked=true
  builder.built=true
@@ -249,7 +277,7 @@ export function nextRound(b:Battle,beats?:Beat[]){
        const hit=inRange(n,probe,v.pos)
        if(!hit&&cost>1&&!n.troughs.includes(pos))continue
        const dist=range(pos,v.pos)
-       const retreatBonus=hit&&role(u)==='rider'&&probe.ap>1?40:0
+       const retreatBonus=hit&&role(u)==='rider'?40:0
        const score=retreatBonus+(hit?100+damage(n,probe,v)*10:0)+(coverLevel(n,pos)*(hit?2:0.4))
          -(battery?Math.abs(6-dist):hit?-dist:dist)+(pos===u.pos?0.25:0)
        if(score>best){best=score;move=pos;target=hit?v:undefined}
@@ -284,7 +312,7 @@ export function nextRound(b:Battle,beats?:Beat[]){
  n.log=['Defenders acted · '+(before-unitsLeft(n))+' units lost.',...n.log].slice(0,8)
  return n
 }
-export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
+export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',decisions:Decisions={}){
  const b=s.battle
  if(!b)return s
  const outcome=result(b)
@@ -293,21 +321,20 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
  const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)!
  const lost=a.count-remaining(b)
  const waiting=b.waiting??companyRoster(a).slice(a.count-b.reserve)
- const members=b.squads.filter(u=>!u.enemy).flatMap(u=>Array.from({length:u.crew??squadSize},(_,i)=>({kind:role(u),wound:maxHP[role(u)]-u.hp,xp:(u.xp?.[i]??0)+Number(outcome==='Victory')})))
- members.push(...waiting.map((kind,i)=>({kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0})))
+ const survivors=graduate(b,b.city||choice==='Claimed',decisions)
+ if(!survivors)return s
+ const members=survivors.flatMap(u=>{
+   const original=b.squads.find(x=>x.id===u.id)!
+   const honors:Honors|null=u.nickname||u.specialty?{nickname:u.nickname,specialty:u.specialty}:null
+   return Array.from({length:u.crew??squadSize},()=>({kind:role(u),wound:unitMax(original)-u.hp,xp:xpOf(u),honors}))
+ })
+ members.push(...waiting.map((kind,i)=>({kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0,honors:b.waitingHonors?.[i]??null})))
  members.sort((x,y)=>x.kind.localeCompare(y.kind))
  recordLosses(a,members.map(x=>x.kind))
  a.wounds=members.map(x=>x.wound)
- a.experience=members.map(x=>Math.min(4,x.xp))
- // Campaign armies regroup by role. Keep surviving names in the same role order.
- const names:NonNullable<Battle['waitingNames']>={}
- for(const kind of kinds){
-   const queue=b.squads.filter(u=>!u.enemy&&role(u)===kind).map(u=>u.nickname??'')
-   queue.push(...(b.waitingNames?.[kind]??[]))
-   if(queue.some(Boolean))names[kind]=queue
- }
- if(Object.keys(names).length)a.squadNames=names
- else delete a.squadNames
+ a.experience=members.map(x=>x.xp)
+ a.honors=members.map(x=>x.honors)
+ delete a.squadNames
  n.troops-=lost
  if(!a.count)n.realm.armies=n.realm.armies.filter(u=>u.id!==a.id)
  if(b.force){
@@ -391,7 +418,7 @@ export function chooseDemoRoster(s:State,order:Role[]){
    const index=b.rosterChosen?previous.findIndex(u=>role(u)===kind):0
    if(index<0||!previous.length)return undefined
    const [unit]=previous.splice(index,1)
-   return {...unit,hp:maxHP[kind],role:kind,ap:roles[kind].ap}
+   return {...unit,hp:unitMax(unit),role:kind,ap:roles[kind].ap}
  })
  const occupied=new Set(chosen.map(u=>u?.pos))
  const ours=order.map((kind,i)=>{
@@ -405,4 +432,24 @@ export function chooseDemoRoster(s:State,order:Role[]){
  army.roster=order.flatMap(kind=>Array<Role>(squadSize).fill(kind))
  n.troops=army.count=army.roster.length
  return n
+}
+
+// A fresh practice map restores HP and replaces losses with recruits of the same type.
+export function continuePractice(s:State,decisions:Decisions,seed:number){
+ const old=s.battle
+ if(!old?.practice||result(old)==='Defeat')return s
+ const survivors=graduate(old,result(old)==='Victory',decisions)
+ if(!survivors)return s
+ const army=s.realm.armies.find(a=>a.id===old.company)!
+ const order=unitGroups(companyRoster(army)).map(g=>g.kind)
+ const next=chooseDemoRoster(exercise(initialState(42),old.name==='Ironbridge',seed,true),order)
+ for(const unit of next.battle!.squads){
+   if(unit.enemy)continue
+   const i=survivors.findIndex(u=>role(u)===role(unit))
+   if(i<0)continue
+   const {xp,nickname,specialty}=survivors.splice(i,1)[0]
+   Object.assign(unit,{xp,nickname,specialty})
+   unit.hp=unitMax(unit)
+ }
+ return next
 }

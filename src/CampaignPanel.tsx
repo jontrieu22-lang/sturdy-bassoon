@@ -1,7 +1,8 @@
 import {useState} from 'react'
 import {CAPITAL,distance,tileById,type State} from './game'
 import {repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
-import {kinds,companyRoster,companyUnits,maxHP} from './roster'
+import {kinds,companyRoster,companyUnits} from './roster'
+import {rank} from './experience'
 import {roles} from './battle'
 import type {Army} from './realm'
 
@@ -45,17 +46,16 @@ export function Diplomacy({s,id,commit}:Props&{id:string}){
  </section>
 }
 export function CompanyTools({s,a,commit}:Props&{a:Army}){
- const roster=companyRoster(a),xp=a.experience??[]
+ const roster=companyRoster(a)
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
  return <div className="company-tools">
  <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
  <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {Math.ceil(a.count/5)*(a.heavy?2:1)} gold/turn</p>
  <details><summary>Unit health & promotions</summary>
- <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Veterans get +1 opening AP after two wins.</p>
- {companyUnits(a).map(({kind,start,size,hp})=>{
-   const score=Math.min(...Array.from({length:size},(_,i)=>xp[start+i]??0))
-   return <p key={start}>{roles[kind].name} · {hp}/{maxHP[kind]} HP · {score>=4?'Elite':score>=2?'Veteran':'Regular'}</p>
- })}</details>
+ <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
+ {companyUnits(a).map(({kind,start,hp,max,xp,nickname,specialty})=>
+   <p key={start}>{nickname&&nickname+' · '}{roles[kind].name} · {hp}/{max} HP · {xp>=50&&'★ '}{rank(xp).name} · {xp} XP {specialty}</p>
+ )}</details>
  {others.map(b=><section key={b.id}><p>To Company {b.id} · Both companies must be unspent.</p>
  <button disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id))}>Merge all</button>
  {kinds.filter(k=>roster.includes(k)).map(k=><button key={k} disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id,k))}>Transfer {roles[k].name}</button>)}</section>)}
