@@ -26,9 +26,9 @@ it('selecting the Pioneer only previews costs until the destination is chosen',(
  const range=destinations(s,unit)
  expect(range.get('27,25')).toBe('2 moves')
  expect(range.has(CAPITAL)).toBe(false)
- expect(s.scout).toEqual({tile:CAPITAL,moves:4})
+ expect(s.scout).toEqual({tile:CAPITAL,moves:2})
  const n=moveUnit(s,unit,'27,25')
- expect(n.scout).toEqual({tile:'27,25',moves:2})
+ expect(n.scout).toEqual({tile:'27,25',moves:0})
  expect(destinations(n,unit).has('24,25')).toBe(false)
 })
 it('moves directly over multiple hexes with the displayed cost and respects obstacles',()=>{

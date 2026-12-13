@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {initialState, district, built, income, endTurn, serialize, deserialize, influence, tileById} from '../src/game'
+import {availableBuildings,civicPlans,startBuilding,initialState, district, built, income, endTurn, serialize, deserialize, influence, tileById} from '../src/game'
 it('works different tiles by priority and grows another crew',()=>{
  const s=initialState(42),base=district(s)
  s.city.focus=1
@@ -29,4 +29,39 @@ it('upgrades old campaigns and pays workshop bonuses only after completion',()=>
  s.city.active=1
  for(let i=0;i<8&&!built(s,1);i++)s=endTurn(s)
  expect(income(s).materials).toBe(before+10)
+})
+
+it('offers one project per path and replaces each completed choice with its follow-up',()=>{
+ let s=initialState(42)
+ const names=()=>availableBuildings(s).map(i=>civicPlans[i][0])
+ expect(names()).toEqual(['Granary','Workshop','Trading Post'])
+ expect(startBuilding(s,3)).toBe(s)
+ for(const i of [0,1,5,2,6,3,4]){
+   expect(availableBuildings(s)).toContain(i)
+   s=startBuilding(s,i)
+   for(let t=0;t<10&&!built(s,i);t++)s=endTurn(s)
+   expect(built(s,i)).toBe(true)
+   expect(availableBuildings(s)).not.toContain(i)
+   expect(availableBuildings(s).length).toBeLessThanOrEqual(3)
+ }
+ expect(names()).toEqual([])
+ expect(s.scout.moves).toBe(3)
+ expect(deserialize(serialize(s))).toEqual(s)
+})
+it('preserves old completions, partial work and spent movement when loading older saves',()=>{
+ const old=JSON.parse(serialize(initialState(42)))
+ delete old.city.planVersion
+ old.city.progress=[12,7,0,15,0,18,0]
+ old.city.active=3
+ old.scout.moves=3
+ const n=deserialize(JSON.stringify(old))
+ expect(n.city.progress).toEqual([18,10,0,15,0,20,0])
+ expect(n.scout.moves).toBe(1)
+ expect(availableBuildings(n)).toContain(3)
+ expect(startBuilding(startBuilding(n,1),3).city.active).toBe(3)
+ expect(deserialize(serialize(n))).toEqual(n)
+ old.city.progress[3]=30
+ old.scout.moves=4
+ old.city.active=-1
+ expect(deserialize(JSON.stringify(old)).scout.moves).toBe(3)
 })

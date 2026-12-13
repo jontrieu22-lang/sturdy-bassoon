@@ -9,7 +9,7 @@ import {armyRoutes,moveUnit} from '../src/movement'
 import {markers} from '../src/markers'
 import {tradeCaravan,finds,isAnomaly} from '../src/expeditions'
 
-it('guarantees two different first-turn finds and an independent deployed company',()=>{
+it('lets the company claim one site immediately and the Pioneer investigate on turn two',()=>{
  const rewards=new Set<string>()
  for(let seed=0;seed<32;seed++){
    const s=initialState(seed),routes=groundRoutes(s)
@@ -20,11 +20,15 @@ it('guarantees two different first-turn finds and an independent deployed compan
    expect(markers(s,tileById(anomaly,s)!).base).toContain('Anomaly')
    const looted=exploreSite(moveUnit(s,1,shared),shared,1)
    expect(looted.campaign.sites[shared]).toBeUndefined()
-   const searched=exploreSite(moveScout(looted,anomaly),anomaly)
+   const arrived=moveScout(looted,anomaly)
+   expect(arrived.scout).toEqual({tile:anomaly,moves:0})
+   expect(exploreSite(arrived,anomaly)).toBe(arrived)
+   const searched=exploreSite(endTurn(arrived),anomaly)
+   expect(searched.scout.moves).toBe(1)
    expect(searched.campaign.sites[anomaly]).toBeUndefined()
    for(const id of sites){
      rewards.add(s.campaign.sites[id])
-     expect(routes.get(id)!.length).toBeLessThan(4)
+     expect(routes.get(id)!.length).toBe(2)
    }
    const hidden=Object.keys(s.campaign.sites).find(key=>!s.explored.includes(key))!
    expect(markers(s,tileById(hidden,s)!).base).toBe('')
@@ -73,7 +77,7 @@ it('reserves anomalies for the Pioneer, even with Sappers on the same tile',()=>
 
 function collect(name:keyof typeof finds){
  const s=initialState(42)
- const id=s.explored.find(key=>s.campaign.sites[key])!
+ const id='26,25'
  s.campaign.sites[id]=name
  expect(exploreSite(s,id)).toBe(s)
  const moved=moveScout(s,id)
@@ -122,7 +126,7 @@ it('applies Trading Post income and Barracks prices only after construction',()=
  let s=initialState(42)
  s.city.active=5
  const before=goldRate(s)
- s=endTurn(endTurn(endTurn(s)))
+ s=endTurn(endTurn(endTurn(endTurn(s))))
  expect(built(s,5)).toBe(true)
  const without=structuredClone(s);without.city.progress[5]=0
  expect(goldRate(s)-goldRate(without)).toBe(8)
@@ -130,7 +134,7 @@ it('applies Trading Post income and Barracks prices only after construction',()=
  const order={line:1,sapper:1,battery:0,rider:0}
  expect(quote(s,order).cost).toBe(45)
  s.city.active=6
- s=endTurn(endTurn(endTurn(s)))
+ s=endTurn(endTurn(endTurn(endTurn(s))))
  expect(quote(s,order)).toMatchObject({materials:40,cost:36})
  expect(assemble(s,order).realm.gold).toBe(s.realm.gold-36)
 })
@@ -162,7 +166,7 @@ it('preserves legacy map generation, armies, and fractional progress across relo
  old.realm.armies=[]
  delete old.campaign.machinery
  const n=deserialize(JSON.stringify(old))
- expect(n.city.progress).toEqual([12,7,16,15,36,0,0])
+ expect(n.city.progress).toEqual([18,10,22,15,36,0,0])
  expect(n.realm.armies).toHaveLength(0)
  expect(n.campaign.sites).toEqual({})
  expect(world(n)).toEqual(world({seed:42}))

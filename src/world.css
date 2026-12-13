@@ -213,3 +213,27 @@
 }
 .preview-row small b{color:#f0dcae}
 .army-preview .service-star,.roster .service-star{color:#ffcc6a}
+
+.capital-summary{display:flex;align-items:center;gap:8px;font-size:15px;color:#e2cca0;margin:-6px 0 14px}
+.capital-summary+.council-tabs{display:flex;gap:6px}
+.modal .capital-summary+.council-tabs button:not(.close-modal,.add-project){margin:0;flex:1;padding:10px 5px}
+@media(max-width:580px){
+ .capital-summary+.council-tabs button{font-size:13px;white-space:nowrap}
+ .modal .capital-summary+.council-tabs button:nth-child(2){flex-grow:1.5}
+}
+.city-builds h3{font:21px Georgia,serif;color:#efce92;margin:14px 0 9px}
+.modal .city-builds button.plan{gap:14px;padding:11px 14px}
+.city-builds .plan svg{color:#d9b370}
+.city-builds .plan span:first-of-type{flex:1}
+.city-builds .plan span:last-child{text-align:right;min-width:82px}
+.city-builds .plan b{font:18px Georgia,serif}
+.city-builds .plan small{display:block;margin-top:4px;letter-spacing:normal;text-transform:none;font:14px Barlow,sans-serif;color:#b7d1bd}
+.city-builds .plan progress{display:block;width:84px;accent-color:#98c694;margin:5px 0 2px auto}
+.civic details{padding:9px 0;color:#dec492}
+.civic details[open] summary{margin-bottom:10px}
+@media(max-width:580px){
+ .modal .city-builds button.plan{padding:9px;gap:7px;font-size:14px}
+ .city-builds .plan svg{display:none}
+ .city-builds .plan small{font-size:12px}
+ .city-builds .plan b{font-size:16px}
+}

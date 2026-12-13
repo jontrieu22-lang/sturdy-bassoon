@@ -42,11 +42,10 @@ export function seedExpeditions(s:State){
    s.campaign.sites[t.id]=site
    placed.push(t)
  }
- // Both signals can be reached and searched with four Pioneer moves.
- const nearby=available.filter(t=>distance(t,home)>=2&&distance(t,home)<=3)
- // Put the shared site two steps away so even a route over a ridge leaves
- // the starting company enough movement to collect it immediately.
- const first=pick(nearby.filter(t=>distance(t,home)===2))
+ // Two clearings are guaranteed on the second ring. The Pioneer arrives
+ // on turn one and can spend a move investigating on turn two.
+ const nearby=available.filter(t=>distance(t,home)===2)
+ const first=pick(nearby)
  const separated=nearby.filter(t=>distance(t,first)>=3)
  const second=pick(separated.length?separated:nearby.filter(t=>t!==first))
  place(first,pick(names.filter(name=>!isAnomaly(name))))

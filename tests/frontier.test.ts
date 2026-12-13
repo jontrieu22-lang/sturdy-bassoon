@@ -26,7 +26,7 @@ it('restarts each controlled facility remotely once and keeps both bonuses',()=>
 })
 it('requires a connection and charges upkeep for local support',()=>{
  const s=learn(initialState(42),'mathematics')
- const far=moveScout(s,'29,25')
+ const far=moveScout(endTurn(moveScout(s,'27,25')),'29,25')
  expect(blocked(far,'outpost',far.scout.tile)).toMatch(/Connect/)
  const n=endTurn(endTurn(startJob(moveScout(s,'27,25'),'outpost','27,25')))
  expect(goldRate(n)).toBe(goldRate(s)-4)
