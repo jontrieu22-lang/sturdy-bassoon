@@ -65,7 +65,7 @@ it('scales daily AP and saves fractional progress for huge companies',()=>{
 
 function scoutState(tile:string){
  const s=initialState(42)
- s.campaign.forces.push({tile,owner:'5,7',count:1,kind:'Scout',id:s.campaign.serial++,goal:CAPITAL})
+ s.campaign.forces.push({tile,owner:'19,20',count:1,kind:'Scout',id:s.campaign.serial++,goal:CAPITAL})
  return s
 }
 it('previews a scout intercept, spends movement plus one attack and prevents a report on victory',()=>{

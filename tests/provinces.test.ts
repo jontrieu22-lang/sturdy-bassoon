@@ -76,7 +76,7 @@ it('grants each distinct capital bonus in addition to captured revenue',()=>{
  for(const f of factions)conquerCapital(s,f.home)
  expect(capacityAt(s,CAPITAL).points).toBe(before+1)
  expect(ledger(s).income['Brasswatch customs']).toBe(8)
- expect(ledger(s).income['Captured capitals']).toBe(60)
+ expect(ledger(s).income['Captured capitals']).toBe(100)
  expect(income(s).materials).toBe(materials+24)
  expect(s.campaign.milestones.capital).toBe(1)
 })
@@ -85,13 +85,13 @@ it('gives rival economies distinct targets, border priorities and returns',()=>{
  for(const [i,f] of factions.entries()){
    const id=find(s,f.prize),r=s.campaign.rivals[i]
    expect(objective(s,r.home,true,[id])).toBe(id)
-   expect(frontierPriority(f.home,['supplies','data','foundry'][i])).toBeGreaterThan(frontierPriority(f.home,['data','materials','supplies'][i]))
+   expect(frontierPriority(f.home,['supplies','data','foundry','data','materials'][i])).toBeGreaterThan(frontierPriority(f.home,['data','materials','supplies','supplies','data'][i]))
    const out=()=>rivalOutput(s,r,f.income)
    const initial=out()
    s.realm.villages[id].patron=r.home
-   expect(out().materials-initial.materials).toBe(i===0?17:5)
+   expect(out().materials-initial.materials).toBe(f.prize==='arsenal'?17:5)
    expect(out().gold-initial.gold).toBe(i===1?8:3)
-   expect(out().points-initial.points).toBe(i===2?2:1)
+   expect(out().points-initial.points).toBe(f.prize==='relay'?2:1)
  }
 })
 it('shows only charted objectives and live contacts, and suppresses truced legions',()=>{
@@ -124,11 +124,11 @@ it('records border changes on charted tiles only',()=>{
  const s=initialState(42)
  s.turn=4
  const hidden=endTurn(s)
- expect(Object.keys(hidden.realm.frontier)).toHaveLength(3)
+ expect(Object.keys(hidden.realm.frontier)).toHaveLength(5)
  expect(hidden.legacy!.events.some(e=>e.title.endsWith(' expanded'))).toBe(false)
  s.explored=world(s).map(t=>t.id)
  const seen=endTurn(s)
  const claims=seen.legacy!.events.filter(e=>e.title.endsWith(' expanded'))
- expect(claims).toHaveLength(3)
+ expect(claims).toHaveLength(5)
  for(const e of claims)expect(seen.realm.frontier[e.tile]).toBe(e.rival)
 })

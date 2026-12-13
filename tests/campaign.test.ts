@@ -19,7 +19,7 @@ function army(){
  return n
 }
 function contact(s:ReturnType<typeof army>,tile='26,25'){
- s.campaign.forces.push({id:10,tile,kind:'Legion',owner:'5,7',count:10,goal:CAPITAL})
+ s.campaign.forces.push({id:10,tile,kind:'Legion',owner:'19,20',count:10,goal:CAPITAL})
 }
 it('allows field battles and removes only the defeated force',()=>{
  const s=army()
@@ -39,7 +39,7 @@ it('allows field battles and removes only the defeated force',()=>{
 it('holds a truce, then breaks it on attack',()=>{
  const s=army()
  contact(s)
- const n=endTurn(truce(s,'5,7'))
+ const n=endTurn(truce(s,'19,20'))
  expect(n.campaign.rivals[0].pact).toBe(7)
  expect(n.campaign.forces[0].count).toBe(10)
  expect(beginBattle(n,'26,25',1).campaign.rivals[0].pact).toBe(0)
@@ -139,7 +139,7 @@ it('allows continued play after reaching former victory thresholds',()=>{
      else{s.factory=4;s.city.online=world(s).filter(t=>facility(t)==='Foundry').slice(0,2).map(t=>t.id)}
    }else if(goal==='Technological'){
      learn(s,'ai');s.tech=3;s.city.online=world(s).filter(t=>facility(t)==='Laboratory').slice(0,3).map(t=>t.id)
-   }else s.realm.cities=['5,7','43,12','37,43']
+   }else s.realm.cities=['19,20','33,14','36,26','22,37','14,31']
    checkResult(s)
    expect(s.campaign.result).toBe('')
  }

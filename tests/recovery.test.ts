@@ -35,8 +35,8 @@ it('heals surviving units only at friendly settlements after auto-resolve',()=>{
  expect(hp(endTurn(n))).toBe(4)
  n.realm.villages[id].status='Raided'
  expect(hp(endTurn(n))).toBe(2)
- n.realm.cities.push('5,7')
- n.realm.armies[0].tile='5,7'
+ n.realm.cities.push('19,20')
+ n.realm.armies[0].tile='19,20'
  expect(hp(endTurn(n))).toBe(4)
 })
 

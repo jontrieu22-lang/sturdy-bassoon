@@ -12,10 +12,10 @@ it('upgrades previous campaigns and starts discoveries for free',()=>{
 })
 it('captures a rival once and accounts for casualties',()=>{
  const s=reserveStart(7);s.troops=80
- const a={id:1,count:70,spent:0,heavy:false,leader:false,tile:'6,7'}
+ const a={id:1,count:70,spent:0,heavy:false,leader:false,tile:'20,20'}
  s.realm.armies.push(a);s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
- const n=march(s,a,'5,7');if(typeof n==='string')throw Error(n)
- expect(n.realm.cities).toEqual(['5,7']);expect(reserve(n)).toBe(10)
+ const n=march(s,a,'19,20');if(typeof n==='string')throw Error(n)
+ expect(n.realm.cities).toEqual(['19,20']);expect(reserve(n)).toBe(10)
  expect(n.troops).toBe(70);expect(goldRate(n)).toBeGreaterThan(goldRate(s))
  expect(deserialize(serialize(n))).toEqual(n)
 })

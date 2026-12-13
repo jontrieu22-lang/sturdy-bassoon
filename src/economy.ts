@@ -15,7 +15,7 @@ export function target(s:State){
  if(!s.saving)return
  const p=plans[s.saving]
  if(s.saving==='truce'){
-   const rivals=s.campaign.rivals.filter(r=>!s.realm.cities.includes(r.home)&&!r.pact)
+   const rivals=s.campaign.rivals.filter(r=>!r.overlord&&!s.realm.cities.includes(r.home)&&!r.pact)
    if(!rivals.length)return
    return {...p,gold:Math.min(...rivals.map(r=>trucePrice(s,r.home)))}
  }

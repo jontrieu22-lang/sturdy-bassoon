@@ -94,6 +94,16 @@ Open **Armies** or click a settlement’s castle and open **Army Assembler**. Cl
 - **Territory** affects army wages and strength. Friendly settlements, connected checkpoints and working road corridors grant +10% strength at base wages. Neutral ground adds 25% to wages and hostile land adds 50%. Round each company's surcharge to the nearest gold. All companies still pay ordinary food and equipment upkeep. Distance alone never causes damage, though unpaid wages still do. Starting on a working road adds 1 AP, or 2 AP under Quartermaster Vale.
 - **Realm → Rivals** shows each rival's war economy. They pay to raise and maintain legions. Holding an enemy frontier deposit cuts its output until you leave or agree to a truce. You can pay a single threatening legion to withdraw. The payment goes to the rival, who can spend it on another army.
 
+## Five rival empires
+
+New 50 × 50 worlds put five capitals 11–12 hexes from Ironhaven. Each empire has its own border color. Redridge, Brasswatch and Cinderhold are joined by Glassport, which prioritizes relays, and Westforge, which seeks arsenals and ore. Existing worlds retain their original three capitals, terrain and expansion rules. Try a temporary world at `/?fresh=1` or use **Menu → New world** to replace the saved world.
+
+Rivals begin paying for small expeditionary armies on turns 4–6. Their targets depend on distance, preferred resources, rival holdings and your expansion. Expect competition over villages on the way to other capitals. A larger empire attracts more attention. Starting on turn 12 rivals that have located Ironhaven can prioritize it directly. No scripted event forces a battle.
+
+Rival legions resolve their own clashes on the strategic map, carrying roster losses and wounds into subsequent battles. They can take a village from another empire or lay siege to its capital. Every six points of siege damage remove one defending unit from a player assault. Defenses recover two points per turn after the siege lifts. At 36 damage, a surviving besieger annexes the rival and inherits its villages and frontier. If you conquer the victor’s home capital, its annexed capitals become independent again.
+
+Open **Menu → Realm → Rivals** to follow sieges, find scouted capitals and negotiate. When one empire leads outright with at least two points (one per village, two per captured capital), you can pay a smaller empire the truce price for an eight-turn alliance against that leader. Its legions march on the leader and continue training. A regular truce pauses its training. Attacking your partner breaks either agreement.
+
 ## Choosing where to expand
 
 Open **Menu → Realm → Frontier** for scouting directions from Ironhaven. Each new map rotates three regions around the capital. Three villages in each region hold an installation. Chart one to reveal its name and location. Claim it by conquest or peaceful annexation to collect its bonus. Raids, tribute and trade leave the installation in local hands. Occupation suspends its output.
@@ -108,7 +118,7 @@ The inherited building occupies one regular plot. Reassign its crew as needed. A
 
 Frontier marks threatened sites with red rings on the minimap. Select a field report to view its destination or locate a visible force. A legion in fog can threaten a known location without revealing its position. Rival border changes on charted tiles appear in Frontier for four turns and remain in the Chronicle.
 
-Each captured capital earns 20 gold per turn. Redridge also adds one training point in Ironhaven, Brasswatch adds 8 gold per turn and Cinderhold adds 24 materials per turn. Check **Realm → Rivals** for each empire’s targets, industry and truce offers.
+Each captured capital earns 20 gold per turn. Redridge also adds one training point in Ironhaven, Brasswatch adds 8 gold, Cinderhold adds 24 materials, Glassport adds 12 knowledge and Westforge adds 20 food per turn. Check **Realm → Rivals** for each empire’s targets, industry and truce offers.
 
 **Realm → Milestones** records the first turn of six achievements in any order. These are optional and never end play.
 
@@ -120,8 +130,8 @@ Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Co
 
 - **Explore.** Select a beacon or open Frontier. Any company or the Pioneer can claim a gold cache or visit a contact. Only the Pioneer can investigate a blue anomaly. The chosen unit spends one move on the site. The Pioneer starts with two moves per turn. Reach a nearby anomaly on turn one and search it on turn two. Your company can claim the other site on turn one. The Survey office increases Pioneer movement to three.
 - **Expand.** Select the company badge and move to a highlighted tile. Its Sappers can build a checkpoint within three hexes of a connected settlement. A checkpoint near a foundry lets you restart it for 80 gold and 150 materials once construction finishes.
-- **Find your next settlement.** New worlds have 36 neutral villages. Open **Menu → Realm → Frontier** for directions to the nearest unexplored village or click a charted one to center the map. Older saves add villages and camps only on suitable unexplored land.
-- **Clear a camp.** Three Rogue camps and three Automaton camps take turns launching raids, starting on turn 12 with one opportunity every six turns. At most two parties can be in the field at once. A raid reveals its source in Frontier. Move a company adjacent, select the camp and choose manual combat or auto-resolve. Victory pays 75 gold for a Rogue camp or 100 for an Automaton camp, once. Clearing a camp permanently cancels its future raids. Existing parties keep marching. Ruins remain passable and cannot be settled or used for checkpoints.
+- **Find your next settlement.** New worlds have 28 neutral villages. Open **Menu → Realm → Frontier** for directions to the nearest unexplored village or click a charted one to center the map. Older saves add villages and camps only on suitable unexplored land.
+- **Clear a camp.** Four Rogue camps and four Automaton camps take turns launching raids, starting on turn 12 with one opportunity every six turns. At most two parties can be in the field at once. A raid reveals its source in Frontier. Move a company adjacent, select the camp and choose manual combat or auto-resolve. Victory pays 75 gold for a Rogue camp or 100 for an Automaton camp, once. Clearing a camp permanently cancels its future raids. Existing parties keep marching. Ruins remain passable and cannot be settled or used for checkpoints.
 - **Deal with a village.** Trade, negotiate protection, or march next door to fight. A roaming Automata patrol can contest a nearby materials deposit during turns 2–4. Defeating it yields 90 materials and 25 gold. A neutral village requesting protection also opens trade for free. Early rival scouts can be intercepted before they locate Ironhaven.
 - **Develop.** Select a plot in Ironhaven and choose a building. A Granary grows the population and unlocks Barracks. A Workshop boosts materials and production, unlocking the Archive and then the Survey office. A Trading Post earns five gold per turn and unlocks the Exchange. The first building usually takes three or four turns at the default citizen priority. Switching projects preserves progress. Research runs independently of construction.
 

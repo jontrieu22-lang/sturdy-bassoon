@@ -7,7 +7,7 @@ describe('seeded worlds',()=>{
  it('guarantees a viable village and accessible opening resources across 50 seeds',()=>{for(let seed=0;seed<50;seed++){const s=initialState(seed);expect(s.civilians).toBe(180);expect(s.troops).toBe(20);expect(tileById(CAPITAL,s)?.terrain).toBe('waste');for(const k of ['materials','supplies','data'])expect(blocked(s,'extractor',localDeposit(s,k))).toBeNull();}});
 });
 describe('fog and exploration',()=>{
- it('reveals only the starting perimeter',()=>{const s=initialState(42);expect(s.explored).toHaveLength(37);expect(visibleTiles(s).size).toBe(37);expect(s.explored).not.toContain('5,7');});
+ it('reveals only the starting perimeter',()=>{const s=initialState(42);expect(s.explored).toHaveLength(37);expect(visibleTiles(s).size).toBe(37);expect(s.explored).not.toContain('19,20');});
  it('spends movement and remembers all surveyed terrain',()=>{
   const s=initialState(42),n=moveScout(s,'27,25')
   expect(n.scout.moves).toBe(0)
@@ -25,7 +25,7 @@ describe('fog and exploration',()=>{
   expect(endTurn(moveScout(s,'27,25')).scout.moves).toBe(2)
  })
  it('blocks water for the Pioneer',()=>{const s=initialState(5);const water=world(s).find(t=>t.terrain==='water'&&distance(t,tileById(CAPITAL,s)!)<=4)!;expect(moveScout(s,water.id)).toBe(s);expect(groundRoutes(s).has(water.id)).toBe(false)});
- it('blocks remote construction before exposing terrain or deposit information',()=>{const s=initialState(42);expect(blocked(s,'outpost','0,0')).toMatch(/Scout/);expect(blocked(s,'extractor','5,7')).toMatch(/Scout/);});
+ it('blocks remote construction before exposing terrain or deposit information',()=>{const s=initialState(42);expect(blocked(s,'outpost','0,0')).toMatch(/Scout/);expect(blocked(s,'extractor','19,20')).toMatch(/Scout/);});
  it('checkpoints hold territory after the Pioneer leaves',()=>{let s=initialState(42);const target='27,25';expect(startJob(s,'outpost',target)).toBe(s);s=startJob(moveScout(s,target),'outpost',target);s=moveScout(endTurn(s),CAPITAL);expect(visibleTiles(s).has('29,25')).toBe(false);s=endTurn(s);expect(s.outposts).toContain(target);expect(visibleTiles(s).has('29,25')).toBe(true)});
 });
 describe('village investments',()=>{

@@ -385,3 +385,12 @@ div.estate{margin:9px 0}
 }
 .campaign h3{margin:16px 0 8px}
 .modal .dispatch button:not(.close-modal,.add-project){color:#f0e6d0}
+
+.campaign .empire-card{border-left:3px solid;padding:12px 14px;margin:8px 0;background:#0f19197a;line-height:1.4}
+.empire-card>span{flex:1 1 300px}
+.empire-card>span>b{font-size:18px}
+.empire-treaties{display:grid;min-width:155px}
+.empire-treaties small{display:block;margin-top:3px;color:#f5d68c}
+.modal .empire-card span>button:not(.close-modal,.add-project){font-size:13px;padding:3px 8px}
+.board .territory-key span+span:before{background:linear-gradient(90deg,#ff7960 20%,#ffd162 20% 40%,#f394d1 40% 60%,#75dfaf 60% 80%,#b99cff 80%);width:20px}
+@media(max-width:610px){.empire-treaties{display:flex;flex-wrap:wrap}.empire-treaties button{flex:1}}

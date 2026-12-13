@@ -161,6 +161,8 @@ it('keeps patrol combat optional and awards salvage and village trade only for v
 it('preserves legacy map generation, armies, and fractional progress across reloads',()=>{
  const old=JSON.parse(serialize(initialState(42)))
  delete old.frontierMap
+ delete old.rivalWars
+ old.campaign.rivals=['5,7','43,12','37,43'].map((home,i)=>({...old.campaign.rivals[i],home}))
  old.city.progress=[20,13,22,15,36]
  old.city.active=1
  old.campaign.sites={}

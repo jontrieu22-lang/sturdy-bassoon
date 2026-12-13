@@ -4,7 +4,8 @@ import {kinds,enlistFood,equipmentUpkeep,materialCosts,prices,squadSize,wages} f
 import {trainingCost} from './mobilization'
 import type {Role} from './battle'
 
-type Rival={
+export type Rival={
+ overlord?:string,allyTarget?:string,siege?:number,
  home:string,gold:number,materials:number,food:number,population:number,located:boolean,pact:number,
  training?:{units:Role[],completed:number}
 }
@@ -18,7 +19,7 @@ export function loadRival(saved:Rival,home:string){
  return r
 }
 
-const formations:Role[][]=[['line','rider','sapper','rider'],['line','line','rider','battery'],['sapper','line','battery','sapper']]
+const formations:Role[][]=[['line','rider','sapper','rider'],['line','line','rider','battery'],['sapper','line','battery','sapper'],['rider','line','rider','line'],['battery','line','sapper','line']]
 export function legionRoles(i:number,count:number){
  const order=formations[i]??formations[0]
  return Array.from({length:Math.ceil(count/squadSize)},(_,j)=>order[j%order.length])
@@ -39,7 +40,7 @@ export function rivalOutput(s:State,r:Rival,baseGold:number){
    else assets[kind]++
  }
  const clients=Object.values(s.realm.villages).filter(v=>v.patron===r.home)
- const towns=clients.length
+ const towns=clients.length+s.campaign.rivals.filter(x=>x.overlord===r.home).length*2
  const sites=(kind:Installation)=>clients.filter(v=>v.installation===kind).length
  const armies=s.campaign.forces.filter(f=>f.owner===r.home&&f.kind==='Legion')
  const units=armies.flatMap(f=>f.units?.map(u=>u.role)??legionRoles(s.campaign.rivals.indexOf(r),f.count))
@@ -67,9 +68,9 @@ export function rivalTurn(s:State,i:number,f:{income:number,size:number,name:str
    return
  }
  if(r.food>=360){r.food-=120;r.population+=60}
- if(r.pact||s.turn<10||out.armies.length>=2)return
+ if((r.pact&&!r.allyTarget)||s.turn<(s.rivalWars?4+i%3:10)||out.armies.length>=2)return
  if(!r.training){
-   const units=legionRoles(i,f.size+(r.located?5:0))
+   const units=legionRoles(i,s.rivalWars&&s.turn<10?20:f.size+(r.located?5:0))
    const cost=units.reduce((sum,k)=>sum+prices[k],0)
    const ore=units.reduce((sum,k)=>sum+materialCosts[k],0)
    const recruits=squadSize*units.length,food=enlistFood*units.length

@@ -81,11 +81,11 @@ it('protects gold when automating the market and clears goals on manual fulfillm
  expect(town.saving).toBeUndefined()
  expect(town.realm.gold).toBe(60)
  expect(town.stock).toMatchObject({materials:20,supplies:40})
- expect(truce(town,'5,7')).toBe(town)
+ expect(truce(town,'19,20')).toBe(town)
  expect(buildTown(assemble(s,{...line,line:3}),id,'grow').realm.villages[id].level).toBeUndefined()
  s.saving='truce'
  expect(target(s)?.gold).toBe(80)
- expect(truce(s,'5,7').saving).toBeUndefined()
+ expect(truce(s,'19,20').saving).toBeUndefined()
 })
 
 it('refunds the precise mixed currency cost after reload, including old jobs with no gold field',()=>{

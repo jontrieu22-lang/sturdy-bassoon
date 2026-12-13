@@ -25,12 +25,15 @@ export function settleFrontier(s:State){
    .map(tile=>({tile,order:rng()})).sort((a,b)=>a.order-b.order).map(c=>c.tile)
  const open=(t:Tile)=>placed.every(p=>distance(t,p)>=4)
  // Aim for six different directions around the opening and twelve further out.
- const targets=[7,13,17].flatMap((radius,i)=>axes.map(([q,r],k)=>{
+ // One corridor towards each rival and one frontier between neighboring empires.
+ const capitals=s.campaign.rivals.map(r=>tileById(r.home,s)!)
+ const middle=(a:Tile,b:Tile)=>({q:(a.q+b.q)/2,r:(a.r+b.r)/2})
+ const targets=s.rivalWars?[...capitals.map(c=>middle(home,c)),...capitals.map((c,i)=>middle(c,capitals[(i+1)%capitals.length]))]:[7,13,17].flatMap((radius,i)=>axes.map(([q,r],k)=>{
    const [x,y]=axes[(k+1)%6],offset=i===1?6:0
    return {q:home.q+q*(radius-offset)+x*offset,r:home.r+r*(radius-offset)+y*offset}
  }))
  for(const [i,target] of targets.entries()){
-   if(placed.length>=36)break
+   if(placed.length>=(s.rivalWars?28:36))break
    let best:Tile|undefined,nearest=Infinity
    for(const t of candidates){
      const d=distance(t,target)
@@ -41,8 +44,8 @@ export function settleFrontier(s:State){
    villages[best.id]={name:names[i],status:'Neutral',defense:16+Math.floor(rng()*21)}
  }
  const camps=s.campaign.camps
- for(const [i,[q,r]] of axes.entries()){
-   const radius=6+i
+ for(const [i,[q,r]] of (s.rivalWars?[...axes,axes[1],axes[4]]:axes).entries()){
+   const radius=i>=6?16:6+i
    const target={q:home.q+radius*q,r:home.r+radius*r}
    let best:Tile|undefined,nearest=Infinity
    for(const t of candidates){
@@ -94,7 +97,7 @@ export function seedRegions(s:State){
    for(const [index,kind] of industries.entries()){
      const axis=rotation+index*2*Math.PI/3
      const score=(site:typeof sites[number])=>Math.abs(site.radius-range)+range*(1-Math.cos(site.angle-axis))
-     const best=sites.filter(p=>!p.v.installation&&Math.cos(p.angle-axis)>.5)
+     const best=sites.filter(p=>!p.v.installation&&(s.rivalWars||Math.cos(p.angle-axis)>.5))
        .sort((a,b)=>score(a)-score(b))[0]
      if(best)best.v.installation=kind
    }

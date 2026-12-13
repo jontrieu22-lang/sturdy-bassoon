@@ -1,4 +1,5 @@
-import {estate,bonusText} from './provinces'
+import {coalition,leadingEmpire} from './rivalWars'
+import {siegeLimit,empires,estate,bonusText} from './provinces'
 import {FrontierIntel,Milestones} from './Empire'
 import {expansionTargets} from './frontierVillages'
 import {rivalOutput} from './rivalIndustry'
@@ -9,7 +10,7 @@ import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {forceLabel,campBounty,deals,trucePrice,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,factions,fieldNames,ownerName,reorganize,upkeepText,treaty,truce,visibleForce,connected} from './campaign'
+import {forceLabel,campBounty,deals,trucePrice,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,fieldNames,ownerName,reorganize,upkeepText,treaty,truce,visibleForce,connected} from './campaign'
 import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
@@ -29,6 +30,8 @@ export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:For
 export function CampaignPanel({s,commit,center,council}:{council:()=>void,center:(id:string)=>void}&Props){
  const [tab,setTab]=useState('Frontier')
  const c=s.campaign,e=expenses(s)
+ const leader=s.rivalWars?leadingEmpire(s):undefined
+ const coalitionOpen=leader&&!c.rivals.some(r=>r.home===leader&&r.pact)
  const camps=Object.values(c.camps).filter(f=>f.count&&s.explored.includes(f.tile))
  const contacts=c.forces.filter(f=>visibleForce(s,f.tile))
  const home=tileById(CAPITAL,s)!
@@ -73,23 +76,39 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  </div></>}
  {contacts.some(f=>!f.patrol)&&<p>Select a scout to march and attack in one order. Other forces require an adjacent company. Reserve troops defend Ironhaven.</p>}
  </>:tab==='Rivals'?<>
- <h3>Rival empires</h3>
+ <h3>Rival empires · {c.rivals.filter(r=>!r.overlord&&!s.realm.cities.includes(r.home)).length} independent</h3>
+ {leader&&<aside className="signal-note">
+   <small>REGIONAL POWER</small>
+   <strong>{ownerName(leader)} leads in territory</strong>
+   <span>{coalitionOpen?'Pay for an eight-turn alliance with a weaker empire. Its legions will march on '+ownerName(leader)+' and leave your forces alone.':'You have a treaty with the leader.'}</span>
+ </aside>}
  <p>Each conquered capital pays 20 gold per turn and grants a permanent advantage.</p>
- {factions.map((f,i)=>{
+ {empires(s).map((f,i)=>{
  const r=c.rivals[i],price=trucePrice(s,r.home),last=events.find(e=>e.rival===r.home)
  const out=rivalOutput(s,r,f.income)
+ const held=s.realm.cities.includes(f.home)
+ const fallen=held||!!r.overlord
+ const targets=[...new Set(out.armies.map(a=>a.goal).filter(id=>c.rivals.some(x=>x.home===id)))]
+ const status=held?'Yours':r.overlord?'Annexed by '+ownerName(r.overlord):r.allyTarget?'Allied against '+ownerName(r.allyTarget)+' · '+r.pact+' turns':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'
  const claims=s.explored.filter(id=>s.realm.frontier[id]===r.home).length
  const clients=s.explored.filter(id=>s.realm.villages[id]?.patron===r.home).length
- return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}{!s.realm.cities.includes(r.home)&&<>
+ return <article className="line empire-card" key={f.home} style={{borderLeftColor:f.color}}>
+ <span><b style={{color:f.color}}>{f.name}</b> · {f.style}<br/>{status}
+ {s.explored.includes(r.home)&&<button onClick={()=>center(r.home)}>Locate →</button>}
+ {!fallen&&<>
+ {!!r.siege&&<small className="rival-memory">Capital defenses · {siegeLimit-r.siege}/{siegeLimit} · Smaller garrison as defenses fall</small>}
+ {!!targets.length&&<small className="rival-memory">Marching against {targets.map(ownerName).join(', ')}</small>}
  <small className="rival-memory">{f.doctrine}</small>
  <small>Charted · {claims} frontier tiles · {clients} villages</small>
- <small className="rival-memory">{r.training?(r.pact?'Training paused':'Training')+' · '+Math.min(out.required,r.training.completed)+'/'+out.required+' points':'No legion in training'}{out.blocked>0&&' · '+out.blocked+' sites disrupted'}</small>
+ <small className="rival-memory">{r.training?(r.pact&&!r.allyTarget?'Training paused':'Training')+' · '+Math.min(out.required,r.training.completed)+'/'+out.required+' points':'No legion in training'}{out.blocked>0&&' · '+out.blocked+' sites disrupted'}</small>
  <details className="rival-industry"><summary>War economy</summary>
  <small>{r.gold} gold · {r.materials} materials · {r.food} food · {r.population} residents<br/>
  Net per turn · {out.gold} gold · {out.materials} materials · {out.food} food · {out.points} training points</small></details>
  </>}<small className="rival-memory">{s.realm.cities.includes(f.home)?'Inherited':'Capture'} · {f.legacy} · {f.reward}</small>{last&&<small className="rival-memory">Turn {last.turn} · {last.title}</small>}</span>
- {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<price} onClick={()=>commit(truce(s,f.home))}>Truce · {price} gold<Forecast s={s} next={truce(s,f.home)}/></button>}</div>})}
- <p>Station a company on a rival frontier deposit to stop its output. Truces pay the rival, restore deposits and pause invasions and training for eight turns. Occupied towns need a separate withdrawal. Each repeat truce costs 40 more gold. Attacking breaks the pact.</p>
+ {!fallen&&!r.pact&&<div className="empire-treaties">
+ {coalitionOpen&&r.home!==leader&&<button disabled={s.realm.gold<price} onClick={()=>commit(coalition(s,r.home))}>Ally · {price} gold<small>Against {ownerName(leader!)}</small></button>}
+ <button disabled={s.realm.gold<price} onClick={()=>commit(truce(s,f.home))}>Truce · {price} gold<Forecast s={s} next={truce(s,f.home)}/></button></div>}</article>})}
+ <p>Station a company on a rival frontier deposit to stop its output. Truces pay the rival, restore deposits and pause invasions and training for eight turns. Occupied towns need a separate withdrawal. Each repeat treaty costs 40 more gold. Attacking breaks the pact.</p>
  </>:tab==='Milestones'?<Milestones s={s}/>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} wages · −{e.field} field surcharge · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
  <p>Friendly territory grants +10% strength at normal wages. Neutral ground adds 25% to wages and enemy land adds 50%, rounded per company. Unpaid wages cause attrition. Settlements, connected checkpoints and working roads extend friendly support. Start a turn on a working road for +1 AP.</p>

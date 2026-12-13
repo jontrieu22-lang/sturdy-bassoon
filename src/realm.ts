@@ -5,7 +5,7 @@ import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
 import {initiative,conquerCapital,breakPact,commander,friendlyTerritory,expenses,forceAt,promote,roadBonus,veteran} from './campaign'
-import {capitalHeld,type Installation} from './provinces'
+import {controller,garrison,capitalHeld,type Installation} from './provinces'
 import {localEconomy} from './townCity'
 import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
 import {cityPlans,maintenance,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
@@ -98,11 +98,11 @@ export function march(s:State,a:Army,id:string){
  const cost=t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1
  if(a.spent+cost>speed(s,a))return 'Insufficient movement'
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
- if(enemy&&strength(s,a)*initiative<60*1.15)return 'Requires 60 strength after initiative and city defense'
+ if(enemy&&strength(s,a)*initiative<garrison(s,id)*1.15)return 'Requires '+garrison(s,id)+' strength after initiative and city defense'
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
  unit.tile=id;unit.spent+=cost
  if(enemy){
-   breakPact(n,id);const loss=damageCompany(n,unit,10,true);promote(unit)
+   breakPact(n,controller(n,id));const loss=damageCompany(n,unit,10,true);promote(unit)
    conquerCapital(n,id)
    recordVeterans(n,a,unit,id)
    remember(n,{tile:id,title:t.name+' captured',detail:'Company '+unit.id+' · '+lossLabel(loss),company:unit.id,rival:id})

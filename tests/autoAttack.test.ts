@@ -19,7 +19,7 @@ function village(){
  return {s,id}
 }
 function force(s:State,fields:Partial<Force>={}){
- const f:Force={id:s.campaign.serial++,tile:'26,25',kind:'Legion',goal:CAPITAL,owner:'5,7',count:10,...fields}
+ const f:Force={id:s.campaign.serial++,tile:'26,25',kind:'Legion',goal:CAPITAL,owner:'19,20',count:10,...fields}
  s.campaign.forces.push(f)
  return f
 }
@@ -100,7 +100,7 @@ it('settles defeat and leaves a surviving enemy reserve intact',()=>{
 })
 it('liberates a fortified township with buildings intact',()=>{
  const {s,id}=village()
- Object.assign(s.realm.villages[id],{status:'Occupied',patron:'5,7',level:1,city:newTown()})
+ Object.assign(s.realm.villages[id],{status:'Occupied',patron:'19,20',level:1,city:newTown()})
  s.realm.armies[0].heavy=true
  const p=beginBattle(s,id,1)
  expect(attackForecast(p)?.battle.fortified).toBe(true)
@@ -111,15 +111,15 @@ it('liberates a fortified township with buildings intact',()=>{
 })
 it('accounts for reserves when capturing a rival capital',()=>{
  const s=initialState(42)
- s.realm.armies=[{id:1,tile:'6,7',count:90,spent:0,marchCredit:6,heavy:true,walker:true,leader:true,roster:Array(90).fill('line').fill('battery',0,15)}]
+ s.realm.armies=[{id:1,tile:'20,20',count:90,spent:0,marchCredit:6,heavy:true,walker:true,leader:true,roster:Array(90).fill('line').fill('battery',0,15)}]
  s.troops=95
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
- const report=autoAttack(beginBattle(s,'5,7',1))
+ const report=autoAttack(beginBattle(s,'19,20',1))
  const left=remaining(report.battle!)
  expect(report.battle!.reserve).toBeLessThan(50)
  expect(left).toBeLessThan(90)
  const n=resolveBattle(report,undefined,namesFor(report))
- expect(n.realm.cities).toContain('5,7')
+ expect(n.realm.cities).toContain('19,20')
  expect(n.realm.armies[0].count).toBe(left)
  expect(n.realm.armies[0].roster).toHaveLength(left)
  expect(reserve(n)).toBe(5)

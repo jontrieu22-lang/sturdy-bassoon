@@ -19,8 +19,8 @@ function encounter(index=0){
 it('disperses extra villages and hidden camps without displacing landmarks or the opening',()=>{
  for(const seed of [1,2,7,42,101,240,391,1962]){
    const s=initialState(seed),villages=Object.keys(s.realm.villages),camps=Object.keys(s.campaign.camps)
-   expect(villages).toHaveLength(36)
-   expect(camps).toHaveLength(6)
+   expect(villages).toHaveLength(28)
+   expect(camps).toHaveLength(8)
    const home=tileById(CAPITAL,s)!
    expect(villages.filter(id=>distance(tileById(id,s)!,home)<=10).length).toBeGreaterThan(4)
    for(const id of [...villages.slice(18),...camps]){
@@ -46,7 +46,7 @@ it('adds sites to old worlds just once and only outside explored territory',()=>
  Reflect.deleteProperty(s.campaign,'camps')
  const n=reload(s)
  expect(n.explored).toEqual(s.explored)
- expect(Object.keys(n.realm.villages)).toHaveLength(36)
+ expect(Object.keys(n.realm.villages)).toHaveLength(28)
  for(const id of [...Object.keys(n.realm.villages).slice(18),...Object.keys(n.campaign.camps)])expect(s.explored).not.toContain(id)
  expect(reload(n)).toEqual(n)
 })

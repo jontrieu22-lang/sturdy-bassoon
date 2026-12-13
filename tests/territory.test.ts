@@ -6,9 +6,9 @@ it('outlines the opening territory without internal lines or hidden enemies',()=
  expect(tiles).toHaveLength(7)
  expect(tiles.find(v=>v.t.id===CAPITAL)?.edges).toEqual([])
  expect(tiles.flatMap(v=>v.edges)).toHaveLength(18)
- s.explored.push('5,7')
+ s.explored.push('19,20')
  expect(territory(s).find(v=>v.owner==='rival')?.edges).toHaveLength(6)
- s.realm.cities.push('5,7')
+ s.realm.cities.push('19,20')
  expect(territory(s).some(v=>v.owner==='rival')).toBe(false)
 })
 it('defers scouting to turn end and leaves manual Pioneer moves alone',()=>{

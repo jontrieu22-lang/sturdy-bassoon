@@ -1,3 +1,4 @@
+import {controller,garrison} from './provinces'
 import {recordMilestones} from './milestones'
 import {canPlace} from './deployment'
 import {recordVeterans,remember} from './legacy'
@@ -167,7 +168,7 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  const contact=visibleForce(s,target)
  const city=!contact&&!!(t.rival&&t.name&&!s.realm.cities.includes(target))
  if(!contact&&!city&&v?.status!=='Neutral'&&v?.status!=='Occupied')return s
- const defense=contact?.kind==='Scout'?1:contact?.count??(city?60:v.defense)
+ const defense=contact?.kind==='Scout'?1:contact?.count??(city?garrison(s,target):v.defense)
  const fortified=city||(!contact&&v?.status==='Occupied')||!!(contact&&t.rival&&t.name&&!s.realm.cities.includes(target))
  const b:Battle={deploying:true,waitingHonors:a.honors?.slice(),waitingWounds:a.wounds?.slice(),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?forceLabel(contact):(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    fortified,...battlefield(terrainSeed??(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+t.q*17+t.r*31+s.turn),fortified),
@@ -175,7 +176,7 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  mobilize(b,contact)
  if(commander(a)===2)b.stride=3
  const n=structuredClone(s)
- breakPact(n,contact?.owner??v?.patron??target)
+ breakPact(n,contact?.owner??v?.patron??controller(s,target))
  if(v){n.realm.villages[target].trade=false;n.realm.villages[target].protected=false;n.realm.villages[target].trust=0}
  n.battle=b
  n.battleNumber=(s.battleNumber??0)+1

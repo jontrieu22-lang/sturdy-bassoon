@@ -5,14 +5,14 @@ import {deposit,depositBonus,loadRival} from './rivalIndustry'
 import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
 import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
-import {capitalHeld,frontierPriority,installations} from './provinces'
+import {controller,siegeLimit,empires,capitalHeld,frontierPriority,installations} from './provinces'
 import {settleFrontier,seedRegions} from './frontierVillages'
 import {seedExpeditions} from './expeditions'
 import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
 import {numberRecruits,deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {migrateCatalog,initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
-import {factions,campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
+import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown,townBuildings} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
@@ -38,7 +38,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { rivalWars?:boolean; incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
@@ -46,8 +46,8 @@ export const surveyRadius=(s:State)=>1+Number(built(s,3))+Number(built(s,ringSta
 export const pioneerMoves=(s:State)=>SCOUT_MOVES+surveyRadius(s)-1
 export const distance = (a: Pick<Tile, 'q' | 'r'>, b: Pick<Tile, 'q' | 'r'>) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 const cache = new Map<number, Tile[]>();
-export function world(s: Pick<State, 'seed'|'frontierMap'>): Tile[] {
-  const key=s.frontierMap?s.seed+2**32:s.seed
+export function world(s: Pick<State, 'seed'|'frontierMap'|'rivalWars'>): Tile[] {
+  const key=s.seed+(s.frontierMap?2**32:0)+(s.rivalWars?2**33:0)
   const cached = cache.get(key); if (cached) return cached;
   const random = seededRandom(s.seed)
   const result: Tile[] = Array.from({ length: SIZE * SIZE }, (_, i) => {
@@ -83,16 +83,27 @@ export function world(s: Pick<State, 'seed'|'frontierMap'>): Tile[] {
     if(!result.some(t=>distance(t,home)===2&&t.resource==='supplies'))radial(2,offset+1).resource='supplies'
   }
   // Remote rival enclaves remain entirely hidden until scouted.
-  for (const [q,r,name] of [[5,7,'Redridge'],[43,12,'Brasswatch'],[37,43,'Cinderhold']] as const) {
-    for (const t of result) if (distance(t,{q,r}) <= 1) t.rival = true;
+  for (const {home,name} of empires(s)) {
+    const [q,r]=home.split(',').map(Number)
+    for (const t of result) if (distance(t,{q,r}) <= 1) {
+      t.rival = true
+      if(s.rivalWars&&t.terrain==='water')t.terrain='waste'
+    }
     Object.assign(result[r * SIZE + q], { terrain:'waste', name, resource:undefined });
   }
   if (cache.size >= 4) cache.delete(cache.keys().next().value!);
   cache.set(key, result); return result;
 }
-export function tileById(id: string, s: Pick<State, 'seed'|'frontierMap'>): Tile | undefined {
+export function tileById(id: string, s: Pick<State, 'seed'|'frontierMap'|'rivalWars'>): Tile | undefined {
   const [q,r] = id.split(',').map(Number);
   return Number.isInteger(q) && Number.isInteger(r) && q >= 0 && r >= 0 && q < SIZE && r < SIZE && id === `${q},${r}` ? world(s)[r * SIZE + q] : undefined;
+}
+export function rivalOwner(s:State,t:Tile){
+  const owner=s.realm.frontier[t.id]??s.realm.villages[t.id]?.patron
+  if(owner)return owner
+  if(!t.rival)return
+  const seat=s.campaign.rivals.find(r=>distance(tileById(r.home,s)!,t)<=1)
+  if(seat&&!s.realm.cities.includes(seat.home))return controller(s,seat.home)
 }
 export function rivalLand(s:State,t:Tile){return !!(t.rival||s.realm.frontier[t.id]||s.realm.villages[t.id]?.patron)}
 export function influence(s: State, t: Tile) {
@@ -120,7 +131,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { mobilization:newMobilization(), contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { rivalWars:true, mobilization:newMobilization(), contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   populate(s);seedExpeditions(s);seedLegacy(s);settleFrontier(s);seedRegions(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string, unit=0): string | null {
@@ -170,6 +181,8 @@ export function income(s: State): Stock {
     rate.materials+=output.materials
   }
   if(capitalHeld(s,2))rate.materials+=24
+  if(capitalHeld(s,3))rate.data+=12
+  if(capitalHeld(s,4))rate.supplies+=20
   const fieldUnits=deployedUnits(s.realm.armies)
   rate.materials-=equipmentUpkeep(fieldUnits)
   rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
@@ -279,7 +292,7 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
       delete v.raidTurns
       v.status='Neutral'
       if((v.raids??0)>=2){
-        const patron=n.campaign.rivals.find(r=>!n.realm.cities.includes(r.home))
+        const patron=n.campaign.rivals.find(r=>!r.overlord&&!n.realm.cities.includes(r.home))
         if(patron){v.patron=patron.home;v.defense+=10;messages.push(v.name+' sought imperial protection.')}
       }
       messages.push(v.name+' recovered and can be raided again.')
@@ -359,10 +372,16 @@ export function deserialize(raw: string): State {
     s.battle.cover=s.battle.cover.map(widen)
     s.battle.hills=[];s.battle.troughs=[]
   }
-  s.campaign??=campaign()
+  const factions=empires(s)
+  s.campaign??=campaign(!!s.rivalWars)
   s.campaign.camps??={}
   if(s.campaign.rivals.length!==factions.length)throw Error('Invalid rival list')
   s.campaign.rivals=s.campaign.rivals.map((r,i)=>loadRival(r,factions[i].home))
+  for(const r of s.campaign.rivals){
+    for(const target of [r.overlord,r.allyTarget])if(target!==undefined&&
+      (target===r.home||!s.campaign.rivals.some(x=>x.home===target&&!x.overlord)||s.realm?.cities.includes(target)))throw Error('Invalid empire')
+    if(r.allyTarget&&!r.pact||r.siege!==undefined&&(!Number.isInteger(r.siege)||r.siege<0||r.siege>=siegeLimit))throw Error('Invalid war status')
+  }
   // Old scouts stored a five-person crew. Keep any damage from a prior intercept.
   for(const f of s.campaign.forces){
     if(f.kind!=='Scout')continue
@@ -793,6 +812,7 @@ function expandRivals(s:State){
  const protectedRoads=new Set(roads(s).flat())
  const tiles=world(s)
  for(const home of tiles.filter(t=>t.rival&&t.name&&!s.realm.cities.includes(t.id))){
+   if(s.campaign.rivals.find(r=>r.home===home.id)?.overlord)continue
    const border=tiles.filter(t=>distance(t,home)<=1||s.realm.frontier[t.id]===home.id)
    const options=new Set<Tile>()
    for(const {q,r} of border){

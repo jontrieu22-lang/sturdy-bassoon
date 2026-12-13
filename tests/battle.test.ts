@@ -68,9 +68,9 @@ it('supports defeat and retreat without claiming a village',()=>{
 it('stages reinforcements for a large city encounter and captures it once',()=>{
  const s=reserveStart(7)
  s.troops=98
- s.realm.armies.push({id:1,count:93,tile:'6,7',spent:0,heavy:false,leader:false})
+ s.realm.armies.push({id:1,count:93,tile:'20,20',spent:0,heavy:false,leader:false})
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
- const n=beginBattle(s,'5,7',1),b=startCombat(n.battle!)
+ const n=beginBattle(s,'19,20',1),b=startCombat(n.battle!)
  expect(b.reserve).toBe(53)
  expect(b.reinforcements).toBe(20)
  b.squads.shift()
@@ -83,7 +83,7 @@ it('stages reinforcements for a large city encounter and captures it once',()=>{
  expect(later.reserve).toBe(48)
  later.squads=later.squads.filter(x=>!x.enemy);later.reinforcements=0
  const won=resolveBattle({...n,battle:later})
- expect(won.realm.cities).toContain('5,7')
+ expect(won.realm.cities).toContain('19,20')
  expect(reserve(won)).toBe(5)
 })
 it('supports a cavalry move, single strike and withdrawal',()=>{

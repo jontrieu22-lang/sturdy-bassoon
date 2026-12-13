@@ -6,7 +6,7 @@ import {CAPITAL,deserialize,endTurn,initialState,serialize,type State} from '../
 import {reserve} from '../src/realm'
 
 function raid(s:State,goal=CAPITAL,tile='26,25',count=20){
- const force:Force={id:s.campaign.serial++,tile,goal,count,kind:'Legion',owner:'5,7'}
+ const force:Force={id:s.campaign.serial++,tile,goal,count,kind:'Legion',owner:'19,20'}
  s.campaign.forces.push(force)
  return force
 }

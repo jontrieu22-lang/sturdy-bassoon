@@ -9,7 +9,7 @@ it('applies the territory bonus once, drops the old meter and never damages paid
  a.tile='31,25'
  expect(strength(s,a,true)).toBe(15)
  expect(goldRate(s)).toBe(base-2)
- s.realm.frontier[a.tile]='5,7'
+ s.realm.frontier[a.tile]='19,20'
  expect(goldRate(s)).toBe(base-4)
  Object.assign(a,{supply:0})
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
@@ -30,6 +30,6 @@ it('makes a working road extend support and gives the quartermaster an extra roa
  expect(a.roadMove).toBe(1)
  a.tile='27,24'
  expect(upkeep(s,a).zone).toBe('Friendly')
- s.campaign.forces.push({id:333,tile:'26,25',owner:'5,7',goal:CAPITAL,kind:'Legion',count:10})
+ s.campaign.forces.push({id:333,tile:'26,25',owner:'19,20',goal:CAPITAL,kind:'Legion',count:10})
  expect(upkeep(s,a).zone).toBe('Neutral')
 })

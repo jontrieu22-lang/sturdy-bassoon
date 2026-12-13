@@ -6,7 +6,7 @@ import {Forecast} from './Forecast'
 import {regionalLeads} from './frontierVillages'
 import {fieldReports} from './intelligence'
 import {milestones} from './milestones'
-import {estate,bonusText,factions,installations} from './provinces'
+import {estate,bonusText,factionAt,installations} from './provinces'
 import {townBuildings} from './townCity'
 
 const icons={arsenal:Factory,mint:Coins,relay:RadioTower}
@@ -22,7 +22,7 @@ export function InstallationNote({v}:{v:Village}){
 }
 
 export function CapitalNote({id,held=false}:{id:string,held?:boolean}){
- const f=factions.find(f=>f.home===id)
+ const f=factionAt(id)
  return f?<p><b>{held?'Inherited':'Capture for'} {f.legacy}</b> · {f.reward}<br/>Capital income · +20 gold per turn</p>:null
 }
 

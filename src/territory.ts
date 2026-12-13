@@ -1,14 +1,15 @@
-import {influence,rivalLand,tileById,type State,type Tile} from './game'
+import {factionAt} from './provinces'
+import {influence,rivalLand,rivalOwner,tileById,type State,type Tile} from './game'
 
 export function allegiance(s:State,t:Tile){
   return influence(s,t)?'home':rivalLand(s,t)?'rival':undefined
 }
 const sides=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
 export function territory(s:State){
-  const ownership=new Map<string,'home'|'rival'>()
+  const ownership=new Map<string,string>()
   for(const id of s.explored){
     const owner=allegiance(s,tileById(id,s)!)
-    if(owner)ownership.set(id,owner)
+    if(owner)ownership.set(id,owner==='home'?owner:rivalOwner(s,tileById(id,s)!)??owner)
   }
   return [...ownership].map(([id,owner])=>{
     const t=tileById(id,s)!
@@ -16,7 +17,7 @@ export function territory(s:State){
       const neighbor=ownership.get(`${t.q+dq},${t.r+dr}`)
       return neighbor===owner?[]:[i]
     })
-    return {t,owner,edges}
+    return {t,owner:owner==='home'?'home':'rival',side:owner,edges}
   })
 }
 
@@ -40,9 +41,9 @@ export function borderLayer(host:HTMLElement){
     ctx.clearRect(0,0,w,h)
     ctx.lineCap='round'
     const width=Math.max(2.4,Math.min(5,radius*.068))
-    for(const side of ['rival','home']){
+    for(const side of new Set([...tiles.map(t=>t.side).filter(key=>key!=='home'),'home'])){
       const area=new Path2D(),outline=new Path2D()
-      for(const {t,owner,edges} of tiles){
+      for(const {t,side:owner,edges} of tiles){
         if(owner!==side)continue
         const {x,y}=center(t)
         if(x < -radius||y < -vertical||x>w+radius||y>h+vertical)continue
@@ -57,12 +58,12 @@ export function borderLayer(host:HTMLElement){
           outline.moveTo(...points[i]);outline.lineTo(...points[(i+1)%6])
         }
       }
-      const home=side==='home'
-      ctx.fillStyle=home?'rgba(30,117,255,.21)':'rgba(210,48,25,.19)'
+      const home=side==='home',color=factionAt(side)?.color??'#ff7960'
+      ctx.fillStyle=home?'rgba(30,117,255,.21)':color+'31'
       ctx.fill(area)
       ctx.strokeStyle=home?'#102c53':'#571913'
       ctx.lineWidth=width+2.5;ctx.stroke(outline)
-      ctx.strokeStyle=home?'#6ecaff':'#ff7960'
+      ctx.strokeStyle=home?'#6ecaff':color
       ctx.lineWidth=width;ctx.stroke(outline)
     }
   }

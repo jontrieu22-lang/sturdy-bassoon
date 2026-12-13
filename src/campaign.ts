@@ -1,3 +1,4 @@
+import {warGoal,rivalEngagement,fieldClashes} from './rivalWars'
 import {recordMilestones} from './milestones'
 import {hasPioneer,pioneer} from './pioneers'
 import {initialRival,rivalTurn,legionRoles} from './rivalIndustry'
@@ -14,20 +15,20 @@ import {beginDefense,resolveBattle,type Role} from './battle'
 import {autoAttack} from './autoAttack'
 import {roads} from './towns'
 
-import {factions,estate} from './provinces'
+import {empires,factionAt,factions,estate} from './provinces'
 export {factions}
 export type Force={camp?:true,origin?:string,occupation?:number,blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export type Camp=Force & {camp:true,kind:'Raiders'|'Automata'}
 export const forceLabel=(f:Force)=>f.camp?(f.kind==='Raiders'?'Rogue camp':'Automaton camp'):f.kind
 export const campBounty=(f:Force)=>f.kind==='Raiders'?75:100
-export function campaign(){
- return {regions:false,milestones:{} as Record<string,number>,cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:factions.map(f=>initialRival(f.home)),
+export function campaign(rivalWars=true){
+ return {regions:false,milestones:{} as Record<string,number>,cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:empires({rivalWars}).map(f=>initialRival(f.home)),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
 }
 export type Campaign=ReturnType<typeof campaign>
 const hex=(s:State,id:string)=>tileById(id,s)!
 const dist=(s:State,a:string,b:string)=>distance(hex(s,a),hex(s,b))
-export const ownerName=(home:string)=>factions.find(f=>f.home===home)?.name??'Wilds'
+export const ownerName=(home:string)=>factionAt(home)?.name??'Wilds'
 // Camps stay on their original hex even at zero strength. Only parties in
 // forces take movement turns. Camp guards use negative IDs in tactical battles.
 export function forceAt(s:State,id:string){
@@ -220,7 +221,13 @@ export function liberate(s:State,id:string,detail:string){
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
 }
 export function conquerCapital(s:State,home:string){
+ if(s.realm.cities.includes(home))return
  s.realm.cities.push(home)
+ for(const r of s.campaign.rivals){
+   if(r.home===home||r.overlord===home)delete r.overlord
+   if(r.home===home||r.allyTarget===home)delete r.allyTarget
+   if(r.home===home){r.pact=0;delete r.siege;delete r.training}
+ }
  for(const [id,owner] of Object.entries(s.realm.frontier))if(owner===home)delete s.realm.frontier[id]
  s.campaign.forces=s.campaign.forces.filter(u=>u.owner!==home)
  for(const [id,v] of Object.entries(s.realm.villages))if(v.patron===home){
@@ -242,7 +249,7 @@ export function ransom(s:State,id:string){
 export function truce(s:State,home:string){
  const r=s.campaign.rivals.find(v=>v.home===home)
  const price=trucePrice(s,home)
- if(s.battle||s.campaign.result||!r||r.pact||s.realm.gold<price||s.realm.cities.includes(home))return s
+ if(s.battle||s.campaign.result||!r||r.overlord||r.pact||s.realm.gold<price||s.realm.cities.includes(home))return s
  const n=structuredClone(s)
  n.campaign.forces=n.campaign.forces.filter(f=>!(f.owner===home&&f.occupation))
  if(n.legacy)n.legacy.treaties[home]=(n.legacy.treaties[home]??0)+1
@@ -334,7 +341,7 @@ function losses(s:State,a:Army,count:number){
 }
 export function forceRoster(f:Force){
  if(f.units)return f.units
- const roles=f.kind==='Legion'?legionRoles(factions.findIndex(x=>x.home===f.owner),f.count):
+ const roles=f.kind==='Legion'?legionRoles(factions.findIndex(x=>x.name===factionAt(f.owner)?.name),f.count):
    Array.from({length:Math.ceil(f.count/squadSize)},(_,i)=>rotation[i%rotation.length])
  return roles.map((role,i)=>({role,hp:maxHP[role],crew:Math.min(squadSize,f.count-i*squadSize)}))
 }
@@ -435,7 +442,7 @@ function localFrontier(s:State,news:string[]){
  }
  if(s.turn===scoutTurn&&rng()<.5){
    const rival=s.campaign.rivals[Math.floor(rng()*s.campaign.rivals.length)]
-   if(!rival||rival.pact||s.realm.cities.includes(rival.home))return
+   if(!rival||rival.overlord||rival.pact||s.realm.cities.includes(rival.home))return
    const tile=world(s).find(t=>distance(t,home)===4&&t.terrain==='waste'&&open(t)&&neighbors(s,t.id).some(x=>distance(x,home)===3))
    if(tile){
      spawn(s,tile.id,'Scout',1,CAPITAL,rival.home)
@@ -470,7 +477,7 @@ function operate(s:State,f:Force,news:string[]){
    return
  }
  const rival=s.campaign.rivals.find(r=>r.home===f.owner)
- if(rival?.pact){
+ if(rival?.pact&&(!rival.allyTarget||f.kind!=='Legion')){
    const core=s.campaign.forces.find(u=>u.kind==='Core'&&dist(s,u.tile,f.tile)<=1)
    if(core&&f.kind==='Legion'){
      core.units=survivingForce(core,10,false)
@@ -487,11 +494,12 @@ function operate(s:State,f:Force,news:string[]){
    return
  }
  const nearby=s.realm.armies.find(u=>dist(s,u.tile,f.tile)<=1)
- if(nearby&&f.kind!=='Scout'){queueAttack(s,f,nearby.tile);return}
+ if(nearby&&f.kind!=='Scout'&&!rival?.pact){queueAttack(s,f,nearby.tile);return}
  if(f.kind==='Scout'&&dist(s,f.tile,CAPITAL)<=3&&rival){
    rival.located=true;removeForce(s,f.id)
    news.push(ownerName(f.owner)+' scouts located Ironhaven.');return
  }
+ if(s.rivalWars&&rival&&f.kind==='Legion'&&!f.occupation&&rivalEngagement(s,f,rival,news))return
  if(dist(s,f.tile,f.goal)<=1){
    const v=s.realm.villages[f.goal]
    if(v?.status==='Occupied'){f.goal=CAPITAL;return}
@@ -533,6 +541,7 @@ function operate(s:State,f:Force,news:string[]){
 // Rival plans reveal contested destinations, never an unseen legion location.
 export function objective(s:State,home:string,located:boolean,villages:string[]){
  const nearest=(ids:string[])=>ids.slice().sort((a,b)=>dist(s,a,home)-dist(s,b,home))[0]
+ const factions=empires(s)
  const interests=villages.filter(id=>{
    const v=s.realm.villages[id]
    return v.trade||v.protected||v.status==='Claimed'
@@ -583,27 +592,31 @@ export function objectiveName(s:State,id:string){
 function frontier(s:State,news:string[]){
  const c=s.campaign
  for(const [i,r] of c.rivals.entries()){
-   const f=factions[i]
-   if(s.realm.cities.includes(r.home))continue
+   const f=empires(s)[i]
+   if(r.overlord||s.realm.cities.includes(r.home))continue
    const trained=rivalTurn(s,i,f,news)
-   if(r.pact)continue
+   if(r.pact&&!r.allyTarget)continue
    const start=neighbors(s,r.home).find(t=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&!s.realm.villages[t.id])
    if(!start)continue
-   if(s.turn===3+i)spawn(s,start.id,'Scout',1,CAPITAL,r.home)
+   if(!r.pact&&s.turn===3+i)spawn(s,start.id,'Scout',1,CAPITAL,r.home)
    if(!trained||forceAt(s,start.id))continue
    const villages=Object.keys(s.realm.villages).filter(k=>{
      const v=s.realm.villages[k]
      return !v.patron&&(v.status==='Claimed'||v.protected||v.status==='Neutral')
    }).sort((a,b)=>dist(s,r.home,a)-dist(s,r.home,b))
    const preferred=objective(s,r.home,r.located,villages)
-   const goal=c.forces.some(u=>u.owner===r.home&&u.goal===preferred&&u.kind==='Legion')&&r.located?CAPITAL:preferred
-   if(goal!==CAPITAL&&s.explored.includes(goal))news.push(f.name+' is contesting '+objectiveName(s,goal)+'. Reinforce or negotiate a truce.')
+   const goal=s.rivalWars?warGoal(s,r,r.home,preferred):c.forces.some(u=>u.owner===r.home&&u.goal===preferred&&u.kind==='Legion')&&r.located?CAPITAL:preferred
+   if(!r.pact&&goal!==CAPITAL&&s.explored.includes(goal))news.push(f.name+' is contesting '+objectiveName(s,goal)+'. Reinforce or negotiate a truce.')
    const units=trained.map(role=>({role,hp:maxHP[role],crew:squadSize}))
    c.forces.push({id:c.serial++,tile:start.id,kind:'Legion',count:units.length*squadSize,goal,owner:r.home,units})
    delete r.training
  }
  for(const f of [...c.forces])if(c.forces.includes(f))operate(s,f,news)
- for(const r of c.rivals)if(r.pact)r.pact--
+ if(s.rivalWars)fieldClashes(s,news)
+ for(const r of c.rivals){
+   if(r.pact&&--r.pact===0)delete r.allyTarget
+   if(r.siege&&!c.forces.some(f=>f.goal===r.home&&dist(s,f.tile,r.home)<=1))r.siege=Math.max(0,r.siege-2)
+ }
  for(const [id,v] of Object.entries(s.realm.villages)){
    if(threatened(s,id)?.blockadeTurn===s.turn)news.push(v.name+' blockaded. Trade and trust paused until the patrol is cleared.')
    if(v.protected&&!blockaded(s,id))v.trust=(v.trust??0)+1
@@ -644,7 +657,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  const seen=visibleTiles(s)
  for(const f of c.forces){
    if(f.kind==='Core'&&!s.explored.includes(f.tile))s.explored.push(f.tile)
-   if(!f.patrol&&seen.has(f.tile)&&dist(s,f.tile,f.goal)<=2)events.push(f.kind+' at '+f.tile+' approaching '+(s.realm.villages[f.goal]?.name??'Ironhaven')+'.')
+   if(!f.patrol&&seen.has(f.tile)&&dist(s,f.tile,f.goal)<=2)events.push(f.kind+' at '+f.tile+' approaching '+(s.explored.includes(f.goal)?objectiveName(s,f.goal):'an unknown destination')+'.')
  }
  checkResult(s)
  pruneAttacks(s)
@@ -669,7 +682,7 @@ export function roadBonus(s:State,id:string){
 
 export function breakPact(s:State,home?:string){
  const r=s.campaign.rivals.find(x=>x.home===home)
- if(r)r.pact=0
+ if(r){r.pact=0;delete r.allyTarget}
 }
 export function repair(s:State){
  if(s.campaign.fort>=100||s.campaign.fort<=0||s.stock.materials<160||s.campaign.repaired===s.turn)return s
