@@ -3,7 +3,7 @@ import {RankBadge} from './RankBadge'
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
-import {retreatCost,survivorRoster,continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Squad} from './battle'
+import {hpLost,retreatCost,survivorRoster,continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Squad} from './battle'
 import {graduate,ranks,serviceRecord,specialties,perks,legendaryPerks,excludedLegends,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
@@ -65,12 +65,20 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
   <h2 id="report-title">{outcome||'Withdraw company?'}</h2>
   <p>{unitLabel(alive)} left · {original-alive} lost{wounded>0&&' · '+wounded+' wounded'}
    {enemyLost>0&&<><br/>Enemy lost {unitLabel(enemyLost)}</>}
-   {outcome==='Repelled'&&' · Your survivors withdrew.'}</p>
-  {b.defending&&<p>{outcome==='Victory'?'Attack repelled.':'The attackers broke through.'} Only field companies retain experience.</p>}
+   {outcome==='Repelled'&&!b.defending&&' · Your survivors withdrew.'}</p>
+  {b.received&&<section className="damage-ledger" aria-label="Damage taken">
+   <strong>{hpLost(b)} HP taken · {unitLabel(b.received.length)} hit</strong>
+   {b.received.map(r=><div key={r.id}>
+     <span>{r.source&&r.source>0?'Co. '+r.source+' · '+r.name:r.name}</span>
+     <span>{r.before} → {r.after} HP</span>
+     <b>−{r.before-r.after}{!r.after&&' · Lost'}</b>
+   </div>)}
+  </section>}
+  {b.defending&&<p>{outcome==='Victory'?'Attack repelled.':outcome==='Repelled'?'The line held.':'The attackers broke through.'} Field companies keep their injuries and XP.</p>}
   {force?.camp&&outcome==='Victory'&&<p>Camp cleared · +{campBounty(force)} gold. No more raids will start here. The ruins cannot be settled.</p>}
   {patrol&&outcome==='Victory'&&<p>Company {b.company} · +90 materials · +25 gold{partner&&partner.status==='Neutral'&&!partner.patron&&' · '+partner.name+' trade active (+4 gold/turn)'}</p>}
   {liberation&&<p>{b.name} is free. Production, trade and recruitment can resume.</p>}
-  {village&&!choice?<><p>Choose the village’s fate to review promotions.{!b.autoResolved&&' Claiming it earns the unit that defeated the last defender 5 capture XP.'}</p>
+  {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 5 capture XP.</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
    {!outcome&&cost.gold>0&&<p>Pay {cost.gold} gold and {cost.supplies} supplies. This company loses all remaining movement this turn.</p>}
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Destroyed units are lost permanently.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}

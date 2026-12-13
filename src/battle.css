@@ -292,3 +292,8 @@
 .battle header span>button small{display:block;width:100%;letter-spacing:normal}
 .battle header span>button:disabled{pointer-events:none;opacity:.55}
 .battle .reserve-swap{display:block;width:100%;padding:8px;margin:5px 0 10px;color:inherit;background:#152730}
+.service-report .damage-ledger{padding:10px 12px;margin:12px 0;background:#0b1919;border:1px solid #90795380;font-variant-numeric:tabular-nums}
+.damage-ledger>strong{display:block;color:#f4ce80;margin-bottom:4px}
+.damage-ledger>div{display:grid;grid-template-columns:minmax(0,1fr) auto 80px;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #90795340;font-size:14px}
+.damage-ledger span:first-child{overflow-wrap:anywhere}
+.damage-ledger b{text-align:right;color:#ff9e82}

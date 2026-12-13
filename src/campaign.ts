@@ -9,7 +9,8 @@ import {strength,reserve,speed,mergeMovement,type Army} from './realm'
 import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,damageCompany,damagePlan,lossLabel,rotation} from './roster'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
-import type {Role} from './battle'
+import {beginDefense,resolveBattle,type Role} from './battle'
+import {autoAttack} from './autoAttack'
 import {roads} from './towns'
 
 export const factions=[
@@ -354,9 +355,6 @@ export function forceStrength(f:Force){
  const crew=f.units.reduce((n,u)=>n+u.crew,0)
  return f.count*f.units.reduce((n,u)=>n+u.crew*effectiveness(u.hp,maxHP[u.role]),0)/Math.max(1,crew)
 }
-export function interceptionLosses(f:Force){
- return f.kind==='Scout'?0:Math.ceil(forceStrength(f)*.15)
-}
 export function defenseAt(s:State,id:string){
  const defenders=s.realm.armies.filter(u=>u.tile===id)
  const capital=id===CAPITAL,local=s.realm.villages[id]
@@ -368,31 +366,8 @@ export function defenseAt(s:State,id:string){
  return {defenders,capital,local,base,fortified,pass,defense,name}
 }
 export const initiative=1.15
-function battle(s:State,f:Force,id:string,news:string[]){
- if(s.incoming){s.incoming.push({force:f.id,tile:id});return}
- autoBattle(s,f,id,news)
-}
-function autoBattle(s:State,f:Force,id:string,news:string[]){
- const {defenders,capital,local,defense,name}=defenseAt(s,id)
- const win=defense>=forceStrength(f)*initiative
- let harm=Math.ceil(forceStrength(f)*(win?.18:.55))
- for(const a of defenders){
-   const hit=Math.min(harm,a.count)
-   if(hit)news.push('Company '+a.id+' · '+losses(s,a,hit))
-   if(win&&a.count)promote(a)
-   harm-=hit
- }
- if(capital)s.troops-=Math.min(harm,reserve(s))
- if(win){
-   removeForce(s,f.id)
-   news.push(name+' held against '+f.kind+'.')
-   if(f.owner&&(capital||local||defenders.length))remember(s,{tile:id,title:name+' held',
-     detail:ownerName(f.owner)+' was repelled by the defenders.',rival:f.owner,company:defenders[0]?.id})
- }else{
-   f.units=survivingForce(f,Math.ceil(defense*.45))
-   f.count=f.units.reduce((n,u)=>n+u.crew,0)
-   breach(s,f,id,news)
- }
+function queueAttack(s:State,f:Force,id:string){
+ s.incoming!.push({force:f.id,tile:id})
 }
 export function breach(s:State,f:Force,id:string,news:string[]){
  const {defenders,capital,local,name}=defenseAt(s,id)
@@ -435,11 +410,8 @@ export function finishDefense(s:State,news:string[]){
 }
 export function autoDefend(s:State){
  if(s.battle||!s.incoming?.length)return s
- const n=structuredClone(s),attack=incomingAttack(n),news:string[]=[]
- if(!attack)return s
- autoBattle(n,attack.force,attack.tile,news)
- finishDefense(n,news)
- return n
+ const report=autoAttack(beginDefense(s))
+ return report.battle?.autoResolved?resolveBattle(report,undefined,{},true):s
 }
 // Local patrols contest a vein. They never pursue the capital or force combat.
 function localFrontier(s:State,news:string[]){
@@ -514,7 +486,7 @@ function operate(s:State,f:Force,news:string[]){
    return
  }
  const nearby=s.realm.armies.find(u=>dist(s,u.tile,f.tile)<=1)
- if(nearby&&f.kind!=='Scout'){battle(s,f,nearby.tile,news);return}
+ if(nearby&&f.kind!=='Scout'){queueAttack(s,f,nearby.tile);return}
  if(f.kind==='Scout'&&dist(s,f.tile,CAPITAL)<=3&&rival){
    rival.located=true;removeForce(s,f.id)
    news.push(ownerName(f.owner)+' scouts located Ironhaven.');return
@@ -540,7 +512,7 @@ function operate(s:State,f:Force,news:string[]){
      }
      f.goal=CAPITAL;return
    }
-   battle(s,f,f.goal,news);return
+   queueAttack(s,f,f.goal);return
  }
  for(let i=0;i<(f.kind==='Scout'||f.kind==='Legion'?2:1);i++){
    const next=step(s,f)
@@ -641,6 +613,8 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
    const factory=s.city.online.find(id=>influence(s,hex(s,id))&&!forceAt(s,id)?.occupation&&facility(hex(s,id))==='Foundry')
    if(factory){s.stock.materials+=90;events.push('Autonomous foundry cycle · +90 materials.')}
  }
+ const unattended=!s.incoming
+ s.incoming??=[]
  frontier(s,events)
  localFrontier(s,events)
  raidFromCamp(s,events)
@@ -656,6 +630,14 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  pruneAttacks(s)
  c.reports=[...events.map(e=>'T'+s.turn+' · '+e),...c.reports].slice(0,24)
  news.unshift(...events)
+ // Headless turns use the very same attack queue and battlefield as the UI.
+ while(unattended&&s.incoming?.length){
+   const next=autoDefend(s)
+   if(next===s)break
+   Object.assign(s,next)
+   if(!next.incoming)delete s.incoming
+   news.push(next.log[0])
+ }
 }
 export function visibleForce(s:State,id:string){
  const f=forceAt(s,id)

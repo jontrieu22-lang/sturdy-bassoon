@@ -15,7 +15,7 @@ import {Forecast} from './Forecast'
 import {ResearchPanel} from './ResearchPanel'
 import {hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
-import {fieldConditions,incomingAttack,autoDefend,forceStrength,initiative,contested,ransom,ransomPrice} from './campaign'
+import {fieldConditions,incomingAttack,contested,ransom,ransomPrice} from './campaign'
 import {PatrolNotice,CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from './CampaignPanel'
 import {campBounty,forceLabel,visibleForce,exploreSite,ownerName,reorganize} from './campaign'
 import {TownPanel} from './TownPanel'
@@ -209,24 +209,18 @@ function App(){
  }}}/>
  const incoming=incomingAttack(s)
  if(incoming){
-   const {force,name,tile,defenders,base,capital,fortified,pass,defense}=incoming
+   const {force,name,tile,defenders,base,capital,fortified,pass}=incoming
    const ready=capital?base-8:0
    const guards=Math.ceil(ready/squadSize)+Math.ceil((base-ready)/squadSize)
-   const attack=forceStrength(force)*initiative
-   const resolve=()=>{
-     const next=autoDefend(s)
-     commit(next);select(tile);focus('selection');tell(next.log[0])
-     if(next.campaign.result)open('Realm')
-   }
+   const prepared=beginDefense(s)
    return <Modal key={force.id} title={'Defend '+name+'?'}>
      <p>Turn {s.turn} · {tile} · {s.incoming!.length} engagement{s.incoming!.length===1?'':'s'} pending</p>
      <div className="defense-line"><Swords/><div><b>{force.owner?ownerName(force.owner)+' ':''}{force.kind}</b><br/>{unitLabel(force.units?.length??Math.ceil(force.count/squadSize))} attacking from {force.tile}</div></div>
      <div className="defense-line"><Castle/><div><b>Defending {name}</b><br/>{[...defenders.map(a=>'Company '+a.id+' ('+unitLabel(companyUnits(a).length)+')'),base?unitLabel(guards)+' in garrison':''].filter(Boolean).join(' · ')}</div></div>
      <p>{advantage(fortified,true)}{pass&&defenders.length>0&&' · Ridge boosts company strength by 40%'}</p>
      <p>Set your formation and fight to the finish. No retreat during a defense.</p>
-     <details><summary>Auto-resolve · {defense>=attack?'Hold':'Breach'} predicted</summary>
-       <p>Attack {attack.toFixed(1)} (+15% initiative) · Defense {defense.toFixed(1)}{fortified?' (+15% fortifications)':''}. Both sides can take losses.</p></details>
-     <div className="engage-actions"><button onClick={resolve}>Auto-resolve</button><button data-primary onClick={()=>commit(beginDefense(s))}>Command defense</button></div>
+     <AutoResolvePreview state={prepared}/>
+     <div className="engage-actions"><button onClick={()=>commit(autoAttack(prepared))}>Auto-resolve</button><button data-primary onClick={()=>commit(prepared)}>Command defense</button></div>
    </Modal>
  }
  function confirmEncounter(target:string,company:NonNullable<typeof a>){
@@ -245,7 +239,7 @@ function App(){
    return <Modal title={'Engage '+name+'?'} onClose={cancel}>
      <p>Company {company.id} · {unitLabel(health.units.length)} · {health.hp}/{health.max} HP · {marchCost>0?marchCost+' to march + ':''}1 move to attack</p>
      {prepared.battle?<><p>{unitLabel(unitsLeft(prepared.battle,true))} defending{prepared.battle.fortified?' · Fortified':''}</p>
-       <p>Manual combat · +1 AP in round 1{prepared.battle.fortified?' · Defenders take −1 damage in H–K':''}</p>
+       <p>Attackers · +1 AP in round 1{prepared.battle.fortified?' · Defenders take −1 damage in H–K':''}</p>
        <AutoResolvePreview state={prepared}/></>:<p>This target is out of reach.</p>}
      {force?.camp&&<p>Clear the camp for {campBounty(force)} gold and stop future raids from this site. You cannot settle here.</p>}
      {!force&&v?.status==="Occupied"&&<p>Defeat the fortified garrison to restore {v.name} and its buildings.</p>}

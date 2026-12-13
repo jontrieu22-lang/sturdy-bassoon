@@ -1,10 +1,11 @@
-import {recordVeterans,remember} from './legacy'
+import {beginBattle,damageSummary,resolveBattle} from './battle'
+import {attackForecast} from './autoAttack'
 import {CAPITAL,distance,tileById,type State,type CouncilPlan} from './game'
 import {assemble,quote} from './assembly'
 import {armyRoutes,moveUnit} from './movement'
-import {forceStrength,interceptionLosses,visibleForce,patrolReward,removeForce,promote,type Force} from './campaign'
+import {forceStrength,visibleForce,type Force} from './campaign'
 import {canRecover,goldRate,speed,strength,type Army} from './realm'
-import {companyUnits,damageCompany,damagePlan,lossLabel} from './roster'
+import {lossLabel} from './roster'
 
 export type Order={company:number,recruit:true}|{company:number,recruit?:false,destination:string,contact?:number}
 const reinforcement={line:1,rider:0,battery:0}
@@ -39,9 +40,11 @@ export function commandPlan(s:State):CouncilPlan{
    const positions=[{tile:a.tile,cost:0},...Array.from(routes,([tile,r])=>({tile,cost:r.cost}))]
    const approach=positions.filter(p=>distanceTo(s,p.tile,target.tile)===1&&p.cost<speed(s,a)).sort((x,y)=>x.cost-y.cost)[0]
    if(approach){
-     const loss=damagePlan(companyUnits(a),interceptionLosses(target),true)
+     const prediction=attackForecast(beginBattle(moveUnit(s,company,approach.tile),target.tile,company))
+     if(!prediction||prediction.outcome!=='Victory'||prediction.lost)
+       return held('High risk · '+name,'Take manual control. The Marshal cannot win without losing a unit.')
      return ready({company,destination:approach.tile,contact:target.id},'Intercept '+name,
-       'Expected · '+lossLabel(loss)+'. Survivors earn 5 XP.'+(target.patrol?' Secures the deposit and salvage.':''))
+       'Expected · '+lossLabel(prediction)+'.'+(target.patrol?' Secures the deposit and salvage.':''))
    }
    return held('Out of reach · '+name,'Move closer manually or hold this position.')
  }
@@ -65,19 +68,14 @@ export function executeCommand(s:State,order:Order){
  }
  const n=moveUnit(s,order.company,order.destination)
  if(order.contact===undefined)return n
- const next=n===s?structuredClone(s):n
- const a=next.realm.armies.find(u=>u.id===order.company)!
- const f=next.campaign.forces.find(u=>u.id===order.contact)
- if(!f||distanceTo(next,a.tile,f.tile)!==1||a.spent>=speed(next,a))return s
- const before=structuredClone(a)
- const loss=damageCompany(next,a,interceptionLosses(f),true)
- a.spent++
- promote(a)
- const report='Company '+a.id+' intercepted '+f.kind+' · '+lossLabel(loss)+' · +5 XP'+patrolReward(next,f)
- recordVeterans(next,before,a,f.tile)
- remember(next,{title:'Marshal interception',detail:report,company:a.id,tile:f.tile,rival:f.owner})
- removeForce(next,f.id)
+ const f=n.campaign.forces.find(u=>u.id===order.contact)
+ if(!f)return s
+ const prepared=beginBattle(n,f.tile,order.company)
+ const prediction=attackForecast(prepared)
+ if(!prediction||prediction.outcome!=='Victory'||prediction.lost)return s
+ const next=resolveBattle({...prepared,battle:prediction.battle},undefined,{},true)
+ const detail=damageSummary(prediction.battle)
+ const report='Marshal · Company '+order.company+' intercepted '+f.kind+' · '+lossLabel(prediction)+(detail?' · '+detail:'')
  next.campaign.reports=['T'+next.turn+' · '+report,...next.campaign.reports].slice(0,24)
- next.log=[report,...next.log].slice(0,30)
  return next
 }

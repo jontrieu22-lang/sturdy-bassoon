@@ -1,14 +1,15 @@
-import {lossLabel} from './roster'
+import {unitLabel} from './roster'
+import {useMemo} from 'react'
 import {attackForecast} from './autoAttack'
 import type {State} from './game'
 
 export function AutoResolvePreview({state}:{state:State}){
- const forecast=attackForecast(state)
+ const forecast=useMemo(()=>attackForecast(state),[state])
  if(!forecast)return null
- const {attack,defense,outcome}=forecast
+ const {lost,damage,enemyLost,outcome}=forecast
  return <div className="auto-resolve-preview">
-   <strong>Auto-resolve · {outcome==='Repelled'?'Attack repelled':outcome}</strong>
-   <span>Attack {attack.toFixed(1)} (+15%) · Defense {defense.toFixed(1)}{state.battle?.fortified?' (+15%)':''}</span>
-   <span>Expected · {lossLabel(forecast)}{outcome==='Repelled'?' · Survivors withdraw':''}</span>
+   <strong>Auto-resolve · {outcome==='Repelled'?'Stalemate':outcome}</strong>
+   <span>{damage} HP taken · {unitLabel(lost)} lost · Enemy lost {enemyLost}</span>
+   <span>Based on this formation and terrain. Injuries carry over.</span>
  </div>
 }

@@ -54,7 +54,7 @@ export function serviceRecord(b:Battle,u:Squad,captured=false){
    if(xpOf(u)<100&&b.squads.some(a=>!a.enemy&&a.id!==u.id&&a.perks?.includes('Mentor')))gains.Mentor=awards.Mentor
    if(captured&&!b.force&&b.captor===u.id)gains.Capture=awards.Capture
  }
- if(!withdrawn&&!b.autoResolved&&b.squads.some(a=>a.id!==u.id&&legendOf(a)==='Inspiring Presence'&&range(a.pos,u.pos)<=2)){
+ if(!withdrawn&&b.squads.some(a=>a.id!==u.id&&legendOf(a)==='Inspiring Presence'&&range(a.pos,u.pos)<=2)){
    const bonus=Math.round(total(gains)/4)
    if(bonus)gains.Inspiration=bonus
  }
@@ -65,12 +65,18 @@ export function serviceRecord(b:Battle,u:Squad,captured=false){
    nameDue:xp>=50&&(before<50||!u.nickname),choiceDue:xp>=100&&!u.specialty}
 }
 export type Decisions=Record<number,Honors & {picks?:Partial<Record<number,Perk>>}>
-export function graduate(b:Battle,captured:boolean,decisions:Decisions){
+export function graduate(b:Battle,captured:boolean,decisions:Decisions,deferPromotions=false){
  const graduates:Squad[]=[]
  for(const u of b.squads.concat(b.withdrawn??[])){
    if(u.enemy)continue
    if((u.source??1)<=0){graduates.push(u);continue}
    const {xp,nameDue,choiceDue,perkDue,legendDue}=serviceRecord(b,u,captured)
+   // Unattended orders grant combat XP without making the player's choices.
+   // Outstanding names, specialties and perks remain due at the next review.
+   if(deferPromotions){
+     graduates.push({...u,xp:Array(u.crew??5).fill(xp)})
+     continue
+   }
    const nickname=nameDue?decisions[u.id]?.nickname?.trim().slice(0,22):u.nickname
    const specialty=choiceDue?decisions[u.id]?.specialty:u.specialty
    if((nameDue&&!nickname)||(choiceDue&&(!specialty||!Object.hasOwn(specialties,specialty))))return

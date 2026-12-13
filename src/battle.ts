@@ -11,7 +11,9 @@ export {rotation,squadSize,maxHP}
 import {range,battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
 export {range,columns,cells}
 export type Squad=Honors & {arrived?:boolean,commandUsed?:boolean,commandMove?:boolean,standUsed?:boolean,source?:number,gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
+export type DamageRecord={id:number,name:string,source?:number,before:number,after:number}
 export type Battle={
+ received?:DamageRecord[],
  // Company ids are positive. Zero denotes capital reserves and −1 local militia.
  reinforcing?:boolean,withdrawn?:Squad[],
  autoResolved?:boolean,defending?:boolean,waitingSources?:number[],initialUnits?:number,initialEnemies?:number,
@@ -376,6 +378,15 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
    if(layers)layers.splice(cover-1)
  }
  if(lastStand)v.standUsed=true
+ if(!v.enemy&&loss){
+   const entries=b.received??=[]
+   const hit=entries.find(r=>r.id===v.id)
+   if(hit)hit.after=v.hp-loss
+   else{
+     const name=v.source===-1?'Militia '+v.id:v.source===0?'Reserve '+v.id:squadName(v)
+     entries.push({id:v.id,name,source:v.source,before:v.hp,after:v.hp-loss})
+   }
+ }
  v.hp-=loss
  b.log=[squadName(u)+' hit '+squadName(v)+' for '+loss+(lastStand?' · Last Stand!':v.hp?'.':' · unit lost.')+(coverChange?' '+coverChange+'.':''),...b.log].slice(0,8)
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
@@ -452,40 +463,45 @@ export function toggleHold(b:Battle,id:number):Battle{
  if(b.reinforcing||b.deploying||result(b)||!squad||squad.enemy||(!squad.holding&&!canAct(b,squad)))return b
  return {...b,squads:b.squads.map(u=>u===squad?{...u,holding:!u.holding}:u)}
 }
-export function nextRound(b:Battle,beats?:Beat[]){
- if(b.reinforcing||b.deploying||result(b))return b
- const n=structuredClone(b),before=unitsLeft(n)
+// The same movement, targeting and strike logic commands both sides in an
+// automated battle. Keep the actual side so armor, doctrine and XP still apply.
+function playSide(n:Battle,enemy:boolean,beats?:Beat[]){
  const firstArrival=n.serial
- deploy(n,true,true)
- for(const u of n.squads.filter(x=>x.enemy)){
+ if(enemy)deploy(n,true,true)
+ for(const u of n.squads.filter(x=>x.enemy===enemy)){
    if(u.id>=firstArrival)u.attacked=true
-   const friends=n.squads.filter(x=>!x.enemy)
-   if(!friends.length)break
+   const opponents=n.squads.filter(x=>x.enemy!==enemy)
+   if(!opponents.length)break
    const options=moveCosts(n,u)
    options.set(u.pos,0)
    const battery=role(u)==='battery'
    let best= -Infinity,move=u.pos,target:Squad|undefined
    for(const [pos,cost] of options){
      // Keep the usual one-stride approach, paying the surcharge for a trough.
-     if(cost>(b.defending&&b.round===1?2:1)&&role(u)!=='rider'&&!n.troughs.includes(pos))continue
+     if(cost>(enemy===!!n.defending&&n.round===1?2:1)&&role(u)!=='rider'&&!n.troughs.includes(pos))continue
      const probe={...u,pos,ap:u.ap-cost}
-     for(const v of friends){
+     for(const v of opponents){
        const hit=inRange(n,probe,v.pos)
        if(!hit&&cost>1&&!n.troughs.includes(pos))continue
        const dist=range(pos,v.pos)
        const retreatBonus=hit&&role(u)==='rider'?40:0
-       const score=retreatBonus+(hit?100+damage(n,probe,v)*10:0)+(coverLevel(n,pos)*(hit?2:0.4))
+       const loss=hit?damage(n,probe,v):0
+       const finish=!enemy&&hit&&loss===v.hp?60:0
+       const score=retreatBonus+finish+(hit?100+loss*10:0)+(coverLevel(n,pos)*(hit?2:0.4))
          -(battery?Math.abs(roles.battery.max-1-dist):hit?-dist:dist)+(pos===u.pos?0.25:0)
        if(score>best){best=score;move=pos;target=hit?v:undefined}
      }
    }
+   // Don't sprint the company into an opening volley. Hold the formation
+   // for two rounds if this unit cannot fire yet, then close the distance.
+   if(!enemy&&!target&&n.round<=2)continue
    // When a wall blocks the approach, follow the shortest route to a valid attack tile.
    if(!target){
      const {seen,previous}=paths(n,u.pos,Infinity)
      let goal:number|undefined
      for(const [p,d] of seen){
        if(goal!==undefined&&d>=seen.get(goal)!)continue
-       if(friends.some(v=>inRange(n,{...u,pos:p},v.pos)))goal=p
+       if(opponents.some(v=>inRange(n,{...u,pos:p},v.pos)))goal=p
      }
      if(goal!==undefined){
        while(!options.has(goal))goal=previous.get(goal)!
@@ -496,19 +512,54 @@ export function nextRound(b:Battle,beats?:Beat[]){
    if(target){
      strike(n,u,target,beats)
      if(role(u)==='rider'&&u.ap){
-       const safe=(p:number)=>Math.min(...friends.map(v=>range(p,v.pos)))+coverLevel(n,p)
+       const safe=(p:number)=>Math.min(...opponents.map(v=>range(p,v.pos)))+coverLevel(n,p)
        const back=[...reach(n,u.pos,stride(n,u)).keys()].sort((a,c)=>safe(c)-safe(a))[0]
        if(back!==undefined)walk(n,u,back,beats)
      }
    }
  }
+}
+export function nextRound(b:Battle,beats?:Beat[]){
+ if(b.reinforcing||b.deploying||result(b))return b
+ const n=structuredClone(b),before=unitsLeft(n)
+ playSide(n,true,beats)
  offerReserves(n)
  n.round++
  for(const u of n.squads){u.ap=roles[role(u)].ap;u.attacked=false;delete u.arrived;delete u.commandMove;delete u.holding;delete u.built}
  n.log=[(b.defending?'Attackers':'Defenders')+' acted · '+unitLabel(before-unitsLeft(n))+' lost.',...n.log].slice(0,8)
  return n
 }
-export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',decisions:Decisions={}){
+export const hpLost=(b:Battle)=>b.received?.reduce((sum,r)=>sum+r.before-r.after,0)??0
+export function damageSummary(b:Battle){
+ return (b.received??[]).map(r=>r.name+' '+r.before+'→'+r.after+' HP').join(', ')
+}
+export function simulateBattle(deployment:Battle){
+ let b=structuredClone(deployment)
+ b.received=[]
+ b.deploying=false
+ // No damage or arrivals for a dozen rounds means neither side can
+ // reach a target. Break contact without fabricating casualties.
+ let idle=0
+ const hp=()=>b.squads.reduce((sum,u)=>sum+u.hp,0)
+ while(!result(b)&&idle<12){
+   const before=hp(),serial=b.serial
+   while(b.reinforcing){
+     const tile=arrivalTiles(b).sort((a,c)=>Math.abs(Math.floor(a/columns)-Math.floor(columns/2))-Math.abs(Math.floor(c/columns)-Math.floor(columns/2)))[0]
+     const next=reinforce(b,0,tile)
+     if(next===b)break
+     b=next
+   }
+   playSide(b,false)
+   if(result(b))break
+   b=nextRound(b)
+   idle=b.serial===serial&&hp()===before?idle+1:0
+ }
+ b.autoResolved=true
+ b.reinforcing=false
+ b.log=[result(b)+' · '+hpLost(b)+' HP taken',...b.log].slice(0,8)
+ return b
+}
+export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',decisions:Decisions={},deferPromotions=false){
  const b=s.battle
  if(!b)return s
  const outcome=result(b)
@@ -516,6 +567,8 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  if(liberation&&outcome==='Victory')choice='Claimed'
  if(!outcome&&(b.defending||choice!=='Retreat'))return s
  if(outcome==='Victory'&&!b.force&&!b.city&&(!choice||choice==='Retreat'))return s
+ const damage=b.received?' · '+hpLost(b)+' HP taken':''
+ const breakdown=damage+(b.received?.length?' · '+damageSummary(b):'')
  const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)
  if(!b.defending&&!a)return s
  if(!outcome&&!b.deploying&&!b.practice){
@@ -525,7 +578,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
    n.stock.supplies-=cost.supplies
  }
  const waiting=b.waiting??(a?companyRoster(a).slice(a.count-b.reserve):[])
- const survivors=graduate(b,!b.force&&(b.city||choice==='Claimed'),decisions)
+ const survivors=graduate(b,!b.force&&(b.city||choice==='Claimed'),decisions,deferPromotions)
  if(!survivors)return s
  const roster=survivorRoster(b)
  const members=survivors.flatMap(u=>{
@@ -561,9 +614,9 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
        recordVeterans(n,before,army,b.target)
      }
      if(b.target===CAPITAL)n.troops-=reserve(s)-members.filter(x=>x.source===0).length
-     const news=[b.name+' · '+outcome+' · '+unitLabel((b.initialUnits??unitsLeft(b))-unitsLeft(b))+' lost.']
+     const news=[b.name+' · '+outcome+' · '+unitLabel((b.initialUnits??unitsLeft(b))-unitsLeft(b))+' lost'+breakdown]
      if(outcome==='Victory')removeForce(n,f.id)
-     else breach(n,f,b.target,news)
+     else if(outcome==='Defeat')breach(n,f,b.target,news)
      remember(n,{title:'Defense of '+b.name,tile:b.target,rival:f.owner,detail:news.join(' ')})
      delete n.battle
      finishDefense(n,news)
@@ -601,13 +654,13 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
    if(!b.force&&(b.city||choice==='Claimed'))a.tile=b.target
  }
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
- n.log=[b.name+' · '+(outcome||'Retreat')+' · '+lost+' lost'+salvage,...n.log].slice(0,30)
+ n.log=[b.name+' · '+(outcome||'Retreat')+' · '+lost+' lost'+damage+salvage,...n.log].slice(0,30)
  if(!b.practice){
    recordVeterans(n,before,a,b.target)
    const rival=s.campaign.forces.find(f=>f.id===b.force)?.owner||s.realm.villages[b.target]?.patron||(b.city?b.target:undefined)
    const names=survivors.filter(isVeteran).map(u=>u.nickname).filter(Boolean)
    remember(n,{title:b.name+' · '+(outcome||'Retreat'),tile:b.target,company:b.company,rival,
-     detail:'Company '+b.company+' · '+lost+' lost'+(names.length?' · Returned with '+names.join(', '):'')+salvage})
+     detail:'Company '+b.company+' · '+lost+' lost'+breakdown+(names.length?' · Returned with '+names.join(', '):'')+salvage})
  }
  delete n.battle
  return n

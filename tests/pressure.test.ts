@@ -56,7 +56,8 @@ it('keeps manual command, separate combat consent, and a review threshold for th
  expect(attack.realm.villages[id].trade).toBe(true)
  expect(attack.stock.materials).toBe(s.stock.materials+90)
  expect(attack.realm.gold).toBe(s.realm.gold+25)
- expect(attack.realm.armies[0].experience?.[0]).toBe(5)
+ expect(attack.realm.armies[0].experience?.some(xp=>xp>5)).toBe(true)
+ expect(attack.campaign.reports[0]).toContain('Marshal')
  expect(approveAdvice(attack,'marshal')).toBe(attack)
  n.realm.armies[0].spent++
  expect(approveAdvice(n,'marshal')).toBe(n)

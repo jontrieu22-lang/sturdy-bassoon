@@ -433,7 +433,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    if(next!==b){update(next);selectSquad(b.serial)}
  }}><option value="" disabled>Choose reserve</option>{choices.map((u,i)=><option key={i} value={i}>{u.name} {roles[u.kind].name} · {u.hp} HP · {u.xp} XP</option>)}</select></label>}
  <button className="advance" onClick={confirmDeployment}>Start battle <ChevronRight size={18}/></button>
- {!b.practice&&!b.defending&&<><AutoResolvePreview state={state}/><button onClick={()=>commit(autoAttack(state))}>Auto-resolve</button></>}
+ {!b.practice&&<><AutoResolvePreview state={state}/><button onClick={()=>commit(autoAttack(state))}>Auto-resolve</button></>}
  </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?(b.defending?'ATTACKERS':'DEFENDERS'):'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
  {active&&<div className="identity"><b>{squadName(active)}</b>{isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</div>}
