@@ -31,8 +31,9 @@ it('uses slower armored Sappers with extended direct range and minimum one damag
  expect(stride(b,u)).toBe(2)
  expect(inRange(b,u,61)).toBe(true)
  expect(inRange(b,u,62)).toBe(false)
- expect(damage(b,v,u)).toBe(2)
+ expect(damage(b,v,u)).toBe(3)
  b.cover=[55]
- expect(damage(b,v,u)).toBe(1)
+ expect(damage(b,v,u)).toBe(2)
+ b.fullCover=[55]
  expect(damage(b,{...v,hp:1},u)).toBe(1)
 })

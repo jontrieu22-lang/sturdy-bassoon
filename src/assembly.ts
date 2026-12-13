@@ -3,17 +3,17 @@ import {CAPITAL,type State} from './game'
 import {reserve} from './realm'
 import type {Role} from './battle'
 
-import {prices,kinds,materialCosts} from './roster'
+import {prices,kinds,materialCosts,squadSize} from './roster'
 export {prices,kinds,materialCosts}
 export type Order=Record<Role,number>
 type OrderInput=Omit<Order,'sapper'>&{sapper?:number}
 export function quote(s:State,input:OrderInput){
  const order={sapper:0,...input}
- const count=kinds.reduce((sum,k)=>sum+5*order[k],0)
+ const count=kinds.reduce((sum,k)=>sum+squadSize*order[k],0)
  const cost=kinds.reduce((sum,k)=>sum+prices[k]*order[k],0)
  const materials=kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
  const recruits=Math.max(0,count-reserve(s))
- const error=kinds.some(k=>!Number.isSafeInteger(order[k])||order[k]<0)||!count?'Choose a squad':
+ const error=kinds.some(k=>!Number.isSafeInteger(order[k])||order[k]<0)||!count?'Choose a unit':
    order.rider&&!hasTechnology(s,'cavalry')?'Research Mechanical Cavalry to recruit Iron Couriers':
    order.battery&&!hasTechnology(s,'artillery')?'Research Field Artillery to recruit Arc artillery':
    cost>s.realm.gold?'Need '+(cost-s.realm.gold)+' more gold':
@@ -30,7 +30,7 @@ export function assemble(s:State,input:OrderInput){
  n.stock.materials-=materials
  n.civilians-=recruits
  n.troops+=recruits
- const roster=kinds.flatMap(k=>Array<Role>(5*order[k]).fill(k))
+ const roster=kinds.flatMap(k=>Array<Role>(squadSize*order[k]).fill(k))
  n.realm.armies.push({id:n.realm.serial++,tile:CAPITAL,count,roster,spent:0,heavy:false,leader:false})
  return n
 }

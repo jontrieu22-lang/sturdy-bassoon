@@ -65,11 +65,11 @@
 .square strong{right:0;top:0;background:#981e0a;color:white;z-index:3;font-size:15px}
 
 
-.counter .pips{display:flex;gap:2px;position:absolute;bottom:4%;left:50%;transform:translateX(-50%);padding:2px 3px;background:#101b1c;border-radius:2px}
-.pips i{width:clamp(3px,.42vw,7px);height:5px;background:var(--team)}
+
+
 .battle .portrait{width:74px;aspect-ratio:1;position:relative;float:right;margin:-8px -6px 5px 6px;background:radial-gradient(#c0a47066,transparent 70%)}
 
-@media(max-width:800px){.battle h1 span{display:none}.battle .portrait{width:52px}.square strong{font-size:11px}.counter em{font-size:9px;padding:0 1px;letter-spacing:0}.counter .pips{gap:1px;padding:1px 2px}.pips i{height:3px}.battle .gridfield{border-width:2px}}
+@media(max-width:800px){.battle h1 span{display:none}.battle .portrait{width:52px}.square strong{font-size:11px}.counter em{font-size:9px;padding:0 1px;letter-spacing:0}.battle .gridfield{border-width:2px}}
 .battle .square.acting{z-index:6;overflow:visible;outline:2px solid #ffeab4;outline-offset:-2px}
 .battle .square.destination{background:#ffeaa22b;box-shadow:inset 0 0 0 2px #ffeab4}
 .battle .pulse{position:absolute;inset:0;pointer-events:none}
@@ -177,3 +177,7 @@
 .attack-preview.below{border-top-width:3px}
 .attack-preview.above{border-bottom-width:3px}
 @media(max-width:540px){.attack-preview .damage-rows{max-height:14vw}}
+
+.unit-health{position:absolute;bottom:3%;left:9%;width:82%;height:clamp(5px,.65vw,9px);background:#291e1c;border:1px solid #101818;border-radius:4px;box-shadow:0 1px 2px #121212;overflow:hidden}
+.unit-health i{display:block;height:100%;background:var(--team)}
+.battle .square.dead-zone{background-image:repeating-linear-gradient(135deg,#39201b44 0 3px,#ffd8b017 3px 7px)}

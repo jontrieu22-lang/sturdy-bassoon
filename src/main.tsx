@@ -1,3 +1,4 @@
+import {companyUnits} from './roster'
 import {advantage} from './battleMap'
 import {Treasury} from './Treasury'
 import {adjusted} from './tax'
@@ -138,7 +139,7 @@ function App(){
  const engage=<div className="relic">
  <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id)),!!contact)}</p>
  {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {u.count} troops</option>)}</select>}
- {attacker?<><p>Company {attacker.id} · {Math.ceil(attacker.count/5)} squads · {attacker.count} troops against {contact?.count??village?.defense??60}</p>
+ {attacker?<><p>Company {attacker.id} · {companyUnits(attacker).length} units against {Math.ceil((contact?.count??village?.defense??60)/5)}</p>
  <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>{commit(beginBattle(s,id,attacker.id));close()}}>{attacker.spent>=speed(s,attacker)?'No moves left':'Command battle · 1 move'}</button>
  <p>Losses carry over. Defeat the defenders to {contact?'clear the sector.':village?'choose the village’s fate.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>
@@ -239,10 +240,10 @@ function App(){
  {orders}</>}
  {panel==='Research'&&<><ResearchPanel s={s} commit={commit}/><h3>Extraction refinements</h3>{project('research')}{orders}</>}
  {panel==='Armies'&&<>{assembler}
- {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {Math.ceil(u.count/5)} squads · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
+ {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {companyUnits(u).length} units · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
  <CompanyTools s={s} a={u} commit={commit}/>
  {!!u.casualties?.length&&<p>{u.casualties.length} casualties · {canRecover(s,u)?'Heal one random troop at turn end':'Rest in a friendly city or claimed village to heal one troop per turn'}</p>}
- {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+u.roster!.filter(role=>role===k).length).join(" · ")}</p>}
+ {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+companyUnits(u).filter(unit=>unit.kind===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
  <p>{u.walker?'Walker chassis · +60% strength, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · +35% strength, slower movement':'Light equipment'} · Refits require a friendly settlement and consume the turn.</p>
  <button disabled={!!u.spent||!canRecover(s,u)||!hasTechnology(s,'ironsides')} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor'}</button>

@@ -10,7 +10,7 @@ export const factions=[
  {home:'43,12',name:'Brasswatch',style:'Mercantile',income:10,size:22},
  {home:'37,43',name:'Cinderhold',style:'Industrial',income:8,size:36}
 ]
-export type Force={id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Force={units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export function campaign(){
  return {repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>({home:f.home,gold:40,located:false,pact:0})),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
@@ -61,9 +61,12 @@ export function reorganize(s:State,from:number,to:number,kind?:Role){
  let count=kind?1:a.count
  while(kind&&count<5&&source[start+count]===kind)count++
  const xp=a.experience??Array(a.count).fill(0),other=b.experience??Array(b.count).fill(0)
+ const damage=a.wounds?.splice(start,count)
+ if(damage&&!b.wounds)b.wounds=Array(b.count).fill(0)
  const batch=source.splice(start,count),scores=xp.splice(start,count)
  for(let i=0;i<count;i++){
    const at=dest.lastIndexOf(batch[i]),j=at<0?dest.length:at+1
+   b.wounds?.splice(j,0,damage?.[i]??0)
    dest.splice(j,0,batch[i]);other.splice(j,0,scores[i])
  }
  b.roster=dest;b.experience=other;b.count+=count;a.count-=count;a.roster=source;a.experience=xp

@@ -1,3 +1,4 @@
+import {maxHP,squadSize} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,researchQuote,startDiscovery,technology,type Research} from './research'
 import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
@@ -250,6 +251,13 @@ export function deserialize(raw: string): State {
   const s = JSON.parse(raw) as State;
   if (!s || ![2,3].includes(s.version) || !Number.isInteger(s.seed) || s.seed < 0 || s.seed > 4294967295) throw new Error('This save needs a new-world campaign.');
   if (!Object.hasOwn(s, 'council')) { s.council = initialCouncil(); s.personalFocus = 'none'; s.focusLocked = false; s.councilReports = []; }
+  // Old battles used surviving crew as HP. Preserve both losses and health fraction.
+  for(const u of s.battle?.squads??[]){
+    if(u.crew!==undefined)continue
+    u.crew=u.hp
+    u.hp=Math.max(1,Math.round(maxHP[u.role??'line']*u.crew/squadSize))
+    if(u.xp)u.xp=u.xp.slice(0,u.crew)
+  }
   // Preserve the layout of pre-expansion battles inside the wider grid.
   if(s.battle&&!s.battle.hills){
     const widen=(p:number)=>Math.floor(p/9)*11+p%9+1

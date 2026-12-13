@@ -3,10 +3,10 @@ import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './res
 import {breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
-import {kinds,companyRoster,recordLosses} from './roster'
+import {kinds,companyRoster,recordLosses,healAmount} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
@@ -142,6 +142,11 @@ export function canRecover(s:State,a:Army){
 export function recoverTroops(s:State){
  const messages:string[]=[]
  for(const a of s.realm.armies){
+   if(a.wounds?.some(Boolean)&&canRecover(s,a)){
+     const roster=companyRoster(a)
+     a.wounds=a.wounds.map((damage,i)=>Math.max(0,damage-healAmount(roster[i])))
+     messages.push('Company '+a.id+' recovered health at a friendly settlement.')
+   }
    if(!a.count||!a.casualties?.length||!canRecover(s,a))continue
    const roll=seededRandom(s.seed^Math.imul(s.turn,7919)^Math.imul(a.id,104729))
    for(let i=0;i<(hasTechnology(s,'field-medicine')?2:1)&&a.casualties?.length;i++){
@@ -152,6 +157,7 @@ export function recoverTroops(s:State){
    const [kind]=a.casualties.splice(index,1)
    if(!a.casualties.length)delete a.casualties
    const roster=companyRoster(a),at=roster.lastIndexOf(kind)
+   a.wounds?.splice(at<0?roster.length:at+1,0,0)
    a.experience?.splice(at<0?roster.length:at+1,0,0)
    roster.splice(at<0?roster.length:at+1,0,kind)
    a.roster=roster
@@ -175,7 +181,7 @@ export function splitCompany(s:State,id:number){
  const a=s.realm.armies.find(a=>a.id===id)
  if(s.battle||!a||a.count<2||!hasTechnology(s,'militia'))return s
  const n=structuredClone(s),v=n.realm.armies.find(a=>a.id===id)!,count=Math.floor(v.count/2)
- v.count-=count;n.realm.armies.push({...v,squadNames:undefined,experience:v.experience?.splice(v.count),commander:v.commander??(v.id-1)%3,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false});return n
+ v.count-=count;n.realm.armies.push({...v,squadNames:undefined,wounds:v.wounds?.splice(v.count),experience:v.experience?.splice(v.count),commander:v.commander??(v.id-1)%3,casualties:v.casualties?.splice(Math.ceil(v.casualties.length/2)),roster:v.roster?.splice(v.count),id:n.realm.serial++,count,leader:false});return n
 }
 export function assignCommander(s:State,id:number){
  if(s.battle||!hasTechnology(s,'professional')||!s.realm.armies.some(a=>a.id===id))return s

@@ -21,7 +21,11 @@ it('buys the quoted company at home and deploys the chosen roles after loading',
  const ours=next.battle!.squads.filter(u=>!u.enemy)
  expect(ours.map(u=>u.role)).toEqual(['line','rider','rider','rider'])
  ours[1].hp-=2
- expect(resolveBattle(next,'Retreat').realm.armies[0].roster?.length).toBe(18)
+ const after=resolveBattle(next,'Retreat')
+ expect(after.realm.armies[0].roster?.length).toBe(20)
+ after.realm.armies[0].spent=0
+ const again=beginBattle(deserialize(serialize(after)),demo.battle!.target,1)
+ expect(again.battle!.squads.filter(u=>!u.enemy).map(u=>u.hp)).toEqual([10,10,12,12])
 })
 it('only converts missing reserves and blocks invalid purchases',()=>{
  const s=learn(initialState(42),'cavalry','artillery'),order={line:5,rider:0,battery:0}
