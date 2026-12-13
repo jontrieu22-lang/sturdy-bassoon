@@ -125,3 +125,6 @@
 .order-status>span,.battle .prediction>span{display:block;margin-top:5px;font-size:13px;line-height:1.4}
 .battle .round-help{font-size:12px;color:#e5c489}
 @media(max-width:800px){.counter em{top:auto;bottom:22%;font-size:8px}}
+.damage-rows>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0}
+.damage-rows dd{margin:0;font-weight:700;white-space:nowrap}
+.damage-total{border-top:1px solid #957c52;margin-top:8px;color:#ffda92;font-size:20px}

@@ -101,7 +101,8 @@ it('uses the same damage from every side for both teams',()=>{
      for(const step of [-11,-1,1,11]){
        const u={...v,enemy:!enemy,role:kind,pos:60+distance*step}
        expect(damage(b,u,v)).toBe(3)
-       expect(damage(b,u,{...v,role:'battery'})).toBe(kind==='rider'?2:3)
+       expect(damage(b,u,{...v,role:'battery'})).toBe(3)
+       expect(damage(b,u,{...v,role:'rider'})).toBe(kind==='rider'?2:3)
      }
    }
  }
@@ -177,6 +178,18 @@ it('scales both sides including the cavalry matchup bonus before cover',()=>{
      const hits=[1,2,3,4,5].map(hp=>damage(b,{...u,hp},v))
      expect(hits).toEqual({line:[1,2,2,3,3],rider:[1,2,2,3,3],battery:[1,2,2,3,3]}[kind])
    }
+ }
+})
+it('previews cavalry against covered artillery before and after casualties',()=>{
+ const b=demo().battle!
+ const rider=b.squads.find(u=>!u.enemy&&u.role==='rider')!
+ const target=b.squads.find(u=>u.enemy)!
+ b.squads=[rider,target];b.walls=[];b.cover=[56];b.bonus=1
+ rider.pos=55;rider.ap=0;target.pos=56;target.role='battery'
+ for(const [hp,power,loss] of [[5,3,2],[3,2,1],[1,1,1]]){
+   rider.hp=hp
+   expect(forecast(b,rider,target)).toMatchObject({base:2,charge:1,power,cover:1,loss})
+   expect(act(b,rider.id,target.pos).squads[1].hp).toBe(5-loss)
  }
 })
 it('applies the wounded artillery preview exactly when firing',()=>{
