@@ -31,7 +31,7 @@ export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,comm
  </>:tab==='Economy'?<>
  <h3>Local income per turn</h3>
  {Object.entries({Food:d.food,Materials:d.materials,Gold:d.gold,Knowledge:d.knowledge}).map(([name,value])=><div className="line" key={name}>{name}<b>+{value}</b></div>)}
- <p>After residents eat, {d.growthFood} food goes to growth and {d.exports} to Ironhaven. Every 60 residents provide one crew. Each unassigned crew adds 1 production.</p>
+ <p>After residents eat, {d.growthFood} food goes to growth and {d.exports} to Ironhaven. Every 60 residents add 1 construction point and provide one crew. Each unassigned crew adds another point.</p>
  </>:<section className="relic"><h3>Specialization · {specialties[v.specialization??-1]??'Choose once'}</h3>
  {v.specialization!==undefined&&<p>{specialtyBenefits[v.specialization]} / turn</p>}
  {v.specialization===undefined&&specialties.map((name,k)=>{

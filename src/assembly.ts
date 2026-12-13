@@ -1,6 +1,6 @@
 import {hasTechnology} from './research'
 import {built,CAPITAL,type State} from './game'
-import {centers} from './mobilization'
+import {centers,pioneerPrice} from './mobilization'
 import {changePopulation,civiliansAt} from './manpower'
 import {reserve} from './realm'
 import type {Role} from './battle'
@@ -58,4 +58,22 @@ export function enqueueUnit(s:State,kind:Role,site=CAPITAL){
  const batch=next.mobilization.queue.at(-1)!
  batch.muster=s.mobilization.queue.find(b=>b.site===site&&b.muster)?.muster??batch.id
  return next
+}
+
+export function pioneerReason(s:State,site=CAPITAL){
+ if(!centers(s).includes(site))return 'Training center unavailable'
+ if(civiliansAt(s,site)<1)return 'Need one local civilian'
+ if(s.realm.gold<pioneerPrice.gold)return 'Need more gold'
+ if(s.stock.materials<pioneerPrice.materials)return 'Need more materials'
+ if(s.stock.supplies<pioneerPrice.supplies)return 'Need more food'
+}
+export function enqueuePioneer(s:State,site=CAPITAL){
+ if(s.battle||s.incoming?.length||s.campaign.result||pioneerReason(s,site))return s
+ const n=structuredClone(s)
+ n.realm.gold-=pioneerPrice.gold
+ n.stock.materials-=pioneerPrice.materials
+ n.stock.supplies-=pioneerPrice.supplies
+ changePopulation(n,site,-1)
+ n.mobilization.queue.push({id:n.realm.serial++,site,civilian:true,units:['pioneer'],trained:0,partial:0,recruits:1,paid:{...pioneerPrice}})
+ return n
 }

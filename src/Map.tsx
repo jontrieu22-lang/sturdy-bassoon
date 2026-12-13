@@ -1,3 +1,4 @@
+import {pioneers} from './pioneers'
 import {formationBadge,settlementButton} from './mapButtons'
 import {skyline,isRelic} from './legacy'
 import {isAnomaly} from './expeditions'
@@ -73,7 +74,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    }
  }
  function rebuild(){
-   const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),ship=tileById(s.scout.tile,s)!
+   const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),workers=new Set(pioneers(s).map(({p})=>p.tile))
    meshes.forEach(m=>m.count=0);ids.length=0
    labels.splice(0).forEach(l=>l.node.remove())
    const links=new Map<string,string[]>()
@@ -338,7 +339,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        host.append(node);labels.push({node,at:new T.Vector3(x,y+.03,z)})
      }
      if(t.id===selected)add('rim',x,y+.035,z,1,1,1,0xffef92)
-     if(t.id===ship.id){
+     if(workers.has(t.id)){
        const px=x+.42,pz=z+.23
        for(const side of [-1,1])add('beam',px+side*.064,y+.1,pz,.085,.2,.11,0x25251f)
        add('beam',px,y+.29,pz,.25,.23,.16,0x1a5953)

@@ -1,3 +1,7 @@
+import {regimentLabel} from '../src/roster'
+import {splitCompany} from '../src/realm'
+import {learn} from './researchFixtures'
+import {beginBattle,squadName} from '../src/battle'
 import {deployed} from './reserves'
 import {expect,it} from 'vitest'
 import {companyHealth} from '../src/armyStatus'
@@ -65,4 +69,25 @@ it('uses combat rank thresholds and reports the fewest XP needed for a promotion
  expect(maxed.closest).toBeUndefined()
  expect(maxed.units.every(u=>u.rank==='Legendary'&&!u.promotion)).toBe(true)
  expect(maxed.units[1].xp).toBe(230)
+})
+
+it('retains regiment numbers through merges, transfers, battles and saves until units earn names',()=>{
+ const s=deployed(initialState(42),{line:1,rider:0,battery:0})
+ const n=reorganize(s,2,1)
+ expect(companyHealth(n.realm.armies[0]).units.map(u=>u.designation)).toEqual(['1st Laser','2nd Laser','3rd Sapper','4th Laser'])
+ const split=splitCompany(learn(n,'militia'),1)
+ expect(companyHealth(split.realm.armies[1]).units[1].designation).toBe('4th Laser')
+ const after=reorganize(split,3,1,'line')
+ const scenario=exercise(initialState(42))
+ const target=scenario.battle!.target
+ after.realm.armies[0].tile=scenario.realm.armies[0].tile
+ after.explored=scenario.explored
+ const started=beginBattle(after,target,1),b=started.battle!
+ const first=b.squads[0],fourth=b.squads.find(u=>u.regiment===4)!
+ expect(squadName(fourth)).toBe('4th Laser')
+ expect(renameSquad(b,first.id,'Early name')).toBe(b)
+ b.squads=b.squads.filter(u=>u.id!==first.id)
+ const held=deserialize(serialize(resolveBattle(started,'Retreat')))
+ expect(companyHealth(held.realm.armies[0]).units.map(u=>u.designation)).toEqual(['2nd Laser','4th Laser'])
+ expect([11,12,13,15,21,22,23].map(i=>regimentLabel('line',i))).toEqual(['11th Laser','12th Laser','13th Laser','15th Laser','21st Laser','22nd Laser','23rd Laser'])
 })

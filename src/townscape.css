@@ -61,3 +61,18 @@
 @media(prefers-reduced-motion:reduce){.little-train{animation:none}}
 @media(min-width:851px){.town-builder .town-view{width:100%}}
 @media(max-width:410px){.modal .plot-options button{display:grid;grid-template-columns:1fr auto}.plot-options b{font-size:14px}.plot-options strong{font-size:12px}.plot-options span{font-size:13px}}
+.town-top b{color:#ffd793}
+.town-top span:last-child{text-align:right}
+.town-top span small{display:block;font-size:.95em;margin-top:3px;color:#b5cec3}
+.construction-orders{margin:6px 0 10px;background:#15221f;border-block:1px solid #796949;padding:7px 0}
+.construction-orders>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;color:#f5d28c}
+.modal .construction-orders small{display:block;letter-spacing:normal;font:14px Barlow,sans-serif;color:#c7d5c5;text-transform:none}
+.modal .construction-orders ol{display:flex;gap:7px;list-style:none;padding:0;margin:6px 0 0;overflow:auto;scrollbar-color:#947950 #0e1c1b}
+.construction-orders li{flex:none;display:flex;justify-content:space-between;gap:4px;background:#192e29;border:1px solid #685e46;border-radius:5px}
+.construction-orders li:first-child{background:#22473d;border-color:#84c4af}
+.construction-orders li>div{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.modal .construction-orders li button{display:flex;align-items:center;justify-content:center;padding:5px;min-width:30px;min-height:30px;margin:0;background:none;border:0;color:#f7dea9}
+.modal .construction-orders li button:hover{background:#eed1871f}
+.modal .construction-orders li .order-plot{flex-direction:column;align-items:stretch;gap:5px;min-width:113px;text-align:left;padding:6px 8px}
+.order-plot b{display:flex;gap:4px;align-items:center;font:600 16px 'Barlow Condensed',sans-serif}
+.order-plot progress{width:100%;height:5px;accent-color:#7fcefa}

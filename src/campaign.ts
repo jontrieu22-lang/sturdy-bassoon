@@ -1,3 +1,4 @@
+import {hasPioneer,pioneer} from './pioneers'
 import {initialRival,rivalTurn} from './rivalIndustry'
 import {hasTechnology} from './research'
 import {consumeGoal,trucePrice} from './economy'
@@ -228,11 +229,11 @@ export function truce(s:State,home:string){
  rival.pact=8;rival.gold+=price
  return n
 }
-// Unit zero is the Pioneer, as in movement orders. Only the chosen unit pays.
+// Only the chosen Pioneer or company pays for exploration.
 export function canExploreSite(s:State,id:string,unit:number){
  const site=s.campaign.sites[id]
  if(!site||s.battle||s.campaign.result||forceAt(s,id)||!s.explored.includes(id))return false
- if(unit===0)return s.scout.tile===id&&s.scout.moves>0
+ if(unit<=0){const p=pioneer(s,unit);return p?.tile===id&&p.moves>0}
  if(isAnomaly(site))return false
  const a=s.realm.armies.find(u=>u.id===unit)
  return !!a&&a.count>0&&a.tile===id&&a.spent<speed(s,a)
@@ -241,13 +242,13 @@ export function exploreSite(s:State,id:string,unit=0){
  if(isRelic(s.campaign.sites[id])||!canExploreSite(s,id,unit))return s
  const n=structuredClone(s),site=n.campaign.sites[id]
  delete n.campaign.sites[id]
- if(unit===0)n.scout.moves--
+ if(unit<=0)pioneer(n,unit)!.moves--
  else n.realm.armies.find(u=>u.id===unit)!.spent++
  const roll=seededRandom(s.seed+hex(s,id).q+hex(s,id).r*50)()
  let report=collectFind(n,id,site)
  if(!report) {
    if(site==='Vault colony'){n.civilians+=60;report='60 settlers joined Ironhaven'}
-   else if(roll<.2){n.scout.moves=0;report='Collapsed tunnels ended the expedition'}
+   else if(roll<.2){if(unit<=0)pioneer(n,unit)!.moves=0;report='Collapsed tunnels ended the expedition'}
    else if(roll<.6){n.stock.materials+=180;report='Recovered 180 materials'}
    else {n.stock.data+=90;n.realm.gold+=60;report='Recovered 90 knowledge and 60 gold'}
  }
@@ -396,7 +397,7 @@ function localFrontier(s:State,news:string[]){
  const arrival=2+Math.floor(rng()*3)
  const scoutTurn=3+Math.floor(rng()*4)
  const home=hex(s,CAPITAL)
- const open=(t:Tile)=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&s.scout.tile!==t.id&&
+ const open=(t:Tile)=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&!hasPioneer(s,t.id)&&
    !s.realm.villages[t.id]&&!s.outposts.includes(t.id)&&!s.jobs.some(j=>j.tile===t.id)&&!s.campaign.sites[t.id]
  if(s.turn===arrival){
    const village=Object.keys(s.realm.villages)[0]
@@ -436,12 +437,12 @@ function operate(s:State,f:Force,news:string[]){
  if(f.patrol){
    if(s.realm.armies.some(a=>dist(s,a.tile,f.tile)<=1))return
    const options=neighbors(s,f.goal).filter(t=>dist(s,t.id,CAPITAL)===3&&reachable(s,t.id)&&!s.realm.villages[t.id]&&
-     !s.campaign.sites[t.id]&&!forceAt(s,t.id)&&t.id!==s.scout.tile&&!s.outposts.includes(t.id)&&
+     !s.campaign.sites[t.id]&&!forceAt(s,t.id)&&!hasPioneer(s,t.id)&&!s.outposts.includes(t.id)&&
      !s.realm.armies.some(a=>a.tile===t.id)&&!s.jobs.some(j=>j.tile===t.id))
    if(f.tile===f.goal){
      if(options.length)f.tile=options[s.turn%options.length].id
    }
-   else if(!forceAt(s,f.goal)&&s.scout.tile!==f.goal&&!s.realm.armies.some(a=>a.tile===f.goal))f.tile=f.goal
+   else if(!forceAt(s,f.goal)&&!hasPioneer(s,f.goal)&&!s.realm.armies.some(a=>a.tile===f.goal))f.tile=f.goal
    return
  }
  const rival=s.campaign.rivals.find(r=>r.home===f.owner)

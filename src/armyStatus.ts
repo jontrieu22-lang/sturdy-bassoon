@@ -1,7 +1,7 @@
 import {callsign,roles,type Role} from './battle'
 import type {Army} from './realm'
 import {rank,nextRank} from './experience'
-import {companyUnits} from './roster'
+import {companyUnits,regimentLabel} from './roster'
 
 // Saved names and short labels are ordered within each role. Wounds and
 // promotion progress use the actual roster positions, including partial units.
@@ -13,14 +13,15 @@ export function companyHealth(a:Army){
    const number=numbers[kind]=(numbers[kind]??0)+1
    const code=roles[kind].symbol+number
    const veteran=xp>=50
-   const nickname=unit.nickname||a.squadNames?.[kind]?.[number-1]||(veteran?callsign(index+1):undefined)
+   const designation=regimentLabel(kind,unit.regiment??index+1)
+   const nickname=veteran?(unit.nickname||a.squadNames?.[kind]?.[number-1]||callsign(unit.regiment??index+1)):undefined
    hp+=unit.hp
    max+=unit.max
    if(unit.hp<unit.max)wounded++
    if(veteran)veterans++
    const next=nextRank(xp)
    const promotion=next&&{name:next.name,target:next.xp,remaining:next.xp-xp}
-   return {...unit,code,nickname,veteran,rank:rank(xp).name,promotion}
+   return {...unit,code,designation,nickname,veteran,rank:rank(xp).name,promotion}
  })
  // Companies do not level as a group. Show the closest promotion on compact cards.
  let closest:typeof units[number]|undefined

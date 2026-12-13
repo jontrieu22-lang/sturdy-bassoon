@@ -324,3 +324,14 @@
  .recruit-grid small,.queue-title span{font-size:13px}
  .training-strip li{flex-basis:136px}
 }
+.pioneer-roster{border:1px solid #886f48;border-radius:6px;background:#172924;padding:13px 16px;margin:10px 0 16px}
+.pioneer-roster h3{display:flex;align-items:center;gap:7px;margin:0;color:#ecd098}
+.pioneer-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #506058}
+.pioneer-row>div{flex:1;color:#f5dfb5}
+.modal .pioneer-roster small{display:block;color:#c2d3c5;letter-spacing:normal;text-transform:none;font:14px/1.4 Barlow,sans-serif}
+.pioneer-roster>small{margin-top:6px}
+.modal .pioneer-row button,.move-hint .pioneer-switch{width:auto;margin:0;padding:8px 10px;font:600 15px Barlow,sans-serif;border-radius:5px}
+.pioneer-switch::before{content:'';display:inline-block;width:8px;height:8px;background:currentColor;opacity:.6;border-radius:50%;margin-right:6px}
+.modal .pioneer-switch[aria-checked=true],.move-hint .pioneer-switch[aria-checked=true]{border-color:#93deb5;background:#205344;color:#b5f5cb}
+.board .formation .worker.managed{box-shadow:inset 0 -4px #40bf91}
+.training-art svg.pioneer-art{position:absolute;inset:0;width:65%;height:65%;margin:auto;color:#ffc573;filter:drop-shadow(1px 3px 2px #101817)}

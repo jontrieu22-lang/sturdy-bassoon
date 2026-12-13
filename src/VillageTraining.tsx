@@ -1,3 +1,4 @@
+import {enlistmentImpact} from './construction'
 import {localRecruitRate} from './manpower'
 import {Forecast} from './Forecast'
 import {priceText} from './economy'
@@ -5,7 +6,7 @@ import {companyUnits,unitLabel,enlistFood,wages} from './roster'
 import {hasTechnology} from './research'
 import {specialties,specialtyBenefits,siteRequirement,roadImpact,connected,blockaded} from './campaign'
 import {townQuote,buildTown,yields} from './towns'
-import {distance,tileById,type State} from './game'
+import {CAPITAL,distance,tileById,type State} from './game'
 import {roles,squadSize,maxHP} from './battle'
 import {Miniature} from './Battlefield'
 import {recruitPool,specialty,localMaterials,localPrice,improve,improvements,reinforce,type Improvement} from './localRecruits'
@@ -34,6 +35,7 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
  <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':(available>=squadSize?'Unit ready':available+' recruits available')+' · +' +localRecruitRate(v)+' per turn'}</small></b></div>
  {(v.status==='Claimed'||v.trade)&&<>
  <p>Train one unit · {maxHP[kind]} HP · {price*squadSize} gold · {materials*squadSize} materials · {enlistFood} food · {wages[kind]} gold/turn<br/>{v.status==='Claimed'?squadSize+' civilians from '+(v.level?v.name:'Ironhaven'):'Hired locally · no civilian cost'}<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>
+ {v.status==='Claimed'&&<small>{enlistmentImpact(s,v.level?id:CAPITAL,squadSize)}</small>}
  {!companies.length&&<p>Move a company {v.trade?'beside':'onto'} this village to reinforce it.</p>}
  {companies.map(a=><div key={a.id}><b>Company {a.id}<small>{unitLabel(companyUnits(a).length)}</small></b>
  <button disabled={available<squadSize||s.stock.supplies<enlistFood||s.realm.gold<squadSize*price||s.stock.materials<squadSize*materials} onClick={()=>commit(reinforce(s,id,a.id,squadSize))}>Train one unit</button><Forecast s={s} next={reinforce(s,id,a.id,squadSize)} full/></div>)}

@@ -6,7 +6,7 @@ import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} fr
 import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
 
 import {earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
-import {effectiveness,healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
+import {numberRecruits,regimentLabel,effectiveness,healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize,maxHP}
 import {battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
 export {columns,cells}
@@ -171,7 +171,9 @@ export function role(u:Squad){return u.role??'line'}
 const callsigns=['Kestrel','Hearth','Falcon','Forge','Ember','Rook','Copper','Storm']
 export const callsign=(id:number)=>callsigns[id-1]??('Reserve '+id)
 export function squadName(u:Squad){
- return u.nickname||(u.enemy?roles[role(u)].name:callsign(u.id))
+ if(u.enemy)return u.nickname||roles[role(u)].name
+ const number=u.regiment??u.id
+ return isVeteran(u)?u.nickname||callsign(number):regimentLabel(role(u),number)
 }
 export function isVeteran(u:Squad){
  return xpOf(u)>=50
@@ -179,7 +181,7 @@ export function isVeteran(u:Squad){
 export const unitMax=(u:Squad)=>healthCap(role(u),xpOf(u))
 export function renameSquad(b:Battle,id:number,name:string):Battle{
  const nickname=name.trim().slice(0,22)
- if(result(b)||!b.squads.some(u=>u.id===id&&!u.enemy&&(nickname||!isVeteran(u))))return b
+ if(!nickname||result(b)||!b.squads.some(u=>u.id===id&&!u.enemy&&isVeteran(u)))return b
  return {...b,squads:b.squads.map(u=>u.id===id?{...u,nickname:nickname||undefined}:u)}
 }
 export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
@@ -384,7 +386,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  if(!survivors)return s
  const members=survivors.flatMap(u=>{
    const original=b.squads.find(x=>x.id===u.id)!
-   const honors:Honors|null=u.nickname||u.specialty?{nickname:u.nickname,specialty:u.specialty}:null
+   const honors:Honors|null=u.regiment||u.nickname||u.specialty?{regiment:u.regiment,nickname:u.nickname,specialty:u.specialty}:null
    return Array.from({length:u.crew??squadSize},()=>({source:u.source,kind:role(u),wound:unitMax(original)-u.hp,xp:xpOf(u),honors}))
  })
  members.push(...waiting.map((kind,i)=>({source:b.waitingSources?.[i],kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0,honors:b.waitingHonors?.[i]??null})))
@@ -395,6 +397,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
    army.experience=roster.map(x=>x.xp)
    army.honors=roster.map(x=>x.honors)
    delete army.squadNames
+   numberRecruits(n,army)
    if(!army.count)n.realm.armies=n.realm.armies.filter(u=>u.id!==army.id)
  }
  let salvage=''
@@ -448,7 +451,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  if(!b.practice){
    recordVeterans(n,before,a,b.target)
    const rival=s.campaign.forces.find(f=>f.id===b.force)?.owner||s.realm.villages[b.target]?.patron||(b.city?b.target:undefined)
-   const names=survivors.map(u=>u.nickname).filter(Boolean)
+   const names=survivors.filter(isVeteran).map(u=>u.nickname).filter(Boolean)
    remember(n,{title:b.name+' · '+(outcome||'Retreat'),tile:b.target,company:b.company,rival,
      detail:'Company '+b.company+' · '+lost+' troops lost'+(names.length?' · Returned with '+names.join(', '):'')+salvage})
  }
@@ -559,12 +562,13 @@ export function continuePractice(s:State,decisions:Decisions,seed:number){
  if(old.layout!=='Bridge crossing'&&next.battle!.layout===old.layout){
    next.battle=practiceMap(next.battle!,differentLayout(old.layout,seed),seed)
  }
+ let serial=Math.max(old.serial,...old.squads.map(u=>(u.regiment??u.id)+1))
  for(const unit of next.battle!.squads){
    if(unit.enemy)continue
    const i=survivors.findIndex(u=>role(u)===role(unit))
-   if(i<0)continue
-   const {xp,nickname,specialty}=survivors.splice(i,1)[0]
-   Object.assign(unit,{xp,nickname,specialty})
+   if(i<0){unit.regiment=serial++;continue}
+   const {xp,nickname,specialty,regiment,id}=survivors.splice(i,1)[0]
+   Object.assign(unit,{xp,nickname,specialty,regiment:regiment??id})
    unit.hp=unitMax(unit)
  }
  return next

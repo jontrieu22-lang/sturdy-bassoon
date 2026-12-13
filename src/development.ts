@@ -1,6 +1,10 @@
+// Local residents supply construction labor independently of staffed districts.
+export const residentsPerPoint=60
+export const populationWork=(population:number)=>Math.floor(population/residentsPerPoint)
+
 // Plots are local to a settlement. Plan indices remain stable across old saves.
 type Improvement={plot:number,level:number,work?:number}
-export type Development={lots:Record<number,Improvement>,staff:number[]}
+export type Development={queue?:number[],lots:Record<number,Improvement>,staff:number[]}
 export type Site={development?:Development,progress:number[],active:number}
 export type Plan=readonly [string,number,string]
 export const emptyDevelopment=():Development=>({lots:{},staff:[]})
@@ -67,22 +71,40 @@ export function workOrder(c:Site,plans:readonly Plan[],i:number){
  const work=c.development?.lots[i]?.work
  return {level,total:level?cost?.production??0:plans[i][1],done:level?work??0:c.progress[i],paid:work!==undefined}
 }
-export function advanceBuilding(c:Site,plans:readonly Plan[],production:number){
- const i=c.active
- if(i<0)return
- const {level,total,done}=workOrder(c,plans,i)
- const work=Math.min(total,done+production)
- if(level){
-   const lot=c.development!.lots[i]
-   if(work<total)lot.work=work
-   else {lot.level++;delete lot.work}
- }else{
-   c.progress[i]=work
-   if(work===total&&c.development?.lots[i])c.development.lots[i].level=1
+// The active project stays in its original save field. Only waiting projects
+// are stored in the queue, so old active and paused sites retain their work.
+export function buildQueue(c:Site){
+ return c.active<0?[]:[c.active,...(c.development?.queue??[])]
+}
+export function queueBuilding(c:Site,i:number){
+ if(c.active<0)c.active=i
+ else {
+   const dev=c.development??=emptyDevelopment()
+   const pending=dev.queue??=[]
+   pending.push(i)
  }
- if(work!==total)return
- c.active=-1
- return plans[i][0]+(level?' level '+(level+1):'')
+}
+export function advanceConstruction(c:Site,plans:readonly Plan[],production:number){
+ const finished:{index:number,name:string}[]=[]
+ while(c.active>=0&&production>0){
+   const i=c.active
+   const {level,total,done}=workOrder(c,plans,i)
+   const used=Math.min(production,total-done)
+   const work=done+used
+   production-=used
+   if(level){
+     const lot=c.development!.lots[i]
+     if(work<total)lot.work=work
+     else {lot.level++;delete lot.work}
+   }else{
+     c.progress[i]=work
+     if(work===total&&c.development?.lots[i])c.development.lots[i].level=1
+   }
+   if(work!==total)break
+   finished.push({index:i,name:plans[i][0]+(level?' level '+(level+1):'')})
+   c.active=c.development?.queue?.shift()??-1
+ }
+ return finished
 }
 export function validateDevelopment(c:Site,plans:readonly Plan[],plots:number[]){
  const dev=c.development??=emptyDevelopment()
@@ -96,5 +118,14 @@ export function validateDevelopment(c:Site,plans:readonly Plan[],plots:number[])
    used.add(lot.plot)
  }
  if(dev.staff.some(i=>!Number.isInteger(i)||!dev.lots[i]||dev.staff.filter(j=>j===i).length>dev.lots[i].level))throw Error('Invalid staffing')
- if(c.active>=0&&(!plans[c.active]||levelAt(c,plans,c.active)&&dev.lots[c.active]?.work===undefined))throw Error('Invalid construction')
+ const waiting=dev.queue??[]
+ // A pre-plot save can have an active site with no explicit lot. Pin it
+ // before a change of priority could otherwise move the scaffold.
+ if(c.active>=0&&plans[c.active]&&!dev.lots[c.active]&&!levelAt(c,plans,c.active)){
+   const slot=plotLayout(c,plots).indexOf(c.active)
+   if(slot>=0)dev.lots[c.active]={plot:plots[slot],level:0}
+ }
+ if(!Array.isArray(waiting)||waiting.length&&c.active<0||!Number.isInteger(c.active)||c.active< -1||
+    waiting.some(i=>!Number.isInteger(i)||!dev.lots[i])||new Set(buildQueue(c)).size!==buildQueue(c).length||
+    buildQueue(c).some(i=>!plans[i]||levelAt(c,plans,i)&&dev.lots[i]?.work===undefined))throw Error('Invalid construction queue')
 }

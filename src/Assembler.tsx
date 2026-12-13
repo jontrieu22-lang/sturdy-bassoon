@@ -1,14 +1,15 @@
 import {useRef,useState} from 'react'
-import {Plus,X} from 'lucide-react'
+import {Plus,X,Pickaxe} from 'lucide-react'
 import {Miniature} from './Battlefield'
 import {roles,maxHP,type Role} from './battle'
-import {enqueueUnit,singleUnit,canRecruit,kinds,quote} from './assembly'
+import {enqueuePioneer,pioneerReason,enqueueUnit,singleUnit,canRecruit,kinds,quote} from './assembly'
 import {Forecast} from './Forecast'
 import {wages,deployedUnits} from './roster'
 import {CAPITAL,built,type State} from './game'
 import {reserve} from './realm'
+import {enlistmentImpact} from './construction'
 import {civiliansAt} from './manpower'
-import {buildWorks,capacityAt,cancelBatch,centers,projectedDeployment,schedule,siteName,trainingCost,workLeft,worksCost,worksReason} from './mobilization'
+import {pioneerPrice,pioneerTraining,buildWorks,capacityAt,cancelBatch,centers,projectedDeployment,schedule,siteName,trainingCost,workLeft,worksCost,worksReason} from './mobilization'
 
 type Props={s:State,commit:(next:State)=>void,local?:string}
 const eta=(turns:number)=>turns===1?'Next turn':isFinite(turns)?turns+' turns':'Paused'
@@ -29,16 +30,16 @@ export function TrainingQueue({s,commit,local}:Props){
        {orders.map(({batch:b,turns},index)=>{
          const kind=b.units[b.trained],total=b.units.reduce((sum,k)=>sum+trainingCost(k,fast),0)
          const done=total-workLeft(b,fast)
-         const label=b.units.length===1?roles[kind].name:'Company '+b.id
+         const label=kind==='pioneer'?'Pioneer':b.units.length===1?roles[kind].name:'Company '+b.id
          return <li key={b.id}>
            <div className="queue-order"><small>{index+1} · {eta(turns)}</small>
              <button aria-label={'Cancel and refund '+label+' at position '+(index+1)} title="Cancel and refund" onClick={()=>commit(cancelBatch(s,b.id))}><X size={16}/></button>
            </div>
-           <span className="training-art"><Miniature kind={kind}/></span>
+           <span className="training-art">{kind==='pioneer'?<Pickaxe className="pioneer-art"/>:<Miniature kind={kind}/>}</span>
            <strong>{label}</strong>
            <span className="unit-xp"><progress aria-label={label+' training'} value={done} max={total}/></span>
            <small>{done}/{total} points{b.reinforce?' · Co. '+b.reinforce:''}</small>
-           {b.units.length>1&&<small>{b.trained}/{b.units.length} ready · {b.units.map(k=>roles[k].name).join(', ')}</small>}
+           {!b.civilian&&b.units.length>1&&<small>{b.trained}/{b.units.length} ready · {b.units.map(k=>roles[k].name).join(', ')}</small>}
          </li>
        })}
      </ol>}
@@ -52,10 +53,12 @@ export function Assembler({s,commit,local}:Props){
  const sites=centers(s),site=local??(sites.includes(choice)?choice:CAPITAL)
  const {points,sources,fast,works,linked,iron}=capacityAt(s,site)
  const reason=worksReason(s,site)
- const civilians=civiliansAt(s,site),queued=s.mobilization.queue.reduce((n,b)=>n+b.units.length,0)
+ const civilians=civiliansAt(s,site),queued=s.mobilization.queue.reduce((n,b)=>n+(b.civilian?0:b.units.length),0)
  const orders=schedule(s,site),work=orders.reduce((n,o)=>n+workLeft(o.batch,fast),0)
- function enqueue(kind:Role){
-   commit(enqueueUnit(s,kind,site))
+ const cannotTrain=pioneerReason(s,site)
+ const pioneerWarning=cannotTrain||enlistmentImpact(s,site,1)
+ function enqueue(kind:Role|'pioneer'){
+   commit(kind==='pioneer'?enqueuePioneer(s,site):enqueueUnit(s,kind,site))
    requestAnimationFrame(()=>{
      const strip=panel.current?.querySelector('.training-strip')
      if(strip)strip.scrollLeft=strip.scrollWidth
@@ -82,7 +85,7 @@ export function Assembler({s,commit,local}:Props){
    const {error,cost,materials,supplies,recruits}=quote(s,singleUnit(k),site)
    const price=trainingCost(k,fast)
    const turns=Math.ceil((work+price)/points)
-   const crew=site!==CAPITAL&&Math.floor(civilians/60)>Math.floor((civilians-recruits)/60)
+   const warning=error||enlistmentImpact(s,site,recruits)
    return <button key={k} aria-label={'Train '+roles[k].name} disabled={!!error} onClick={()=>enqueue(k)}>
      <span className="training-art"><Miniature kind={k}/><Plus size={18}/></span>
      <strong>{roles[k].name}</strong>
@@ -90,12 +93,21 @@ export function Assembler({s,commit,local}:Props){
      <b>{price} {price===1?'point':'points'} · {eta(turns)}</b>
      <small>{cost} gold · {materials} materials · {supplies} food</small>
      <small>{wages[k]} gold/turn{recruits>0?' · '+recruits+' civilians':''}</small>
-     {(error||crew)&&<em>{error||'Reduces local production'}</em>}
+     {warning&&<em>{warning}</em>}
    </button>
  })}
+ <button aria-label="Train Pioneer" disabled={!!cannotTrain} onClick={()=>enqueue('pioneer')}>
+   <span className="training-art"><Pickaxe className="pioneer-art"/><Plus size={18}/></span>
+   <strong>Pioneer</strong>
+   <small>Explore and build checkpoints</small>
+   <b>{pioneerTraining} points · {eta(Math.ceil((work+pioneerTraining)/points))}</b>
+   <small>{pioneerPrice.gold} gold · {pioneerPrice.materials} materials · {pioneerPrice.supplies} food</small>
+   <small>1 civilian · Starts on manual</small>
+   {pioneerWarning&&<em>{pioneerWarning}</em>}
+ </button>
  </div>
  <small>{s.realm.gold} gold · {s.stock.materials} materials · {s.stock.supplies} food{built(s,6)&&' · Barracks discount'}</small>
- {!!orders.length&&<p>Units deploy as they finish. They join the same company until it leaves or reaches 40 troops.</p>}
+ {!!orders.length&&<p>Units deploy as they finish. Pioneers travel independently. Troops join the same company until it leaves or reaches 40 troops.</p>}
  {deployedUnits(s.realm.armies)+queued>=5&&<p>Each field unit beyond five uses 5 extra materials per turn.</p>}
  {queued>0&&<details className="training-info"><summary>Economy after all deployments</summary>
  <Forecast s={s} next={projectedDeployment(s)} full/></details>}

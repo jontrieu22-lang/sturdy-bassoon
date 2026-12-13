@@ -6,7 +6,7 @@ import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './res
 import {initiative,conquerCapital,breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
-import {replacementFood,effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
+import {numberRecruits,replacementFood,effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
 import {civicPlans,maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
 export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
@@ -196,6 +196,7 @@ export function recoverTroops(s:State){
    roster.splice(at<0?roster.length:at+1,0,kind)
    a.roster=roster
    a.count++
+   numberRecruits(s,a)
    s.troops++
    messages.push('Company '+a.id+' recovered 1 '+({line:'musketeer',rider:'cavalry rider',battery:'artillery troop',sapper:'sapper'})[kind]+'.')
    }

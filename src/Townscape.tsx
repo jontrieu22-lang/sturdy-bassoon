@@ -1,5 +1,5 @@
 import {memo} from 'react'
-import {districts,levelAt,type Plan,type Site} from './development'
+import {buildQueue,districts,levelAt,type Plan,type Site} from './development'
 import './townscape.css'
 
 const parcels=[[205,158],[410,137],[615,158],[156,263],[664,263],[282,358],[538,358]]
@@ -142,6 +142,7 @@ const Valley=memo(function Valley({population,local,buildings,growth}:{populatio
  </svg>
 })
 export function Townscape({c,plans,plots,layout,selected,choose,workers,local,view}:{view:boolean,c:Site,plans:readonly Plan[],plots:number[],layout:number[],selected:number,choose:(plot:number)=>void,workers:number,local:boolean}){
+ const order=buildQueue(c)
  const finished=plans.filter((_,i)=>levelAt(c,plans,i)).map(p=>p[0])
  const growth=plans.reduce((sum,_,i)=>sum+levelAt(c,plans,i),0)
  return <div className="town-view" role="group" aria-label="Building plots">
@@ -156,9 +157,9 @@ export function Townscape({c,plans,plots,layout,selected,choose,workers,local,vi
  <svg viewBox="-96 -110 192 158" aria-hidden="true">
  {!view&&<path className="lot-face" d="M-86 0L0 -38L86 0L0 38Z"/>}
  {i<0?<g><circle r="16" fill="#162f2a" stroke="#ffde91" strokeWidth="2"/><path fill="none" d="M-9 0H9M0 -9V9" stroke="#ffe4a6" strokeWidth="4"/></g>:level?<Building name={name} level={level}/>:<Scaffold progress={c.progress[i]/plans[i][1]}/>}
- </svg>
  {active&&level>0&&<g transform="translate(49 -10) scale(.64)"><Scaffold progress={0}/></g>}
- {!view&&i>=0&&<span>{active?'⚒ ':''}{label}</span>}
+ </svg>
+ {!view&&i>=0&&<span>{active?'⚒ ':order.includes(i)?(order.indexOf(i)+1)+' · ':''}{label}</span>}
  </button>
  })}
  </div>

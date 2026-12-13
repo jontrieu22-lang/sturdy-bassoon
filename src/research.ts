@@ -1,7 +1,7 @@
 import type {State, CouncilRole} from './game'
 import {facility,district, income, world, tileById, CAPITAL} from './game'
 import {civiliansAt,changePopulation} from './manpower'
-import {companyRoster,replacementFood} from './roster'
+import {numberRecruits,companyRoster,replacementFood} from './roster'
 
 export const disciplines = {industry:'Industry',military:'Military',civilization:'Civilization',engineering:'Engineering',lost:'Lost Technology'} as const
 export type Discipline=keyof typeof disciplines
@@ -193,6 +193,7 @@ export function refitCompany(s:State,id:number,mode:'light'|'heavy'|'walker'|'re
    unit.honors?.push(...restored.map(()=>null))
    unit.roster=[...companyRoster(unit),...restored]
    unit.count+=count;n.troops+=count;n.stock.materials-=30
+   numberRecruits(n,unit)
  }
  else {unit.heavy=mode!=='light';unit.walker=mode==='walker';if(mode==='walker')n.stock.materials-=100}
  unit.spent=99 // Refit consumes this turn; normal march refresh restores movement.

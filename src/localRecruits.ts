@@ -3,7 +3,7 @@ import {newTown} from './townCity'
 import {distance,tileById,type State} from './game'
 import type {Village} from './realm'
 import {rotation,squadSize,type Role} from './battle'
-import {replacementFood,materialCosts,prices} from './roster'
+import {numberRecruits,replacementFood,materialCosts,prices} from './roster'
 
 export const improvements={
  yard:{name:'Drill yard',benefit:'+1 recruit per turn',cost:30},
@@ -47,6 +47,7 @@ export function reinforce(s:State,id:string,company:number,count:number){
  roster.splice(at<0?roster.length:at+1,0,...Array<Role>(count).fill(kind))
  unit.roster=roster
  unit.count+=count
+ numberRecruits(n,unit)
  if(v.status==='Claimed'){
    if(v.level)(n.realm.villages[id].city??=newTown()).population-=count
    else n.civilians-=count

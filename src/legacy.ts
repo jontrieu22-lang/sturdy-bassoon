@@ -1,3 +1,4 @@
+import {pioneer} from './pioneers'
 import {civicPlans,CAPITAL,distance,tileById,world,type State,type Tile} from './game'
 import {seededRandom} from './random'
 import {companyUnits} from './roster'
@@ -73,14 +74,15 @@ export function signal(s:State){
 export function restored(s:State,name:Relic){
  return Object.values(s.legacy?.sites??{}).some(r=>r.name===name&&r.restored)
 }
-export function resolveRelic(s:State,id:string,restore:boolean){
+export function resolveRelic(s:State,id:string,restore:boolean,unit=0){
+ const p=pioneer(s,unit)
  const name=s.campaign.sites[id]
  if(!isRelic(name)||!s.legacy||s.legacy.sites[id]||s.battle||s.campaign.result||
-    !s.explored.includes(id)||s.scout.tile!==id||s.scout.moves<1||s.campaign.forces.some(f=>f.tile===id))return s
+    !s.explored.includes(id)||p?.tile!==id||p.moves<1||s.campaign.forces.some(f=>f.tile===id))return s
  const spec=relics[name]
  if(restore&&s.stock.materials<spec.cost)return s
  const n=structuredClone(s)
- n.scout.moves--
+ pioneer(n,unit)!.moves--
  delete n.campaign.sites[id]
  n.legacy!.sites[id]={name,restored:restore}
  let company:number|undefined

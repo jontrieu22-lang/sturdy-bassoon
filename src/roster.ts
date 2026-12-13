@@ -4,6 +4,7 @@ export const prices={line:25,rider:40,battery:50,sapper:35}
 export const kinds=Object.keys(prices) as Role[]
 export const materialCosts:Record<Role,number>={line:60,rider:100,battery:140,sapper:80}
 
+import type {State} from './game'
 import type {Army} from './realm'
 // One tactical unit still draws the same manpower from campaign reserves.
 export const squadSize=5
@@ -27,6 +28,27 @@ export function unitGroups(roster:Role[],sources?:number[]){
    else groups.push({kind,start,size:1})
  })
  return groups
+}
+const titles:Record<Role,string>={line:'Laser',rider:'Courier',battery:'Arc',sapper:'Sapper'}
+export function regimentLabel(kind:Role,n:number){
+ const suffix=n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'} as Record<number,string>)[n%10]??'th'
+ return n+suffix+' '+titles[kind]
+}
+// Store the number on the crew alongside XP and honors. Replacements in a
+// surviving unit inherit its number, while a fresh unit gets the next one.
+export function numberRecruits(s:State,a:Army){
+ const honors=a.honors??=Array(a.count).fill(null)
+ const seen=new Set<number>()
+ for(const {start,size} of unitGroups(companyRoster(a))){
+   const end=start+size
+   const history=honors.slice(start,end)
+   const prior=history.find(h=>h?.regiment&&!seen.has(h.regiment))?.regiment
+   s.nextRegiment??=1
+   const regiment=prior??s.nextRegiment++
+   seen.add(regiment)
+   const veteran=history.find(h=>h?.nickname||h?.specialty)
+   for(let i=start;i<end;i++)honors[i]={...veteran,regiment}
+ }
 }
 // Damage follows the underlying roster through transfers and regrouping.
 export function unitHP(kind:Role,wounds:number[],xp=0){

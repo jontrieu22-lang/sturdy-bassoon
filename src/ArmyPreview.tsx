@@ -57,14 +57,14 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
      <div key={a.id} className="preview-body" tabIndex={0} aria-label="Unit health and experience">
        {units.map(unit=>{
          const {kind,start,hp,max,nickname,code,rank,veteran}=unit
-         const name=nickname||roles[kind].name
+         const name=nickname||unit.designation
          return <div className="preview-row" key={start}>
            <span className="preview-art"><Miniature kind={kind}/></span>
            <div>
              <div className="preview-label"><b>{veteran&&<span className="service-star" aria-hidden="true">★ </span>}{name}</b><span>{hp}/{max} HP</span></div>
              <HealthBar hp={hp} max={max} label={code+' '+name+' health'}/>
              <ExperienceBar unit={unit}/>
-             <small><b>{code}</b> · {nickname&&roles[kind].name+' · '}<span className={veteran?'service-star':''}>{rank}</span></small>
+             <small><b>{code}</b> · {roles[kind].name} · <span className={veteran?'service-star':''}>{rank}</span></small>
            </div>
          </div>
        })}

@@ -1,10 +1,10 @@
 import {output} from './development'
-import {civicPlans,CAPITAL,built,facility,influence,tileById,type State} from './game'
+import {pioneerMoves,civicPlans,CAPITAL,built,facility,influence,tileById,type State} from './game'
 import {connected,forceAt,mergedCompany} from './campaign'
 import {remember} from './legacy'
 import {civiliansAt,changePopulation} from './manpower'
 import {townBuildings} from './townCity'
-import {prices,materialCosts,enlistFood,kinds,squadSize} from './roster'
+import {numberRecruits,prices,materialCosts,enlistFood,kinds,squadSize} from './roster'
 import {hasTechnology} from './research'
 import type {Role} from './battle'
 import type {Price} from './economy'
@@ -12,14 +12,13 @@ import type {Price} from './economy'
 export type Batch={
  id:number
  site:string
- units:Role[]
  trained:number
  partial:number
  recruits:number
  paid:Price
- reinforce?:number
- muster?:number
-}
+} & ({civilian:true,units:['pioneer'],muster?:never,reinforce?:never}|{civilian?:false,units:Role[],reinforce?:number,muster?:number})
+export const pioneerPrice={gold:25,materials:60,supplies:10}
+export const pioneerTraining=2
 export type Mobilization={queue:Batch[],works:string[]}
 export const newMobilization=():Mobilization=>({queue:[],works:[]})
 export function centers(s:State){
@@ -69,7 +68,7 @@ export function capacityAt(s:State,site:string){
  const points=held?Object.values(sources).reduce((a,b)=>a+b,0):0
  return {points,sources,linked,works,iron,fast:linked&&foundries>0}
 }
-export const trainingCost=(kind:Role,fast:boolean)=>kind==='battery'?(fast?2:4):kind==='rider'&&!fast?2:1
+export const trainingCost=(kind:Role|'pioneer',fast:boolean)=>kind==='pioneer'?pioneerTraining:kind==='battery'?(fast?2:4):kind==='rider'&&!fast?2:1
 // A newly linked foundry can finish the current unit, but never creates spare points.
 function needed(b:Batch,fast:boolean){
  return Math.max(0,trainingCost(b.units[b.trained],fast)-b.partial)
@@ -92,13 +91,19 @@ export function cancelBatch(s:State,id:number){
  n.mobilization.queue=n.mobilization.queue.filter(x=>x.id!==id)
  n.realm.gold+=b.paid.gold;n.stock.materials+=b.paid.materials;n.stock.supplies+=b.paid.supplies
  changePopulation(n,b.site,b.recruits)
- n.troops+=b.units.length*squadSize-b.recruits
- n.log=['Company '+id+' cancelled · People and costs returned. Training progress lost.',...n.log].slice(0,30)
+ if(!b.civilian)n.troops+=b.units.length*squadSize-b.recruits
+ n.log=[(b.civilian?'Pioneer':'Company '+id)+' cancelled · People and costs returned. Training progress lost.',...n.log].slice(0,30)
  return n
 }
 function deploy(s:State,b:Batch){
+ if(b.civilian){
+   const roster=s.extraPioneers??=[]
+   roster.push({tile:b.site,moves:pioneerMoves(s),auto:false})
+   return 'Pioneer '+(roster.length+1)+' ready in '+siteName(s,b.site)+' · Manual control'
+ }
  const roster=b.units.flatMap(k=>Array<Role>(squadSize).fill(k))
  const a={id:b.id,tile:b.site,count:roster.length,roster,spent:0,heavy:false,leader:false}
+ numberRecruits(s,a)
  s.troops+=roster.length
  const target=s.realm.armies.findIndex(u=>u.id===(b.reinforce??b.muster)&&u.tile===b.site&&u.count+a.count<=40)
  if(target>=0){
@@ -146,10 +151,18 @@ export function validateMobilization(s:State){
  if(!Array.isArray(works)||works.some(id=>!site(id))||new Set(works).size!==works.length||!Array.isArray(queue))throw Error('Invalid training centers')
  for(const b of queue){
    if(!b||!site(b.site)||!positive(b.id)||!b.id||b.id>=s.realm.serial||ids.has(b.id)||
-     !Array.isArray(b.units)||!b.units.every(k=>kinds.includes(k))||!positive(b.trained)||b.trained>=b.units.length||
+     !Array.isArray(b.units)||!positive(b.trained)||b.trained>=b.units.length||
      !positive(b.partial)||!positive(b.recruits)||b.recruits>b.units.length*squadSize||
-     (b.site!==CAPITAL&&b.recruits!==b.units.length*squadSize)||!b.paid||
+     !b.paid||
      ![b.paid.gold,b.paid.materials,b.paid.supplies].every(positive))throw Error('Invalid training order')
+   if(b.civilian){
+     if(b.civilian!==true||b.units.length!==1||b.units[0]!=='pioneer'||b.partial>=pioneerTraining||b.recruits!==1||
+       b.paid.gold!==pioneerPrice.gold||b.paid.materials!==pioneerPrice.materials||b.paid.supplies!==pioneerPrice.supplies||
+       b.muster!==undefined||b.reinforce!==undefined)throw Error('Invalid Pioneer order')
+     ids.add(b.id)
+     continue
+   }
+   if(!b.units.every(k=>kinds.includes(k))||(b.site!==CAPITAL&&b.recruits!==b.units.length*squadSize))throw Error('Invalid company')
    const total=b.units.reduce((sum,k)=>sum+prices[k],0)
    if(![total,total*4/5].includes(b.paid.gold)||b.paid.materials!==b.units.reduce((sum,k)=>sum+materialCosts[k],0)||
      b.paid.supplies!==b.units.length*enlistFood||b.partial>=trainingCost(b.units[b.trained],false)||

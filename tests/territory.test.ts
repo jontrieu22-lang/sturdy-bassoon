@@ -18,6 +18,6 @@ it('defers scouting to turn end and leaves manual Pioneer moves alone',()=>{
  expect(n.scout.tile).toBe('26,25')
  expect(n.councilReports[0].entries.join(' ')).toContain('Pioneer moved manually')
  const next=endTurn(deserialize(serialize(n)))
- expect(next.scout.tile).not.toBe('26,25')
+ expect(next.scout.tile).toBe('26,25')
  expect(endTurn(setCouncilOrder(next,'marshal',{mode:'off'})).scout.tile).toBe(next.scout.tile)
 })

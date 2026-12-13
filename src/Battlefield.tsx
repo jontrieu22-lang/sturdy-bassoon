@@ -337,13 +337,13 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {demo&&<button onClick={()=>setPicking(true)}>Change units</button>}
  <p>Choose a formation or place units individually. Select a unit, then an empty teal tile. Changes cost no AP.</p>
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
- {active&&<p>{squadName(active)} · {spec?.name} <button onClick={()=>editName(active)}>Rename</button></p>}
+ {active&&<p>{squadName(active)} · {spec?.name} {isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</p>}
  {active&&<Experience unit={active}/>}
  <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&(u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  <button className="advance" onClick={()=>{point(-1);update(startCombat(b))}}>Start battle <ChevronRight size={18}/></button>
  </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?(b.defending?'ATTACKERS':'DEFENDERS'):'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
- {active&&<div className="identity"><b>{squadName(active)}</b><button onClick={()=>editName(active)}>Rename</button></div>}
+ {active&&<div className="identity"><b>{squadName(active)}</b>{isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</div>}
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
  <Experience unit={active}/>
@@ -379,7 +379,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
   <form onSubmit={e=>{e.preventDefault();if(active)update(renameSquad(b,active.id,draft));nameDialog.current?.close()}}>
    <h2>Unit nickname</h2>
    <input aria-label="Nickname" maxLength={22} placeholder="Enter a name" value={draft} onChange={e=>setDraft(e.target.value)}/>
-   <p>{active&&isVeteran(active)?'Veterans need a nickname. ':'Leave blank to restore the default name. '}{demo?'Continue with your company to keep names.':'Names stay with the company’s units by unit type.'}</p>
+   <p>Veterans need a nickname. {demo?'Continue with your company to keep names.':'Names stay with the company’s units by unit type.'}</p>
    <p>At 50 XP, survivors earn a medal, a nickname and +1 damage.</p>
    <div className="lesson-actions"><button type="button" onClick={()=>nameDialog.current?.close()}>Cancel</button><button disabled={!!active&&isVeteran(active)&&!draft.trim()}>Save name</button></div>
   </form>

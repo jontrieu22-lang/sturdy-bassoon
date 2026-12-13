@@ -134,8 +134,8 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
  <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
  {health.units.map(unit=>{
-   const {kind,start,hp,max,nickname,code,rank,veteran,specialty}=unit
-   return <p key={start}>{code} · {nickname&&nickname+' · '}{roles[kind].name} · {hp}/{max} HP · {veteran&&'★ '}{rank} {specialty}
+   const {kind,start,hp,max,nickname,rank,veteran,specialty}=unit
+   return <p key={start}>{nickname||unit.designation} · {roles[kind].name} · {hp}/{max} HP · {veteran&&'★ '}{rank} {specialty}
      <ExperienceBar unit={unit}/>
    </p>
  })}

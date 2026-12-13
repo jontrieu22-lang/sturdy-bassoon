@@ -8,7 +8,7 @@ import {occupants,type Settlement} from './markers'
 export type Controls={onSettlement:(id:string,panel:Settlement['panel'])=>void;targets:Map<string,string>;onToken:(id:string,pioneer:boolean)=>void}
 export function tokenUnit(s:State,id:string,pioneer:boolean){
  const group=occupants(s,id)
- if(pioneer)return group.pioneer?0:undefined
+ if(pioneer)return group.workers.length===1?group.workers[0].unit:undefined
  return group.companies.length===1?group.companies[0].id:undefined
 }
 
@@ -65,8 +65,8 @@ export function interceptScout(s:State,unit:number,target:string){
 
 export function destinations(s:State,unit:number){
  const options=new Map<string,string>()
- if(unit===0){
-   for(const [id,path] of groundRoutes(s))if(path.length)options.set(id,path.length===1?'1 move':path.length+' moves')
+ if(unit<=0){
+   for(const [id,path] of groundRoutes(s,unit))if(path.length)options.set(id,path.length===1?'1 move':path.length+' moves')
  }else{
    const a=s.realm.armies.find(v=>v.id===unit)
    if(!a||a.spent>=speed(s,a))return options
@@ -86,7 +86,7 @@ export function destinations(s:State,unit:number){
 }
 
 export function moveUnit(s:State,unit:number,id:string){
- if(unit===0)return moveScout(s,id)
+ if(unit<=0)return moveScout(s,id,unit)
  const route=armyRoutes(s,unit).get(id)
  if(!route)return s
  let state=s

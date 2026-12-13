@@ -1,22 +1,15 @@
 import {useState} from 'react'
-import {BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
+import {ArrowUpToLine,X,BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
 import {Forecast} from './Forecast'
 import {CAPITAL,civicCost,availableBuildings,buildingPaths,civicPlans,district,income,type State} from './game'
-import {connected} from './campaign'
-import {localEconomy} from './townCity'
 import {goldRate} from './realm'
 import {capacityAt} from './mobilization'
-import {bonusText,districts,output,upgradeCosts,workOrder} from './development'
-import {develop,settlement} from './construction'
+import {buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
+import {changeConstruction,develop,settlement,production} from './construction'
 import {Townscape} from './Townscape'
 
 const icons=[Wheat,Factory,BookOpen,Compass,Store,Coins,Shield]
 type Props={s:State;id?:string;commit:(n:State)=>void;end:()=>void}
-function production(s:State,id:string){
- if(id===CAPITAL)return district(s).production
- const v=s.realm.villages[id]
- return localEconomy(connected(s,id)?v:{...v,road:undefined},s.tax.index).production
-}
 function changes(s:State,n:State,id:string){
  const before=income(s),after=income(n)
  const deltas={food:after.supplies-before.supplies,materials:after.materials-before.materials,
@@ -25,17 +18,23 @@ function changes(s:State,n:State,id:string){
  return Object.entries(deltas).filter(([,d])=>d).map(([k,d])=>(d>0?'+':'')+d+' '+k).join(' · ')
 }
 export function CityProduction({s,id=CAPITAL,commit,end}:Props){
- const {home,plans,plots,layout,c,workers}=settlement(s,id)
+ const {home,plans,plots,layout,c,workers,population}=settlement(s,id)
  const [view,toggle]=useState(false)
  const [picked,select]=useState<number>()
- const active=c.active
+ const active=c.active,queue=buildQueue(c)
  const plot=picked??plots[layout.indexOf(active)]??plots[layout.indexOf(-1)]??plots[0]
  const i=layout[plots.indexOf(plot)],occupied=i>=0,area=districts[plot]
  const {staff}=output(c,plans,workers),assigned=staff.filter(j=>j===i).length
- const rate=production(s,id)
+ const rate=production(s,id),normalRate=home?district(s).normalProduction:rate
+ let ahead=0
+ const projects=queue.map((index,position)=>{
+   const {total,done,level}=workOrder(c,plans,index)
+   ahead+=total-done
+   return {index,position,total,done,level,eta:turns(ahead)}
+ })
  function turns(work:number){
    const boosted=home?Math.min(s.campaign.machinery,Math.ceil(work/rate)):0
-   const time=boosted+Math.ceil(Math.max(0,work-boosted*rate)/(home?district(s).normalProduction:rate))
+   const time=boosted+Math.ceil(Math.max(0,work-boosted*rate)/normalRate)
    return time+(time===1?' turn':' turns')
  }
  const act=active>=0?workOrder(c,plans,active):undefined
@@ -51,7 +50,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    return <button key={j} disabled={s===next} onClick={()=>modal(next)}>
     <b><Icon size={18}/>{name}</b><span>{benefit}</span>
     {unlock!==undefined&&<small>Unlocks {plans[unlock][0]}</small>}
-    <strong>{turns(cost)} · {materials?materials+' materials':'No upfront cost'}</strong>
+    <strong>{queue.length?'Queue · ~':'Build · ~'}{turns(ahead+cost)} · {materials?materials+' materials':'No upfront cost'}</strong>
     {materials>s.stock.materials?<small>Need {materials-s.stock.materials} more materials</small>:materials>0&&<Forecast s={s} next={next}/>}
    </button>
  }
@@ -64,8 +63,9 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
     <div><b>{name}{level?' · Level '+level:''}</b>
     <span>{benefit}</span>
     {level>0&&<small>Each crew or extra level adds {bonusText(name)} per turn.</small>}
-    {active!==i&&(!level||upgrade)&&<>
-     <button disabled={next===s} onClick={()=>modal(next)}>{!level?'Resume construction':paid?'Resume upgrade':'Upgrade to level '+(level+1)} · {turns(total-done)}</button>
+    {queue.includes(i)&&<small>{active===i?'Under construction':'Queued · '+(queue.indexOf(i)+1)+' of '+queue.length} · {done}/{total} work</small>}
+    {!queue.includes(i)&&(!level||upgrade)&&<>
+     <button disabled={next===s} onClick={()=>modal(next)}>{!level?'Queue construction':paid?'Resume upgrade':'Queue level '+(level+1)} · ~{turns(ahead+total-done)}</button>
      {!!level&&!paid&&<small>{upgrade.gold} gold · {upgrade.materials} materials{next===s?' · Insufficient funds':''}</small>}
      <Forecast s={s} next={next}/>
     </>}
@@ -80,14 +80,34 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
     {less!==s&&<small>Release · {changes(s,less,id)}</small>}
     {more===s&&assigned<level&&<small>All crews assigned. Release one elsewhere or grow your population.</small>}
     </div>}
-    {!level&&<span>{done} / {total} production · {i===active?'Building':'Paused'}<progress value={done} max={total}/></span>}
+    {!level&&!queue.includes(i)&&<span>{done} / {total} production · Paused<progress value={done} max={total}/></span>}
    </div>
  }
  return <>
  <div className="town-toolbar"><span>{s.realm.gold} gold · {s.stock.materials} materials</span>
  <button aria-pressed={view} onClick={()=>toggle(!view)}>{view?'Show plots':'View town'}</button></div>
+ {projects.length>0&&<section className="construction-orders" aria-label="Construction queue">
+   <div><b>Construction queue · {projects.length}</b><small>~{turns(ahead)} at current output · × refunds costs and clears progress</small></div>
+   <ol>{projects.map(({index,position,total,done,level,eta})=>{
+     const name=plans[index][0]+(level?' '+['','I','II','III'][level+1]:'')
+     const Icon=icons[!home&&index===3?4:index]
+     const parcel=plots[layout.indexOf(index)]
+     return <li key={index}>
+       <button className="order-plot" onClick={()=>place(parcel)} aria-label={'Show '+name+' on plot'}>
+         <b><Icon size={15}/> {position+1}. {name}</b>
+         <progress value={done} max={total} aria-label={name+' construction'}/>
+         <small>{done}/{total} · ~{eta}</small>
+       </button>
+       <div>{position>0&&<button aria-label={'Build '+name+' first'} title="Move to front" onClick={()=>commit(changeConstruction(s,id,index,'first'))}><ArrowUpToLine size={15}/></button>}
+       <button aria-label={'Cancel '+name+' and refund'} title="Cancel and refund. Progress will be lost." onClick={()=>commit(changeConstruction(s,id,index,'cancel'))}><X size={16}/></button></div>
+     </li>
+   })}</ol>
+ </section>}
  <section className={'town-builder'+(view?' town-wide':'')}>
- <div className="town-top"><span>{rate} production / turn</span><span>{workers-staff.length} crews {home?'on land':'building'} · {staff.length} assigned</span></div>
+ <div className="town-top">
+   <span><b>{rate} production / turn</b><small>{population} residents · +{populationWork(population)} production</small></span>
+   <span>{workers-staff.length} crews {home?'on land':'building'} · {staff.length} assigned<small>Next +1 at {(populationWork(population)+1)*residentsPerPoint} residents</small></span>
+ </div>
  <Townscape {...{plans,c,local:!home,workers,plots,layout,selected:plot,view,choose:place}}/>
  <div className="town-status">
  {act?<button onClick={()=>place(plots[layout.indexOf(active)])}><b>{plans[active][0]}{act.level?' upgrade':''} · {turns(act.total-act.done)}</b><progress value={act.done} max={act.total}/></button>:
@@ -98,7 +118,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  <div className="plot-title"><b>{area.name}</b><span>+{area.amount} {area.bonus} when staffed</span></div>
  {occupied?inspector():options.length?<div className="plot-options">{options.map(plan)}</div>:
  <p>Finish a building to unlock the next plans. Select a construction site to resume work.</p>}
- {act&&active!==i&&<small>Starting another project here pauses {plans[active][0]} and keeps its progress.</small>}
+ {act&&<small>Choose an open plot or an upgrade to add to the queue. Spare production goes to the next project.</small>}
  </>}
  </section>
  {s.turn>1&&<details className="town-report"><summary>Latest turn · Ironhaven {s.campaign.fort}%</summary>{s.log[0]}</details>}

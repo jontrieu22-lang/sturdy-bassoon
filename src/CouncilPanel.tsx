@@ -1,3 +1,5 @@
+import {PioneerRoster} from './PioneerRoster'
+import {scouting} from './pioneers'
 import {target} from './economy'
 import {enlistFood,materialCosts} from './roster'
 import {isAnomaly} from './expeditions'
@@ -21,6 +23,7 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
         <small>{enabled?plan.summary:order.mode==='advise'?'Advice only':'Manual control'}</small>
       </button>
     })}</div>
+    {scouting(state)&&<PioneerRoster s={state} commit={onChange}/>}
     <section className="personal-command"><div><h3><UserRound size={18}/> Your personal command</h3><p>Military 5 · Development 5 · Science 5. Choose one focus for a 5% resource discount on manual projects in that discipline. Your focus locks after your first manual project until the next turn.</p></div><label>Personal focus<select aria-label="Personal focus" value={state.personalFocus} disabled={state.focusLocked} onChange={e=>onChange(setPersonalFocus(state,e.target.value as State['personalFocus']))}><option value="none">No assignment</option><option value="marshal">Military training</option><option value="steward">Development</option><option value="scholar">Research</option></select><small>{state.focusLocked?'Assignment locked this turn':'Choose before commissioning projects'}</small></label></section>
     <p className="council-explainer">Order: Steward → Scholar → Marshal. The preview accounts for earlier automated spending. Each position takes at most one action per turn. Manual orders remain under your control.</p>
     <div className="leader-grid">{councilRoles.map(role=>{
@@ -38,7 +41,7 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
         {(order.budget.materials<materialCosts.line||order.budget.supplies<enlistFood)&&<button className="quiet-button" onClick={()=>update({budget:{...order.budget,materials:Math.max(materialCosts.line,order.budget.materials),supplies:Math.max(enlistFood,order.budget.supplies)}})}>Allow 60 materials and 10 food per turn for reinforcements</button>}
         {order.priority==='defend'&&<label><input type="checkbox" disabled={!order.company} checked={!!order.autoCombat} onChange={e=>update({autoCombat:e.target.checked})}/> Allow automatic battles with a 40% strength advantage</label>}
       </>}
-      {role==='scholar'&&anomaly&&<p>Suggested Pioneer investigation · {state.campaign.sites[anomaly]} at {anomaly}. Move manually to override scouting.</p>}
+      {role==='scholar'&&anomaly&&<p>Suggested Pioneer investigation · {state.campaign.sites[anomaly]} at {anomaly}. Moving a Pioneer manually turns off its automation.</p>}
       {role==='scholar'&&<p>Priority changes affect the next discovery draw, not current choices. Labs favor Lost Technology; foundries favor Industry and Engineering. Extraction remains a separate refinement track.</p>}
       {role==='steward'&&<p>{{gold:'Trading Post (+5), Exchange (+10 gold/turn), then Market (+8) with Steam power. Only the Market spends gold.',supplies:'Start a Granary and develop food deposits.',materials:'Start a civic Workshop, build extractors and upgrade industry.',towns:'Connect claimed villages and grow them into towns.',balanced:'Connect and grow settlements, then develop food or materials.'}[order.priority]} Generators are built only when required.</p>}
       {role==='steward'&&['balanced','towns'].includes(order.priority)&&((order.budget.gold??80)<90||order.budget.materials<540||order.budget.supplies<180)&&
@@ -53,6 +56,6 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
       </section>;
     })}</div>
     <section className="council-reports"><h3>Turn reports</h3>{state.councilReports.length?state.councilReports.map(report=><article key={report.turn}><h4>Turn {report.turn}</h4><ul>{report.entries.map((entry,i)=><li key={i}>{entry}</li>)}</ul></article>):<p>End a turn to see each leader’s actions and reasons here.</p>}</section>
-    <p className="muted">The Marshal commands one assigned company or explores with an unmoved Pioneer. High-risk battles stay under your control.</p>
+    <p className="muted">The Marshal commands one assigned company or scouts with the Pioneers you assign. High-risk battles stay under your control.</p>
   </div>;
 }

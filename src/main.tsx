@@ -1,3 +1,5 @@
+import {PioneerRoster,PioneerSwitch} from './PioneerRoster'
+import {managed,pioneer,pioneers,pioneerName,scouting} from './pioneers'
 import {workOrder} from './development'
 import {signal,skyline,resolveRelic,relics,isRelic} from './legacy'
 import {CityProduction} from './CityProduction'
@@ -96,7 +98,18 @@ function App(){
  const center=(key:string)=>{visit(key);focus('selection')}
  const project=(kind:JobKind,tile?:string)=><ProjectCard state={s} kind={kind} tile={tile} onStart={(k,i)=>{commit(startJob(s,k,i));tell(titles[k]+' queued')}}/>
 
- const stack=occupants(s,id)
+ const stack=occupants(s,id),workers=pioneers(s)
+ function orderMove(unit:number,key:string){
+   const next=moveUnit(s,unit,key)
+   if(next===s)return s
+   commit(next)
+   if(managed(s,unit))tell(pioneerName(s,unit)+' · Auto off after manual move')
+   return next
+ }
+ function locatePioneer(){
+   if(workers.length>1){open('Pioneers');return}
+   choose(s.scout.tile,0);focus('scout')
+ }
  const land=known?landscape(t):undefined
  const site=known?facility(t):undefined,online=s.city.online.includes(id)
  const village=known?r.villages[id]:undefined
@@ -161,16 +174,16 @@ function App(){
    close();select(key);pick(unit);aim(unit)
  }
  function clickTile(key:string){
-   if(moving&&targets.get(key)==='Encounter'){setPending(key);return}
+   if(moving!==null&&moving>0&&targets.get(key)==='Encounter'){setPending(key);return}
    if(visibleForce(s,key)?.kind==='Scout'){visit(key);return}
    if(moving!==null){
      if(targets.has(key)){
-       const next=moveUnit(s,moving,key)
-       commit(next);select(key)
+       const next=orderMove(moving,key)
+       select(key)
        if(next.troops<s.troops)tell('City captured · 10 troops lost')
-       if(next.campaign.sites[key]||moving&&occupants(next,key).companies.length>1)visit(key)
-       else if(moving&&(next.realm.villages[key]?.status==="Claimed"||next.realm.armies.find(u=>u.id===moving)?.roster?.includes('sapper')&&!blocked(next,'outpost',key)))visit(key)
-       else if(!moving&&(facility(tileById(key,next)!)||!blocked(next,'outpost',key)))visit(key)
+       if(next.campaign.sites[key]||moving>0&&occupants(next,key).companies.length>1)visit(key)
+       else if(moving>0&&(next.realm.villages[key]?.status==="Claimed"||next.realm.armies.find(u=>u.id===moving)?.roster?.includes('sapper')&&!blocked(next,'outpost',key)))visit(key)
+       else if(moving<=0&&(facility(tileById(key,next)!)||!blocked(next,'outpost',key)))visit(key)
      }else{
        aim(null)
        if(key===id||(r.villages[key]||s.campaign.sites[key])&&s.explored.includes(key))visit(key)
@@ -179,7 +192,7 @@ function App(){
    }
    if((r.villages[key]||s.campaign.sites[key])&&s.explored.includes(key)){visit(key);return}
    const group=occupants(s,key)
-   if(group.count===1)choose(key,group.pioneer?0:group.companies[0].id)
+   if(group.count===1)choose(key,group.workers[0]?.unit??group.companies[0].id)
    else if(!group.count&&key===CAPITAL)city()
    else visit(key)
  }
@@ -258,31 +271,32 @@ function App(){
    if(unit===undefined)visit(key)
    else choose(key,unit)
  }} selected={id} command={command} disabled={windowOpen} onSelect={clickTile}/>
- {moving!==null&&<div className="move-hint"><b>{moving&&a?'Company '+moving+' · '+mobility(s,a):'Pioneer · '+s.scout.moves+'/'+pioneerMoves(s)+' moves'}</b>
+ {moving!==null&&<div className="move-hint"><b>{moving>0&&a?'Company '+moving+' · '+mobility(s,a):pioneerName(s,moving)+' · '+pioneer(s,moving)?.moves+'/'+pioneerMoves(s)+' moves'}</b>
+ {moving<=0&&scouting(s)&&s.council.marshal.mode==='automate'&&<PioneerSwitch s={s} unit={moving} commit={next=>{commit(next);aim(moving)}}/>}
  <span>{targets.size?'Choose a tile · numbers show move cost · ⚔ engage':'No moves available'}</span>
  <button onClick={()=>visit(id)}>Inspect</button><button onClick={()=>aim(null)}>Cancel</button></div>}
  {moving!==null&&moving>0&&a&&<ArmyPreview s={s} a={a} companies={stack.companies} select={unit=>choose(id,unit)}/>}
  <div className="chart-overlay"/>
  <header><b>Steel and Alloy</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{if(name==='Gold')return open('Treasury');if(name==='Knowledge')return open('Research');show('Economy');open('Ironhaven')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
  <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
- <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
+ <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout'&&workers.length>1){open('Pioneers');return}if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
  {moving===null&&(s.campaign.fort<100||danger)&&<button className="war-status alert" onClick={()=>open('Realm')}>{occupied?occupied.name+' occupied · ':rivalPlans.length?'⚑ Rival claim · ':danger?'⚔ Hostiles in sight · ':''}Ironhaven {s.campaign.fort}%</button>}
  {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0||rumor)&&
    <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':landmark?'✧ '+s.campaign.sites[landmark]:rumor?'Signal · Search '+rumor.direction:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rival</span></div>
  <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
- {[CAPITAL,s.scout.tile,id].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===2?2:1} fill={['gold','white','none'][i]} stroke={i===2?'#fff':'none'} strokeWidth=".4"/>})}</svg>
+ {[CAPITAL,id,...workers.map(({p})=>p.tile)].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===1?2:1} fill={i===0?'gold':i===1?'none':'white'} stroke={i===1?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
  {patrol&&<PatrolNotice council={()=>open('Council')} s={s} f={patrol} commit={commit} center={center}/>}
  {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>{engage}</section>}
  {known&&historic&&<section className="relic"><b>{historic.name}</b><p>{historic.restored?relics[historic.name].benefit:'Salvaged · '+relics[historic.name].salvage}</p></section>}
- {known&&s.campaign.sites[id]&&<SiteActions decide={restore=>{
-   const next=resolveRelic(s,id,restore)
+ {known&&s.campaign.sites[id]&&<SiteActions decide={(restore,unit)=>{
+   const next=resolveRelic(s,id,restore,unit)
    if(next!==s){commit(next);tell(next.log[0])}
  }} s={s} id={id} preferred={army}
-   locate={()=>{choose(s.scout.tile,0);focus('scout')}}
-   send={unit=>{commit(moveUnit(s,unit,id));pick(unit)}}
+   locate={locatePioneer}
+   send={unit=>{orderMove(unit,id);pick(unit)}}
    collect={unit=>{
      const next=exploreSite(s,id,unit)
      if(next===s)return
@@ -327,7 +341,7 @@ function App(){
  {r.cities.includes(id)&&<p>Captured capital · +20 gold per turn · Friendly resupply and recovery</p>}
  {id===CAPITAL&&<button onClick={city}>Manage Ironhaven · {reserve(s)} in reserve</button>}
  {stack.count>0&&<section className="roster"><strong>Select a formation</strong>
- {stack.pioneer&&<button data-unit="0" data-tile={id} aria-pressed={!a} onClick={()=>{choose(id,0)}}>⚒ Pioneer <span>{s.scout.moves}/{pioneerMoves(s)} moves</span></button>}
+ {stack.workers.map(({unit,p})=><button key={unit} data-unit={unit} data-tile={id} aria-pressed={army===unit} onClick={()=>choose(id,unit)}>⚒ {pioneerName(s,unit)}{managed(s,unit)&&' · Auto'} <span>{p.moves}/{pioneerMoves(s)} moves</span></button>)}
  {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {unitLabel(stack.unitCount)}</small>}
  {stack.companies.map(u=><FormationButton key={u.id} s={s} a={u} selected={u.id===army} choose={()=>choose(id,u.id)}/>)}
  </section>}
@@ -346,7 +360,7 @@ function App(){
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
   {enemy&&<><p>Rival empire · expands every four turns. Capture for +20 gold per turn.</p>{engage}
  {attacker&&<button disabled={typeof march(s,attacker,id)==='string'} onClick={()=>{const n=march(s,attacker,id);if(typeof n!=='string'){commit(n);tell('City captured · 10 troops lost')}}}>Auto-resolve · requires 60 strength (+15% attack and city defense) · lose 10</button>}</>}</aside>}
- <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} title={i===3?researchStatus:undefined} onClick={()=>{if(i===0)city();else if(i===1){choose(s.scout.tile,0);focus('scout')}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[skyline(s)],'Pioneer · '+s.scout.moves,'Armies','Research'][i]}{i===2&&s.mobilization.queue.length>0&&<em className="auto-count">{s.mobilization.queue.length} queued</em>}{i===3&&(discovery||available>0)&&<em className="auto-count">{discovery?Math.floor(100*discovery.progress/discovery.total)+'%':available}</em>}</button>)}</nav>
+ <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} title={i===3?researchStatus:undefined} onClick={()=>{if(i===0)city();else if(i===1)locatePioneer();else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[skyline(s)],workers.length>1?'Pioneers · '+workers.length:'Pioneer · '+s.scout.moves,'Armies','Research'][i]}{i===2&&s.mobilization.queue.length>0&&<em className="auto-count">{s.mobilization.queue.length} queued</em>}{i===3&&(discovery||available>0)&&<em className="auto-count">{discovery?Math.floor(100*discovery.progress/discovery.total)+'%':available}</em>}</button>)}</nav>
  <button className="turn" onClick={()=>s.campaign.result?open('Realm'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
  <strong>{idle?'Build in town →':active>=0?civicPlans[active][0]+(built(s,active)?' upgrade':'')+' · '+turns(active)+(turns(active)===1?' turn':' turns'):'Manage Ironhaven'}</strong>
@@ -354,6 +368,9 @@ function App(){
  </main>
  {pending&&a&&confirmEncounter(pending,a)}
  {panel&&panel!=='Sector'&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
+ {panel==='Pioneers'&&<PioneerRoster s={s} commit={commit} council={()=>open('Council')} locate={unit=>{
+   choose(pioneer(s,unit)!.tile,unit);focus('selection')
+ }}/>}
  {panel==='Treasury'&&<Treasury s={s} commit={commit}/>}
  {panel==='Realm'&&<><CampaignPanel council={()=>open('Council')} s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start a new world</button>}</>}
  {panel==='Town'&&village&&<TownPanel end={end} s={s} id={id} commit={commit}/>}

@@ -1,3 +1,4 @@
+import {numberRecruits} from './roster'
 import {isRelic,relics} from './legacy'
 import {CAPITAL,distance,tileById,world,type State,type Tile} from './game'
 import {seededRandom} from './random'
@@ -32,6 +33,7 @@ export function siteDescription(site:string){
 
 function deploy(s:State,tile:string,roster:Role[]){
  s.realm.armies.push({id:s.realm.serial++,tile,count:roster.length,roster,spent:0,heavy:false,leader:false})
+ numberRecruits(s,s.realm.armies.at(-1)!)
 }
 export function seedExpeditions(s:State){
  deploy(s,CAPITAL,[...Array(10).fill('line'),...Array(5).fill('sapper')])

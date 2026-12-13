@@ -1,4 +1,4 @@
-import {advanceBuilding,townPlots,output,reservePlot,emptyDevelopment} from './development'
+import {populationWork,buildQueue,queueBuilding,advanceConstruction,townPlots,output,reservePlot,emptyDevelopment} from './development'
 import {adjusted} from './tax'
 import {hasTechnology} from './research'
 import type {Village} from './realm'
@@ -30,7 +30,7 @@ export function localEconomy(v:Village,index=1){
    extra,materials:(extra.materials+8*level+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
    gold:extra.gold+(done(3)?10:0),
    knowledge:extra.knowledge+(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
-   production:adjusted(2+workers-extra.staff.length+extra.production+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
+   production:adjusted(1+populationWork(c.population)+workers-extra.staff.length+extra.production+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
    threshold:120+workers*60
  }
 }
@@ -42,8 +42,9 @@ export function manageTown(s:State,id:string,action:'focus'|'active',index:numbe
  if(action==='focus'?!focuses[index]:!townBuildings[index]||city.progress[index]>=townBuildings[index][1])return s
  const n=structuredClone(s),town=n.realm.villages[id]
  town.city??=newTown()
- if(action==='active'&&(city.active===index||!reservePlot(town.city,townPlots,index,plot)))return s
- town.city[action]=index
+ if(action==='active'&&(buildQueue(city).includes(index)||!reservePlot(town.city,townPlots,index,plot)))return s
+ if(action==='active')queueBuilding(town.city,index)
+ else town.city.focus=index
  return n
 }
 export function advanceTown(v:Village,messages:string[],blocked=false,index=1){
@@ -55,6 +56,5 @@ export function advanceTown(v:Village,messages:string[],blocked=false,index=1){
    c.population+=60
    messages.push(v.name+' grew by 60 residents.')
  }
- const finished=advanceBuilding(c,townBuildings,d.production)
- if(finished)messages.push(v.name+' completed its '+finished+'.')
+ for(const {name} of advanceConstruction(c,townBuildings,d.production))messages.push(v.name+' completed its '+name+'.')
 }

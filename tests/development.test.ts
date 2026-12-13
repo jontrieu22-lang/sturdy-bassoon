@@ -1,7 +1,8 @@
+import {enqueuePioneer} from '../src/assembly'
 import {expect,it} from 'vitest'
-import {develop,settlement} from '../src/construction'
-import {levelAt,workOrder} from '../src/development'
-import {CAPITAL,civicPlans,deserialize,district,endTurn,income,initialState,serialize,startBuilding,type State} from '../src/game'
+import {changeConstruction,develop,settlement} from '../src/construction'
+import {buildQueue,advanceConstruction,levelAt,workOrder} from '../src/development'
+import {CAPITAL,civicPlans,visibleTiles,deserialize,district,endTurn,income,initialState,serialize,startBuilding,type State} from '../src/game'
 import {goldRate} from '../src/realm'
 import {newTown,localEconomy} from '../src/townCity'
 import {capacityAt} from '../src/mobilization'
@@ -96,4 +97,61 @@ it('blocks invalid saved placements and upgrades',()=>{
  expect(()=>reload(n)).toThrow()
  lot.level=0;n.city.development.staff.push(0)
  expect(()=>reload(n)).toThrow()
+})
+
+it('uses local civilians for construction even when no new crew is available',()=>{
+ const s=rich(),id=Object.keys(s.realm.villages)[0],v=s.realm.villages[id]
+ Object.assign(v,{level:1,status:'Claimed',city:newTown()})
+ s.civilians=119
+ const before=district(s),local=localEconomy(v)
+ s.civilians++
+ expect(district(s).workers).toBe(before.workers)
+ expect(district(s).production).toBe(before.production+1)
+ expect(localEconomy(v).production).toBe(local.production)
+ v.city!.population+=60
+ expect(localEconomy(v).production).toBe(local.production+2)
+})
+it('uses surplus work on the next order in each settlement while training continues',()=>{
+ let s=rich()
+ const id=Object.keys(s.realm.villages)[0]
+ Object.assign(s.realm.villages[id],{level:1,status:'Claimed',city:newTown()})
+ s=startBuilding(startBuilding(startBuilding(s,0),1),5)
+ s=develop(develop(s,id,1,'build',0),id,2,'build',5)
+ s.explored=[...visibleTiles(s)]
+ s=enqueuePioneer(s)
+ s.city.progress[0]=17
+ s.realm.villages[id].city!.progress[1]=31
+ const output=district(s).production
+ const n=endTurn(reload(s))
+ expect(n.city.progress.slice(0,2)).toEqual([18,output-1])
+ expect(buildQueue(n.city)).toEqual([1,5])
+ expect(n.realm.villages[id].city?.progress).toEqual([0,32,4,0])
+ expect(n.extraPioneers).toHaveLength(1)
+ const completed=advanceConstruction(n.city,civicPlans,100)
+ expect(completed.map(row=>row.name)).toEqual(['Workshop','Trading Post'])
+ expect(buildQueue(n.city)).toEqual([])
+})
+it('reorders paid builds and upgrades, preserves progress and refunds only once',()=>{
+ const s=finish(startBuilding(rich(),1,2))
+ const a=develop(s,CAPITAL,1,'upgrade')
+ const b=reload(startBuilding(endTurn(a),2,0))
+ const done=workOrder(b.city,civicPlans,1).done
+ expect(done).toBeGreaterThan(0)
+ expect(buildQueue(b.city)).toEqual([1,2])
+ expect(startBuilding(b,2)).toBe(b)
+ const c=reload(changeConstruction(b,CAPITAL,2,'first'))
+ expect(buildQueue(c.city)).toEqual([2,1])
+ expect(workOrder(c.city,civicPlans,1).done).toBe(done)
+ const d=changeConstruction(c,CAPITAL,2,'cancel')
+ expect(d.stock.materials).toBe(c.stock.materials+140)
+ expect(d.city.active).toBe(1)
+ expect(changeConstruction(d,CAPITAL,2,'cancel')).toBe(d)
+ expect(settlement(d,CAPITAL).layout[0]).toBe(-1)
+ const e=reload(changeConstruction(d,CAPITAL,1,'cancel'))
+ expect(e.stock.materials).toBe(d.stock.materials+100)
+ expect(e.realm.gold).toBe(d.realm.gold+35)
+ expect(e.city.development.lots[1].level).toBe(1)
+ expect(e.city.development.lots[1].work).toBeUndefined()
+ c.city.development.queue=[2]
+ expect(()=>reload(c)).toThrow()
 })

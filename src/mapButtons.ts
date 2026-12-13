@@ -29,11 +29,14 @@ export function formationBadge(id:string,marks:Marks,select:Controls['onToken'])
  if(marks.army.startsWith('★'))node.classList.add('decorated')
  if(marks.armored)node.classList.add('armored')
  if(marks.pioneer){
-   const worker=button('Select Pioneer',()=>select(id,true))
+   const count=marks.workers.length
+   const label=count>1?'Choose from '+count+' Pioneers':'Select Pioneer '+(1-marks.workers[0].unit)
+   const worker=button(label+(marks.automated?' · Marshal auto':''),()=>select(id,true))
    worker.dataset.tile=id
-   worker.dataset.unit='0'
+   worker.dataset.unit=count>1?'pioneers':String(marks.workers[0].unit)
    worker.className='worker'
-   worker.textContent='⚒'
+   worker.textContent='⚒'+(count>1?count:'')
+   if(marks.automated)worker.classList.add('managed')
    node.append(worker)
  }
  if(marks.army){

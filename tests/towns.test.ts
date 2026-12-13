@@ -81,7 +81,8 @@ it('runs independent town production, growth, treasury income and upgrades',()=>
  expect(n.city.progress[0]).toBeGreaterThan(0)
  expect(n.realm.villages[id].city?.progress[1]).toBe(7)
  n=deserialize(serialize(endTurn(manageTown(n,id,'active',3))))
- expect(n.realm.villages[id].city?.progress).toEqual([0,7,0,7])
+ expect(n.realm.villages[id].city?.progress).toEqual([0,14,0,0])
+ expect(n.realm.villages[id].city?.development.queue).toEqual([3])
  const before=goldRate(n)-assessment(n).gold
  for(let i=0;i<8;i++)n=endTurn(n)
  expect(goldRate(n)-assessment(n).gold).toBe(before+10)
