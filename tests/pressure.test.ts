@@ -96,21 +96,20 @@ it('matches the recruitment forecast to the ledger and discounts strategic wound
  expect(n.stock.supplies-s.stock.supplies).toBe(storedFood(income(s).supplies))
  expect(n.realm.gold-s.realm.gold).toBe(goldRate(s))
 })
-it('adds a fifth specialization with local recruitment limits and one more replacement',()=>{
+it('gives a Garrison one extra casualty replacement per turn',()=>{
  const s=initialState(42),id=Object.keys(s.realm.villages)[0]
- Object.assign(s.realm.villages[id],{status:'Claimed',level:1,city:newTown(),recruits:0})
+ Object.assign(s.realm.villages[id],{status:'Claimed',level:1,city:newTown()})
  const n=specialize(s,id,4),a=n.realm.armies[0]
  expect(n.realm.villages[id].specialization).toBe(4)
  a.tile=id;a.casualties=['line','line','line']
  recoverTroops(n)
  expect(a.count).toBe(17)
  expect(a.casualties).toHaveLength(1)
- expect(endTurn(n).realm.villages[id].recruits).toBe(2)
  expect(specialize(n,id,0)).toBe(n)
 })
 it('targets distinct interests and lifts a road occupation after a truce',()=>{
  const s=learn(initialState(42),'roads'),id=Object.keys(s.realm.villages)[0]
- s.realm.villages[id].status='Claimed'
+ Object.assign(s.realm.villages[id],{status:'Claimed',level:1,city:newTown()})
  const n=buildTown(s,id,'road')
  n.outposts.push('25,26')
  n.city.online.push(world(n).find(t=>facility(t)==='Laboratory'&&n.explored.includes(t.id))!.id)

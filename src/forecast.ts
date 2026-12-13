@@ -27,8 +27,9 @@ export function forecast(s:State,next:State){
    const before=turnsToSave(s,plan,rate),later=turnsToSave(next,plan,after)
    const buyingTown=plan===plans.township&&Object.entries(s.realm.villages).some(([id,v])=>!v.level&&next.realm.villages[id]?.level)
    if(!buyingTown&&later>before){
-     const delay=later-before
-     warnings.push(plan.name+(isFinite(delay)?' delayed about '+delay+' turn'+(delay===1?'':'s'):' out of reach at these rates'))
+     const when=(turns:number)=>turns===0?'now':!isFinite(turns)?'out of reach at current income':
+       turns+' turn'+(turns===1?'':'s')
+     warnings.push('Time to afford '+plan.name+' (est.) · '+when(before)+' → '+when(later))
    }
  }
  const truce=target({...s,saving:'truce'})

@@ -17,7 +17,7 @@ export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:For
  const remaining=(f.blockadeTurn??s.turn)-s.turn
  return <section className="relic patrol-notice">
    <b>{active?v.name+(blocked?' · Blockaded':' · ' +remaining+(remaining===1?' turn':' turns')+' to blockade'):'Contested materials'}</b>
-   {active&&<p>{blocked?'Trade and recruitment are suspended.':'The patrol threatens trade worth 4 gold per turn. A blockade also stops recruitment and trust growth.'} Clear it at any time to secure trade.</p>}
+   {active&&<p>{blocked?'Trade and trust growth are suspended.':'The patrol threatens trade worth 4 gold per turn. A blockade also stops trust growth.'} Clear it at any time to secure trade.</p>}
    <button className="crop" onClick={()=>center(f.tile)}>Locate patrol · {f.tile}<small>Move a company alongside and win for 90 materials and 25 gold{active?' plus trade':''}.</small></button>
    {active&&<button className="crop" onClick={council}>Open Marshal orders<small>Choose Defend and reinforce, then assign a company. Automatic battles require opt-in.</small></button>}
    {active&&<button className="crop" disabled={s.realm.gold<guardCost||!!s.campaign.result} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.{s.realm.gold<guardCost&&' Need '+(guardCost-s.realm.gold)+' more gold.'}</small><Forecast s={s} next={hireGuard(s,id)}/></button>}
@@ -98,7 +98,7 @@ export function Diplomacy({s,id,commit}:Props&{id:string}){
  if(blockaded(s,id))return <p>Clear the blockade to resume negotiations.</p>
  if(v.patron)return <p>Under {ownerName(v.patron)} protection. Defeat the defenders or conquer their patron.</p>
  return <section>
- {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn and paid recruitment from adjacent companies</small><Forecast s={s} next={treaty(s,id,'trade')}/></button>:
+ {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn · Opens protection talks</small><Forecast s={s} next={treaty(s,id,'trade')}/></button>:
  !v.protected?<button className="crop" disabled={g<45} onClick={()=>commit(treaty(s,id,'protect'))}>Offer protection · 45 gold<small>Defend this trading partner for three turns to unlock annexation.</small><Forecast s={s} next={treaty(s,id,'protect')}/></button>:
  <button className="crop" disabled={g<deals.annex||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · {deals.annex} gold<small>Trust {Math.min(3,v.trust??0)}/3 · +12 food, −2 administration and −4 trade gold per turn, plus empire size costs</small><Forecast s={s} next={treaty(s,id,'annex')} full/></button>}
  <p>{v.trade?'Attacking ends trade. ':''}A second raid sends survivors to a rival for protection.</p>

@@ -8,7 +8,7 @@ import {useState} from 'react'
 import type {State} from './game'
 import {townNames} from './towns'
 import {focuses,localEconomy,manageTown,newTown,townBuildings} from './townCity'
-import {VillageTraining} from './VillageTraining'
+import {VillageDevelopment} from './VillageDevelopment'
 
 export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,commit:(n:State)=>void}){
  const [tab,setTab]=useState('City')
@@ -17,7 +17,7 @@ export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,comm
  return <>
  <div className="capital-summary">{townNames[v.level!]} · {c.population} residents · {linked?'Connected by road':v.road?'Road disrupted':'No road'}</div>
  {v.road&&<p>{roadImpact(s,id)}</p>}
- <div className="council-tabs">{['City','Development & recruits','Economy',...(v.level===2?['Armies']:[])].map(name=><button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
+ <div className="council-tabs">{['City','Development','Economy','Armies'].map(name=><button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
  <div className="civic">
  {tab==='Armies'?<Assembler s={s} commit={commit} local={id}/>:tab==='City'?<>
  <CityProduction key={id} id={id} s={s} commit={commit} end={end}/>
@@ -38,6 +38,6 @@ export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,comm
  const reason=specialReason(s,id,k)
  return <button className="crop" key={name} disabled={!!reason} onClick={()=>commit(specialize(s,id,k))}>{name} · 120 materials<small>{specialtyBenefits[k]} / turn {reason}</small><Forecast s={s} next={specialize(s,id,k)}/></button>
  })}
- <VillageTraining s={s} id={id} commit={commit}/></section>}
+ <VillageDevelopment s={s} id={id} commit={commit}/></section>}
  </div></>
 }

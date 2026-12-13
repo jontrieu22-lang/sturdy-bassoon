@@ -1,6 +1,5 @@
 import {assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
 import {populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
-import {localRecruitRate} from './manpower'
 import {deposit,loadRival} from './rivalIndustry'
 import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
@@ -259,7 +258,6 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   train(n,messages)
   messages.push(...recoverTroops(n))
   n.realm.armies.forEach(a=>refreshMarch(n,a));
-  for(const v of Object.values(n.realm.villages))if((v.status==="Claimed"||v.trade)&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+localRecruitRate(v))
   const d=district(n),c=n.city
   c.growth+=growthRate(n,rate.supplies)
   rate.supplies=storedFood(rate.supplies)
@@ -388,6 +386,10 @@ export function deserialize(raw: string): State {
     for(const a of s.realm.armies)numberRecruits(s,a)
   }else if(!Number.isSafeInteger(s.nextRegiment)||s.nextRegiment<1)throw Error('Invalid regiment counter')
   if(!s.realm.villages){s.realm.villages={};populate(s)}
+  // Retire the village hire pool without touching town specializations or deployed units.
+  for(const v of Object.values(s.realm.villages)){
+    for(const key of ['specialty','recruits','yard','depot'])Reflect.deleteProperty(v,key)
+  }
   const oldOpening=!s.city?.planVersion
   s.city ??= cityState();
   const c=s.city
@@ -543,6 +545,7 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
     const sites=Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed')
     for(const work of ['road','grow'] as const){
       for(const [tile,v] of sites){
+        if(work==='road'&&!v.level)continue
         const q=townQuote(s,tile,work,true)
         if(!q){const required=work==='road'?'roads':v.level?'commerce':'townships';reason=!hasTechnology(s,required)?'Research '+technology(required)!.name+' first.':!v.road?'Scout a land route to the network.':'This town is fully developed.';continue}
         const cost={...emptyStock(),gold:q.gold,materials:q.materials,supplies:q.supplies},limit=allowance(s,role,cost)

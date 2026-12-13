@@ -28,10 +28,10 @@ it('grows borders in two stages and applies the network multiplier once',()=>{
 })
 it('connects to the nearest linked town without crossing uncharted land',()=>{
  const {s,id}=setup()
- const linked=buildTown(s,id,'road')
+ const linked=buildTown(buildTown(s,id,'grow'),id,'road')
  const t=tileById(id,s)!
  const next=world(s).find(k=>distance(k,t)===1&&k.terrain!=='water'&&!s.explored.includes(k.id))!
- linked.realm.villages[next.id]={status:'Claimed',name:'Test',defense:15}
+ linked.realm.villages[next.id]={status:'Claimed',level:1,name:'Test',defense:15}
  linked.explored.push(next.id)
  expect(townQuote(linked,next.id,'road')?.road).toEqual([next.id,id])
  linked.explored=[next.id]
@@ -39,11 +39,11 @@ it('connects to the nearest linked town without crossing uncharted land',()=>{
 })
 it('respects advisor caps and approval for town projects',()=>{
  const {s,id}=setup()
- const n=setCouncilOrder(s,'steward',{priority:'towns',mode:'advise'})
+ const n=setCouncilOrder(buildTown(s,id,'grow'),'steward',{priority:'towns',mode:'advise'})
  expect(endTurn(n).realm.villages[id].road).toBeUndefined()
  const approved=approveAdvice(n,'steward')
  expect(approved.realm.villages[id].road).toBeDefined()
- expect(approved.stock.materials).toBe(s.stock.materials-townQuote(s,id,'road',true)!.materials)
+ expect(approved.stock.materials).toBe(n.stock.materials-townQuote(n,id,'road',true)!.materials)
  const auto=setCouncilOrder(n,'steward',{mode:'automate'})
  expect(endTurn(auto).realm.villages[id].road).toBeDefined()
  auto.council.steward.budget.materials=0
@@ -62,7 +62,7 @@ it('requires the full founding price and respects both steward limits',()=>{
  expect(founded.stock).toMatchObject({materials:0,supplies:0})
  expect(founded.realm.villages[id].city?.population).toBe(60)
  s.stock.materials=1200;s.stock.supplies=500
- const auto=setCouncilOrder(buildTown(s,id,'road'),'steward',{priority:'towns',mode:'automate'})
+ const auto=setCouncilOrder(s,'steward',{priority:'towns',mode:'automate'})
  expect(councilPreview(auto).plans[0].status).toBe('held')
  auto.council.steward.budget.materials=540
  expect(councilPreview(auto).plans[0].status).toBe('held')

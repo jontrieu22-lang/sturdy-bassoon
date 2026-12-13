@@ -35,7 +35,7 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  if(v?.status!=='Claimed')return
  const level=v.level??0
  if(work==='road'?!hasTechnology(s,'roads'):!hasTechnology(s,level?'commerce':'townships'))return
- if(work==='road'?v.road:level>=2)return
+ if(work==='road'?!level||v.road:level>=2)return
  const road=work==='road'?link(s,id):undefined
  if(work==='road'&&(!road||road.some(tile=>forceAt(s,tile))))return
  const end=road?.at(-1)
@@ -47,7 +47,7 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const supplies=road?0:Math.ceil(price.supplies*(!delegated&&s.personalFocus==="steward"?.95:1))
  const current=v.road&&!connected(s,id)?{...v,road:undefined}:v
  const before=yields(current),after=yields(road?{...v,road}:{...current,level:level+1})
- const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(level&&!road?' · Independent training queue':'')+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +3 gold/turn':' · +4 gold upkeep/turn')
+ const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road?'':level?' · Unlock training bonuses':' · 1 training point/turn')+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +3 gold/turn':' · +4 gold upkeep/turn')
  return {title,benefit,gold,materials,supplies,road}
 }
 export function buildTown(s:State,id:string,work:TownWork,delegated=false){

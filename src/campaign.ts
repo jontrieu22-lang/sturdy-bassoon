@@ -558,7 +558,7 @@ function frontier(s:State,news:string[]){
  for(const f of [...c.forces])if(c.forces.includes(f))operate(s,f,news)
  for(const r of c.rivals)if(r.pact)r.pact--
  for(const [id,v] of Object.entries(s.realm.villages)){
-   if(threatened(s,id)?.blockadeTurn===s.turn)news.push(v.name+' blockaded. Trade, recruitment and trust paused until the patrol is cleared.')
+   if(threatened(s,id)?.blockadeTurn===s.turn)news.push(v.name+' blockaded. Trade and trust paused until the patrol is cleared.')
    if(v.protected&&!blockaded(s,id))v.trust=(v.trust??0)+1
  }
 }
@@ -631,7 +631,7 @@ export function repair(s:State){
  return n
 }
 export const specialties=['Breadbasket','Manufacturing','Research','Rail junction','Garrison'] as const
-export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold while linked','−1 gold per recruit, +1 recruit and +1 casualty recovery per settlement']
+export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold while linked','Recover 1 extra casualty here']
 export function roadImpact(s:State,id:string){
  const v=s.realm.villages[id]
  if(!v?.road)return ''

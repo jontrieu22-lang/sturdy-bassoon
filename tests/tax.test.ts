@@ -4,7 +4,7 @@ import {assessment,changePolicy,initialTax} from '../src/tax'
 import {initialState,endTurn,serialize,deserialize,district,income} from '../src/game'
 import {ledger,goldRate} from '../src/realm'
 import {newTown} from '../src/townCity'
-import {reinforce} from '../src/localRecruits'
+import {enqueueUnit} from '../src/assembly'
 
 it('accounts for opening company wages, carries fractions and defaults older saves to Standard',()=>{
  const s=initialState(42)
@@ -43,9 +43,9 @@ it('applies all four rates to both settlements and keeps food independent',()=>{
 it('deducts local recruits from the township and rejects overdrafts',()=>{
  const s=reserveStart(42),[id,v]=Object.entries(s.realm.villages)[0]
  v.status='Claimed';v.level=1;v.city=newTown();v.city.population=3
- s.realm.armies.push({id:1,tile:id,count:5,spent:0,heavy:false,leader:false})
- expect(reinforce(s,id,1,4)).toBe(s)
- const n=reinforce(s,id,1,3)
- expect(assessment(n).population).toBe(assessment(s).population-3)
+ expect(enqueueUnit(s,'line',id)).toBe(s)
+ v.city.population=5
+ const n=enqueueUnit(s,'line',id)
+ expect(assessment(n).population).toBe(assessment(s).population-5)
  expect(n.civilians).toBe(s.civilians)
 })

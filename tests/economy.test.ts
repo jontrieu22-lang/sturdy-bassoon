@@ -7,7 +7,6 @@ import {target,plans} from '../src/economy'
 import {forecast,turnsToSave} from '../src/forecast'
 import {companyWages} from '../src/roster'
 import {truce} from '../src/campaign'
-import {localPrice} from '../src/localRecruits'
 import {localEconomy} from '../src/townCity'
 import {learn} from './researchFixtures'
 
@@ -18,13 +17,25 @@ it('projects a concrete township delay, a lost truce and the revised wage bill',
  const next=assemble(s,line),preview=forecast(s,projectedDeployment(next))
  expect(turnsToSave(s,plans.township)).toBe(12)
  expect(turnsToSave(next,plans.township)).toBe(14)
- expect(preview.warnings).toEqual(['Township delayed about 2 turns','Below 80 gold for a truce'])
+ expect(preview.warnings).toEqual(['Time to afford Township (est.) · 12 turns → 14 turns','Below 80 gold for a truce'])
  expect(preview.after.gold-preview.rate.gold).toBe(-2)
  expect(next.realm.gold).toBe(75)
  expect(next.stock.materials).toBe(180)
  expect(next.stock.supplies).toBe(230)
  expect(s.realm.armies).toHaveLength(1)
  expect(deserialize(serialize(next)).saving).toBe('township')
+})
+
+it('shows the saving time before and after spending for a claimed village, even without a pinned goal',()=>{
+ const s=initialState(42),v=Object.values(s.realm.villages)[0]
+ v.status='Claimed'
+ s.realm.gold=200
+ s.stock.materials=510
+ const after=structuredClone(s)
+ after.stock.materials-=150
+ expect(forecast(s,after).warnings).toContain('Time to afford Township (est.) · 3 turns → 8 turns')
+ v.status='Neutral'
+ expect(forecast(s,after).warnings).toEqual([])
 })
 
 it('charges by role and gates recruitment on rations, including a mixed company',()=>{
@@ -90,7 +101,7 @@ it('refunds the precise mixed currency cost after reload, including old jobs wit
  expect(cancelJob(deserialize(serialize(queued)),queued.jobs[0].id).realm.gold).toBe(80)
 })
 
-it('allocates surplus once, charges deficits in full and rewards connected and military towns',()=>{
+it('allocates surplus once, charges deficits in full and rewards connected towns',()=>{
  const s=initialState(42),n=endTurn(s)
  expect(n.city.growth+n.stock.supplies-s.stock.supplies).toBe(income(s).supplies)
  expect(storedFood(-20)).toBe(-20)
@@ -99,5 +110,4 @@ it('allocates surplus once, charges deficits in full and rewards connected and m
  const d=localEconomy(v)
  expect(d.exports+d.growthFood+4).toBe(d.food)
  expect(localEconomy({...v,road:['linked']}).knowledge-d.knowledge).toBe(3)
- expect(localPrice({...v,specialization:4},'rider')).toBe(localPrice(v,'rider')-1)
 })

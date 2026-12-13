@@ -19,7 +19,7 @@ import {PatrolNotice,CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from '
 import {visibleForce,exploreSite,ownerName,reorganize} from './campaign'
 import {TownPanel} from './TownPanel'
 import {townNames} from './towns'
-import {VillageTraining} from './VillageTraining'
+import {VillageDevelopment} from './VillageDevelopment'
 import {deposit,depositBonus} from './rivalIndustry'
 import {replacements} from './manpower'
 import {Assembler,TrainingQueue} from './Assembler'
@@ -313,8 +313,8 @@ function App(){
  </section>}
  {village&&village.status!=='Occupied'&&<section className="relic">
  <b>◇ {townNames[village.level??0]} · {village.patron?ownerName(village.patron):village.status}</b>
- {village.status==='Neutral'&&<p>Claim this village to grow a town and connect it by road.</p>}
- <VillageTraining s={s} id={id} commit={commit} manage={()=>open("Town")}/>
+ {village.status==='Neutral'&&<p>Claim to heal here. Upgrade to a township to build and train units.</p>}
+ <VillageDevelopment s={s} id={id} commit={commit} manage={()=>open("Town")}/>
  {village.status==='Neutral'?<>
  <Diplomacy s={s} id={id} commit={commit}/>
  <p>Village defense · {Math.ceil(village.defense/squadSize)} units</p>
@@ -373,7 +373,7 @@ function App(){
  }}/>}
  {panel==='Treasury'&&<Treasury s={s} commit={commit}/>}
  {panel==='Realm'&&<><CampaignPanel council={()=>open('Council')} s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start a new world</button>}</>}
- {panel==='Town'&&village&&<TownPanel end={end} s={s} id={id} commit={commit}/>}
+ {panel==='Town'&&village?.status==='Claimed'&&!!village.level&&<TownPanel end={end} s={s} id={id} commit={commit}/>}
  {panel==='Ironhaven'&&<><div className="capital-summary"><Castle size={18}/>{stages[skyline(s)]} · {s.civilians} villagers · {s.troops} troops</div>
  <div className="council-tabs">{['City','Army Assembler','Economy'].map(k=><button className={tab===k?'active':''} key={k} onClick={()=>show(k)}>{k}</button>)}</div>
  {tab==='City'?<div className="civic">

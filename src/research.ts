@@ -20,9 +20,9 @@ export const technologies:Technology[]=[
  t('combined-arms','Combined Arms','military',['professional','cavalry'],200,['command','mobility'],'Rally: restore 1 AP to friendly units, once per battle.'),
  t('siegecraft','Siegecraft','military',['artillery'],260,['artillery','engineering'],'Breach: remove one battlefield wall, once per battle.'),
  t('field-medicine','Field Medicine','military',['militia'],100,['infantry','growth'],'Replace one extra casualty per friendly settlement each turn.'),
- t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Develop claimed villages into townships.'),
- t('roads','Road Networks','civilization',['townships'],90,['logistics','mobility'],'Connect settlements by road for +25% local output.'),
- t('commerce','Commerce','civilization',['roads','steam'],180,['logistics','trade'],'Open industrial town recruitment centers and sell 40 materials for 25 gold.'),
+ t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Upgrade claimed villages to build and train units.'),
+ t('roads','Road Networks','civilization',['townships'],90,['logistics','mobility'],'Connect towns by road for +25% local output.'),
+ t('commerce','Commerce','civilization',['roads','steam'],180,['logistics','trade'],'Unlock industrial town training bonuses and sell 40 materials for 25 gold.'),
  t('civil-service','Civil Service','civilization',['townships','mathematics'],120,['growth','knowledge'],'Assign specialized Growth, Construction or Discovery focuses to towns.'),
  t('frontier-charter','Frontier Charters','civilization',['roads'],180,['exploration','logistics'],'Build checkpoints within five hexes of an established settlement.'),
  t('relief','Relief Logistics','civilization',['civil-service','agriculture'],240,['growth','food'],'Sponsor 20 new residents for 80 food, once per turn.'),
@@ -203,7 +203,7 @@ export function refitCompany(s:State,id:number,mode:'light'|'heavy'|'walker'|'re
 // Only reference opportunities the player has already charted.
 export function localOpportunity(s:State,id:string){
  const known=Object.entries(s.realm.villages).filter(([key])=>s.explored.includes(key))
- const town=known.find(([,v])=>v.status==='Claimed'&&!v.road)?.[1]
+ const town=known.find(([,v])=>v.status==='Claimed'&&v.level&&!v.road)?.[1]
  if(id==='roads'&&town)return 'Connect '+town.name+' for +25% food and materials.'
  if(id==='townships'){
    const place=known.find(([,v])=>v.status==='Claimed'&&!v.level)?.[1]

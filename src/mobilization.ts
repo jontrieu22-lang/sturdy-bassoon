@@ -21,8 +21,12 @@ export const pioneerPrice={gold:25,materials:60,supplies:10}
 export const pioneerTraining=2
 export type Mobilization={queue:Batch[],works:string[]}
 export const newMobilization=():Mobilization=>({queue:[],works:[]})
+function trainingSite(s:State,id:string){
+ const level=s.realm.villages[id]?.level
+ return id===CAPITAL||level===1||level===2
+}
 export function centers(s:State){
- return [CAPITAL,...Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].level===2&&s.realm.villages[id].status==='Claimed')]
+ return [CAPITAL,...Object.keys(s.realm.villages).filter(id=>trainingSite(s,id)&&s.realm.villages[id].status==='Claimed')]
 }
 export function siteName(s:State,id:string){return s.realm.villages[id]?.name??'Ironhaven'}
 export function workingSite(s:State,id:string){
@@ -36,6 +40,7 @@ export function industry(s:State){
 export const worksCost={gold:140,materials:420,supplies:0}
 export function worksReason(s:State,id:string){
  if(!centers(s).includes(id))return 'Requires a controlled production center'
+ if(id!==CAPITAL&&s.realm.villages[id].level!==2)return 'Upgrade to an industrial town'
  if(s.mobilization.works.includes(id))return 'Already built'
  if(!hasTechnology(s,'mass-production'))return 'Research Mass Production'
  if(id!==CAPITAL&&!connected(s,id))return 'Connect this town by road'
@@ -52,7 +57,8 @@ export function buildWorks(s:State,id:string){
 }
 export function capacityAt(s:State,site:string){
  const v=s.realm.villages[site],home=site===CAPITAL
- const held=home||v?.level===2&&v.status==='Claimed'
+ const held=home||trainingSite(s,site)&&v.status==='Claimed'
+ const industrial=v?.level===2
  const linked=home||connected(s,site)
  const {iron,foundries}=industry(s)
  const workshop=v?.city&&(v.city.progress[1]>=townBuildings[1][1])
@@ -60,13 +66,13 @@ export function capacityAt(s:State,site:string){
  const sources={
    Base:home?2:1,
    Barracks:home?Number(built(s,6))+output(s.city,civicPlans,Math.floor(s.civilians/90)).training:0,
-   Population:Number(civiliansAt(s,site)>=(home?360:180)),
-   Industry:Number(home?s.factory>=3:workshop),
-   Road:Number(!home&&linked),
+   Population:Number((home||industrial)&&civiliansAt(s,site)>=(home?360:180)),
+   Industry:Number(home?s.factory>=3:industrial&&workshop),
+   Road:Number(industrial&&linked),
    'Military works':works&&linked&&iron?2:0
  }
  const points=held?Object.values(sources).reduce((a,b)=>a+b,0):0
- return {points,sources,linked,works,iron,fast:linked&&foundries>0}
+ return {points,sources,linked,works,iron,fast:(home||industrial)&&linked&&foundries>0}
 }
 export const trainingCost=(kind:Role|'pioneer',fast:boolean)=>kind==='pioneer'?pioneerTraining:kind==='battery'?(fast?2:4):kind==='rider'&&!fast?2:1
 // A newly linked foundry can finish the current unit, but never creates spare points.
@@ -145,12 +151,11 @@ export function train(s:State,news:string[]){
 export function validateMobilization(s:State){
  s.mobilization??=newMobilization()
  const {works,queue}=s.mobilization
- const site=(id:string)=>id===CAPITAL||s.realm.villages[id]?.level===2
  const positive=(v:number)=>Number.isSafeInteger(v)&&v>=0
  const ids=new Set(s.realm.armies.map(a=>a.id))
- if(!Array.isArray(works)||works.some(id=>!site(id))||new Set(works).size!==works.length||!Array.isArray(queue))throw Error('Invalid training centers')
+ if(!Array.isArray(works)||works.some(id=>id!==CAPITAL&&s.realm.villages[id]?.level!==2)||new Set(works).size!==works.length||!Array.isArray(queue))throw Error('Invalid training centers')
  for(const b of queue){
-   if(!b||!site(b.site)||!positive(b.id)||!b.id||b.id>=s.realm.serial||ids.has(b.id)||
+   if(!b||!trainingSite(s,b.site)||!positive(b.id)||!b.id||b.id>=s.realm.serial||ids.has(b.id)||
      !Array.isArray(b.units)||!positive(b.trained)||b.trained>=b.units.length||
      !positive(b.partial)||!positive(b.recruits)||b.recruits>b.units.length*squadSize||
      !b.paid||

@@ -1,7 +1,9 @@
 import {reserveStart} from './reserves'
-import {kinds} from '../src/assembly'
-import {improve,reinforce,specialty} from "../src/localRecruits"
-import {reserve} from "../src/realm"
+import {enqueueUnit,enqueuePioneer} from '../src/assembly'
+import {centers,capacityAt,buildWorks} from '../src/mobilization'
+import {manageTown} from '../src/townCity'
+import {buildTown} from '../src/towns'
+import {learn} from './researchFixtures'
 import {expect,it} from 'vitest'
 import {initialState,endTurn,income,serialize,deserialize,influence,tileById,distance,world,CAPITAL} from '../src/game'
 import {confront,goldRate,march} from '../src/realm'
@@ -53,59 +55,57 @@ it('expands only undefeated empires and never grows villages',()=>{
  expect(Object.keys(before).every(id=>!s.realm.frontier[id])).toBe(true)
  expect(deserialize(serialize(s))).toEqual(s)
 })
-it('shares local recruits across visiting companies and keeps reserves and movement intact',()=>{
+it('heals a visiting company on a claim without generating extra troops',()=>{
  const {s,id}=setup()
- s.realm.villages[id].specialty="line"
+ const n=confront(s,id,1,'Claimed'),a=n.realm.armies[0]
+ a.wounds=Array(a.count).fill(4)
+ const next=endTurn(n),healed=next.realm.armies[0]
+ expect(healed.tile).toBe(id)
+ expect(healed.wounds?.every(damage=>damage<4)).toBe(true)
+ expect(healed.count).toBe(a.count+1)
+ expect(healed.casualties).toHaveLength(2)
+ expect(next.mobilization.queue).toEqual([])
+})
+it('removes legacy village hires and improvements on load, keeping the army and its town intact',()=>{
+ const {s,id}=setup()
  const n=confront(s,id,1,'Claimed')
- n.realm.armies.push({...n.realm.armies[0],id:2,count:1,roster:['battery']})
- n.troops++;n.realm.serial++
- const first=reinforce(n,id,1,3)
- expect(first.realm.armies[0].spent).toBe(n.realm.armies[0].spent)
- expect(first.realm.armies[0].count).toBe(20)
- expect(first.realm.gold).toBe(n.realm.gold-15)
- expect(reserve(first)).toBe(reserve(n))
- expect(reinforce(first,id,2,3)).toBe(first)
- const second=reinforce(first,id,2,2)
- expect(second.realm.armies[1].roster).toEqual(['battery','line','line'])
- expect(second.realm.villages[id].recruits).toBe(0)
- expect(endTurn(second).realm.villages[id].recruits).toBe(1)
+ const saved=JSON.parse(serialize(n))
+ Object.assign(saved.realm.villages[id],{specialty:'battery',recruits:5,yard:true,depot:true})
+ const restored=deserialize(JSON.stringify(saved))
+ expect(restored).toEqual(n)
+ expect(endTurn(restored).realm.villages[id]).not.toHaveProperty('recruits')
 })
-it('persists specialties and one-time improvements with capped replenishment',()=>{
+it('unlocks plots, roads and the standard training queue only after the township upgrade',()=>{
  const {s,id}=setup()
- for(const v of Object.values(s.realm.villages))delete v.specialty
- const n=confront(s,id,1,'Claimed')
- const upgraded=improve(improve(n,id,'yard'),id,'depot')
- expect(improve(upgraded,id,'yard')).toBe(upgraded)
- const loaded=deserialize(serialize(upgraded))
- expect(Object.keys(loaded.realm.villages).slice(0,3).map(key=>specialty(loaded,key))).toEqual(['line','rider','battery'])
- const hired=reinforce(loaded,id,1,5)
- expect(hired.realm.gold).toBe(n.realm.gold-55-20)
- const next=endTurn(hired)
- expect(next.realm.villages[id].recruits).toBe(2)
- expect(endTurn(endTurn(next)).realm.villages[id].recruits).toBe(5)
-})
-it('requires a claimed village, gold and a company on the tile',()=>{
- const {s,id}=setup()
- expect(improve(s,id,'yard')).toBe(s)
- for(const status of ['Neutral','Raided','Subjugated'] as const){
-   s.realm.villages[id].status=status
-   expect(reinforce(s,id,1,1)).toBe(s)
- }
- s.realm.villages[id].status='Claimed'
- expect(reinforce(s,id,1,1)).toBe(s)
- s.realm.armies[0].tile=id
- s.realm.gold=0
- expect(reinforce(s,id,1,1)).toBe(s)
- expect(improve(s,id,'depot')).toBe(s)
-})
-it('rolls specialties independently from the army roster once per world',()=>{
- const rolls=(s:ReturnType<typeof initialState>)=>Object.values(s.realm.villages).map(v=>v.specialty)
- const s=initialState(42),types=rolls(s)
- for(const type of types)expect(kinds).toContain(type)
- expect(types).toEqual(rolls(initialState(42)))
- expect(types).not.toEqual(rolls(initialState(43)))
- expect(types).toEqual(rolls(deserialize(serialize(endTurn(s)))))
- expect(types.some((t,i)=>i>0&&t===types[i-1])).toBe(true)
+ learn(s,'roads','commerce')
+ s.stock.materials=2400;s.realm.gold=500;s.stock.supplies=1000
+ const v=s.realm.villages[id]
+ expect(v).not.toHaveProperty('specialty')
+ v.trade=true
+ expect(enqueueUnit(s,'line',id)).toBe(s)
+ v.trade=false;v.status='Claimed'
+ expect(centers(s)).not.toContain(id)
+ expect(capacityAt(s,id).points).toBe(0)
+ expect(enqueueUnit(s,'line',id)).toBe(s)
+ expect(enqueuePioneer(s,id)).toBe(s)
+ expect(manageTown(s,id,'active',1)).toBe(s)
+ expect(buildTown(s,id,'road')).toBe(s)
+ const town=buildTown(s,id,'grow')
+ expect(centers(town)).toContain(id)
+ expect(buildWorks(town,id)).toBe(town)
+ expect(manageTown(town,id,'active',1).realm.villages[id].city?.active).toBe(1)
+ expect(enqueueUnit(town,'battery',id)).toBe(town)
+ const linked=buildTown(town,id,'road')
+ expect(capacityAt(linked,id).points).toBe(1)
+ const queued=enqueuePioneer(enqueueUnit(linked,'line',id),id)
+ expect(queued.realm.villages[id].city?.population).toBe(54)
+ expect(queued.realm.armies).toEqual(s.realm.armies)
+ const next=endTurn(deserialize(serialize(queued)))
+ expect(next.realm.armies.at(-1)).toMatchObject({tile:id,count:5})
+ expect(next.mobilization.queue).toHaveLength(1)
+ const industrial=buildTown(next,id,'grow')
+ expect(capacityAt(industrial,id).points).toBe(2)
+ expect(endTurn(industrial).mobilization.queue).toHaveLength(0)
 })
 it('restores village defenses for a second raid after exactly ten turns',()=>{
  const {s,id}=setup()
@@ -119,17 +119,4 @@ it('restores village defenses for a second raid after exactly ten turns',()=>{
  const again=confront(n,id,1,'Raided')
  expect(again.realm.gold).toBe(n.realm.gold+75)
  expect(again.realm.villages[id].raidTurns).toBe(10)
-})
-it('charges proportional materials at villages even with a supply depot',()=>{
- const {s,id}=setup()
- const n=confront(s,id,1,'Claimed')
- const v=n.realm.villages[id]
- v.depot=true
- for(const kind of ['battery','rider'] as const){
-   v.specialty=kind
-   const cost=kind==='battery'?28:20
-   n.stock.materials=cost*2
-   expect(reinforce(n,id,1,3)).toBe(n)
-   expect(reinforce(n,id,1,2).stock.materials).toBe(0)
- }
 })

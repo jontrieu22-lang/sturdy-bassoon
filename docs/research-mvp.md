@@ -47,8 +47,8 @@ Priorities shape the next draw even with the Scholar Off. Advise proposes an ava
 | Technology | Prerequisites | Knowledge | Gameplay unlock |
 | --- | --- | ---: | --- |
 | Township Charters | None | 40 | Develop claimed villages into townships. |
-| Road Networks | Township Charters | 90 | Connect settlements by road for +25% local output. |
-| Commerce | Road Networks + Steam Power | 180 | Develop trade towns and sell 40 materials for 25 gold. |
+| Road Networks | Township Charters | 90 | Connect towns by road for +25% local output. |
+| Commerce | Road Networks + Steam Power | 180 | Develop industrial towns and sell 40 materials for 25 gold. |
 | Civil Service | Township Charters + Mathematics | 120 | Assign specialized Growth, Construction or Discovery focuses to towns. |
 | Frontier Charters | Road Networks | 180 | Build checkpoints within five hexes of an established settlement. |
 | Relief Logistics | Civil Service + Agriculture | 240 | Sponsor 20 new residents for 80 food, once per turn. |
@@ -77,7 +77,7 @@ Priorities shape the next draw even with the Scholar Off. Advise proposes an ava
 
 ## Combining units and technologies
 
-Mechanical Cavalry unlocks recruitable Iron Couriers; Field Artillery unlocks Arc artillery. Laser musketeers remain the baseline. Claimed villages retain local specialty recruitment, providing an alternative source of squads.
+Mechanical Cavalry unlocks recruitable Iron Couriers; Field Artillery unlocks Arc artillery. Laser musketeers remain the baseline. Claimed villages heal visiting companies. Upgrading to a township opens the standard training queue with the same research requirements as Ironhaven.
 
 Ironsides adds a company-wide heavy equipment option, which can be combined with cavalry or infantry. Armored Walkers is a company chassis refit, not a fourth squad role: existing units gain the walker movement/strength profile and use existing unit art. The MVP does not yet implement individual weapon slots or a full unit blueprint editor.
 

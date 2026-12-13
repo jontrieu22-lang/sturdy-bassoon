@@ -106,7 +106,7 @@ it('annexes after three protected turns and can specialize a linked town',()=>{
  n=treaty(n,id,'annex')
  expect(n.realm.villages[id].status).toBe('Claimed')
  n.stock.materials=1000
- n=specialize(buildTown(buildTown(n,id,'road'),id,'grow'),id,3)
+ n=specialize(buildTown(buildTown(n,id,'grow'),id,'road'),id,3)
  expect(expenses(n).trade).toBe(15)
  const food=income(n).supplies
  contact(n,n.realm.villages[id].road![1])

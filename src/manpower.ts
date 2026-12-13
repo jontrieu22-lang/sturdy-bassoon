@@ -1,4 +1,3 @@
-import type {Village} from './realm'
 import {hasTechnology} from './research'
 import {CAPITAL,type State} from './game'
 import {newTown} from './townCity'
@@ -17,8 +16,4 @@ export function replacements(s:State,id:string){
  const v=s.realm.villages[id]
  const size=id===CAPITAL?Math.floor(s.civilians/270):v?.level?Math.floor(civiliansAt(s,id)/120):0
  return 1+Math.min(3,size)+Number(v?.specialization===4)+Number(hasTechnology(s,'field-medicine'))
-}
-
-export function localRecruitRate(v:Village){
- return (v.yard?2:1)+Number(v.specialization===4)+Math.min(2,Math.floor((v.city?.population??0)/120))
 }

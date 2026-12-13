@@ -47,11 +47,11 @@ it('returns all committed people and resources exactly once and rejects forged r
  n.mobilization.queue[0].paid.materials++
  expect(()=>deserialize(serialize(n))).toThrow()
 })
-it('pauses only the occupied industrial town queue, then finishes from local manpower',()=>{
+it.each([1,2])('pauses the occupied level %i town queue, then finishes from local manpower',level=>{
  const s=rich(),id=Object.keys(s.realm.villages)[0],v=s.realm.villages[id]
- v.status='Claimed';v.level=1;v.city=newTown()
+ v.status='Claimed'
  expect(assemble(s,line(1),id)).toBe(s)
- v.level=2
+ v.level=level;v.city=newTown()
  const n=assemble(assemble(s,line(3)),line(2),id)
  expect(n.realm.villages[id].city?.population).toBe(50)
  train(n,[])

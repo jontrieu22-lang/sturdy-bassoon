@@ -71,11 +71,13 @@ export function Assembler({s,commit,local}:Props){
  </select></label>}
  <details className="training-info"><summary>{siteName(s,site)} · {points} training points / turn</summary>
  <p>{Object.entries(sources).filter(([,v])=>v).map(([k,v])=>k+' +'+v).join(' · ')}</p>
+ {s.realm.villages[site]?.level===1?<p>Townships train at 1 point per turn. Upgrade to an industrial town to benefit from population, workshops, roads, foundries and military works.</p>:<>
  <p>Each city trains independently. Spare points go straight to the next unit. {site===CAPITAL?'Barracks, 360 residents and a level 3 workshop each add 1 point.':'A workshop, 180 residents and a working road each add 1 point.'}</p>
  <p>{fast?'Foundry online · Cavalry and artillery cost half the training points.':'A linked foundry halves cavalry and artillery training costs in points.'}</p>
  <b>Military works · +2 points</b>
  <p>{works?(!iron?'Offline · Restore the materials extractor':!linked?'Offline · Reopen the road':'Operating'):'Requires Mass Production, a materials extractor and a supply link.'}</p>
  {!works&&<><button disabled={!!reason} onClick={()=>commit(buildWorks(s,site))}>Build · {worksCost.gold} gold · {worksCost.materials} materials</button> {reason}</>}
+ </>}
  </details>
  <TrainingQueue s={s} commit={commit} local={site}/>
  <div className="queue-title"><b>Train units</b><span>{site===CAPITAL&&reserve(s)+' in reserve · '}{civilians} civilians</span></div>
