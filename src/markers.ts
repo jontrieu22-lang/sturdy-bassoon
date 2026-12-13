@@ -1,21 +1,23 @@
+import {representative,companyHealth} from './armyStatus'
 import {pioneers,managed} from './pioneers'
 import {isRelic} from './legacy'
 import {siteKind} from './expeditions'
-import {companyUnits,squadSize} from './roster'
+import {squadSize} from './roster'
 import {visibleForce,threatened,blockaded} from './campaign'
 import {CAPITAL,facility,type State,type Tile} from './game'
 
 export function occupants(s:State,id:string){
   const companies=s.realm.armies.filter(a=>a.tile===id)
   const troops=companies.reduce((sum,a)=>sum+a.count,0)
-  const unitCount=companies.reduce((n,a)=>n+companyUnits(a).length,0)
+  const units=companies.flatMap(a=>companyHealth(a).units)
+  const unitCount=units.length
   const workers=pioneers(s).filter(({p})=>p.tile===id)
-  return {companies,unitCount,troops,pioneer:workers.length>0,workers,count:companies.length+workers.length}
+  return {companies,lead:representative(units),unitCount,troops,pioneer:workers.length>0,workers,count:companies.length+workers.length}
 }
 
 export type Settlement={name:string,panel:'Ironhaven'|'Town'|'Sector'}
 export function markers(s:State,t:Tile){
-  const {companies,unitCount,troops,pioneer,workers}=occupants(s,t.id)
+  const {companies,lead,unitCount,troops,pioneer,workers}=occupants(s,t.id)
   const site=facility(t),post=s.outposts.includes(t.id),job=s.jobs.find(j=>j.tile===t.id)
   const deposit=t.resource&&{data:'Knowledge',supplies:'',materials:'Materials'}[t.resource]
   const village=s.realm.villages[t.id]
@@ -29,7 +31,7 @@ export function markers(s:State,t:Tile){
     t.id===CAPITAL?{name:'Ironhaven',panel:'Ironhaven'}:
     village?.status==='Claimed'?{name:village.name,panel:village.level?'Town':'Sector'}:
     t.name&&s.realm.cities.includes(t.id)?{name:t.name,panel:'Sector'}:undefined
-  const army=companies.length?(companies.some(a=>a.experience?.some(x=>x>=50))?'★':'⚔')+companies.length:''
+  const army=companies.length?(lead?.veteran?'★':'⚔')+companies.length:''
   const units=[pioneer?'Pioneer':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')
-  return {settlement,workers,automated:workers.some(({unit})=>managed(s,unit)),companyCount:companies.length,armored:companies.some(a=>a.heavy||a.walker),base,units,army,pioneer,troops,unitCount,important:!!(historic||force||signal||village||site||post||t.name||job)}
+  return {settlement,lead,workers,automated:workers.some(({unit})=>managed(s,unit)),companyCount:companies.length,armored:companies.some(a=>a.heavy||a.walker),base,units,army,pioneer,troops,unitCount,important:!!(historic||force||signal||village||site||post||t.name||job)}
 }

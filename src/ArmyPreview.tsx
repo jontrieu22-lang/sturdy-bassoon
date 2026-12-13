@@ -1,5 +1,5 @@
 import {ExperienceBar} from './ExperienceBar'
-import {companyHealth} from './armyStatus'
+import {companyHealth,representative} from './armyStatus'
 import {useState} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,ChevronUp} from 'lucide-react'
 import {Miniature} from './Battlefield'
@@ -19,8 +19,9 @@ function HealthBar({hp,max,label}:{hp:number;max:number;label:string}){
 
 export function FormationButton({s,a,selected,choose}:{s:State;a:Army;selected:boolean;choose:()=>void}){
  const {hp,max,units,veterans,closest}=companyHealth(a)
+ const lead=representative(units)
  return <button className="formation-choice" data-unit={a.id} data-tile={a.tile} aria-pressed={selected} onClick={choose}>
-   <span><b>Company {a.id} · {unitLabel(units.length)}{veterans>0&&<span className="service-star" aria-label={veterans+' veterans'}> ★{veterans}</span>}</b><b>{hp}/{max} HP</b></span>
+   <span>{lead&&<span className="preview-art"><Miniature kind={lead.kind}/></span>}<b>Company {a.id} · {unitLabel(units.length)}{veterans>0&&<span className="service-star" aria-label={veterans+' veterans'}> ★{veterans}</span>}</b><b>{hp}/{max} HP</b></span>
    <HealthBar hp={hp} max={max} label={'Company '+a.id+' health'}/>
    <ExperienceBar unit={closest} summary/>
    <span>{a.walker?'Walker':a.heavy?'Heavy':'Light'}{a.roster?.includes('sapper')?' · Sappers':''}{a.leader?' · Marshal':''}
