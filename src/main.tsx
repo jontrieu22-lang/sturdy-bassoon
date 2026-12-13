@@ -12,7 +12,7 @@ import {Forecast} from './Forecast'
 import {ResearchPanel} from './ResearchPanel'
 import {hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
-import {contested,ransom,ransomPrice} from './campaign'
+import {incomingAttack,autoDefend,forceStrength,initiative,contested,ransom,ransomPrice} from './campaign'
 import {PatrolNotice,CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from './CampaignPanel'
 import {visibleForce,exploreSite,ownerName,reorganize} from './campaign'
 import {TownPanel} from './TownPanel'
@@ -23,7 +23,7 @@ import {replacements} from './manpower'
 import {Assembler,TrainingQueue} from './Assembler'
 import {kinds} from './assembly'
 import {Battlefield} from './Battlefield'
-import {exercise,beginBattle,roles} from './battle'
+import {exercise,beginDefense,beginBattle,roles} from './battle'
 import {councilRoles,leaders} from './game'
 import {confront,attackReason,outcomes} from './realm'
 import {distance,rivalLand} from './game'
@@ -54,10 +54,10 @@ function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:s
   const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Level 3 adds 1 training point. Requires 15 power.',research:'+10 yield per extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',generator:'+80 power capacity for new industry.',outpost:'Claims adjacent tiles and resupplies companies while connected. +10% attack strength. Costs 4 gold per turn.',extractor:`+${15+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn. Requires 5 power.`};
   return <article className="project"><div className={`project-art ${kind}`}><Icon size={32} strokeWidth={1}/></div><div className="project-body"><div className="project-heading"><h3>{titles[kind]}</h3><small>{turns} turns</small></div><p>{descriptions[kind]}</p><div className="project-bottom"><div className="costs">{!!cost.gold&&<span title="Gold"><Coins size={15}/>{cost.gold} gold</span>}{(['materials','supplies','data'] as const).filter(k=>cost[k]>0).map(k=>{const I=icons[k];return <span key={k} title={names[k]}><I size={15}/>{cost[k]} <span className="sr-only">{names[k]}</span></span>;})}</div><button className="add-project" disabled={!!reason} aria-label={titles[kind]} title={reason||titles[kind]} onClick={()=>onStart(kind,tile)}><Plus size={18}/></button></div>{!reason&&<Forecast s={state} next={startJob(state,kind,tile)} full/>}{reason&&<span className="reason">{reason}</span>}</div></article>;
 }
-function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose:()=>void;wide?:boolean}){
+function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose?:()=>void;wide?:boolean}){
   const ref=useRef<HTMLElement>(null);
-  useEffect(()=>{const prior=document.activeElement as HTMLElement|null;ref.current?.querySelector<HTMLButtonElement>('button')?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();onClose()}if(e.key==='Tab'){const nodes=Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select,input,[tabindex="0"]')||[]);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};document.addEventListener('keydown',handler);return()=>{document.removeEventListener('keydown',handler);prior?.focus();};},[]);
-  return <div className="modal-backdrop"><section ref={ref} className={`modal ${wide?'village-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title"><button className="close-modal" onClick={onClose} aria-label="Close window"><X/></button><small>STEEL AND ALLOY · COUNCIL CHAMBERS</small><h2 id="dialog-title">{title}</h2>{children}</section></div>;
+  useEffect(()=>{const prior=document.activeElement as HTMLElement|null;ref.current?.querySelector<HTMLButtonElement>(onClose?'button':'[data-primary]')?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();onClose?.()}if(e.key==='Tab'){const nodes=Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select,input,summary,[tabindex="0"]')||[]);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};document.addEventListener('keydown',handler);return()=>{document.removeEventListener('keydown',handler);prior?.focus();};},[]);
+  return <div className="modal-backdrop"><section ref={ref} className={`modal ${wide?'village-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{onClose&&<button className="close-modal" onClick={onClose} aria-label="Close window"><X/></button>}<small>STEEL AND ALLOY · {onClose?'COUNCIL CHAMBERS':'INCOMING ATTACK'}</small><h2 id="dialog-title">{title}</h2>{children}</section></div>;
 }
 import {canRecover,stages,goldRate,march,mobility,pace,speed,strength,reserve} from './realm'
 import {Coins,Wheat,Book,Menu,Castle,Swords} from 'lucide-react'
@@ -148,6 +148,7 @@ function App(){
  const end=()=>{
    const next=endTurn(s)
    commit(next)
+   if(next.incoming?.length){close();tell('');return}
    if(next.campaign.result||panel==='Town'&&next.realm.villages[id]?.status!=='Claimed')open('Realm')
    const summary=next.councilReports[0].entries.filter((_,i)=>reporting.includes(councilRoles[i])).map(entry=>entry.split('. ')[0])
    tell([next.log[0],...summary].join(' · '))
@@ -185,9 +186,29 @@ function App(){
  if(s.battle)return <Battlefield demo={demo} state={s} commit={n=>{commit(n);if(!n.battle){
    const returning=n.realm.armies.find(u=>u.id===s.battle!.company)
    if(returning&&s.campaign.forces.some(f=>f.id===s.battle!.force&&f.patrol))choose(returning.tile,returning.id)
-   else {close();select(s.battle!.target)}
+   else {open(n.campaign.result?'Realm':'');select(s.battle!.target)}
    focus('selection');tell(n.log[0])
  }}}/>
+ const incoming=incomingAttack(s)
+ if(incoming){
+   const {force,name,tile,defenders,base,fortified,pass,defense}=incoming
+   const attack=forceStrength(force)*initiative
+   const resolve=()=>{
+     const next=autoDefend(s)
+     commit(next);select(tile);focus('selection');tell(next.log[0])
+     if(next.campaign.result)open('Realm')
+   }
+   return <Modal key={force.id} title={'Defend '+name+'?'}>
+     <p>Turn {s.turn} · {tile} · {s.incoming!.length} engagement{s.incoming!.length===1?'':'s'} pending</p>
+     <div className="defense-line"><Swords/><div><b>{force.owner?ownerName(force.owner)+' ':''}{force.kind}</b><br/>{force.count} troops attacking from {force.tile}</div></div>
+     <div className="defense-line"><Castle/><div><b>Defending {name}</b><br/>{[...defenders.map(a=>'Company '+a.id+' ('+a.count+')'),base?base+' garrison troops':''].filter(Boolean).join(' · ')}</div></div>
+     <p>{advantage(fortified,true)}{pass&&defenders.length>0&&' · Ridge boosts company strength by 40%'}</p>
+     <p>Set your formation and fight to the finish. No retreat during a defense.</p>
+     <details><summary>Auto-resolve · {defense>=attack?'Hold':'Breach'} predicted</summary>
+       <p>Attack {attack.toFixed(1)} (+15% initiative) · Defense {defense.toFixed(1)}{fortified?' (+15% fortifications)':''}. Both sides can take losses.</p></details>
+     <div className="engage-actions"><button onClick={resolve}>Auto-resolve</button><button data-primary onClick={()=>commit(beginDefense(s))}>Command defense</button></div>
+   </Modal>
+ }
  function confirmEncounter(target:string,company:NonNullable<typeof a>){
    const force=visibleForce(s,target),v=r.villages[target],health=companyHealth(company)
    const name=force?.kind??v?.name??tileById(target,s)?.name
@@ -203,6 +224,7 @@ function App(){
    }
    return <Modal title={'Engage '+name+'?'} onClose={cancel}>
      <p>Company {company.id} · {unitLabel(health.units.length)} · {health.hp}/{health.max} HP · {marchCost>0?marchCost+' to march + ':''}1 move to attack</p>
+     <p>{advantage(!!(tileById(target,s)?.rival&&tileById(target,s)?.name&&!r.cities.includes(target))||(!force&&v?.status==='Occupied'))}</p>
      {!force&&v?.status==="Occupied"&&<p>Defeat the fortified garrison to restore {v.name} and its buildings.</p>}
      {truce&&<p>Attacking breaks your truce with {ownerName(owner)}.</p>}
      {(v?.trade||v?.protected||!!v?.trust)&&<p>Attacking ends village agreements and resets trust.</p>}
@@ -222,14 +244,16 @@ function App(){
    {!intercepts.length&&<><p>No company can reach this scout and spend one more move to attack.</p>
      <button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>:<div className="relic">
- <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id))||(!contact&&village?.status==="Occupied"),!!contact)}</p>
+ <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id))||(!contact&&village?.status==="Occupied"))}</p>
  {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {unitLabel(companyUnits(u).length)}</option>)}</select>}
  {attacker?<><p>Company {attacker.id} · {unitLabel(companyUnits(attacker).length)} against {Math.ceil((contact?.count??village?.defense??60)/squadSize)}</p>
  <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>{commit(beginBattle(s,id,attacker.id));close()}}>{attacker.spent>=speed(s,attacker)?'No moves left':'Command battle · 1 move'}</button>
  <p>Losses carry over. Defeat the defenders to {contact?'clear the sector.':village?.status==='Occupied'?'liberate the town.':village?'choose the village’s fate.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>
  return <><main className="board"  inert={windowOpen}>
- <WorldMap state={s} targets={targets} onToken={(key,pioneer)=>{
+ <WorldMap state={s} targets={targets} onSettlement={(key,destination)=>{
+   aim(null);pick(0);select(key);show('City');open(destination)
+ }} onToken={(key,pioneer)=>{
    const unit=tokenUnit(s,key,pioneer)
    if(unit===undefined)visit(key)
    else choose(key,unit)
@@ -281,7 +305,7 @@ function App(){
  <Diplomacy s={s} id={id} commit={commit}/>
  <p>Village defense · {Math.ceil(village.defense/squadSize)} units</p>
  {engage}
- {attacker&&<details><summary>Auto-resolve · lose 3 troops</summary>
+ {attacker&&<details><summary>Auto-resolve · +15% attack · lose 3 troops</summary>
  {attackReason(s,id,attacker)&&<p>{attackReason(s,id,attacker)}</p>}
  {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(choice=><button key={choice} className="crop" disabled={!!attackReason(s,id,attacker)} onClick={()=>{const next=confront(s,id,attacker.id,choice);commit(next);tell(next.log[0])}}>{outcomes[choice]}</button>)}
  </details>}
@@ -300,6 +324,7 @@ function App(){
  })}</div>}
  {known&&!land&&t.resource&&(site||s.outposts.includes(id)||t.name)&&<p>{names[t.resource]} deposit</p>}
  {s.jobs.filter(j=>j.tile===id).map(j=><p key={j.id}>{titles[j.kind]} · {j.remaining} turns left</p>)}
+ {r.cities.includes(id)&&<p>Captured capital · +20 gold per turn · Friendly resupply and recovery</p>}
  {id===CAPITAL&&<button onClick={city}>Manage Ironhaven · {reserve(s)} in reserve</button>}
  {stack.count>0&&<section className="roster"><strong>Select a formation</strong>
  {stack.pioneer&&<button data-unit="0" data-tile={id} aria-pressed={!a} onClick={()=>{choose(id,0)}}>⚒ Pioneer <span>{s.scout.moves}/{pioneerMoves(s)} moves</span></button>}
@@ -320,7 +345,7 @@ function App(){
  {checkpointBuilder(s,id)&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
   {enemy&&<><p>Rival empire · expands every four turns. Capture for +20 gold per turn.</p>{engage}
- {attacker&&<button disabled={typeof march(s,attacker,id)==='string'} onClick={()=>{const n=march(s,attacker,id);if(typeof n!=='string'){commit(n);tell('City captured · 10 troops lost')}}}>Auto-resolve · requires 69 strength (+15% city defense) · lose 10</button>}</>}</aside>}
+ {attacker&&<button disabled={typeof march(s,attacker,id)==='string'} onClick={()=>{const n=march(s,attacker,id);if(typeof n!=='string'){commit(n);tell('City captured · 10 troops lost')}}}>Auto-resolve · requires 60 strength (+15% attack and city defense) · lose 10</button>}</>}</aside>}
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} title={i===3?researchStatus:undefined} onClick={()=>{if(i===0)city();else if(i===1){choose(s.scout.tile,0);focus('scout')}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[skyline(s)],'Pioneer · '+s.scout.moves,'Armies','Research'][i]}{i===2&&s.mobilization.queue.length>0&&<em className="auto-count">{s.mobilization.queue.length} queued</em>}{i===3&&(discovery||available>0)&&<em className="auto-count">{discovery?Math.floor(100*discovery.progress/discovery.total)+'%':available}</em>}</button>)}</nav>
  <button className="turn" onClick={()=>s.campaign.result?open('Realm'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>

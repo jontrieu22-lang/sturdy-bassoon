@@ -1,3 +1,4 @@
+import {formationBadge,settlementButton} from './mapButtons'
 import {isAnomaly} from './expeditions'
 import {visibleForce} from './campaign'
 import {roads} from './towns'
@@ -61,6 +62,10 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
         const tag=this.add.text(x,y,label,{fontFamily:'Barlow, sans-serif',fontSize:'10px',fontStyle:'bold',color:units?'#fff5cb':'#ffedc4',backgroundColor:units?'#833928':'#193633',padding:{x:3,y:1}}).setOrigin(.5)
         tag.setScale(Math.min(1,48/tag.width))
         this.labels.push(tag)
+      }
+      if(host.current){
+        host.current.style.setProperty('--mark-size',Math.min(14,10*c.zoom)+'px')
+        host.current.dataset.detail=c.zoom<.8?'far':c.zoom<1.15?'mid':'near'
       }
       host.current?.querySelectorAll('.flat-handle').forEach(node=>node.remove())
       for(const t of world(s)) {
@@ -140,22 +145,16 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
             g.fillStyle(0xffc746);g.fillRect(x-7,y-12,14,3);g.fillCircle(x+7,y-24,3)
           }else if(hostile){g.fillStyle(0xc03220);g.fillTriangle(x-6,y-24,x+16,y-17,x-6,y-10);g.lineStyle(3,0x392924);g.lineBetween(x-6,y-24,x-6,y+6)}
           const marks=markers(s,t)
-          if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
-          if(marks.units){
-            const tag=document.createElement('span')
-            tag.className='flat-handle'
-            const origin=c.getWorldPoint(0,0)
-            tag.style.left=(x-origin.x)*c.zoom+'px'
-            tag.style.top=(y-18-origin.y)*c.zoom+'px'
-            for(const [value,unit] of [['⚒','0'],[marks.army+' '+marks.unitCount,'army']]){
-              if(unit==='0'?!marks.pioneer:!marks.army)continue
-              const part=document.createElement('b')
-              part.dataset.tile=t.id;part.dataset.unit=unit;part.textContent=value
-              part.onclick=()=>latest.current.onToken(t.id,unit==='0')
-              tag.append(part)
-            }
-            host.current?.append(tag)
+          const place=(node:HTMLElement,offset:number)=>{
+            node.classList.add('flat-handle')
+            node.style.left=(x-left-2*R)*c.zoom+'px'
+            node.style.top=(y+offset-up-2*R)*c.zoom+'px'
+            host.current?.append(node)
           }
+          if(marks.settlement){
+            place(settlementButton(t.id,marks.settlement,(key,panel)=>latest.current.onSettlement(key,panel)),18)
+          }else if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
+          if(marks.units)place(formationBadge(t.id,marks,(key,worker)=>latest.current.onToken(key,worker)),-18)
           if(!live){g.fillStyle(0x564a37,.4);g.fillPoints(polygon(x,y),true);}
         }
         const cost=latest.current.targets.get(t.id)
@@ -180,5 +179,5 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
   },[]);
   useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected,controls.targets]);
   useEffect(()=>{const sc=scene.current;if(!sc)return;if(command.action==='home')sc.focus(CAPITAL);if(command.action==='scout')sc.focus(latest.current.state.scout.tile);if(command.action==='selection')sc.focus(latest.current.selected);if(command.action==='in')sc.zoom(.2);if(command.action==='out')sc.zoom(-.2);},[command]);
-  return <div className="map-canvas" ref={host} role="img" aria-label="Scrollable 50 by 50 hex world with fog of war. Drag to pan and scroll to zoom. Use sector coordinates and the scout controls for keyboard navigation."/>;
+  return <div className="map-canvas" ref={host} role="group" aria-label="Scrollable 50 by 50 hex world with fog of war. Drag to pan and scroll to zoom. Use sector coordinates and the scout controls for keyboard navigation."/>;
 }

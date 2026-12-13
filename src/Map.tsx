@@ -1,3 +1,4 @@
+import {formationBadge,settlementButton} from './mapButtons'
 import {skyline,isRelic} from './legacy'
 import {isAnomaly} from './expeditions'
 import {visibleForce} from './campaign'
@@ -299,7 +300,11 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          labels.push({node,at:new T.Vector3(x,.33,z+offset)})
          return node
        }
-       if(marks.base){
+       if(marks.settlement){
+         const node=settlementButton(t.id,marks.settlement,(key,panel)=>latest.current.onSettlement(key,panel))
+         host.append(node)
+         labels.push({node,at:new T.Vector3(x,.21,z+.66)})
+       }else if(marks.base){
          const node=badge(hostile?.kind==='Scout'?'scout':marks.important?'landmark':'deposit',.51)
          if(hostile?.kind==='Scout'){
            node.setAttribute('aria-label','Inspect enemy scout at '+t.id)
@@ -313,21 +318,9 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          node.style.opacity=live?'1':'.72'
        }
        if(marks.units){
-         const node=badge('formation',-.49)
-         if(marks.army.startsWith('★'))node.classList.add('decorated')
-         if(s.realm.armies.some(a=>a.tile===t.id&&(a.heavy||a.walker)))node.classList.add('armored')
-         for(const [key,value] of [['worker',marks.pioneer?'⚒':''],['companies',marks.army],['troops',marks.unitCount?String(marks.unitCount):'']]){
-           if(!value)continue
-           const part=document.createElement('b')
-           part.dataset.unit=key==='worker'?'0':'army'
-           part.dataset.tile=t.id
-           part.title=key==='worker'?'Select Pioneer':'Select company'
-           part.onclick=()=>latest.current.onToken(t.id,key==='worker')
-           part.className=key
-           part.textContent=value
-           node.append(part)
-         }
-         node.setAttribute('aria-label',marks.units)
+         const node=formationBadge(t.id,marks,(key,worker)=>latest.current.onToken(key,worker))
+         host.append(node)
+         labels.push({node,at:new T.Vector3(x,.33,z-.49)})
        }
      }
 

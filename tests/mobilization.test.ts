@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {assemble} from '../src/assembly'
+import {assemble,enqueueUnit} from '../src/assembly'
 import {factions,negotiateWithdrawal,transport,truce,withdrawalPrice,type Force} from '../src/campaign'
 import {CAPITAL,civicPlans,deserialize,distance,endTurn,facility,income,initialState,serialize,tileById,world} from '../src/game'
 import {buildWorks,cancelBatch,capacityAt,schedule,train} from '../src/mobilization'
@@ -184,4 +184,32 @@ it('charges civilians for manual replacements and keeps the veteran records alig
  expect(restored.count).toBe(17)
  expect(restored.honors).toHaveLength(17)
  expect(restored.wounds?.slice(-2)).toEqual([0,0])
+})
+it('trains clicked units in order, deploying the first two while the third carries progress',()=>{
+ const s=learn(rich(),'artillery')
+ let n=enqueueUnit(enqueueUnit(enqueueUnit(s,'sapper'),'line'),'battery')
+ expect(schedule(n,CAPITAL).map(o=>o.turns)).toEqual([1,1,3])
+ train(n,[])
+ expect(n.realm.armies[1].roster).toEqual([...Array(5).fill('sapper'),...Array(5).fill('line')])
+ expect(n.mobilization.queue).toHaveLength(1)
+ train(n,[])
+ n=deserialize(serialize(n))
+ expect(n.mobilization.queue[0].partial).toBe(2)
+ expect(schedule(n,CAPITAL)[0].turns).toBe(1)
+ train(n,[])
+ expect(n.realm.armies[1].count).toBe(15)
+ expect(n.mobilization.queue).toHaveLength(0)
+})
+it('refunds one cancelled icon and regroups later units if their company has marched away',()=>{
+ const s=rich()
+ expect(enqueueUnit(s,'battery')).toBe(s)
+ let n=enqueueUnit(s,'sapper')
+ for(let i=0;i<4;i++)n=enqueueUnit(n,'line')
+ n=cancelBatch(n,n.mobilization.queue[0].id)
+ expect(n.realm.gold).toBe(s.realm.gold-100)
+ train(n,[])
+ n.realm.armies[1].tile='26,25'
+ train(n,[])
+ expect(n.realm.armies.map(a=>a.count)).toEqual([15,10,10])
+ expect(n.realm.armies[2].tile).toBe(CAPITAL)
 })

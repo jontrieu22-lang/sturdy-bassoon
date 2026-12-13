@@ -3,7 +3,7 @@ import {civiliansAt,changePopulation,replacements} from './manpower'
 import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
-import {conquerCapital,breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
+import {initiative,conquerCapital,breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import {replacementFood,effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
@@ -93,7 +93,7 @@ export function march(s:State,a:Army,id:string){
  const cost=t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1
  if(a.spent+cost>speed(s,a))return 'Insufficient movement'
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
- if(enemy&&strength(s,a)<69)return 'Requires 69 strength including city defense'
+ if(enemy&&strength(s,a)*initiative<60*1.15)return 'Requires 60 strength after initiative and city defense'
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
  unit.tile=id;unit.spent+=cost
  if(enemy){
@@ -145,7 +145,7 @@ export function attackReason(s:State,id:string,a?:Army){
  if(!v||v.status!=='Neutral'||!s.explored.includes(id))return 'Unavailable'
  if(!a||distance(tileById(a.tile,s)!,tileById(id,s)!)!==1)return 'Move a company next to the village.'
  if(a.spent>=speed(s,a))return 'No movement left this turn.'
- if(strength(s,a)<v.defense||a.count<=3)return 'Company too weak.'
+ if(strength(s,a)*initiative<v.defense||a.count<=3)return 'Company too weak.'
  return null
 }
 export function confront(s:State,id:string,unit:number,choice:keyof typeof outcomes){

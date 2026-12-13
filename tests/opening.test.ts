@@ -135,7 +135,7 @@ it('applies Trading Post income and Barracks prices only after construction',()=
  const order={line:1,sapper:1,battery:0,rider:0}
  expect(quote(s,order).cost).toBe(60)
  s.city.active=6
- for(let i=0;i<10&&!built(s,6);i++)s=endTurn(s)
+ for(let i=0;i<10&&!built(s,6);i++)s=endTurn(s,'auto')
  expect(quote(s,order)).toMatchObject({materials:140,cost:48})
  expect(assemble(s,order).realm.gold).toBe(s.realm.gold-48)
 })

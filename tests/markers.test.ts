@@ -11,3 +11,15 @@ it('shows the site, Pioneer, company count and troop total independently',()=>{
  expect(markers(s,home)).toMatchObject({army:'⚔2',troops:9})
  expect(occupants(s,'26,25').count).toBe(1)
 })
+it('opens the right settlement independently of the occupants and respects exploration',()=>{
+ const s=reserveStart(42),id=Object.keys(s.realm.villages)[0],v=s.realm.villages[id],t=tileById(id,s)!
+ expect(markers(s,tileById(CAPITAL,s)!).settlement?.panel).toBe('Ironhaven')
+ s.explored.push(id)
+ expect(markers(s,t).settlement).toBeUndefined()
+ v.status='Claimed'
+ expect(markers(s,t).settlement).toEqual({name:v.name,panel:'Sector'})
+ v.level=1
+ expect(markers(s,t).settlement?.panel).toBe('Town')
+ s.explored=s.explored.filter(k=>k!==id)
+ expect(markers(s,t).settlement).toBeUndefined()
+})

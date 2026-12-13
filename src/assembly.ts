@@ -46,3 +46,16 @@ export function assemble(s:State,input:OrderInput,site=CAPITAL,reinforce?:number
    paid:{gold:cost,materials,supplies},reinforce})
  return n
 }
+
+// Each click is a separately paid, refundable order in the city's current company.
+export function singleUnit(kind:Role):Order{
+ return {line:0,sapper:0,rider:0,battery:0,[kind]:1}
+}
+export function enqueueUnit(s:State,kind:Role,site=CAPITAL){
+ if(!kinds.includes(kind)||s.incoming?.length)return s
+ const next=assemble(s,singleUnit(kind),site)
+ if(next===s)return s
+ const batch=next.mobilization.queue.at(-1)!
+ batch.muster=s.mobilization.queue.find(b=>b.site===site&&b.muster)?.muster??batch.id
+ return next
+}

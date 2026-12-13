@@ -7,7 +7,7 @@ import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {Shield,ShieldHalf,Mountain,Waves,Flag,Shuffle,ChevronRight} from 'lucide-react'
-import {columns,maxRange,type Squad,maxHP,artilleryDeadZone,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,unitsLeft,unitMax,result,type Battle} from './battle'
+import {fortifiedCell,columns,maxRange,type Squad,maxHP,artilleryDeadZone,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,unitsLeft,unitMax,result,type Battle} from './battle'
 import {BattleReport} from './BattleReport'
 import {rank,nextRank,xpOf,total,specialties} from './experience'
 import type {State} from './game'
@@ -218,7 +218,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    board.current?.querySelector<HTMLButtonElement>('.aimed')?.focus({preventScroll:true})
  }
  const preview=target??targets.find(v=>v.pos===hover)
- const original=companyUnits(state.realm.armies.find(a=>a.id===b.company)!).length
+ const original=b.initialUnits??companyUnits(state.realm.armies.find(a=>a.id===b.company)!).length
  const update=(next:Battle)=>{confirm(false);commit({...state,battle:next})}
  function animate(pos?:number){
    if(beat)return
@@ -241,13 +241,13 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    // A click on open ground dismisses the preview without also moving.
    if(e.target.closest('.walk'))e.stopPropagation()
  }}>
- <header><div><small>STEEL AND ALLOY · COMPANY {b.company}</small><h1>{b.name} <span> / {b.layout??'Old rail yard'}</span></h1></div>
+ <header><div><small>STEEL AND ALLOY · {b.defending?'DEFENSE':'COMPANY '+b.company}</small><h1>{b.defending&&'Defend '}{b.name} <span> / {b.layout??'Old rail yard'}</span></h1></div>
  <div className="round">{deploying?'Deployment':'Round '+b.round}<small>{actor?.enemy?'Enemy turn':outcome||'Your turn'}</small></div>
- {beat?<button onClick={skip}>Skip playback</button>:<button onClick={()=>confirm(true)} disabled={!!outcome}><Flag size={15}/> Retreat</button>}</header>
+ {beat?<button onClick={skip}>Skip playback</button>:!b.defending&&<button onClick={()=>confirm(true)} disabled={!!outcome}><Flag size={15}/> Retreat</button>}</header>
  <section className="arena" inert={!!beat}>
  <div className="field">
  <div className="balance"><span>Ironhaven · {unitLabel(unitsLeft(b))} {b.reserve>0&&'('+(unitsLeft(b)-ours.length)+' reserve)'}</span><span>{b.name==='Scout'?'Scout':b.force?'Field force':b.city?'Empire':'Village'} · {unitLabel(unitsLeft(b,true))} {b.reinforcements>0&&'('+Math.ceil(b.reinforcements/5)+' reserve)'}</span></div>
- <div className="battle-perk">{advantage(b.fortified??b.city,!!b.force,b.round)}</div>
+ <div className="battle-perk">{b.practice?'Practice · Standard AP for both sides':advantage(b.fortified??b.city,b.defending,b.round)}</div>
  {building&&<div className="build-hint">Choose your tile or an adjacent tile. + builds half cover. ↑ upgrades to full. Uses your attack. {buildButton}</div>}
  <div className="gridfield" data-district={b.layout} ref={board}
   onPointerLeave={()=>{if(!touch.current){showOrders(false);point(-1)}}}
@@ -278,7 +278,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
       showOrders(!target&&!building&&!!active&&i===active.pos)
     }}
     onFocus={()=>point(i)} title={moves.has(i)?undefined:name+' · '+(u?squadName(u)+' · '+u.hp+'/'+unitMax(u)+' HP · '+(tooClose?'Too close for artillery · ':''):'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(u?(u.enemy?squadName(u):roles[role(u)].name)+' ':'')+action+(effect?' · '+effect:'')}
-    className={['square',tooClose?'dead-zone':'',target?.pos===i?'aimed':'',buildHere?'build-here':'',full?'full-cover':'',deployTile&&'deploy-tile',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
+    className={['square',tooClose?'dead-zone':'',target?.pos===i?'aimed':'',buildHere?'build-here':'',full?'full-cover':'',deployTile&&'deploy-tile',fortifiedCell(b,i)?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(buildHere&&active){
        update(buildCover(b,active.id,i))
        setBuilding(false)
@@ -339,9 +339,9 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
  {active&&<p>{squadName(active)} · {spec?.name} <button onClick={()=>editName(active)}>Rename</button></p>}
  {active&&<Experience unit={active}/>}
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&(u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  <button className="advance" onClick={()=>{point(-1);update(startCombat(b))}}>Start battle <ChevronRight size={18}/></button>
- </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?'DEFENDERS':'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
+ </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?(b.defending?'ATTACKERS':'DEFENDERS'):'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
  {active&&<div className="identity"><b>{squadName(active)}</b><button onClick={()=>editName(active)}>Rename</button></div>}
  <h2>{spec?.name??'Orders complete'}</h2>
@@ -362,7 +362,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  </>}
 
  <p aria-live="polite">{ready.length?ready.length+' of '+ours.length+' units can still act.': 'All units are done. Choose End round when ready.'}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span>{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP left'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&(u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP left'}</span></button>)}</div>
  <div className="research-tactics">{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilities[key].description} disabled={!!outcome||b.usedResearchAbilities?.includes(key)||(key==='siegecraft'&&!b.walls.length)} onClick={()=>update(researchAbility(b,key))}>{researchAbilities[key].name} · once per battle</button>})}</div>
  {active&&<div className="order-buttons">
    {(active.holding||canAct(b,active))&&<button onClick={()=>hold(active)}>{active.holding?'Undo hold':'Hold position'}</button>}

@@ -3,9 +3,9 @@ import {visibleForce} from './campaign'
 import {beginBattle} from './battle'
 import {distance,groundRoutes,moveScout,tileById,type State} from './game'
 import {march,speed,type Army} from './realm'
-import {occupants} from './markers'
+import {occupants,type Settlement} from './markers'
 
-export type Controls={targets:Map<string,string>;onToken:(id:string,pioneer:boolean)=>void}
+export type Controls={onSettlement:(id:string,panel:Settlement['panel'])=>void;targets:Map<string,string>;onToken:(id:string,pioneer:boolean)=>void}
 export function tokenUnit(s:State,id:string,pioneer:boolean){
  const group=occupants(s,id)
  if(pioneer)return group.pioneer?0:undefined

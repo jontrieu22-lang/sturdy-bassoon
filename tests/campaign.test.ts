@@ -161,7 +161,7 @@ it('keeps a defended world playable past turn 50 and retains capital defeat',()=
        if(project!==undefined)s=startBuilding(s,project)
      }
      if(defend&&s.realm.gold>=75&&s.realm.armies.length<5)s=assemble(s,{line:3,rider:0,battery:0})
-     s=deserialize(serialize(endTurn(s)))
+     s=deserialize(serialize(endTurn(s,'auto')))
      expect(reserve(s)).toBeGreaterThanOrEqual(0)
    }
    expect(s.campaign.result).toBe(defend?'':'Defeat')

@@ -35,6 +35,7 @@ export function graduate(b:Battle,captured:boolean,decisions:Decisions){
  const graduates:Squad[]=[]
  for(const u of b.squads){
    if(u.enemy)continue
+   if((u.source??1)<=0){graduates.push(u);continue}
    const {xp,nameDue,choiceDue}=serviceRecord(b,u,captured)
    const nickname=nameDue?decisions[u.id]?.nickname?.trim().slice(0,22):u.nickname
    const specialty=choiceDue?decisions[u.id]?.specialty:u.specialty

@@ -10,7 +10,7 @@ it('works different tiles by priority and grows another crew',()=>{
  // Isolate growth from automatic casualty replacements after a raid.
  s.realm.armies=[]
  let n=s
- for(let i=0;i<18&&district(n).workers===2;i++)n=endTurn(n)
+ for(let i=0;i<18&&district(n).workers===2;i++)n=endTurn(n,'auto')
  expect(district(n).workers).toBe(3)
 })
 it('retains paused production and extends borders after surveying',()=>{
@@ -20,7 +20,7 @@ it('retains paused production and extends borders after surveying',()=>{
  const saved=s.city.progress[0]
  s.city.active=3
  expect(influence(s,tileById('27,25',s)!)).toBe(false)
- for(let i=0;i<civicPlans[3][1]&&!built(s,3);i++)s=endTurn(s)
+ for(let i=0;i<civicPlans[3][1]&&!built(s,3);i++)s=endTurn(s,'auto')
  expect(influence(s,tileById('27,25',s)!)).toBe(true)
  expect(s.city.progress[0]).toBe(saved)
  expect(s.city.active).toBe(-1)
@@ -31,7 +31,7 @@ it('upgrades old campaigns and pays workshop bonuses only after completion',()=>
  let s=deserialize(JSON.stringify(old))
  const before=income(s).materials
  s.city.active=1
- for(let i=0;i<8&&!built(s,1);i++)s=endTurn(s)
+ for(let i=0;i<8&&!built(s,1);i++)s=endTurn(s,'auto')
  expect(income(s).materials).toBe(before+10)
 })
 
@@ -43,7 +43,7 @@ it('offers one project per path and replaces each completed choice with its foll
  for(const i of [0,1,5,2,6,3,4]){
    expect(availableBuildings(s)).toContain(i)
    s=startBuilding(s,i)
-   for(let t=0;t<10&&!built(s,i);t++)s=endTurn(s)
+   for(let t=0;t<10&&!built(s,i);t++)s=endTurn(s,'auto')
    expect(built(s,i)).toBe(true)
    expect(availableBuildings(s)).not.toContain(i)
    expect(availableBuildings(s).length).toBeLessThanOrEqual(3)

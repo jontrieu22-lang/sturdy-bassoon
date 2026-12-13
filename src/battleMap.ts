@@ -42,7 +42,7 @@ export const terrainNotes:Record<keyof typeof layouts,string>={
  'Rail junction':'Ruins interrupt the center. Use the flanks to find a clear shot.',
  'Copper heights':'Scattered hills give ranged units extra reach.',
  'Bridge crossing':'The central crossing is clear. Watch both approaches.',
- 'Foundry gates':'The defenders hold the fortified eastern columns.'
+ 'Foundry gates':'The defenders hold the fortified deployment lanes.'
 }
 export function differentLayout(current:string|undefined,seed:number){
  const options=openLayouts.filter(name=>name!==current)
@@ -97,8 +97,8 @@ export function battlefield(seed:number,fortified:boolean,bridge=false,preferred
  }
  return {layout,walls,cover,hills,troughs}
 }
-export function advantage(fortified:boolean,field:boolean,round=1){
- if(fortified)return 'City defense · −1 damage to defenders in columns H–K'
- if(field)return round===1?'Field initiative · +1 AP per attacking unit this round':'Field initiative spent'
- return 'Village skirmish · No side bonus'
+export function advantage(fortified:boolean,defending=false,round=1){
+ const side=defending?'Enemy attackers':'Your attackers'
+ const initiative=round===1?side+' · +1 AP in round 1':'Opening bonus spent'
+ return initiative+(fortified?' · Defenders take −1 damage in '+(defending?'A–D':'H–K'):'')
 }

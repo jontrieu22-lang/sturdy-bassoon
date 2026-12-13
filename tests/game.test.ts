@@ -34,18 +34,19 @@ describe('village investments',()=>{
  it('requires resources, spare power, population and crews',()=>{const s=initialState(42);s.city.progress[1]=civicPlans[1][1];s.stock.materials=0;expect(startJob(s,'factory')).toBe(s);s.stock.materials=5000;s.stock.supplies=5000;s.civilians=0;expect(blocked(s,'recruit')).toMatch(/villagers|civilians/);s.civilians=200;let q=s;for(let i=0;i<4;i++)q=startJob(q,'recruit');expect(blocked(q,'generator')).toMatch(/crews/);s.factory=4;expect(blocked(s,'extractor',localDeposit(s))).toMatch(/power/);});
  it('research increases resource yields',()=>{let s=initialState(42);s.stock.data=80;s=endTurn(startJob(s,'extractor',localDeposit(s)));s=startJob(s,'research');s=endTurn(endTurn(endTurn(s)));expect(s.tech).toBe(1);expect(income(s).materials).toBe(55);});
  it('completes all opening investments using ordinary income',()=>{
+  const advance=(s:ReturnType<typeof initialState>)=>endTurn(s,"auto")
   let s=startBuilding(initialState(42),1)
-  for(let i=0;i<4;i++)s=endTurn(s)
-  s=startJob(s,'factory');s=startJob(s,'recruit');s=endTurn(endTurn(s));
+  for(let i=0;i<4;i++)s=advance(s)
+  s=startJob(s,'factory');s=startJob(s,'recruit');s=advance(advance(s));
   expect(s.troops).toBe(45)
-  s=startBuilding(s,5);for(let i=0;i<4&&s.city.active===5;i++)s=endTurn(s)
-  s=startJob(moveScout(s,'27,25'),'outpost','27,25');s=endTurn(endTurn(s));s=endTurn(startJob(s,'extractor',localDeposit(s)));
+  s=startBuilding(s,5);for(let i=0;i<4&&s.city.active===5;i++)s=advance(s)
+  s=startJob(moveScout(s,'27,25'),'outpost','27,25');s=advance(advance(s));s=advance(startJob(s,'extractor',localDeposit(s)));
   expect([s.factory,s.outposts.length,s.extractors.length]).toEqual([2,1,1]);
-  s=endTurn(s);s=startJob(s,'research');s=endTurn(endTurn(endTurn(s)));expect(s.tech).toBe(1);
+  s=advance(s);s=startJob(s,'research');s=advance(advance(advance(s)));expect(s.tech).toBe(1);
  });
 });
 describe('world persistence',()=>{
  it('restores the same map, discoveries, movement and work orders',()=>{let s=moveScout(initialState(90210),'27,25');s=startJob(s,'outpost','27,25');const n=deserialize(serialize(s));expect(n).toEqual(s);expect(world(n)).toEqual(world(s));expect(endTurn(n)).toEqual(endTurn(s));});
  it('rejects legacy saves, invalid seeds and bad exploration state',()=>{const s=initialState(42);for(const patch of [{version:1},{seed:-1},{seed:1.1},{explored:['99,99']},{scout:{tile:'25,25',moves:9}},{explored:[]}])expect(()=>deserialize(JSON.stringify({...s,...patch}))).toThrow();});
- it('keeps exploration in bounds across a long journey',()=>{let s=initialState(12);for(let i=0;i<30;i++){const t=tileById(s.scout.tile,s)!;const dest=[...groundRoutes(s).keys()].sort((a,b)=>tileById(b,s)!.q-tileById(a,s)!.q)[0];s=endTurn(moveScout(s,dest));expect(deserialize(serialize(s))).toEqual(s);}expect(s.explored.every(id=>!!tileById(id,s))).toBe(true);expect(distance(tileById(CAPITAL,s)!,tileById(s.scout.tile,s)!)).toBeGreaterThan(20);});
+ it('keeps exploration in bounds across a long journey',()=>{let s=initialState(12);for(let i=0;i<30;i++){const t=tileById(s.scout.tile,s)!;const dest=[...groundRoutes(s).keys()].sort((a,b)=>tileById(b,s)!.q-tileById(a,s)!.q)[0];s=endTurn(moveScout(s,dest),'auto');expect(deserialize(serialize(s))).toEqual(s);}expect(s.explored.every(id=>!!tileById(id,s))).toBe(true);expect(distance(tileById(CAPITAL,s)!,tileById(s.scout.tile,s)!)).toBeGreaterThan(20);});
 });

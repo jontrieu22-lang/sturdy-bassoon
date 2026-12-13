@@ -1,17 +1,20 @@
 import {legionRoles} from './rivalIndustry'
 import {recordVeterans,remember} from './legacy'
 import {hasTechnology} from './research'
-import {liberate,conquerCapital,factions,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
+import {incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,factions,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
-import {speed,strength,outcomes,settleVillage} from './realm'
+import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
 
 import {earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
 import {effectiveness,healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize,maxHP}
 import {battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
 export {columns,cells}
-export type Squad=Honors & {gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
+export type Squad=Honors & {source?:number,gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
+ // Company ids are positive. Zero denotes capital reserves and −1 local militia.
+ defending?:boolean,waitingSources?:number[],initialUnits?:number,
+ commands?:Record<number,{bonus:number,stride:number}>,
  captor?:number,builders?:Record<number,number[]>,waitingHonors?:(Honors|null)[],
  waitingWounds?:number[],enemyUnits?:{role:Role,hp:number,crew:number}[],
  practice?:boolean,rosterChosen?:boolean,
@@ -25,7 +28,7 @@ export type Battle={
 export const range=(a:number,b:number)=>Math.abs(a%columns-b%columns)+Math.abs(Math.floor(a/columns)-Math.floor(b/columns))
 const positions=Array.from({length:cells},(_,i)=>i)
 export function unitsLeft(b:Battle,enemy=false){
- const reserves=enemy?Math.ceil(b.reinforcements/squadSize):b.waiting?unitGroups(b.waiting).length:Math.ceil(b.reserve/squadSize)
+ const reserves=enemy?Math.ceil(b.reinforcements/squadSize):b.waiting?unitGroups(b.waiting,b.waitingSources).length:Math.ceil(b.reserve/squadSize)
  return reserves+b.squads.filter(u=>u.enemy===enemy).length
 }
 // Strategic manpower accounting is separate from tactical HP.
@@ -47,7 +50,7 @@ function deploy(b:Battle,enemy:boolean){
    const defender=enemy?b.enemyUnits?.shift():undefined
    let crew=Math.min(b[pool],defender?.crew??squadSize)
    if(queue&&next){
-     const boundary=queue.slice(0,crew).findIndex(k=>k!==next)
+     const boundary=queue.slice(0,crew).findIndex((k,i)=>k!==next||b.waitingSources?.[i]!==b.waitingSources?.[0])
      if(boundary>0)crew=boundary
      queue.splice(0,crew)
    }
@@ -56,13 +59,14 @@ function deploy(b:Battle,enemy:boolean){
    const xp=enemy?undefined:b.waitingXP?.splice(0,crew)
    const honors=enemy?undefined:b.waitingHonors?.splice(0,crew).find(Boolean)
    const hp=defender?.hp??unitHP(kind,enemy?[]:b.waitingWounds?.splice(0,crew)??[],score(xp))
-   b.squads.push({hp,nickname:enemy?undefined:b.waitingNames?.[kind]?.shift()||undefined,...honors,xp,id:b.serial++,pos,enemy,crew,role:kind,ap:roles[kind].ap})
+   const source=enemy?undefined:b.waitingSources?.splice(0,crew)[0]
+   b.squads.push({source,hp,nickname:enemy?undefined:b.waitingNames?.[kind]?.shift()||undefined,...honors,xp,id:b.serial++,pos,enemy,crew,role:kind,ap:roles[kind].ap})
    b[pool]-=crew
  }
 }
 export function beginBattle(s:State,target:string,company:number,terrainSeed?:number){
  const a=s.realm.armies.find(u=>u.id===company),t=tileById(target,s),v=s.realm.villages[target]
- if(s.battle||!t||!s.explored.includes(target)||!a||a.count<1||a.spent>=speed(s,a)||distance(tileById(a.tile,s)!,t)!==1)return s
+ if(s.battle||s.incoming?.length||!t||!s.explored.includes(target)||!a||a.count<1||a.spent>=speed(s,a)||distance(tileById(a.tile,s)!,t)!==1)return s
  const contact=visibleForce(s,target)
  const city=!contact&&!!(t.rival&&t.name&&!s.realm.cities.includes(target))
  if(!contact&&!city&&v?.status!=='Neutral'&&v?.status!=='Occupied')return s
@@ -71,18 +75,7 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  const b:Battle={deploying:true,waitingHonors:a.honors?.slice(),waitingWounds:a.wounds?.slice(),enemyUnits:structuredClone(contact?.units),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    fortified,...battlefield(terrainSeed??(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+t.q*17+t.r*31+s.turn),fortified),
    researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a,true)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
- // Rival legions keep their faction composition until a retreat records actual survivors.
- if(contact?.kind==='Legion'&&!b.enemyUnits){
-   b.enemyUnits=legionRoles(factions.findIndex(f=>f.home===contact.owner),defense).map((role,i)=>({
-     role,hp:maxHP[role],crew:Math.min(squadSize,defense-i*squadSize)
-   }))
- }
- deploy(b,false);deploy(b,true)
- if(contact?.kind==='Scout'){
-   const scout=b.squads.find(u=>u.enemy)!
-   scout.nickname='Scout'
- }
- if(contact&&!fortified)for(const u of b.squads)if(!u.enemy)u.ap++
+ mobilize(b,contact)
  if(commander(a)===2)b.stride=3
  const n=structuredClone(s)
  breakPact(n,contact?.owner??v?.patron??target)
@@ -91,6 +84,56 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  n.battleNumber=(s.battleNumber??0)+1
  n.realm.armies.find(u=>u.id===company)!.spent++
  return n
+}
+function mobilize(b:Battle,contact?:Force){
+ // Rival legions keep their faction composition until a retreat records actual survivors.
+ if(contact?.kind==='Legion'&&!b.enemyUnits){
+   b.enemyUnits=legionRoles(factions.findIndex(f=>f.home===contact.owner),b.defense).map((role,i)=>({
+     role,hp:maxHP[role],crew:Math.min(squadSize,b.defense-i*squadSize)
+   }))
+ }
+ deploy(b,false);deploy(b,true)
+ if(contact?.kind==='Scout'){
+   const scout=b.squads.find(u=>u.enemy)!
+   scout.nickname='Scout'
+ }
+ for(const u of b.squads)if(u.enemy===!!b.defending)u.ap++
+}
+export function beginDefense(s:State){
+ const attack=incomingAttack(s)
+ if(!attack||s.battle||s.campaign.result)return s
+ const {defenders,base,capital,force,fortified,pass,tile,name}=attack
+ const waiting:Role[]=[],waitingSources:number[]=[],waitingXP:number[]=[],waitingWounds:number[]=[],waitingHonors:(Honors|null)[]=[]
+ const commands:NonNullable<Battle['commands']>={}
+ for(const a of defenders){
+   commands[a.id]={bonus:strength(s,a,true)/a.count*(pass?1.4:1),stride:a.heavy&&!a.walker&&commander(a)!==2?2:3}
+   companyRoster(a).forEach((kind,i)=>{
+     waiting.push(kind);waitingSources.push(a.id)
+     waitingXP.push(a.experience?.[i]??0);waitingWounds.push(a.wounds?.[i]??0);waitingHonors.push(a.honors?.[i]??null)
+   })
+ }
+ const ready=capital?reserve(s):0
+ for(let i=0;i<base;i++){
+   waiting.push('line');waitingSources.push(i<ready?0:-1)
+   waitingXP.push(0);waitingWounds.push(0);waitingHonors.push(null)
+ }
+ if(!waiting.length)return s
+ const terrain=battlefield(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+s.turn+force.id,fortified)
+ // Player formation controls stay on the left, including the fortified deployment lanes.
+ if(fortified)for(const key of ['cover','walls','troughs','hills'] as const)
+   terrain[key]=terrain[key].map(i=>i+columns-1-2*(i%columns))
+ const b:Battle={...terrain,defending:true,deploying:true,fortified,force:force.id,target:tile,company:defenders[0]?.id??0,
+   name,city:false,serial:1,round:1,squads:[],commands,stride:3,bonus:1,
+   waiting,waitingSources,waitingXP,waitingWounds,waitingHonors,reserve:waiting.length,
+   defense:force.count,reinforcements:force.count,enemyUnits:structuredClone(force.units),
+   researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],
+   log:['Hold '+name+' against the '+force.kind+'.']}
+ mobilize(b,force)
+ b.initialUnits=unitsLeft(b)
+ return {...s,battle:b,battleNumber:(s.battleNumber??0)+1}
+}
+export function fortifiedCell(b:Battle,pos:number){
+ return (b.fortified??b.city)&&(b.defending?pos%columns<4:pos%columns>=columns-4)
 }
 // Movement follows open grid paths.
 // A trough adds a whole AP (one stride) to the normal walking distance.
@@ -139,7 +182,7 @@ export function renameSquad(b:Battle,id:number,name:string):Battle{
  if(result(b)||!b.squads.some(u=>u.id===id&&!u.enemy&&(nickname||!isVeteran(u))))return b
  return {...b,squads:b.squads.map(u=>u.id===id?{...u,nickname:nickname||undefined}:u)}
 }
-export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+Number(u.specialty==='Scout')-(u.enemy?0:3-b.stride))}
+export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
 function clear(b:Battle,p:number,q:number){
  const dx=q%columns-p%columns,dy=Math.floor(q/columns)-Math.floor(p/columns)
  const steps=Math.max(Math.abs(dx),Math.abs(dy))
@@ -167,14 +210,14 @@ export function canAct(b:Battle,u:Squad){
 }
 export function forecast(b:Battle,u:Squad,v:Squad){
  const kind=role(u),d=range(u.pos,v.pos)
- const base=Math.ceil(roles[kind].power*(u.enemy?1:b.bonus))
+ const base=Math.ceil(roles[kind].power*(u.enemy?1:b.commands?.[u.source??0]?.bonus??b.bonus))
  const multiplier=kind==='rider'&&role(v)!=='sapper'?1.5:1
  const drop=Number(kind!=='rider'&&d>=roles[kind].max)
  const armor=Number(role(v)==='sapper')+Number(v.specialty==='Sentinel')
  const veteran=Number(isVeteran(u))
  const standard=Number(!u.enemy&&b.squads.some(a=>xpOf(a)>=200&&a.id!==u.id&&range(a.pos,u.pos)===1))
  const cover=coverLevel(b,v.pos)
- const fort=Number((b.fortified??b.city)&&v.enemy&&v.pos%columns>=7)
+ const fort=Number(v.enemy!==!!b.defending&&fortifiedCell(b,v.pos))
  const condition=effectiveness(u.hp,unitMax(u))
  const power=Math.round(base*multiplier*condition)+veteran+standard
  const loss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
@@ -285,7 +328,7 @@ export function nextRound(b:Battle,beats?:Beat[]){
    let best= -Infinity,move=u.pos,target:Squad|undefined
    for(const [pos,cost] of options){
      // Keep the usual one-stride approach, paying the surcharge for a trough.
-     if(cost>1&&role(u)!=='rider'&&!n.troughs.includes(pos))continue
+     if(cost>(b.defending&&b.round===1?2:1)&&role(u)!=='rider'&&!n.troughs.includes(pos))continue
      const probe={...u,pos,ap:u.ap-cost}
      for(const v of friends){
        const hit=inRange(n,probe,v.pos)
@@ -323,7 +366,7 @@ export function nextRound(b:Battle,beats?:Beat[]){
  deploy(n,false);deploy(n,true)
  n.round++
  for(const u of n.squads){u.ap=roles[role(u)].ap;u.attacked=false;delete u.holding;delete u.built}
- n.log=['Defenders acted · '+(before-unitsLeft(n))+' units lost.',...n.log].slice(0,8)
+ n.log=[(b.defending?'Attackers':'Defenders')+' acted · '+(before-unitsLeft(n))+' units lost.',...n.log].slice(0,8)
  return n
 }
 export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',decisions:Decisions={}){
@@ -332,28 +375,28 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  const outcome=result(b)
  const liberation=!b.force&&s.realm.villages[b.target]?.status==='Occupied'
  if(liberation&&outcome==='Victory')choice='Claimed'
- if(!outcome&&choice!=='Retreat')return s
+ if(!outcome&&(b.defending||choice!=='Retreat'))return s
  if(outcome==='Victory'&&!b.force&&!b.city&&(!choice||choice==='Retreat'))return s
- const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)!
- const before=structuredClone(a)
- const lost=a.count-remaining(b)
- const waiting=b.waiting??companyRoster(a).slice(a.count-b.reserve)
+ const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)
+ if(!b.defending&&!a)return s
+ const waiting=b.waiting??(a?companyRoster(a).slice(a.count-b.reserve):[])
  const survivors=graduate(b,b.city||choice==='Claimed',decisions)
  if(!survivors)return s
  const members=survivors.flatMap(u=>{
    const original=b.squads.find(x=>x.id===u.id)!
    const honors:Honors|null=u.nickname||u.specialty?{nickname:u.nickname,specialty:u.specialty}:null
-   return Array.from({length:u.crew??squadSize},()=>({kind:role(u),wound:unitMax(original)-u.hp,xp:xpOf(u),honors}))
+   return Array.from({length:u.crew??squadSize},()=>({source:u.source,kind:role(u),wound:unitMax(original)-u.hp,xp:xpOf(u),honors}))
  })
- members.push(...waiting.map((kind,i)=>({kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0,honors:b.waitingHonors?.[i]??null})))
+ members.push(...waiting.map((kind,i)=>({source:b.waitingSources?.[i],kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0,honors:b.waitingHonors?.[i]??null})))
  members.sort((x,y)=>x.kind.localeCompare(y.kind))
- recordLosses(a,members.map(x=>x.kind))
- a.wounds=members.map(x=>x.wound)
- a.experience=members.map(x=>x.xp)
- a.honors=members.map(x=>x.honors)
- delete a.squadNames
- n.troops-=lost
- if(!a.count)n.realm.armies=n.realm.armies.filter(u=>u.id!==a.id)
+ function restore(army:Army,roster:typeof members){
+   recordLosses(army,roster.map(x=>x.kind))
+   army.wounds=roster.map(x=>x.wound)
+   army.experience=roster.map(x=>x.xp)
+   army.honors=roster.map(x=>x.honors)
+   delete army.squadNames
+   if(!army.count)n.realm.armies=n.realm.armies.filter(u=>u.id!==army.id)
+ }
  let salvage=''
  if(b.force){
    const f=n.campaign.forces.find(x=>x.id===b.force)
@@ -361,13 +404,35 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
      f.count=remaining(b,true)
      f.units=b.squads.filter(u=>u.enemy).map(u=>({role:role(u),hp:u.hp,crew:u.crew??squadSize})).concat(b.enemyUnits??[])
    }
-   if(outcome==='Victory'&&f){salvage=patrolReward(n,f)
+   if(b.defending){
+     if(!f||n.incoming?.[0]?.force!==f.id)return s
+     for(const army of n.realm.armies.filter(x=>x.tile===b.target)){
+       const before=structuredClone(army)
+       restore(army,members.filter(x=>x.source===army.id))
+       n.troops-=before.count-army.count
+       recordVeterans(n,before,army,b.target)
+     }
+     if(b.target===CAPITAL)n.troops-=reserve(s)-members.filter(x=>x.source===0).length
+     const news=[b.name+' · '+outcome+' · '+(s.troops-n.troops)+' troops lost.']
+     if(outcome==='Victory')removeForce(n,f.id)
+     else breach(n,f,b.target,news)
+     remember(n,{title:'Defense of '+b.name,tile:b.target,rival:f.owner,detail:news.join(' ')})
+     delete n.battle
+     finishDefense(n,news)
+     return n
+   }
+   if(outcome==='Victory'&&f&&a){salvage=patrolReward(n,f)
        if(f.patrol){
          const summary=survivors.map(u=>role(u)+' '+u.hp+' HP · '+xpOf(u)+' XP').join(', ')
          n.campaign.reports=['T'+s.turn+' · Company '+a.id+' secured '+f.goal+salvage+' · '+summary,...n.campaign.reports].slice(0,24)
        }
        removeForce(n,b.force)}
  }
+ if(!a)return s
+ const lost=a.count-remaining(b)
+ const before=structuredClone(a)
+ restore(a,members)
+ n.troops-=lost
  if(outcome==='Victory'){
    if(b.city){
      conquerCapital(n,b.target)
@@ -410,6 +475,8 @@ export function exercise(s:State,ironbridge=false,terrainSeed=s.seed,demo=false)
  }
  const scenario=beginBattle(n,target,1,terrainSeed)
  const b=scenario.battle!
+ // Standalone drills teach base movement without campaign initiative.
+ for(const u of b.squads)u.ap=roles[role(u)].ap
  if(demo)b.practice=true
  if(!ironbridge)return scenario
  Object.assign(b,battlefield(terrainSeed,false,true))

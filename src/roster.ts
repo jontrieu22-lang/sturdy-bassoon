@@ -19,11 +19,11 @@ export const healthCap=(kind:Role,xp=0)=>maxHP[kind]+Number(xp>=25)
 // Scale offensive output once per living unit, independent of the strategic reserve.
 export const effectiveness=(hp:number,max:number)=>hp<=0?0:.2+.8*Math.min(1,hp/max)
 export const healAmount=(kind:Role,xp=0)=>Math.round(healthCap(kind,xp)*0.2)
-export function unitGroups(roster:Role[]){
+export function unitGroups(roster:Role[],sources?:number[]){
  const groups:{kind:Role,start:number,size:number}[]=[]
  roster.forEach((kind,start)=>{
    const last=groups.at(-1)
-   if(last&&last.kind===kind&&last.size<squadSize)last.size++
+   if(last&&last.kind===kind&&last.size<squadSize&&sources?.[start]===sources?.[start-1])last.size++
    else groups.push({kind,start,size:1})
  })
  return groups

@@ -8,7 +8,7 @@ import {capacityAt} from '../src/mobilization'
 
 const reload=(s:State)=>deserialize(serialize(s))
 function finish(s:State){
- for(let i=0;i<20&&s.city.active>=0;i++)s=endTurn(s)
+ for(let i=0;i<20&&s.city.active>=0;i++)s=endTurn(s,'auto')
  expect(s.city.active).toBe(-1)
  return s
 }
@@ -79,7 +79,7 @@ it('maintains distinct town layouts and pauses local development during occupati
  let n=develop(develop(s,CAPITAL,0,'build',2),id,1,'build',2)
  expect(settlement(n,id).layout).toEqual([-1,1,-1,-1])
  expect(settlement(n,CAPITAL).layout[2]).toBe(0)
- for(let i=0;i<7;i++)n=endTurn(n)
+ for(let i=0;i<7;i++)n=endTurn(n,'auto')
  const local=develop(n,id,1,'assign')
  expect(localEconomy(local.realm.villages[id]).materials-localEconomy(n.realm.villages[id]).materials).toBe(16)
  const upgrade=develop(local,id,1,'upgrade'),town=upgrade.realm.villages[id]

@@ -35,7 +35,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
@@ -236,8 +236,9 @@ export function cancelJob(s: State, id: number): State {
   if (job.kind === 'recruit') n.civilians += 25;
   n.log = [`${titles[job.kind]} cancelled. Resources refunded.`, ...n.log].slice(0, 30); return n;
 }
-export function endTurn(s: State): State {
-  if(s.campaign.result||s.battle)return s
+// Headless simulations can run uninterrupted. The game requests a decision at every engagement.
+export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
+  if(s.campaign.result||s.battle||s.incoming?.length)return s
   const resolution = councilPreview(s);
   const n = resolution.state, rate = income(n), messages: string[] = [];
   n.councilReports = [{turn:s.turn, entries:resolution.plans.map(p => `${leaders[p.role].title}: ${p.status === 'done' ? 'Executed earlier' : p.status === 'ready' ? s.council[p.role].mode === 'automate' ? 'Executed' : 'Advice only' : 'Held'} — ${p.summary}. ${p.reason}${p.status === 'done' || (p.status === 'ready' && s.council[p.role].mode === 'automate') ? ` Spent: ${Object.entries(p.cost).filter(([,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(', ') || 'none'}.` : ''}`)}, ...n.councilReports].slice(0, 8);
@@ -299,6 +300,7 @@ export function endTurn(s: State): State {
   n.jobs = n.jobs.filter(j => j.remaining > 0);
   advanceResearch(n,messages);
   if(n.turn===10&&!hasTechnology(n,'ironsides'))messages.push('Ironsides is now available as a guaranteed research choice.');
+  if(defense==='ask')n.incoming=[]
   campaignTurn(n,messages,unpaid,shortage)
   for(const id of n.explored)if(!s.explored.includes(id)&&isRelic(n.campaign.sites[id]))messages.push(n.campaign.sites[id]+' discovered at '+id+'.')
   n.log = [`Turn ${n.turn}: ${messages.join(' ') || 'Production collected. The frontier holds.'}`, ...n.log].slice(0, 30);
@@ -403,6 +405,11 @@ export function deserialize(raw: string): State {
   const ids = (a: unknown) => Array.isArray(a) && new Set(a).size === a.length && a.every(id => typeof id === 'string' && tiles.some(t => t.id === id && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge'));
   if(!Array.isArray(c.online)||new Set(c.online).size!==c.online.length||!c.online.every(id=>typeof id==='string'&&tileById(id,s)&&facility(tileById(id,s)!)&&installed(s,id)))throw Error('Invalid facility')
   if (!s || ![2,3].includes(s.version) || !integer(s.turn, 1) || !s.stock || !['materials', 'supplies', 'data'].every(k => integer(s.stock[k as Resource])) || !integer(s.factory, 1) || s.factory > 4 || !integer(s.tech) || s.tech > 3 || !integer(s.generators, 1) || !integer(s.civilians) || !integer(s.troops) || !integer(s.nextId, 1) || !ids(s.outposts) || s.outposts.includes(CAPITAL) || !ids(s.extractors) || !s.extractors.every(id => tileById(id,s)!.resource && installed(s,id)) || !Array.isArray(s.jobs) || s.jobs.length > 5 || !Array.isArray(s.log) || !s.log.every(x => typeof x === 'string')) throw new Error('This save is incompatible or damaged.');
+  if(s.incoming!==undefined&&(!Array.isArray(s.incoming)||!s.incoming.length||
+    s.incoming.some(a=>!a||!integer(a.force,1)||!s.campaign.forces.some(f=>f.id===a.force)||!tileById(a.tile,s))||
+    new Set(s.incoming.map(a=>a.force)).size!==s.incoming.length))throw Error('Invalid incoming attacks')
+  if(s.battle?.defending&&(!s.incoming||s.incoming[0].force!==s.battle.force||s.incoming[0].tile!==s.battle.target||
+    s.battle.waitingSources?.length!==s.battle.reserve))throw Error('Invalid defense')
   if(s.saving!==undefined&&(typeof s.saving!=='string'||!Object.hasOwn(plans,s.saving)))throw Error('Invalid savings goal')
   if (!s.jobs.every(j => j && Object.hasOwn(titles, j.kind) && integer(j.id, 1) && j.id < s.nextId && integer(j.total, 1) && integer(j.remaining, 1) && j.remaining <= j.total && j.cost && (j.cost.gold===undefined||integer(j.cost.gold)) && ['materials', 'supplies', 'data'].every(k => integer(j.cost[k as Resource])) && (!['outpost', 'extractor'].includes(j.kind) || typeof j.tile === 'string' && tiles.some(t => t.id === j.tile && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge')))) throw new Error('This save contains invalid projects.');
   if (!s.scout || !tileById(s.scout.tile,s) || !integer(s.scout.moves) || s.scout.moves > pioneerMoves(s) || !Array.isArray(s.explored) || s.explored.length > SIZE * SIZE || new Set(s.explored).size !== s.explored.length || !s.explored.every(id => typeof id === 'string' && tileById(id,s)) || ![...visibleTiles(s)].every(id=>s.explored.includes(id))) throw new Error('Invalid exploration data.');

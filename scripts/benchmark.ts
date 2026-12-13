@@ -71,7 +71,7 @@ function simulate(seed:number,style:string){
      actions.push([t,s.city.active,s.research.active?.id,s.realm.villages[village].status,s.realm.armies.length,s.jobs.map(j=>j.tile)].join('/'))
    }
    const patrol=threatened(s,village)
-   s=endTurn(s)
+   s=endTurn(s,'auto')
    if(patrol&&s.campaign.forces.every(f=>f.id!==patrol.id)&&s.realm.villages[village].trade)secured++
    fights+=(s.log[0].match(/held against|breached|Company attacked|pillaged/gi)??[]).length
    if(s.councilReports[0].entries.some(e=>e.includes('Executed')&&e.includes('Intercept ')))fights++

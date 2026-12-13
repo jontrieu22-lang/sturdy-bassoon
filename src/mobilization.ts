@@ -18,6 +18,7 @@ export type Batch={
  recruits:number
  paid:Price
  reinforce?:number
+ muster?:number
 }
 export type Mobilization={queue:Batch[],works:string[]}
 export const newMobilization=():Mobilization=>({queue:[],works:[]})
@@ -68,9 +69,13 @@ export function capacityAt(s:State,site:string){
  const points=held?Object.values(sources).reduce((a,b)=>a+b,0):0
  return {points,sources,linked,works,iron,fast:linked&&foundries>0}
 }
-export const trainingCost=(kind:Role,fast:boolean)=>!fast&&(kind==='rider'||kind==='battery')?2:1
+export const trainingCost=(kind:Role,fast:boolean)=>kind==='battery'?(fast?2:4):kind==='rider'&&!fast?2:1
+// A newly linked foundry can finish the current unit, but never creates spare points.
+function needed(b:Batch,fast:boolean){
+ return Math.max(0,trainingCost(b.units[b.trained],fast)-b.partial)
+}
 export function workLeft(b:Batch,fast:boolean){
- return b.units.slice(b.trained).reduce((n,k)=>n+trainingCost(k,fast),0)-b.partial
+ return b.units.slice(b.trained+1).reduce((n,k)=>n+trainingCost(k,fast),needed(b,fast))
 }
 export function schedule(s:State,site:string){
  const {points,fast}=capacityAt(s,site)
@@ -95,10 +100,14 @@ function deploy(s:State,b:Batch){
  const roster=b.units.flatMap(k=>Array<Role>(squadSize).fill(k))
  const a={id:b.id,tile:b.site,count:roster.length,roster,spent:0,heavy:false,leader:false}
  s.troops+=roster.length
- const target=s.realm.armies.findIndex(u=>u.id===b.reinforce&&u.tile===b.site&&u.count+a.count<=40)
+ const target=s.realm.armies.findIndex(u=>u.id===(b.reinforce??b.muster)&&u.tile===b.site&&u.count+a.count<=40)
  if(target>=0){
    s.realm.armies[target]=mergedCompany(s,a,s.realm.armies[target])
-   return 'Company '+b.reinforce+' reinforced in '+siteName(s,b.site)
+   return 'Company '+s.realm.armies[target].id+' reinforced in '+siteName(s,b.site)
+ }
+ // The previous company may have marched away, filled up or been cancelled.
+ if(b.muster)for(const next of s.mobilization.queue){
+   if(next.site===b.site&&next.id>b.id&&next.muster===b.muster)next.muster=b.id
  }
  s.realm.armies.push(a)
  return 'Company '+a.id+' ready in '+siteName(s,b.site)
@@ -118,7 +127,7 @@ export function train(s:State,news:string[]){
    for(const b of s.mobilization.queue){
      if(b.site!==site)continue
      while(b.trained<b.units.length){
-       const need=trainingCost(b.units[b.trained],fast)-b.partial
+       const need=needed(b,fast)
        if(need>left){b.partial+=left;left=0;break}
        left-=need;b.trained++;b.partial=0
      }
@@ -138,12 +147,13 @@ export function validateMobilization(s:State){
  for(const b of queue){
    if(!b||!site(b.site)||!positive(b.id)||!b.id||b.id>=s.realm.serial||ids.has(b.id)||
      !Array.isArray(b.units)||!b.units.every(k=>kinds.includes(k))||!positive(b.trained)||b.trained>=b.units.length||
-     ![0,1].includes(b.partial)||!positive(b.recruits)||b.recruits>b.units.length*squadSize||
+     !positive(b.partial)||!positive(b.recruits)||b.recruits>b.units.length*squadSize||
      (b.site!==CAPITAL&&b.recruits!==b.units.length*squadSize)||!b.paid||
      ![b.paid.gold,b.paid.materials,b.paid.supplies].every(positive))throw Error('Invalid training order')
    const total=b.units.reduce((sum,k)=>sum+prices[k],0)
    if(![total,total*4/5].includes(b.paid.gold)||b.paid.materials!==b.units.reduce((sum,k)=>sum+materialCosts[k],0)||
      b.paid.supplies!==b.units.length*enlistFood||b.partial>=trainingCost(b.units[b.trained],false)||
+     (b.muster!==undefined&&(!positive(b.muster)||!b.muster||b.muster>b.id||b.units.length!==1||b.reinforce!==undefined))||
      (b.reinforce!==undefined&&(!positive(b.reinforce)||!b.reinforce||b.reinforce>=b.id)))throw Error('Invalid order costs or progress')
    ids.add(b.id)
  }

@@ -380,7 +380,7 @@ it('keeps a surviving squad nickname across battles and grants veteran damage in
  n.realm.armies[0].spent=0
  const again=startCombat(beginBattle(n,b.target,b.company).battle!)
  const returned=again.squads.find(v=>v.nickname==='Riveters')!
- expect(returned).toMatchObject({role:'line',ap:2,hp:11})
+ expect(returned).toMatchObject({role:'line',ap:3,hp:11}) // Opening initiative, like every attacker
  expect(forecast(again,returned,again.squads.find(u=>u.enemy)!).veteran).toBe(1)
  expect(isVeteran(returned)).toBe(true)
  expect(nextRound(again).squads.find(v=>v.id===returned.id)?.ap).toBe(2)

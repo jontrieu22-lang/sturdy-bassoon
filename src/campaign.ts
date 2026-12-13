@@ -298,7 +298,7 @@ export function forceStrength(f:Force){
  const crew=f.units.reduce((n,u)=>n+u.crew,0)
  return f.count*f.units.reduce((n,u)=>n+u.crew*effectiveness(u.hp,maxHP[u.role]),0)/Math.max(1,crew)
 }
-function battle(s:State,f:Force,id:string,news:string[]){
+export function defenseAt(s:State,id:string){
  const defenders=s.realm.armies.filter(u=>u.tile===id)
  const capital=id===CAPITAL,local=s.realm.villages[id]
  const base=capital?8+reserve(s):local?.protected?local.defense:local?.status==='Claimed'?6+6*(local.level??0):s.realm.cities.includes(id)?14:0
@@ -306,7 +306,16 @@ function battle(s:State,f:Force,id:string,news:string[]){
  const fortified=capital||s.realm.cities.includes(id)||!!local?.level
  const defense=(base+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1))*(fortified?1.15:1)
  const name=hex(s,id).name??local?.name??id
- const win=defense>=forceStrength(f)*(!fortified&&!local?1.15:1)
+ return {defenders,capital,local,base,fortified,pass,defense,name}
+}
+export const initiative=1.15
+function battle(s:State,f:Force,id:string,news:string[]){
+ if(s.incoming){s.incoming.push({force:f.id,tile:id});return}
+ autoBattle(s,f,id,news)
+}
+function autoBattle(s:State,f:Force,id:string,news:string[]){
+ const {defenders,capital,local,defense,name}=defenseAt(s,id)
+ const win=defense>=forceStrength(f)*initiative
  let harm=Math.ceil(forceStrength(f)*(win?.18:.55))
  for(const a of defenders){
    const hit=Math.min(harm,a.count)
@@ -330,24 +339,55 @@ function battle(s:State,f:Force,id:string,news:string[]){
        return crew?[{...u,crew}]:[]
      })
    }
-   if(capital){
-     s.campaign.fort=Math.max(0,s.campaign.fort-Math.max(12,f.count))
-     news.push('Ironhaven breached! Integrity '+s.campaign.fort+'/100.')
-   }else if(local?.status==='Claimed'&&f.owner&&f.kind==='Legion'&&!defenders.some(a=>a.count)){
-     local.status='Occupied';local.patron=f.owner
-     local.trade=false;local.protected=false
-     const detail=ownerName(f.owner)+' seized '+local.name+'. Defeat the garrison or pay for its withdrawal.'
-     news.push(detail)
-     remember(s,{tile:id,title:local.name+' fell',detail,rival:f.owner})
-     removeForce(s,f.id)
-   }else if(local||s.realm.cities.includes(id)){
-     s.realm.gold=Math.max(0,s.realm.gold-35)
-     s.stock.materials=Math.max(0,s.stock.materials-70)
-     if(local){local.trade=false;local.protected=false;local.trust=0}
-     f.goal=CAPITAL
-     news.push(name+' pillaged. Lost up to 35 gold and 70 materials.')
-   }else news.push('Company attacked at '+id+'.')
+   breach(s,f,id,news)
  }
+}
+export function breach(s:State,f:Force,id:string,news:string[]){
+ const {defenders,capital,local,name}=defenseAt(s,id)
+ if(capital){
+   s.campaign.fort=Math.max(0,s.campaign.fort-Math.max(12,f.count))
+   news.push('Ironhaven breached! Integrity '+s.campaign.fort+'/100.')
+ }else if(local?.status==='Claimed'&&f.owner&&f.kind==='Legion'&&!defenders.some(a=>a.count)){
+   local.status='Occupied';local.patron=f.owner
+   local.trade=false;local.protected=false
+   const detail=ownerName(f.owner)+' seized '+local.name+'. Defeat the garrison or pay for its withdrawal.'
+   news.push(detail)
+   remember(s,{tile:id,title:local.name+' fell',detail,rival:f.owner})
+   removeForce(s,f.id)
+ }else if(local||s.realm.cities.includes(id)){
+   s.realm.gold=Math.max(0,s.realm.gold-35)
+   s.stock.materials=Math.max(0,s.stock.materials-70)
+   if(local){local.trade=false;local.protected=false;local.trust=0}
+   f.goal=CAPITAL
+   news.push(name+' pillaged. Lost up to 35 gold and 70 materials.')
+ }else news.push('Company attacked at '+id+'.')
+}
+// Simultaneous attacks use the survivors of the previous fight. Skip a destroyed
+// target or an attacker removed elsewhere during the same frontier phase.
+function pruneAttacks(s:State){
+ if(!s.incoming)return
+ s.incoming=s.incoming.filter(({force,tile})=>s.campaign.forces.some(f=>f.id===force)&&defenseAt(s,tile).defense>0)
+ if(!s.incoming.length||s.campaign.result)delete s.incoming
+}
+export function incomingAttack(s:State){
+ const next=s.incoming?.[0]
+ const force=next&&s.campaign.forces.find(f=>f.id===next.force)
+ if(next&&force)return {...defenseAt(s,next.tile),tile:next.tile,force}
+}
+export function finishDefense(s:State,news:string[]){
+ s.incoming?.shift()
+ checkResult(s)
+ pruneAttacks(s)
+ s.campaign.reports=[...news.map(e=>'T'+s.turn+' · '+e),...s.campaign.reports].slice(0,24)
+ s.log=[news.join(' '),...s.log].slice(0,30)
+}
+export function autoDefend(s:State){
+ if(s.battle||!s.incoming?.length)return s
+ const n=structuredClone(s),attack=incomingAttack(n),news:string[]=[]
+ if(!attack)return s
+ autoBattle(n,attack.force,attack.tile,news)
+ finishDefense(n,news)
+ return n
 }
 // Local patrols contest a vein. They never pursue the capital or force combat.
 function localFrontier(s:State,news:string[]){
@@ -564,6 +604,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false,shortage=false){
    if(!f.patrol&&seen.has(f.tile)&&dist(s,f.tile,f.goal)<=2)events.push(f.kind+' at '+f.tile+' approaching '+(s.realm.villages[f.goal]?.name??'Ironhaven')+'.')
  }
  checkResult(s)
+ pruneAttacks(s)
  c.reports=[...events.map(e=>'T'+s.turn+' · '+e),...c.reports].slice(0,24)
  news.unshift(...events)
 }
