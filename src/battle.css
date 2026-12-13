@@ -98,14 +98,14 @@
 .muster>section{width:min(740px,100%);padding:clamp(12px,3vw,32px);border:3px double #ad925d;background:#132522;box-shadow:0 20px 70px #0006}
 .muster h1{font-size:clamp(26px,4vw,40px);margin-top:10px}
 .muster h2{margin-top:22px}
-.muster .slots,.muster .choices{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.muster .slots,.muster .choices{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
 .muster .choices{grid-template-columns:repeat(4,1fr)}
 .muster .slots button,.muster .choices button{display:grid;justify-items:center;align-content:start;gap:6px;padding:8px 3px;min-width:0}
 .muster button span{display:block;position:relative;width:min(100%,68px);aspect-ratio:1}
 .muster .slots button[aria-pressed=true]{border-color:#ffd380;background:#29534b;box-shadow:inset 0 0 0 1px #ffd380}
 .muster .choices small{letter-spacing:0}
 .muster .advance{margin-top:20px}
-@media(max-width:540px){.muster .choices{grid-template-columns:1fr}.muster .choices button{grid-template-columns:56px 1fr;gap:2px;text-align:left;justify-items:start}.muster .choices button span{grid-row:span 3}}
+@media(max-width:540px){.muster .choices{grid-template-columns:1fr}.muster .choices button{grid-template-columns:56px 1fr;gap:2px;text-align:left;justify-items:start}.muster .choices button span{grid-row:span 4}}
 .muster-title,.lesson-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .battle .guide-open{border-color:#be9b62;color:#ffda92;margin-bottom:8px}
 .combat-guide{margin:auto;width:min(480px,92vw);max-height:90dvh;background:#152c29;color:#ffe6b5;border:3px double #bd995d;padding:22px;text-align:left}
@@ -158,3 +158,22 @@
 .unit-menu b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .unit-menu>div button{flex-shrink:0}
 .battle .identity{clear:none}
+.muster .budget{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:12px;background:#0c1b19;border:1px solid #746446}
+.muster .budget strong,.muster .choices b{color:#ffda92}
+.muster .budget strong{font-size:20px}
+.muster .slots button{color:#efc480}
+.muster button:disabled{opacity:.52;cursor:default}
+@media(max-width:540px){.muster .slots{grid-template-columns:repeat(4,minmax(0,1fr))}.muster .slots button span{width:42px}}
+
+.battle .square.aimed{outline:3px solid #ffd788;outline-offset:-3px;background:#ac431b66}
+.attack-preview{position:absolute;z-index:9;width:224px;max-width:100%;padding:10px 12px;background:#102523;border:1px solid #e3b86a;border-radius:8px;color:#eee6cd;box-shadow:0 5px 15px #0009;font-size:14px;outline:none}
+.attack-result{display:flex;justify-content:space-between;gap:4px;margin-bottom:3px}
+.attack-result strong{color:#ffa98e;white-space:nowrap}
+.attack-preview summary{cursor:pointer;padding:6px 0;color:#eaca91}
+.attack-preview .damage-rows{font-size:13px;max-height:clamp(60px,20vh,180px);overflow:auto;margin:0 0 5px}
+.attack-preview .damage-rows>div{padding:3px 0;gap:6px}
+.attack-preview .damage-total{font-size:14px;margin-top:4px}
+.attack-preview button{flex:1;padding:7px}
+.attack-preview.below{border-top-width:3px}
+.attack-preview.above{border-bottom-width:3px}
+@media(max-width:540px){.attack-preview .damage-rows{max-height:14vw}}

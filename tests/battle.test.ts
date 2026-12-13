@@ -382,3 +382,25 @@ it('keeps a surviving squad nickname across battles and grants veteran opening A
  expect(isVeteran(returned)).toBe(true)
  expect(nextRound(again).squads.find(v=>v.id===returned.id)?.ap).toBe(2)
 })
+
+it('enforces practice budgets and resizes both companies without changing defenders',()=>{
+ for(const bridge of [false,true]){
+   const s=exercise(initialState(42),bridge,19,true)
+   expect(chooseDemoRoster(s,[])).toBe(s)
+   expect(chooseDemoRoster(s,Array(5).fill('battery'))).toBe(s)
+   const large=chooseDemoRoster(s,Array(8).fill('line'))
+   const b=large.battle!
+   expect(remaining(b)).toBe(40)
+   expect(large.realm.armies[0].roster).toHaveLength(40)
+   expect(new Set(b.squads.map(u=>u.id)).size).toBe(b.squads.length)
+   expect(new Set(b.squads.map(u=>u.pos)).size).toBe(b.squads.length)
+   expect(b.squads.every(u=>!b.walls.includes(u.pos))).toBe(true)
+   const small=chooseDemoRoster(large,['sapper'])
+   expect(small.troops).toBe(5)
+   expect(small.realm.armies[0].count).toBe(5)
+   expect(remaining(small.battle!)).toBe(5)
+   expect(small.battle!.squads.filter(u=>u.enemy)).toEqual(s.battle!.squads.filter(u=>u.enemy))
+ }
+ const campaign=exercise(initialState(42))
+ expect(chooseDemoRoster(campaign,['line'])).toBe(campaign)
+})

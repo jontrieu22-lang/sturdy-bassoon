@@ -9,6 +9,7 @@ import {battlefield,columns,cells} from './battleMap'
 export {columns,cells}
 export type Squad={nickname?:string,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
+ practice?:boolean,rosterChosen?:boolean,
  fullCover?:number[],waitingNames?:Partial<Record<Role,string[]>>,
  researchAbilities?:string[];usedResearchAbilities?:string[];
  deploying?:boolean,layout?:string,fortified?:boolean,force?:number,waitingXP?:number[],
@@ -331,12 +332,15 @@ export function exercise(s:State,ironbridge=false,terrainSeed=s.seed,demo=false)
  }
  n.realm.armies.push({id:n.realm.serial++,tile:hex.id,count:demo?30:20,spent:0,leader:false,heavy:false})
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
- if(!ironbridge)return beginBattle(n,target,1,terrainSeed)
- const village=n.realm.villages[target]
- village.name="Ironbridge"
- if(!demo)village.defense=20
+ if(ironbridge){
+   const village=n.realm.villages[target]
+   village.name="Ironbridge"
+   if(!demo)village.defense=20
+ }
  const scenario=beginBattle(n,target,1,terrainSeed)
  const b=scenario.battle!
+ if(demo)b.practice=true
+ if(!ironbridge)return scenario
  Object.assign(b,battlefield(terrainSeed,false,true))
  const starts=demo?[35,57,12,44,78,89,63,41,86,54,20,31,75,97]:[35,57,12,44,63,41,86,54]
  b.squads.forEach((u,i)=>{u.pos=starts[i]+columns})
@@ -356,18 +360,37 @@ export function researchAbility(b:Battle,id:keyof typeof researchAbilities):Batt
  n.log=[researchAbilities[id].name+' used.',...n.log].slice(0,8);return n
 }
 
+export const practiceBudget=160
+export const squadCosts:Record<Role,number>={line:20,rider:25,battery:35,sapper:30}
+export function resourcesLeft(order:Role[]){
+ return order.reduce((left,k)=>left-squadCosts[k],practiceBudget)
+}
+
 export function chooseDemoRoster(s:State,order:Role[]){
  const b=s.battle
- if(!b?.deploying||order.some(k=>!kinds.includes(k)))return s
- const ours=b.squads.filter(u=>!u.enemy)
- if(order.length!==ours.length)return s
- const n=structuredClone(s)
+ if(!b?.practice||!b.deploying||!order.length||order.length>8||
+    order.some(k=>!kinds.includes(k))||resourcesLeft(order)<0)return s
+ const n=structuredClone(s),battle=n.battle!
  const army=n.realm.armies.find(a=>a.id===b.company)!
- army.roster=[]
- n.battle!.squads.filter(u=>!u.enemy).forEach((u,i)=>{
-   u.role=order[i]
-   u.ap=roles[order[i]].ap
-   army.roster!.push(...Array(u.hp).fill(order[i]))
+ const previous=battle.squads.filter(u=>!u.enemy)
+ const enemies=battle.squads.filter(u=>u.enemy)
+ // Keep placement and nicknames for retained squads when reopening the picker.
+ const chosen=order.map(kind=>{
+   const index=b.rosterChosen?previous.findIndex(u=>role(u)===kind):0
+   if(index<0||!previous.length)return undefined
+   const [unit]=previous.splice(index,1)
+   return {...unit,role:kind,ap:roles[kind].ap}
  })
+ const occupied=new Set(chosen.map(u=>u?.pos))
+ const ours=order.map((kind,i)=>{
+   if(chosen[i])return chosen[i]
+   const pos=positions.find(p=>p%columns===0&&!occupied.has(p))!
+   occupied.add(pos)
+   return {id:battle.serial++,pos,role:kind,enemy:false,hp:squadSize,ap:roles[kind].ap,xp:Array(squadSize).fill(0)}
+ })
+ battle.squads=[...ours,...enemies]
+ battle.rosterChosen=true
+ army.roster=order.flatMap(kind=>Array<Role>(squadSize).fill(kind))
+ n.troops=army.count=army.roster.length
  return n
 }
