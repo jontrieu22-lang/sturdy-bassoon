@@ -79,7 +79,7 @@
 .battle .square .hit-loss{top:25%;right:12%;font-size:19px;animation:loss 440ms 190ms both}
 @keyframes loss{from{opacity:0;translate:0 8px}25%{opacity:1}to{translate:0 -14px}}
 @media(prefers-reduced-motion:reduce){.battle .pulse{display:none}.battle .square .hit-loss{animation:none}}
-.battle .square.walk:after{content:attr(data-cost);display:grid;place-items:center;width:32%;min-width:15px;font:bold clamp(10px,1vw,14px) Barlow;color:#e1fff6;border-width:1px}
+.battle .square.walk:after{content:attr(data-cost) ' AP';display:grid;place-items:center;width:66%;min-width:24px;aspect-ratio:auto;padding:2px 0;border-radius:3px;white-space:nowrap;font:bold clamp(9px,1vw,14px) Barlow;color:#e1fff6;border-width:1px}
 .battle .square.walk[data-cost="2"]:after{background:#234773;border-color:#add5ff}
 .battle .square.walk[data-cost="3"]:after{background:#513b73;border-color:#d4bdff}
 .fieldkey span{display:inline-flex;align-items:center;gap:4px}
@@ -120,3 +120,8 @@
 .battle .combat-guide .lesson-tip{padding:12px;border-left:3px solid #e9bc75;background:#24443f;color:#ffe8b9}
 .lesson-actions button:first-child{margin-right:auto}
 .lesson-actions button:last-child{background:#e9bc75;color:#11211f}
+.order-status{clear:both;margin:12px 0;padding:12px;border:1px solid #b99964;background:#1d3833}
+.order-status>strong{display:block;font-size:24px;color:#ffdc8a}
+.order-status>span,.battle .prediction>span{display:block;margin-top:5px;font-size:13px;line-height:1.4}
+.battle .round-help{font-size:12px;color:#e5c489}
+@media(max-width:800px){.counter em{top:auto;bottom:22%;font-size:8px}}

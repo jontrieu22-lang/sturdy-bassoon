@@ -18,6 +18,17 @@ function terrain(b:Battle,i:number,u?:Squad){
  return ''
 }
 
+function attackAvailability(u:Squad,ap=u.ap){
+ if(u.attacked)return 'Attack already used this round.'
+ if(role(u)==='rider')return 'One adjacent strike available, even at 0 AP.'
+ if(role(u)==='battery')return ap>=2?'Can fire: costs 2 AP.':'Cannot fire: needs 2 AP.'
+ return ap>=1?'Can shoot: needs 1 AP and uses all remaining AP.':'Cannot shoot: needs 1 AP.'
+}
+
+function movePreview(u:Squad,cost:number){
+ return `Move costs ${cost} AP · ${u.ap-cost} AP left afterward · ${attackAvailability(u,u.ap-cost)}`
+}
+
 // Sample the illustrated sheet with a small gutter around each silhouette.
 const frames={
  line:[30,0,400,408],rider:[410,0,398,408],battery:[812,0,432,408],
@@ -62,7 +73,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const b=beat?.before??state.battle!,outcome=beat?null:result(b)
  const [selected,pick]=useState(0),[leaving,confirm]=useState(false)
  const ours=b.squads.filter(u=>!u.enemy)
- const active=beat?undefined:ours.find(u=>u.id===selected&&canAct(b,u))||ours.find(u=>canAct(b,u))
+ const active=beat?undefined:ours.find(u=>u.id===selected)||ours.find(u=>canAct(b,u))||ours[0]
  const deploying=!!b.deploying
  const moves=active&&!deploying?moveCosts(b,active):new Map()
  const spec=active&&roles[role(active)]
@@ -73,6 +84,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const update=(next:Battle)=>{confirm(false);commit({...state,battle:next})}
  function animate(pos?:number){
    if(beat)return
+   if(pos!==undefined&&active)pick(active.id)
    const beats:Beat[]=[]
    const next=pos===undefined?nextRound(b,beats):act(b,active!.id,pos,beats)
    play(beats)
@@ -98,8 +110,8 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    const hill=b.hills.includes(i),trough=b.troughs.includes(i)
    const effect=terrain(b,i,u??active)
    const Icon=cover?ShieldHalf:hill?Mountain:Waves
-   const action=deployTile&&!u?'Deploy selected squad':hit?'Attack · '+hit+' damage':moves.has(i)?'Move · '+moves.get(i)+' AP':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
-   return <button key={i} data-cost={moves.get(i)} disabled={deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!canAct(b,u)))}
+   const action=deployTile&&!u?'Deploy selected squad':hit?'Attack · '+hit+' troops lost':moves.has(i)&&active?movePreview(active,moves.get(i)!):wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
+   return <button key={i} data-cost={moves.get(i)} disabled={deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy))}
     onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · '+u.hp+'/5 troops · '+attackPercent(u.hp)+'% attack power · ':'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(effect?' · '+effect:'')}
     className={['square',deployTile&&'deploy-tile',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active&&deploying)update(place(b,active.id,i));else if(active)animate(i)}}>
@@ -109,15 +121,15 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
     <Miniature kind={role(u)} enemy={u.enemy}/><b className="number">{roles[role(u)].symbol}{u.id}</b><span className="pips">{Array.from({length:u.hp},(_,j)=><i key={j}/>)}</span>
-    {!u.enemy&&<em>{'•'.repeat(u.ap)||(canAct(b,u)?'⚡':'–')}</em>}</span>}
+    {!u.enemy&&<em>{u.ap} AP</em>}</span>}
     {beat&&beat.loss>0&&actor&&role(actor)!=='rider'&&i===beat.path[0]&&<span className="pulse"/>}
     {beat&&beat.loss>0&&i===beat.path[1]&&<strong className="hit-loss" key={beat.actor}>−{beat.loss}</strong>}
     {!!hit&&<strong>−{hit}</strong>}
    </button>
  })}
  </div>
- <div className="prediction" aria-live="polite">{deploying?<b>Select a squad, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active&&moves.has(hover)?<b>Move · {moves.get(hover)} AP · {terrain(b,hover,active)||'Open ground'}</b>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · −{forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:<span>M · Laser musketeers &nbsp; C · Mechanical cavalry &nbsp; A · Arc artillery</span>}</div>
- <div className="fieldkey"><span>Gold · attack range</span><span>Numbers · AP cost</span><span>Bars · troops</span><span>Red −N · damage</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1 damage</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> Trough +1 AP to enter</span></div>
+ <div className="prediction" aria-live="polite">{deploying?<b>Select a squad, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'} · Attack still needs a target in range.</span></>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · Attack removes {forecast(b,active,preview).loss} troops</b> {forecast(b,active,preview).detail}</>:active?<b>{active.ap} AP left · {attackAvailability(active)}</b>:<span>Select a blue squad to see its orders.</span>}</div>
+ <div className="fieldkey"><span>AP = action points</span><span>Empty tile “2 AP” · costs 2 AP to move there</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 troops</span><span>Bars · surviving troops</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1 damage</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> Trough +1 AP to enter</span></div>
  </div>
  <aside aria-label="Squad orders">
  {demo&&!beat&&<CombatGuide start={deploying?1:2}/>}
@@ -132,16 +144,24 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <button className="advance" onClick={()=>{point(-1);update(startCombat(b))}}>Start battle <ChevronRight size={18}/></button>
  </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?'DEFENDERS':'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
- <small>{active?'SQUAD '+active.id+'  /  '+active.ap+' AP':'FIELD ORDERS'}</small>
+ <small>{active?'SQUAD '+active.id:'FIELD ORDERS'}</small>
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
- <div className="stats">Move {stride(b,active)}/AP · Range {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)}<br/>{active.xp?.slice(0,active.hp).every(x=>x>=2)?'Veteran · ':''}{active.hp}/5 troops · {attackPercent(active.hp)}% attack power{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
- <p>{!active.ap?'Charge ready · Click an adjacent enemy to strike at 0 AP.':active.attacked?'Strike spent. Use remaining AP to reposition.':role(active)==='battery'&&active.ap<2?'Artillery moved. Fire available next round.':spec.tip}</p>
+ <div className="order-status" aria-live="polite">
+ <strong>{active.ap} AP left</strong><span>Action points · refresh to {spec.ap} each round</span>
+ <p>{active.ap?`Move up to ${stride(b,active)} ${stride(b,active)===1?'tile':'tiles'} per AP on open ground.`:'No movement left this round.'} Each move click costs at least 1 AP.</p>
+ <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'A strike costs 1 AP if you have any left.'}</p>
+ {!active.attacked&&(role(active)==='rider'||active.ap>=(role(active)==='battery'?2:1))&&<span>{targets.length?`${targets.length} ${targets.length===1?'enemy is':'enemies are'} in range. Click a red −number to attack.`:'No enemy in attack range from here.'}</span>}
+ {role(active)==='line'&&active.ap===2&&!active.attacked&&<span>Move to a “1 AP” tile, then shoot. A “2 AP” move leaves no shot.</span>}
+ {role(active)==='battery'&&active.ap===2&&!active.attacked&&<span>Choose movement or firing this round.</span>}
+ </div>
+ <div className="stats">Attack range: {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)} {maxRange(b,active)===1?'tile':'tiles'}<br/>{active.xp?.slice(0,active.hp).every(x=>x>=2)?'Veteran · ':''}{active.hp}/5 troops · {attackPercent(active.hp)}% attack power{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
  </>}
- <p>{active?'Numbers show AP cost. Click a tile to move or a marked enemy to attack.':'End the round to let the defenders act.'}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} disabled={!canAct(b,u)} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
+ <p>Each squad attacks once per round. Select another squad to give it orders.</p>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{!u.ap&&canAct(b,u)?'0 AP · Strike':u.ap+' AP left'}</span></button>)}</div>
  <div className="research-tactics">{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilities[key].description} disabled={!!outcome||b.usedResearchAbilities?.includes(key)||(key==='siegecraft'&&!b.walls.length)} onClick={()=>update(researchAbility(b,key))}>{researchAbilities[key].name} · once per battle</button>})}</div>
  <button className="advance" disabled={!!outcome} onClick={()=>{pick(0);animate()}}>End round <ChevronRight size={18}/></button>
+ <p className="round-help">End round lets the enemy act, then restores your squads’ AP and attacks.</p>
  </>}
  {!deploying&&<><small>FIELD REPORT</small>
  {b.log.slice(0,3).map((l,i)=><div className="dispatch" key={i}>{l}</div>)}</>}
