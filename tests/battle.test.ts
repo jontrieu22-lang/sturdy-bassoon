@@ -510,7 +510,7 @@ it('applies cover before artillery strips one layer, even on the killing hit',()
  const b=demo().battle!,v=b.squads.find(u=>u.enemy)!
  b.bonus=1;b.walls=[];b.cover=[37,39];b.fullCover=[37,39];b.builders={37:[11,12]}
  const gun={...b.squads[0],pos:33,role:'battery' as const,hp:8,ap:2}
- const other={...gun,id:99,pos:34}
+ const other={...gun,id:99,pos:70}
  v.pos=37;v.hp=9;v.role='line'
  b.squads=[gun,other,v]
  expect(forecast(b,gun,v)).toMatchObject({loss:4,coverChange:'Full → half cover'})
@@ -536,4 +536,47 @@ it('credits a sapper for stopping enemy artillery and lets it rebuild destroyed 
  const rebuilt=buildCover(after,u.id,u.pos)
  expect(coverLevel(rebuilt,33)).toBe(1)
  expect(rebuilt.builders?.[33]).toEqual([u.id])
+})
+
+it.each(['line','sapper','battery'] as const)('screens %s fire once across either team without damaging intervening units',kind=>{
+ const b=demo().battle!
+ b.walls=[];b.cover=[];b.hills=[];b.bonus=1
+ const u={...b.squads[0],role:kind,pos:33,hp:maxHP[kind],ap:2}
+ const v={...b.squads.find(a=>a.enemy)!,pos:36,role:'line' as const,hp:10}
+ const ally={...b.squads[1],pos:34},guard={...v,id:999,pos:35}
+ b.squads=[u,v]
+ const clear=forecast(b,u,v)
+ expect(clear.screen).toBeUndefined()
+ for(const screens of [[ally],[guard],[ally,guard]]){
+   b.squads=[u,v,...screens]
+   const shot=forecast(b,u,v)
+   expect(shot.screen).toBe(screens[0].pos)
+   expect(shot.loss).toBe(Math.round(clear.power*.75)-clear.drop)
+   const after=act(b,u.id,v.pos)
+   expect(after.squads[1].hp).toBe(v.hp-shot.loss)
+   expect(after.squads.slice(2)).toEqual(screens)
+   expect(forecast(b,v,u).screenLoss).toBe(1)
+ }
+})
+it('uses the same diagonal as sight and ignores a moving shooter’s previous position',()=>{
+ const b=demo().battle!,[u,guard]=b.squads,v=b.squads.find(a=>a.enemy)!
+ u.pos=33;guard.pos=45;v.pos=57;b.squads=[u,guard,v];b.walls=[]
+ expect(forecast(b,u,v).screen).toBe(45)
+ expect(forecast(b,v,u).screen).toBe(45)
+ guard.pos=44
+ expect(forecast(b,u,v).screen).toBeUndefined()
+ u.pos=45
+ expect(forecast(b,{...u,pos:33},v).screen).toBeUndefined()
+})
+it('lets Sharpshooter bypass screens while retaining terrain, range and armor rules',()=>{
+ const b=demo().battle!,[u,guard]=b.squads,v=b.squads.find(a=>a.enemy)!
+ u.pos=33;guard.pos=34;v.pos=37;v.role='sapper';b.squads=[u,guard,v]
+ b.bonus=1;b.cover=[37];b.walls=[];u.xp=[200];u.hp=11;u.legend='Sharpshooter'
+ expect(forecast(b,u,v)).toMatchObject({screen:34,sharpshooter:true,screenLoss:0,drop:1,cover:1,armor:1,loss:2})
+ b.walls=[35]
+ expect(inRange(b,u,v.pos)).toBe(false)
+ u.role='battery'
+ expect(inRange(b,u,35)).toBe(false)
+ expect(inRange(b,u,v.pos)).toBe(true)
+ expect(forecast(b,u,v).screenLoss).toBe(0)
 })

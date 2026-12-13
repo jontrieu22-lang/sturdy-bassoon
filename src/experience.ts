@@ -20,6 +20,7 @@ export const perks={
 } as const
 export type Perk=keyof typeof perks
 export const legendaryPerks={
+ 'Sharpshooter':'Fire through units without the 25% power penalty. Cover, armor and distance still apply.',
  'Eagle Eye':'+1 maximum attack range. Does not stack with high ground. Normal distance penalties still apply.',
  'Standard Bearer':'Adjacent allies deal +1 damage. Multiple standards do not stack.',
  'Field Commander':'Once per battle, give an adjacent ally 1 movement AP for this round.',
@@ -28,7 +29,7 @@ export const legendaryPerks={
  'Last Stand':'Survive the first lethal hit of each tactical battle with 1 HP.'
 } as const
 export type Legend=keyof typeof legendaryPerks
-export const excludedLegends=(u:Squad):Legend[]=>u.role==='rider'?['Eagle Eye']:[]
+export const excludedLegends=(u:Squad):Legend[]=>u.role==='rider'?['Eagle Eye','Sharpshooter']:[]
 // Legacy saves retain their aura until their next promotion report.
 export const legendOf=(u:Squad)=>xpOf(u)>=200?(u.legend??'Standard Bearer'):undefined
 export type Honors={legend?:Legend,regiment?:number,nickname?:string,specialty?:keyof typeof specialties,perks?:Perk[]}

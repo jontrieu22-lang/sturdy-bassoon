@@ -286,3 +286,5 @@
 .battle .command-orders button{border-color:#e8bb67;color:#ffe0a1}
 .legend-option{width:100%;text-align:left;line-height:1.3;font-size:14px}
 .legend-option b{display:block;color:#ffda87;font:18px Georgia;margin-bottom:4px}
+.battle .square[data-screen]{outline:2px dashed #ffdb80;outline-offset:-3px;box-shadow:inset 0 0 12px #ffcb5277}
+.attack-preview .screen-note{color:#ffda87;font-weight:600}

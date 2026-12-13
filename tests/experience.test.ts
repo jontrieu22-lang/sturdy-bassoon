@@ -232,3 +232,14 @@ it('only allows ranged Legends to choose Eagle Eye',()=>{
  first.role='line'
  expect(graduate(b,false,picks)?.[0].legend).toBe('Eagle Eye')
 })
+it('offers Sharpshooter only to Legendary ranged units',()=>{
+ const {b,first}=arena()
+ first.nickname='Lanterns';first.specialty='Scout';first.perks=['Mentor'];first.xp=[200]
+ const choices={[first.id]:{legend:'Sharpshooter' as const}}
+ first.role='rider'
+ expect(graduate(b,false,choices)).toBeUndefined()
+ for(const role of ['line','sapper','battery'] as const){
+   first.role=role
+   expect(graduate(b,false,choices)?.[0].legend).toBe('Sharpshooter')
+ }
+})

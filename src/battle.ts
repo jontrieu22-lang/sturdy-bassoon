@@ -198,14 +198,15 @@ export function armorValue(b:Battle,u:Squad){
  return Math.min(3,Number(role(u)==='sapper')+Number(u.specialty==='Sentinel')+equipment+Number(equipment>0&&doctrine(b,'armor-1')))
 }
 export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+Number(!u.enemy&&(role(u)==='rider'&&doctrine(b,'cavalry-drill')||role(u)==='battery'&&doctrine(b,'artillery-deployment')))+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
-function clear(b:Battle,p:number,q:number){
+function shotPath(p:number,q:number){
+ const tiles:number[]=[]
  const dx=q%columns-p%columns,dy=Math.floor(q/columns)-Math.floor(p/columns)
  const steps=Math.max(Math.abs(dx),Math.abs(dy))
  for(let i=1;i<steps;i++){
    const x=Math.round(p%columns+dx*i/steps),y=Math.round(Math.floor(p/columns)+dy*i/steps)
-   if(b.walls.includes(y*columns+x))return false
+   tiles.push(y*columns+x)
  }
- return true
+ return tiles
 }
 export function maxRange(b:Battle,u:Squad){
  const kind=role(u)
@@ -219,7 +220,7 @@ export function artilleryDeadZone(origin:number,pos:number){
 }
 export function inRange(b:Battle,u:Squad,pos:number){
  const kind=role(u),spec=roles[kind],d=range(u.pos,pos)
- return !u.holding&&!u.attacked&&u.ap>=(kind==='battery'?2:kind==='rider'?0:1)&&d>=spec.min&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'?!artilleryDeadZone(u.pos,pos):clear(b,u.pos,pos))
+ return !u.holding&&!u.attacked&&u.ap>=(kind==='battery'?2:kind==='rider'?0:1)&&d>=spec.min&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'?!artilleryDeadZone(u.pos,pos):!shotPath(u.pos,pos).some(tile=>b.walls.includes(tile)))
 }
 export function canAct(b:Battle,u:Squad){
  if(u.holding)return false
@@ -238,13 +239,18 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const fort=Number(v.enemy!==!!b.defending&&fortifiedCell(b,v.pos))
  const condition=effectiveness(u.hp,unitMax(u))
  const power=Math.round(base*multiplier*condition)+veteran+standard+counter
- const rawLoss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
+ // Use the sight line for both teams. A simulated move leaves the shooter's old tile empty.
+ const screen=kind==='rider'?undefined:shotPath(u.pos,v.pos).find(tile=>
+   b.squads.some(a=>a.pos===tile&&a.hp>0&&a.id!==u.id&&a.id!==v.id))
+ const sharpshooter=screen!==undefined&&legendOf(u)==='Sharpshooter'
+ const screenLoss=screen!==undefined&&!sharpshooter?power-Math.round(power*.75):0
+ const rawLoss=u.hp>0?Math.min(v.hp,Math.max(1,power-screenLoss-drop-cover-fort-armor)):0
  const lastStand=rawLoss>=v.hp&&!v.standUsed&&legendOf(v)==='Last Stand'
  const loss=lastStand?v.hp-1:rawLoss
  const stripsCover=kind==='battery'&&cover>0
  const coverChange=stripsCover?(cover===2?'Full → half cover':'Half cover removed'):''
- const detail=[lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(legendOf(u)==='Eagle Eye'?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense',coverChange].filter(Boolean).join(' · ')
- return {loss,lastStand,stripsCover,coverChange,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
+ const detail=[lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',screen!==undefined&&(sharpshooter?'Sharpshooter · screen ignored':'Unit in line · −25% power'),counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(legendOf(u)==='Eagle Eye'?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense',coverChange].filter(Boolean).join(' · ')
+ return {loss,screen,screenLoss,sharpshooter,counter,lastStand,stripsCover,coverChange,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
 export type Beat={before:Battle,actor:number,path:number[],loss:number,lastStand?:boolean}
@@ -256,7 +262,7 @@ export function route(b:Battle,from:number,to:number){
  return path
 }
 function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
- const {loss,lastStand,stripsCover,coverChange,power,drop,armor,fort,cover}=forecast(b,u,v)
+ const {loss,screenLoss,lastStand,stripsCover,coverChange,power,drop,armor,fort,cover}=forecast(b,u,v)
  beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,v.pos],loss,lastStand})
  // Pay the strike cost, then grant a movement point even after a full charge.
  u.ap=role(u)==='rider'?Math.max(0,u.ap-1)+1:0
@@ -270,7 +276,7 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
    }else if(!v.contributors?.includes(u.id))(v.contributors??=[]).push(u.id)
  }else if(u.enemy&&cover){
    // Credit each layer only when it changed HP loss, respecting overkill and the damage floor.
-   const at=(level:number)=>Math.min(v.hp,Math.max(1,power-drop-armor-fort-level))
+   const at=(level:number)=>Math.min(v.hp,Math.max(1,power-screenLoss-drop-armor-fort-level))
    for(let i=0;i<cover;i++){
      const builder=b.squads.find(a=>a.id===b.builders?.[v.pos]?.[i]&&!a.enemy)
      if(builder&&at(i)>at(i+1))earn(builder,'Protection')

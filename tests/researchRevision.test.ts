@@ -53,12 +53,15 @@ it('Sapper training builds full cover once per activation',()=>{
 })
 it('weapon and deployment improvements have role-specific effects',()=>{
  const b=field(),u=b.squads[0],enemy=b.squads[2]
+ b.squads[1].pos=34 // Keep the firing lane clear while comparing upgrades.
  const base=damage(b,u,enemy)
  b.doctrines=['laser-1','laser-2'];expect(damage(b,u,enemy)).toBe(base+2)
  u.role='battery';enemy.role='battery';enemy.hp=20
  b.doctrines=[];const battery=damage(b,u,enemy),move=stride(b,u)
  b.doctrines=['artillery-ammunition','counter-battery','artillery-deployment']
  expect(damage(b,u,enemy)).toBe(battery+3);expect(stride(b,u)).toBe(move+1)
+ b.squads[1].pos=23
+ expect(damage(b,u,enemy)).toBe(Math.round((battery+3)*.75))
  u.role='line';expect(stride(b,u)).toBe(2)
  u.role='rider';b.doctrines=['cavalry-drill'];expect(stride(b,u)).toBe(3)
 })
