@@ -1,7 +1,8 @@
 import {useState} from 'react'
 import {Miniature} from './Battlefield'
-import {roles,type Role} from './battle'
+import {roles,maxHP,squadSize,type Role} from './battle'
 import {canRecruit,kinds,squadPrice,materialCosts,quote,type Order} from './assembly'
+import {unitLabel} from './roster'
 import {built,type State} from './game'
 import {pace,reserve} from './realm'
 
@@ -15,13 +16,13 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
  <p>Ironhaven · {s.realm.gold} gold · {s.stock.materials} materials · {reserve(s)} in reserve · {s.civilians} civilians</p>
  {kinds.filter(k=>canRecruit(s,k)).map(k=><div className="squad-option" key={k}>
   <span><Miniature kind={k}/></span>
-  <div><b>{roles[k].name}</b><small>{squadPrice(s,k)} gold · {materialCosts[k]} materials · 5 troops</small>
+  <div><b>{roles[k].name}</b><small>{squadPrice(s,k)} gold · {materialCosts[k]} materials · {maxHP[k]} HP</small>
   <small>{{line:'Ranged infantry',rider:'Mechanical cavalry',battery:'Long-range support',sapper:'Builds checkpoints · Range 6 · Move 2/AP · −1 damage taken'}[k]}</small></div>
   <button aria-label={'Remove '+roles[k].name} disabled={!order[k]} onClick={()=>change(k,-1)}>−</button>
   <strong>{order[k]}</strong>
   <button aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
  </div>)}
- <p aria-live="polite">{count/5} squads · {count} troops · {cost} gold · {materials} materials {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} civilians recruited from {s.civilians}{count>40?' · Extra squads enter as reinforcements':''}</p>
+ <p aria-live="polite">{unitLabel(count/squadSize)} · {cost} gold · {materials} materials {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} civilians recruited from {s.civilians}{count>40?' · Extra units enter as reinforcements':''}</p>
  <button disabled={!!error} onClick={()=>buy(order)}>Buy army · {cost} gold · {materials} materials</button> {error||'Ready immediately in Ironhaven'}
  </section>
 }

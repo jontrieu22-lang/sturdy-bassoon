@@ -15,7 +15,7 @@ export function formation(b:Battle,shape:typeof formations[number]){
  if(!b.deploying)return b
  const n=structuredClone(b)
  const units=n.squads.filter(u=>!u.enemy)
- const rows=shape==='Spread'?[1,9,3,7,5,0,10,4]:[5,4,6,3,7,2,8,1]
+ const rows=shape==='Spread'?[1,9,3,7,5,0,10,4,6,2]:[5,4,6,3,7,2,8,1,9,0]
  units.forEach((u,i)=>{
    const row=rows[i]
    const col=shape==='Wedge'?Math.max(0,2-Math.abs(row-5)):1

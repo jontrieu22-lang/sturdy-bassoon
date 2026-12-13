@@ -2,13 +2,13 @@ import {reserveStart} from './reserves'
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {canAct,chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {buildCover,renameSquad,isVeteran,toggleHold,canAct,chooseDemoRoster,moveCosts,maxHP,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
 it('opens with four squads and spends AP only on legal moves',()=>{
  const s=demo(),b=s.battle!,u=b.squads[0]
- expect(b.squads.filter(x=>!x.enemy).map(x=>x.hp)).toEqual([5,5,5,5])
+ expect(b.squads.filter(x=>!x.enemy).map(x=>x.hp)).toEqual([10,10,12,8])
  expect(act(b,u.id,b.walls[0])).toBe(b)
  expect(act(b,u.id,b.squads[1].pos)).toBe(b)
  expect(act(b,u.id,120)).toBe(b)
@@ -20,11 +20,11 @@ it('opens with four squads and spends AP only on legal moves',()=>{
 it('cover reduces damage and attacking ends an activation',()=>{
  const b=demo().battle!,u=b.squads[0],v=b.squads.find(x=>x.enemy)!
  v.pos=u.pos+2;b.cover=[]
- expect(damage(b,u,v)).toBe(3)
+ expect(damage(b,u,v)).toBe(4)
  b.cover=[v.pos]
  const n=act(b,u.id,v.pos)
  expect(n.squads[0].ap).toBe(0)
- expect(remaining(n,true)).toBe(13)
+ expect(n.squads.find(x=>x.id===v.id)?.hp).toBe(7)
  expect(act(n,u.id,v.pos)).toBe(n)
 })
 it('can finish a complete battle, choose spoils and preserve casualties',()=>{
@@ -86,7 +86,7 @@ it('supports a cavalry move, single strike and withdrawal',()=>{
  const moved=act(b,c.id,36)
  const hit=act(moved,c.id,37)
  expect(hit.squads[0].ap).toBe(1)
- expect(hit.squads[1].hp).toBe(2)
+ expect(hit.squads[1].hp).toBe(4)
  expect(act(hit,c.id,37)).toBe(hit)
  const back=act(hit,c.id,33)
  expect(back.squads[0].pos).toBe(33)
@@ -101,8 +101,10 @@ it('uses the same damage from every side for both teams',()=>{
      const distance=kind==='rider'?1:4
      for(const step of [-11,-1,1,11]){
        const u={...v,enemy:!enemy,role:kind,pos:60+distance*step}
-       expect(damage(b,u,v)).toBe(3)
-       expect(damage(b,u,{...v,role:'battery'})).toBe(kind==='rider'?2:3)
+       for(const role of ['line','rider','battery','sapper'] as const){
+         const expected={line:4,rider:6,battery:5}[kind]-Number(role==='sapper')
+         expect(damage(b,u,{...v,role})).toBe(expected)
+       }
      }
    }
  }
@@ -111,9 +113,9 @@ it('applies cover and distant volley penalties together',()=>{
  const b=demo().battle!,u=b.squads[0],v=b.squads.find(x=>x.enemy)!
  u.pos=33;v.pos=38;b.walls=[];b.cover=[]
  expect(inRange(b,u,v.pos)).toBe(true)
- expect(damage(b,u,v)).toBe(2)
- b.cover=[v.pos];expect(damage(b,u,v)).toBe(1)
- expect(act(b,u.id,v.pos).squads.find(x=>x.id===v.id)?.hp).toBe(4)
+ expect(damage(b,u,v)).toBe(3)
+ b.cover=[v.pos];expect(damage(b,u,v)).toBe(2)
+ expect(act(b,u.id,v.pos).squads.find(x=>x.id===v.id)?.hp).toBe(8)
  v.pos=39;expect(inRange(b,u,v.pos)).toBe(false)
 })
 it('arc artillery ignores walls but cannot fire close or after moving',()=>{
@@ -152,7 +154,7 @@ it('shows enemy cavalry approach, attack and withdrawal in order',()=>{
  expect(end).toEqual(nextRound(b))
  expect(beats.map(x=>!!x.loss)).toEqual([false,true,false])
  expect(beats[0].path.at(-1)).toBe(beats[1].path[0])
- expect(beats[2].before.squads[0].hp).toBe(5-beats[1].loss)
+ expect(beats[2].before.squads[0].hp).toBe(10-beats[1].loss)
  expect(beats[2].path.at(-1)).toBe(end.squads[1].pos)
 })
 it('opens Ironbridge with eight distinct playable starting positions',()=>{
@@ -165,19 +167,29 @@ it('opens Ironbridge with eight distinct playable starting positions',()=>{
    expect(reach(b,u.pos,1).size).toBeGreaterThan(0)
  }
 })
-it('scales both sides including the cavalry matchup bonus before cover',()=>{
+it('blocks the whole artillery square even on hills and across diagonals',()=>{
  const b=demo().battle!
- b.bonus=1;b.cover=[];b.walls=[]
- expect(attackPercent(2.5)).toBe(60)
+ b.walls=[];b.hills=[60]
  for(const enemy of [false,true]){
-   const u=b.squads.find(x=>x.enemy===enemy)!
-   const v=b.squads.find(x=>x.enemy!==enemy)!
-   u.pos=33;v.role='line'
-   for(const kind of ['line','rider','battery'] as const){
-     u.role=kind;v.pos=kind==='rider'?34:37
-     const hits=[1,2,3,4,5].map(hp=>damage(b,{...u,hp},v))
-     expect(hits).toEqual({line:[1,2,2,3,3],rider:[1,2,2,3,3],battery:[1,2,2,3,3]}[kind])
-   }
+   const u={...b.squads[0],role:'battery' as const,pos:60,enemy}
+   for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++)expect(inRange(b,u,60+x+y*11)).toBe(Math.abs(x)===3||Math.abs(y)===3)
+   expect(inRange(b,u,60+4+3*11)).toBe(true)
+   expect(inRange(b,u,60+5+4*11)).toBe(true)
+   expect(inRange(b,u,60+5+5*11)).toBe(false)
+ }
+})
+it('applies the cavalry multiplier before cover even at low health and zero AP',()=>{
+ const b=demo().battle!
+ const rider=b.squads.find(u=>!u.enemy&&u.role==='rider')!
+ const target=b.squads.find(u=>u.enemy)!
+ b.squads=[rider,target];b.walls=[];b.cover=[56];b.bonus=1
+ rider.pos=55;rider.ap=0;target.pos=56
+ for(const kind of ['line','rider','battery','sapper'] as const){
+   target.role=kind;target.hp=maxHP[kind]
+   rider.hp=1
+   const loss=kind==='sapper'?4:5
+   expect(forecast(b,rider,target)).toMatchObject({base:4,multiplier:1.5,power:6,cover:1,loss})
+   expect(act(b,rider.id,target.pos).squads[1].hp).toBe(target.hp-loss)
  }
 })
 it('applies the wounded artillery preview exactly when firing',()=>{
@@ -185,7 +197,7 @@ it('applies the wounded artillery preview exactly when firing',()=>{
  b.squads=[u,v];b.walls=[];b.cover=[37];b.bonus=1
  u.pos=33;u.role='battery';u.hp=2;v.pos=37
  const preview=forecast(b,u,v)
- expect(preview.loss).toBe(1)
+ expect(preview.loss).toBe(4)
  expect(act(b,u.id,v.pos).squads[1].hp).toBe(v.hp-preview.loss)
 })
 it('spends multiple AP on a single legal path with an obstacle detour',()=>{
@@ -227,10 +239,11 @@ it('limits artillery at close range and reduces long shots on both sides',()=>{
  b.bonus=1;b.cover=[];b.hills=[]
  for(const enemy of [true,false]){
    const u={...b.squads[0],enemy,role:'battery' as const,pos:44},v={...b.squads[1],enemy:!enemy,pos:48}
-   expect(inRange(b,u,47)).toBe(false)
+   expect(inRange(b,u,46)).toBe(false)
+   expect(inRange(b,u,47)).toBe(true)
    expect(inRange(b,u,48)).toBe(true)
-   expect(damage(b,u,v)).toBe(3)
-   expect(damage(b,u,{...v,pos:51})).toBe(2)
+   expect(damage(b,u,v)).toBe(5)
+   expect(damage(b,u,{...v,pos:51})).toBe(4)
  }
 })
 it('keeps every layout connected with open deployment lanes',()=>{
@@ -314,11 +327,86 @@ it('allows one adjacent cavalry strike after a full 12-tile move',()=>{
  expect(inRange(moved,spent,44)).toBe(false)
  for(const enemy of [v,w]){
    const hit=act(moved,r.id,enemy.pos)
-   expect(remaining(hit,true)).toBeLessThan(remaining(moved,true))
+   expect(hit.squads.find(x=>x.id===enemy.id)?.hp).toBe(enemy.hp-6)
    expect(hit.squads[0]).toMatchObject({attacked:true,ap:0})
    expect(canAct(hit,hit.squads[0])).toBe(false)
    expect(act(hit,r.id,enemy===v?w.pos:v.pos)).toBe(hit)
  }
  expect(inRange(moved,{...spent,role:'line'},43)).toBe(false)
  expect(inRange(moved,{...spent,role:'battery'},46)).toBe(false)
+})
+
+it('holds a squad without spending AP, persists it and clears holds next round',()=>{
+ const s=demo(),b=s.battle!,u=b.squads[0],enemy=b.squads.find(v=>v.enemy)!
+ b.walls=[];b.troughs=[];enemy.pos=u.pos+2
+ const moved=act(b,u.id,u.pos+1)
+ const held=deserialize(serialize({...s,battle:toggleHold(moved,u.id)})).battle!
+ const unit=held.squads[0]
+ expect(unit.ap).toBe(1)
+ expect(moveCosts(held,unit).size).toBe(0)
+ expect(act(held,u.id,enemy.pos)).toBe(held)
+ expect(toggleHold(held,enemy.id)).toBe(held)
+ const resumed=toggleHold(held,u.id)
+ expect(act(resumed,u.id,enemy.pos).squads[0].attacked).toBe(true)
+ expect(nextRound(held).squads.every(v=>!v.holding)).toBe(true)
+})
+
+it('spends one AP and the attack to build and later upgrade cover for either side',()=>{
+ const state=demo(),b=state.battle!,[u,ally]=b.squads,foe=b.squads.find(x=>x.enemy)!
+ b.squads=[u,ally,foe];u.role='sapper';u.pos=55;ally.pos=56;foe.pos=66
+ b.walls=[44];b.cover=[];b.troughs=[];b.hills=[]
+ for(const pos of [44,54,57,66])expect(buildCover(b,u.id,pos)).toBe(b)
+ expect(buildCover(b,ally.id,56)).toBe(b)
+ expect(buildCover(toggleHold(b,u.id),u.id,55).cover).toEqual([])
+ const half=buildCover(b,u.id,56)
+ expect(half.squads[0]).toMatchObject({ap:1,attacked:true})
+ expect(damage(half,foe,ally)).toBe(3)
+ expect(act(half,u.id,66)).toBe(half)
+ expect(buildCover(half,u.id,56)).toBe(half)
+ const later=nextRound(half)
+ const full=buildCover(later,u.id,56)
+ expect(full.fullCover).toEqual([56])
+ expect(forecast(full,foe,ally)).toMatchObject({cover:2,loss:2})
+ expect(damage(full,ally,{...foe,pos:56})).toBe(2)
+ expect(deserialize(serialize({...state,battle:full})).battle).toEqual(full)
+ expect(buildCover(nextRound(full),u.id,56).fullCover).toEqual([56])
+})
+it('keeps a surviving squad nickname across battles and grants veteran opening AP only once',()=>{
+ const state=demo(),b=state.battle!,u=b.squads[0]
+ u.xp=Array(5).fill(2)
+ const named=renameSquad(b,u.id,'  Riveters  ')
+ const n=deserialize(serialize(resolveBattle({...state,battle:named},'Retreat')))
+ n.realm.armies[0].spent=0
+ const again=startCombat(beginBattle(n,b.target,b.company).battle!)
+ const returned=again.squads.find(v=>v.nickname==='Riveters')!
+ expect(returned).toMatchObject({role:'line',ap:3})
+ expect(isVeteran(returned)).toBe(true)
+ expect(nextRound(again).squads.find(v=>v.id===returned.id)?.ap).toBe(2)
+})
+
+it('enforces practice budgets and resizes both companies without changing defenders',()=>{
+ for(const bridge of [false,true]){
+   const s=exercise(initialState(42),bridge,19,true)
+   expect(chooseDemoRoster(s,[])).toBe(s)
+   expect(chooseDemoRoster(s,Array(6).fill('battery'))).toBe(s)
+   const large=chooseDemoRoster(s,Array(10).fill('line'))
+   const b=large.battle!
+   expect(remaining(b)).toBe(50)
+   expect(large.realm.armies[0].roster).toHaveLength(50)
+   expect(new Set(b.squads.map(u=>u.id)).size).toBe(b.squads.length)
+   expect(new Set(b.squads.map(u=>u.pos)).size).toBe(b.squads.length)
+   expect(b.squads.every(u=>!b.walls.includes(u.pos))).toBe(true)
+   for(const shape of ['Line','Spread','Wedge'] as const){
+     const slots=formation(b,shape).squads.filter(u=>!u.enemy).map(u=>u.pos)
+     expect(new Set(slots).size).toBe(10)
+     expect(slots.every(p=>p>=0&&p<cells&&!b.walls.includes(p))).toBe(true)
+   }
+   const small=chooseDemoRoster(large,['sapper'])
+   expect(small.troops).toBe(5)
+   expect(small.realm.armies[0].count).toBe(5)
+   expect(remaining(small.battle!)).toBe(5)
+   expect(small.battle!.squads.filter(u=>u.enemy)).toEqual(s.battle!.squads.filter(u=>u.enemy))
+ }
+ const campaign=exercise(initialState(42))
+ expect(chooseDemoRoster(campaign,['line'])).toBe(campaign)
 })

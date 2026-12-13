@@ -1,15 +1,17 @@
+import {companyUnits,squadSize} from './roster'
 import {visibleForce} from './campaign'
 import {facility,type State,type Tile} from './game'
 
 export function occupants(s:State,id:string){
   const companies=s.realm.armies.filter(a=>a.tile===id)
   const troops=companies.reduce((sum,a)=>sum+a.count,0)
+  const unitCount=companies.reduce((n,a)=>n+companyUnits(a).length,0)
   const pioneer=s.scout.tile===id
-  return {companies,troops,pioneer,count:companies.length+Number(pioneer)}
+  return {companies,unitCount,troops,pioneer,count:companies.length+Number(pioneer)}
 }
 
 export function markers(s:State,t:Tile){
-  const {companies,troops,pioneer}=occupants(s,t.id)
+  const {companies,unitCount,troops,pioneer}=occupants(s,t.id)
   const site=facility(t),post=s.outposts.includes(t.id),job=s.jobs.find(j=>j.tile===t.id)
   const deposit=t.resource&&{data:'Knowledge',supplies:'',materials:'Materials'}[t.resource]
   const village=s.realm.villages[t.id]
@@ -17,8 +19,8 @@ export function markers(s:State,t:Tile){
   const state=village?.patron?'◆':village?({Neutral:'◇',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
   const force=visibleForce(s,t.id)
   const signal=s.explored.includes(t.id)&&s.campaign.sites[t.id]
-  const base=force?'⚔ '+force.kind+' '+force.count:signal?'◇ '+signal:[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
+  const base=force?.kind==='Scout'?'Scout':force?'⚔ '+force.kind+' '+Math.ceil(force.count/squadSize):signal?'◇ '+signal:[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
   const army=companies.length?'⚔'+companies.length:''
-  const units=[pioneer?'⚒':'',army,troops?String(troops):''].filter(Boolean).join(' ')
-  return {base,units,army,pioneer,troops,important:!!(force||signal||village||site||post||t.name||job)}
+  const units=[pioneer?'⚒':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')
+  return {base,units,army,pioneer,troops,unitCount,important:!!(force||signal||village||site||post||t.name||job)}
 }

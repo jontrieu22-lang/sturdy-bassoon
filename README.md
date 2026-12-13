@@ -32,14 +32,14 @@ Production files are emitted to `dist/` and can be served by any static host.
 
 Play is open-ended. You can continue past turn 50, complete research and conquer rival capitals without ending your world. Losing Ironhaven ends play. Find frontier reports, logistics and repairs under Menu → Realm. Select Knowledge or Research to choose a discovery.
 
-Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Ten Laser Musketeers and five Sappers form Company 1, with five more troops in reserve. The company costs three gold and three food per turn in field upkeep. Choose any combination of these opening moves.
+Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Company 1 starts with two Musketeer units and one Sapper unit. Each draws five people from the strategic reserve, leaving five available. The company costs three gold and three food per turn in field upkeep. Choose any combination of these opening moves.
 
 - **Explore.** Select one of the two gold expedition beacons or open Frontier. Send the Pioneer and spend one move to search. Each starting site is reachable and searchable on turn one. Further sites appear through exploration.
 - **Expand.** Select the company badge and move to a highlighted tile. Its Sappers can build a checkpoint within three hexes of a connected settlement. A checkpoint near a foundry lets you restart it for 80 gold once construction finishes.
 - **Deal with a village.** Trade, negotiate protection, or march next door to fight. A roaming Automata patrol can contest a nearby materials deposit during turns 2–4. Defeating it yields 90 materials and 25 gold. A neutral village requesting protection also opens trade for free. Early rival scouts can be intercepted before they locate Ironhaven.
 - **Develop.** The Granary, Workshop, Archive, Trading Post and Barracks cost 12, 14, 16, 18 and 18 production respectively. The Trading Post earns eight gold per turn. Barracks cut the Army Assembler gold price by 20%. Research runs independently of construction.
 
-Expeditions can rescue 45 civilians, recover 70 materials and 20 gold, deploy five Musketeers, or bank 18 research points. Recovered machinery adds five base production for three turns. A merchant caravan buys 40 food for 20 gold once per turn in the Treasury for three turns, including the turn it arrives.
+Expeditions can rescue 45 civilians, recover 70 materials and 20 gold, deploy one Musketeer unit, or bank 18 research points. Recovered machinery adds five base production for three turns. A merchant caravan buys 40 food for 20 gold once per turn in the Treasury for three turns, including the turn it arrives.
 
 Older saves retain their terrain and existing armies. Construction progress scales to the revised costs. Open `/?fresh=1` to try the new opening without replacing a save.
 
@@ -85,25 +85,18 @@ UI commands call the simulation's validation rules; the same rules determine whe
 2. Formation-scale turn-based combat with cover, action points, overwatch, retreats, and persistent casualties.
 3. Rival strategic AI, empire conquest, captured-city integration, and open-ended play.
 
-## Squad battles
+## Unit battles
 
-Open [a practice battle](https://steel-and-alloy-combat.vercel.app/?battle=1) to choose six five-person squads without touching your autosave. Reload to restart.
+[Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. Survivors carry damage into the next fight and recover 20% of maximum HP per turn in a friendly city or claimed village.
 
-Start with Company 1 or deploy more squads from Armies. Move next to a neutral village or rival capital, select it and choose **Command battle**. Starting costs one campaign move. Auto-resolution is also available if the company meets the strength requirement.
+Select a visible rival scout and choose **Attack scout**. A company automatically approaches along an affordable route and spends one move to start the battle. Defeat the scout before it reports Ironhaven's position. Each scout is one individual with 10 HP and the infantry combat profile.
 
-On the 11×11 board, select a blue squad and click a highlighted square to move. Highlighted tiles show the total action point cost. Gold outlines mark attack range. The red number previews casualties. Shields reduce damage by one, with a minimum of one. End the round to let defenders act. Up to eight squads per side can deploy at once. Reserves enter between rounds as spaces open.
-
-A victory lets you decide a village’s fate or capture a city. Retreat keeps surviving troops but resets the opposition. Campaign losses persist.
-
-| Squad | AP | Reach | Special rule |
-| --- | --- | --- | --- |
-| Laser musketeers | 2 | 1–5 | A volley ends activation. At maximum range, damage drops by one. Ruins block the beam. |
-| Iron Couriers | 3 | 1 | Mounted mechanical cavalry can move after a strike. One strike per round even at zero AP, with +1 base damage against musketeers. |
-| Sappers | 2 | 1–6 | Move 2 tiles per AP and absorb 1 damage per hit. A company with a surviving Sapper can build a connected checkpoint on its tile. |
-| Arc artillery | 2 | 4–8 | Ignores ruins. Requires both points to fire. |
-
-Damage depends on squad strength, unit matchup, range and terrain. Attacks from every side deal equal damage under the same conditions.
-
+| Unit | HP | AP | Reach | Special rule |
+| --- | --- | --- | --- | --- |
+| Laser musketeers | 10 | 2 | 1–5 | A volley ends activation. |
+| Iron Couriers | 12 | 3 | 1 | Can strike once even at zero AP and reposition with remaining moves. |
+| Sappers | 15 | 2 | 1–6 | Build cover in battle and connected checkpoints on the map. |
+| Arc artillery | 8 | 2 | 3–8 | Fires over ruins. Requires two AP. Cannot fire inside its 5×5 blind spot. |
 
 ## Research MVP
 

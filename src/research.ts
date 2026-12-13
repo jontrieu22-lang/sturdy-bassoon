@@ -15,8 +15,8 @@ export const technologies:Technology[]=[
  t('automation','Industrial Automation','industry',['mass-production','computing'],480,['automation','manufacturing'],'Convert surplus materials into food; +30 gold/turn.'),
  t('militia','Organized Militia','military',[],40,['infantry','command'],'Split existing companies into independent formations.'),
  t('professional','Professional Armies','military',['militia'],80,['infantry','command'],'Assign a veteran Marshal to a company (+20% strength).'),
- t('artillery','Field Artillery','military',['militia','metallurgy'],140,['artillery','manufacturing'],'Recruit Arc artillery squads with indirect fire.'),
- t('combined-arms','Combined Arms','military',['professional','cavalry'],200,['command','mobility'],'Rally: restore 1 AP to friendly squads, once per battle.'),
+ t('artillery','Field Artillery','military',['militia','metallurgy'],140,['artillery','manufacturing'],'Recruit Arc artillery units with indirect fire.'),
+ t('combined-arms','Combined Arms','military',['professional','cavalry'],200,['command','mobility'],'Rally: restore 1 AP to friendly units, once per battle.'),
  t('siegecraft','Siegecraft','military',['artillery'],260,['artillery','engineering'],'Breach: remove one battlefield wall, once per battle.'),
  t('field-medicine','Field Medicine','military',['militia'],100,['infantry','growth'],'Recover two casualties per company per turn in friendly settlements.'),
  t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Develop claimed villages into townships.'),
@@ -36,7 +36,7 @@ export const technologies:Technology[]=[
  t('electricity','Electricity','lost',['mathematics','steam'],180,['energy','engineering'],'+40 power capacity; opens powered walker development.'),
  t('computing','Computing','lost',['mathematics'],240,['knowledge','automation'],'Survey a radius of five around the Pioneer for 30 knowledge; +20 knowledge/turn.'),
  t('autonomous','Autonomous Machinery','lost',['computing','mass-production'],400,['automation','engineering'],'+50% company strength.'),
- t('ai','Recovered AI','lost',['autonomous','electricity'],800,['automation','command'],'Overclock: restore all friendly squad AP once per battle; +40 gold/turn.'),
+ t('ai','Recovered AI','lost',['autonomous','electricity'],800,['automation','command'],'Overclock: restore all friendly unit AP once per battle; +40 gold/turn.'),
 ]
 export const technology=(id:string)=>technologies.find(t=>t.id===id)
 export const legacyBranches=[['agriculture','metallurgy','steam','mass-production','automation'],['militia','professional','logistics','ironsides','autonomous'],['mathematics','chemistry','electricity','computing','ai']]

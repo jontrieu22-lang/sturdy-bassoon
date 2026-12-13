@@ -247,7 +247,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }
        if(marks.units){
          const node=badge('formation',-.49)
-         for(const [key,value] of [['worker',marks.pioneer?'⚒':''],['companies',marks.army],['troops',marks.troops?String(marks.troops):'']]){
+         for(const [key,value] of [['worker',marks.pioneer?'⚒':''],['companies',marks.army],['troops',marks.unitCount?String(marks.unitCount):'']]){
            if(!value)continue
            const part=document.createElement('b')
            part.dataset.unit=key==='worker'?'0':'army'

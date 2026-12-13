@@ -141,7 +141,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
             const origin=c.getWorldPoint(0,0)
             tag.style.left=(x-origin.x)*c.zoom+'px'
             tag.style.top=(y-18-origin.y)*c.zoom+'px'
-            for(const [value,unit] of [['⚒','0'],[marks.army+' '+marks.troops,'army']]){
+            for(const [value,unit] of [['⚒','0'],[marks.army+' '+marks.unitCount,'army']]){
               if(unit==='0'?!marks.pioneer:!marks.army)continue
               const part=document.createElement('b')
               part.dataset.tile=t.id;part.dataset.unit=unit;part.textContent=value

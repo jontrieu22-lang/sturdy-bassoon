@@ -61,6 +61,6 @@ export function battlefield(seed:number,fortified:boolean,bridge=false){
 }
 export function advantage(fortified:boolean,field:boolean,round=1){
  if(fortified)return 'City defense · −1 damage to defenders in columns H–K'
- if(field)return round===1?'Field initiative · +1 AP per attacking squad this round':'Field initiative spent'
+ if(field)return round===1?'Field initiative · +1 AP per attacking unit this round':'Field initiative spent'
  return 'Village skirmish · No side bonus'
 }

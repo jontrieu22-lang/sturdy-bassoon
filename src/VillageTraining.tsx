@@ -1,8 +1,9 @@
+import {companyUnits,unitLabel} from './roster'
 import {hasTechnology} from './research'
 import {connected} from './campaign'
 import {townQuote,buildTown,yields} from './towns'
 import {distance,tileById,type State} from './game'
-import {roles} from './battle'
+import {roles,squadSize,maxHP} from './battle'
 import {Miniature} from './Battlefield'
 import {recruitPool,specialty,localMaterials,localPrice,improve,improvements,reinforce,type Improvement} from './localRecruits'
 
@@ -21,12 +22,12 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
    return <button key={work} className="crop" disabled={s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {q.materials} materials{q.supplies>0&&' · '+q.supplies+' food'}<small>{work==='grow'&&!v.level?'Unlock city management · ':''}{q.benefit}</small></button>
  })}
  </>}
- <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':available+'/5 ready · +'+(v.yard?2:1)+' per turn'}</small></b></div>
+ <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':(available>=squadSize?'Unit ready':available+' recruits available')+' · +'+(v.yard?2:1)+' per turn'}</small></b></div>
  {(v.status==='Claimed'||v.trade)&&<>
- <p>{price} gold · {materials} materials per troop<br/>{v.status==='Claimed'?'1 civilian from '+(v.level?v.name:'Ironhaven')+' per troop':'Hired locally · no civilian cost'}<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>
+ <p>Train one unit · {maxHP[kind]} HP · {price*squadSize} gold · {materials*squadSize} materials<br/>{v.status==='Claimed'?squadSize+' civilians from '+(v.level?v.name:'Ironhaven'):'Hired locally · no civilian cost'}<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>
  {!companies.length&&<p>Move a company {v.trade?'beside':'onto'} this village to reinforce it.</p>}
- {companies.map(a=><div key={a.id}><b>Company {a.id}<small>{a.count} troops</small></b>
- {available>0&&[1,available].filter((n,i)=>!i||n>1).map(n=><button key={n} disabled={s.realm.gold<n*price||s.stock.materials<n*materials} onClick={()=>commit(reinforce(s,id,a.id,n))}>+{n} · {price*n}g{materials>0&&<small>{materials*n} mat.</small>}</button>)}</div>)}
+ {companies.map(a=><div key={a.id}><b>Company {a.id}<small>{unitLabel(companyUnits(a).length)}</small></b>
+ <button disabled={available<squadSize||s.realm.gold<squadSize*price||s.stock.materials<squadSize*materials} onClick={()=>commit(reinforce(s,id,a.id,squadSize))}>Train one unit</button></div>)}
  </>}
  {v.status==='Claimed'&&<>
  <h4>Village improvements</h4>

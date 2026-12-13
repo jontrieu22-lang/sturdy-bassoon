@@ -1,5 +1,6 @@
 import {siteDescription} from './expeditions'
 import {groundRoutes} from './game'
+import {companyUnits,squadSize,unitLabel} from './roster'
 import {advantage} from './battleMap'
 import {Treasury} from './Treasury'
 import {adjusted} from './tax'
@@ -162,14 +163,14 @@ function App(){
      const next=interceptScout(s,company.id,id)
      if(next===s){tell('No clear route to the scout.');return}
      commit(next);pick(company.id);close()
-   }}>Attack scout · Company {company.id}
-   <small>{company.count} troops · {cost>1?(cost-1)+' to march + ':''}1 to attack</small></button>)}
+   }}>Attack scout · Company {company.id}<br/>
+   <small>{unitLabel(companyUnits(company).length)} · {cost>1?(cost-1)+' to march + ':''}1 to attack</small></button>)}
    {!intercepts.length&&<><p>No company can reach this scout and spend one more move to attack.</p>
      <button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>:<div className="relic">
  <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id)),!!contact)}</p>
- {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {u.count} troops</option>)}</select>}
- {attacker?<><p>Company {attacker.id} · {Math.ceil(attacker.count/5)} squads · {attacker.count} troops against {contact?.count??village?.defense??60}</p>
+ {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {unitLabel(companyUnits(u).length)}</option>)}</select>}
+ {attacker?<><p>Company {attacker.id} · {unitLabel(companyUnits(attacker).length)} against {Math.ceil((contact?.count??village?.defense??60)/squadSize)}</p>
  <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>{commit(beginBattle(s,id,attacker.id));close()}}>{attacker.spent>=speed(s,attacker)?'No moves left':'Command battle · 1 move'}</button>
  <p>Losses carry over. Defeat the defenders to {contact?'clear the sector.':village?'choose the village’s fate.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>
@@ -199,7 +200,7 @@ function App(){
    <p>Defeat the roaming Automata to secure the deposit at {patrol.goal} and salvage 90 materials and 25 gold.{wantsHelp?' The village will open trade for free (+4 gold per turn).':''}</p>
    {patrol.tile!==id&&<button onClick={()=>center(patrol.tile)}>Locate patrol</button>}
  </section>}
- {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind} × {contact.count}</b>{engage}</section>}
+ {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>{engage}</section>}
  {known&&s.campaign.sites[id]&&<section className="relic"><b>{s.campaign.sites[id]}</b><p>{siteDescription(s.campaign.sites[id])}</p>
  {s.scout.tile===id?<button disabled={!s.scout.moves||!!contact} onClick={()=>{
    const next=exploreSite(s,id)
@@ -217,7 +218,7 @@ function App(){
  <VillageTraining s={s} id={id} commit={commit} manage={()=>open("Town")}/>
  {village.status==='Neutral'?<>
  <Diplomacy s={s} id={id} commit={commit}/>
- <p>Village defense · {village.defense} troops</p>
+ <p>Village defense · {Math.ceil(village.defense/squadSize)} units</p>
  {engage}
  {attacker&&<details><summary>Auto-resolve · lose 3 troops</summary>
  {attackReason(s,id,attacker)&&<p>{attackReason(s,id,attacker)}</p>}
@@ -237,11 +238,11 @@ function App(){
  {known&&!land&&t.resource&&(site||s.outposts.includes(id)||t.name)&&<p>{names[t.resource]} deposit</p>}
  {s.jobs.filter(j=>j.tile===id).map(j=><p key={j.id}>{titles[j.kind]} · {j.remaining} turns left</p>)}
  {id===CAPITAL&&<button onClick={city}>Manage Ironhaven · {reserve(s)} in reserve</button>}
- {stack.count>0&&<section className="roster"><strong>Choose unit · {stack.count} {stack.count===1?'unit':'units'}</strong>
+ {stack.count>0&&<section className="roster"><strong>Select a formation</strong>
  {stack.pioneer&&<button data-unit="0" data-tile={id} aria-pressed={!a} onClick={()=>{choose(id,0)}}>⚒ Pioneer <span>{s.scout.moves}/4 moves</span></button>}
- {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {stack.troops} troops</small>}
+ {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {unitLabel(stack.unitCount)}</small>}
  {stack.companies.map(u=><button data-unit={u.id} data-tile={id} key={u.id} aria-pressed={u.id===army} onClick={()=>{choose(id,u.id)}}>
- <span>Company {u.id} · {u.count} troops{u.casualties?.length&&canRecover(s,u)?' · +1 next turn':''}<br/>{u.heavy?'Heavy':'Light'}{u.roster?.includes('sapper')?' · Sappers':''}{u.leader?' · Marshal':''}</span><span>{mobility(s,u)} · {pace(s,u)}</span></button>)}
+ <span>Company {u.id} · {unitLabel(companyUnits(u).length)}{u.casualties?.length&&canRecover(s,u)?' · +1 next turn':''}<br/>{u.heavy?'Heavy':'Light'}{u.roster?.includes('sapper')?' · Sappers':''}{u.leader?' · Marshal':''}</span><span>{mobility(s,u)} · {pace(s,u)}</span></button>)}
  </section>}
  {s.outposts.includes(id)&&<p>Checkpoint · −4 gold per turn</p>}
  {known&&protectedByCheckpoint(s,id)&&<p>Checkpoint territory · +10% strength for attacks from here.</p>}
@@ -289,22 +290,22 @@ function App(){
  {s.turn<=5&&s.frontierMap&&r.armies[0]?.id===1&&<div className="relic"><b>Expeditionary company</b><p>Move alongside a village to engage. A company with Sappers can also build checkpoints.</p>
  <button onClick={()=>{const u=r.armies[0];choose(u.tile,u.id);focus('selection')}}>Command Company {r.armies[0].id}</button></div>}
  {assembler}
- {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {Math.ceil(u.count/5)} squads · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
+ {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {unitLabel(companyUnits(u).length)} · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
  <CompanyTools s={s} a={u} commit={commit}/>
  {!!u.casualties?.length&&<p>{u.casualties.length} casualties · {canRecover(s,u)?'Heal one random troop at turn end':'Rest in a friendly city or claimed village to heal one troop per turn'}</p>}
- {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+u.roster!.filter(role=>role===k).length).join(" · ")}</p>}
+ {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+companyUnits(u).filter(unit=>unit.kind===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
  <p>{u.walker?'Walker chassis · +60% strength, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · +35% strength, slower movement':'Light equipment'}{(hasTechnology(s,'ironsides')||hasTechnology(s,'modular'))&&' · Refits require a friendly settlement and consume the turn.'}</p>
  {hasTechnology(s,'ironsides')&&<button disabled={!!u.spent||!canRecover(s,u)} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor'}</button>}
  {hasTechnology(s,'walkers')&&<button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials</button>}
  {hasTechnology(s,'modular')&&<button disabled={!!u.spent||!canRecover(s,u)||!u.casualties?.length||s.stock.materials<30} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Repair two casualties · 30 materials</button>}
- <button disabled={!hasTechnology(s,'militia')||u.count<2} onClick={()=>commit(splitCompany(s,u.id))}>{hasTechnology(s,'militia')?'Split':'Split · needs Organized Militia'}</button>
+ <button disabled={!hasTechnology(s,'militia')||companyUnits(u).length<2} onClick={()=>commit(splitCompany(s,u.id))}>{hasTechnology(s,'militia')?'Split':'Split · needs Organized Militia'}</button>
  <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Marshal assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign Marshal · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
  {panel==='Council'&&<>{suggestion&&<div className="line">Calder recommends a checkpoint at {suggestion.id} for {names[suggestion.resource!]}.<button onClick={()=>center(suggestion.id)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
  {panel==='Orders'&&<><p>{s.jobs.length}/{hasTechnology(s,'mass-production')?5:4} crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
- {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, logistics and reports</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · 6 vs 7</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
+ {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, logistics and reports</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · Build your company</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
  {panel==='New world'&&<><p>Replace this world with a new random map?</p><button onClick={()=>{commit(initialState());pick(0);select(CAPITAL);focus('home');close()}}>Replace world</button></>}
  </Modal>}
  {note&&<div className="toast" role="status">{note}</div>}</>

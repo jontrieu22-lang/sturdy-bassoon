@@ -11,7 +11,7 @@ export const factions=[
  {home:'43,12',name:'Brasswatch',style:'Mercantile',income:10,size:22},
  {home:'37,43',name:'Cinderhold',style:'Industrial',income:8,size:36}
 ]
-export type Force={patrol?:string,id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Force={patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export function campaign(){
  return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>({home:f.home,gold:40,located:false,pact:0})),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
@@ -62,9 +62,12 @@ export function reorganize(s:State,from:number,to:number,kind?:Role){
  let count=kind?1:a.count
  while(kind&&count<5&&source[start+count]===kind)count++
  const xp=a.experience??Array(a.count).fill(0),other=b.experience??Array(b.count).fill(0)
+ const damage=a.wounds?.splice(start,count)
+ if(damage&&!b.wounds)b.wounds=Array(b.count).fill(0)
  const batch=source.splice(start,count),scores=xp.splice(start,count)
  for(let i=0;i<count;i++){
    const at=dest.lastIndexOf(batch[i]),j=at<0?dest.length:at+1
+   b.wounds?.splice(j,0,damage?.[i]??0)
    dest.splice(j,0,batch[i]);other.splice(j,0,scores[i])
  }
  b.roster=dest;b.experience=other;b.count+=count;a.count-=count;a.roster=source;a.experience=xp
@@ -204,7 +207,7 @@ function localFrontier(s:State,news:string[]){
    if(!rival||rival.pact||s.realm.cities.includes(rival.home))return
    const tile=world(s).find(t=>distance(t,home)===4&&t.terrain==='waste'&&open(t)&&neighbors(s,t.id).some(x=>distance(x,home)===3))
    if(tile){
-     spawn(s,tile.id,'Scout',5,CAPITAL,rival.home)
+     spawn(s,tile.id,'Scout',1,CAPITAL,rival.home)
      news.push(ownerName(rival.home)+' scouts approaching Ironhaven.')
    }
  }
@@ -284,7 +287,7 @@ function frontier(s:State,news:string[]){
    if(r.pact)continue
    const start=neighbors(s,r.home).find(t=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&!s.realm.villages[t.id])
    if(!start)continue
-   if(s.turn===3+i)spawn(s,start.id,'Scout',5,CAPITAL,r.home)
+   if(s.turn===3+i)spawn(s,start.id,'Scout',1,CAPITAL,r.home)
    if(s.turn<13||r.gold<100||c.forces.filter(u=>u.owner===r.home&&u.kind==='Legion').length>=2)continue
    const villages=Object.keys(s.realm.villages).filter(k=>{
      const v=s.realm.villages[k]

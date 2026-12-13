@@ -1,4 +1,5 @@
 import {seedExpeditions} from './expeditions'
+import {maxHP,squadSize} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
@@ -272,6 +273,13 @@ export function deserialize(raw: string): State {
   const s = JSON.parse(raw) as State;
   if (!s || ![2,3].includes(s.version) || !Number.isInteger(s.seed) || s.seed < 0 || s.seed > 4294967295) throw new Error('This save needs a new-world campaign.');
   if (!Object.hasOwn(s, 'council')) { s.council = initialCouncil(); s.personalFocus = 'none'; s.focusLocked = false; s.councilReports = []; }
+  // Old battles used surviving crew as HP. Preserve both losses and health fraction.
+  for(const u of s.battle?.squads??[]){
+    if(u.crew!==undefined)continue
+    u.crew=u.hp
+    u.hp=Math.max(1,Math.round(maxHP[u.role??'line']*u.crew/squadSize))
+    if(u.xp)u.xp=u.xp.slice(0,u.crew)
+  }
   // Preserve the layout of pre-expansion battles inside the wider grid.
   if(s.battle&&!s.battle.hills){
     const widen=(p:number)=>Math.floor(p/9)*11+p%9+1
@@ -281,6 +289,16 @@ export function deserialize(raw: string): State {
     s.battle.hills=[];s.battle.troughs=[]
   }
   s.campaign??=campaign()
+  // Old scouts stored a five-person crew. Keep any damage from a prior intercept.
+  for(const f of s.campaign.forces){
+    if(f.kind!=='Scout')continue
+    f.count=1
+    if(f.units?.length)f.units=[{...f.units[0],crew:1}]
+    if(s.battle?.force===f.id){
+      s.battle.defense=1
+      for(const u of s.battle.squads)if(u.enemy){u.crew=1;u.nickname='Scout'}
+    }
+  }
   for(const k of ['machinery','caravan','cachePoints','traded'] as const){
     s.campaign[k]??=0
     if(!Number.isSafeInteger(s.campaign[k])||s.campaign[k]<0)throw Error('Invalid expedition data')
@@ -478,7 +496,7 @@ export const civicPlans = [
   ['Survey office', 30, 'Extend Ironhaven’s border to two rings'],
   ['Exchange', 36, '+20 gold each turn'],
   ['Trading Post', 18, '+8 gold each turn'],
-  ['Barracks', 18, '20% less gold for squads in the Army Assembler'],
+  ['Barracks', 18, '20% less gold for units in the Army Assembler'],
 ] as const
 export const priorities=['Growth','Construction','Discovery'] as const
 function cityState(){

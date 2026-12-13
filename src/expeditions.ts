@@ -6,7 +6,7 @@ export const finds={
  'Abandoned convoy':'Recover 70 materials and 20 gold.',
  'Refugee camp':'Welcome 45 civilians to Ironhaven.',
  'Data cache':'Bank 18 points for your current or next research project.',
- 'Old barracks':'Deploy a free squad of five Musketeers here.',
+ 'Old barracks':'Deploy one free Musketeer unit here.',
  'Derelict machinery':'Add 5 production per turn to Ironhaven for three turns.',
  'Merchant caravan':'Trade 40 food for 20 gold once per turn for three turns.'
 }
@@ -51,7 +51,7 @@ export function collectFind(s:State,id:string,site:string){
    case 'Abandoned convoy':s.stock.materials+=70;s.realm.gold+=20;return '+70 materials and +20 gold'
    case 'Refugee camp':s.civilians+=45;return '45 civilians joined Ironhaven'
    case 'Data cache':c.cachePoints+=18;return '18 research points banked'
-   case 'Old barracks':s.troops+=5;deploy(s,id,Array(5).fill('line'));return 'Five Musketeers ready here'
+   case 'Old barracks':s.troops+=5;deploy(s,id,Array(5).fill('line'));return 'Musketeer unit ready here'
    case 'Derelict machinery':c.machinery+=3;return '+5 production for three turns'
    case 'Merchant caravan':c.caravan+=3;return 'Trade food for gold in the Treasury for three turns'
  }

@@ -4,9 +4,10 @@ import {it,expect} from 'vitest'
 import {assemble,quote,canRecruit,kinds} from '../src/assembly'
 import {CAPITAL,serialize,deserialize} from '../src/game'
 import {beginBattle,exercise,resolveBattle} from '../src/battle'
-import {reserve} from '../src/realm'
+import {companyUnits} from '../src/roster'
+import {reserve,splitCompany} from '../src/realm'
 import {markers} from '../src/markers'
-import {tileById} from '../src/game'
+import {initialState,tileById} from '../src/game'
 
 it('buys the quoted company at home and deploys the chosen roles after loading',()=>{
  const s=learn(reserveStart(42),'cavalry','artillery'),order={line:1,rider:3,battery:0}
@@ -22,7 +23,11 @@ it('buys the quoted company at home and deploys the chosen roles after loading',
  const ours=next.battle!.squads.filter(u=>!u.enemy)
  expect(ours.map(u=>u.role)).toEqual(['line','rider','rider','rider'])
  ours[1].hp-=2
- expect(resolveBattle(next,'Retreat').realm.armies[0].roster?.length).toBe(18)
+ const after=resolveBattle(next,'Retreat')
+ expect(after.realm.armies[0].roster?.length).toBe(20)
+ after.realm.armies[0].spent=0
+ const again=beginBattle(deserialize(serialize(after)),demo.battle!.target,1)
+ expect(again.battle!.squads.filter(u=>!u.enemy).map(u=>u.hp)).toEqual([10,10,12,12])
 })
 it('only converts missing reserves and blocks invalid purchases',()=>{
  const s=learn(reserveStart(42),'cavalry','artillery'),order={line:5,rider:0,battery:0}
@@ -54,4 +59,13 @@ it('offers only unlocked squads in the assembler',()=>{
  expect(options()).toEqual(['line','rider','sapper'])
  learn(s,'artillery')
  expect(options()).toEqual(kinds)
+})
+
+it('keeps units intact when splitting a mixed company',()=>{
+ const s=learn(initialState(42),'militia')
+ s.realm.armies[0].wounds=[...Array(10).fill(0),...Array(5).fill(3)]
+ const n=splitCompany(s,1)
+ expect(n.realm.armies.map(a=>companyUnits(a).length)).toEqual([2,1])
+ expect(companyUnits(n.realm.armies[1])[0]).toMatchObject({kind:'sapper',hp:12})
+ expect(splitCompany(n,2)).toBe(n)
 })

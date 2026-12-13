@@ -2,7 +2,7 @@ import {siteDescription} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
 import {repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
-import {kinds,companyRoster} from './roster'
+import {squadSize,kinds,companyRoster,companyUnits,maxHP} from './roster'
 import {roles} from './battle'
 import type {Army} from './realm'
 
@@ -37,8 +37,8 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
    {foundry&&<button onClick={()=>center(foundry.id)}><b>Foundry · {foundry.id}</b><br/>Claim with a checkpoint and restart for +5 production per turn.</button>}
    {village&&<button onClick={()=>center(village.id)}><b>{s.realm.villages[village.id].name} · {village.id}</b><br/>Trade or approach with a company to raid, subjugate or claim.</button>}
  </div></>}
- {contacts.some(f=>!f.patrol)&&<><p>Intercept a marked force from an adjacent tile. Reserve troops defend Ironhaven.</p>
- <div className="front-grid">{contacts.filter(f=>!f.patrol).map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind} × {f.count}<br/>Locate {f.tile}</button>)}</div></>}
+ {contacts.some(f=>!f.patrol)&&<><p>Select a scout to march and attack in one order. Other forces require an adjacent company. Reserve troops defend Ironhaven.</p>
+ <div className="front-grid">{contacts.filter(f=>!f.patrol).map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind}{f.kind!=='Scout'&&' × '+Math.ceil(f.count/squadSize)}<br/>Locate {f.tile}</button>)}</div></>}
  <h3>Rival empires</h3>
  {factions.map((f,i)=>{
  const r=c.rivals[i]
@@ -68,19 +68,16 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  const roster=companyRoster(a),xp=a.experience??[]
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
  return <div className="company-tools">
- <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy squads keep full battlefield movement'][commander(a)]}</p>
+ <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
  <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {Math.ceil(a.count/5)*(a.heavy?2:1)} gold/turn</p>
- <details><summary>Squads & promotions · {xp.filter(x=>x>=2).length} veterans</summary>
- <p>Survive 2 wins for Veteran, 4 for Elite. Each rank adds 10% strength.</p>
- {kinds.map(k=>{
-   const values=roster.flatMap((r,i)=>r===k?[xp[i]??0]:[])
-   return Array.from({length:Math.ceil(values.length/5)},(_,i)=>{
-     const group=values.slice(i*5,i*5+5),rank=Math.floor(group.reduce((a,b)=>a+b,0)/group.length/2)
-     return <p key={k+i}>{roles[k].name} · {group.length}/5 · {['Regular','Veteran','Elite'][rank]}</p>
-   })
+ <details><summary>Unit health & promotions</summary>
+ <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Veterans get +1 opening AP after two wins.</p>
+ {companyUnits(a).map(({kind,start,size,hp})=>{
+   const score=Math.min(...Array.from({length:size},(_,i)=>xp[start+i]??0))
+   return <p key={start}>{roles[kind].name} · {hp}/{maxHP[kind]} HP · {score>=4?'Elite':score>=2?'Veteran':'Regular'}</p>
  })}</details>
  {others.map(b=><section key={b.id}><p>To Company {b.id} · Both companies must be unspent.</p>
  <button disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id))}>Merge all</button>
- {kinds.filter(k=>roster.includes(k)).map(k=><button key={k} disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id,k))}>Transfer {roles[k].symbol} squad</button>)}</section>)}
+ {kinds.filter(k=>roster.includes(k)).map(k=><button key={k} disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id,k))}>Transfer {roles[k].name}</button>)}</section>)}
  </div>
 }

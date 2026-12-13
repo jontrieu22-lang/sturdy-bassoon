@@ -2,7 +2,8 @@ import {reserveStart} from './reserves'
 import {speed} from "../src/realm"
 import {expect,it,vi} from 'vitest'
 import {CAPITAL,initialState,tileById,endTurn,serialize,deserialize} from '../src/game'
-import {destinations,moveUnit,tokenUnit} from '../src/movement'
+import {resolveBattle} from '../src/battle'
+import {interceptScout,scoutApproach,destinations,moveUnit,tokenUnit} from '../src/movement'
 
 it('separates companies on the same hex and enforces their movement budgets',()=>{
  const s=reserveStart(42)
@@ -61,12 +62,10 @@ it('scales daily AP and saves fractional progress for huge companies',()=>{
  }
 })
 
-import {interceptScout,scoutApproach} from '../src/movement'
-import {resolveBattle} from '../src/battle'
 
 function scoutState(tile:string){
  const s=initialState(42)
- s.campaign.forces.push({tile,owner:'5,7',count:5,kind:'Scout',id:s.campaign.serial++,goal:CAPITAL})
+ s.campaign.forces.push({tile,owner:'5,7',count:1,kind:'Scout',id:s.campaign.serial++,goal:CAPITAL})
  return s
 }
 it('previews a scout intercept, spends movement plus one attack and prevents a report on victory',()=>{
@@ -75,7 +74,7 @@ it('previews a scout intercept, spends movement plus one attack and prevents a r
  expect(s.realm.armies[0].spent).toBe(0)
  const battle=interceptScout(s,1,'27,25')
  expect(battle.realm.armies[0]).toMatchObject({tile:'26,25',spent:2})
- expect(battle.battle!.squads.filter(u=>u.enemy)).toMatchObject([{role:'line',hp:5}])
+ expect(battle.battle!.squads.filter(u=>u.enemy)).toMatchObject([{nickname:'Scout',crew:1,hp:10}])
  battle.battle!.squads=battle.battle!.squads.filter(u=>!u.enemy)
  const after=endTurn(resolveBattle(battle))
  expect(after.campaign.forces.some(f=>f.id===1)).toBe(false)
@@ -95,5 +94,17 @@ it('requires a visible scout and enough movement for the whole intercept',()=>{
  adjacent.realm.armies[0].spent=3
  const retreat=resolveBattle(interceptScout(adjacent,1,'26,25'),'Retreat')
  expect(retreat.realm.armies[0]).toMatchObject({spent:4,tile:CAPITAL})
- expect(retreat.campaign.forces[0].count).toBe(5)
+ expect(retreat.campaign.forces[0].count).toBe(1)
+})
+
+it('converts old five-person scouts to one individual and persists wounds on retreat',()=>{
+ const old=scoutState('26,25')
+ old.campaign.forces[0].count=5
+ const s=deserialize(serialize(old))
+ expect(s.campaign.forces[0].count).toBe(1)
+ const battle=interceptScout(s,1,'26,25')
+ battle.battle!.squads.find(u=>u.enemy)!.hp=6
+ const saved=deserialize(serialize(resolveBattle(battle,'Retreat')))
+ const retry=interceptScout(saved,1,'26,25')
+ expect(retry.battle!.squads.filter(u=>u.enemy)).toMatchObject([{nickname:'Scout',crew:1,hp:6}])
 })
