@@ -11,15 +11,18 @@ it('restarts each controlled facility remotely once and keeps both bonuses',()=>
  expect(n.scout).toEqual(s.scout)
  expect(income(n).data-income(s).data).toBe(15)
  expect(restart(n,lab.id)).toBe(n)
- expect(n.realm.gold).toBe(60)
+ expect(n.realm.gold).toBe(40)
+ expect(n.stock.materials).toBe(120)
  const f=local.find(t=>facility(t)==='Foundry'&&Math.max(Math.abs(t.q-25),Math.abs(t.r-25),Math.abs(t.r+t.q-50))===2)!
  s=moveScout(endTurn(n),f.id)
  expect(restart(s,f.id)).toBe(s)
  s=endTurn(endTurn(startJob(s,'outpost',f.id)))
  s.scout={tile:lab.id,moves:0}
+ s.realm.gold=80;s.stock.materials=150
  expect(restart({...s,realm:{...s.realm,gold:79}},f.id).city.online).not.toContain(f.id)
  const active=restart(s,f.id)
  expect(active.scout).toEqual(s.scout)
+ expect(active.stock.materials).toBe(0)
  expect(active.realm.gold).toBe(s.realm.gold-80)
  expect(district(active).production-district(s).production).toBe(5)
  expect(deserialize(serialize(active))).toEqual(active)

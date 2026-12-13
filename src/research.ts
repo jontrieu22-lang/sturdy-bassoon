@@ -21,7 +21,7 @@ export const technologies:Technology[]=[
  t('field-medicine','Field Medicine','military',['militia'],100,['infantry','growth'],'Recover two casualties per company per turn in friendly settlements.'),
  t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Develop claimed villages into townships.'),
  t('roads','Road Networks','civilization',['townships'],90,['logistics','mobility'],'Connect settlements by road for +25% local output.'),
- t('commerce','Commerce','civilization',['roads','steam'],180,['logistics','trade'],'Develop trade towns and sell 40 materials for 25 gold.'),
+ t('commerce','Commerce','civilization',['roads','steam'],180,['logistics','trade'],'Develop industrial towns and sell 40 materials for 25 gold.'),
  t('civil-service','Civil Service','civilization',['townships','mathematics'],120,['growth','knowledge'],'Assign specialized Growth, Construction or Discovery focuses to towns.'),
  t('frontier-charter','Frontier Charters','civilization',['roads'],180,['exploration','logistics'],'Build checkpoints within five hexes of an established settlement.'),
  t('relief','Relief Logistics','civilization',['civil-service','agriculture'],240,['growth','food'],'Sponsor 20 new residents for 80 food, once per turn.'),

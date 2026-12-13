@@ -2,7 +2,7 @@ import {reserveStart} from './reserves'
 import {startCombat} from '../src/deployment'
 import {learn} from './researchFixtures'
 import {it,expect} from 'vitest'
-import {initialState,CAPITAL,serialize,deserialize,endTurn,world,facility,income} from '../src/game'
+import {availableBuildings,startBuilding,initialState,CAPITAL,serialize,deserialize,endTurn,world,facility,income} from '../src/game'
 import {assemble} from '../src/assembly'
 import {beginBattle,resolveBattle,roles,role,nextRound} from '../src/battle'
 import {checkResult,connected,expenses,exploreSite,promote,reorganize,repair,specialize,treaty,truce,visibleForce} from '../src/campaign'
@@ -11,7 +11,9 @@ import {buildTown} from '../src/towns'
 import {destinations} from '../src/movement'
 
 function army(){
- const n=assemble(learn(reserveStart(42),'cavalry','artillery','roads'),{line:2,rider:1,battery:1})
+ const s=learn(reserveStart(42),'cavalry','artillery','roads')
+ s.realm.gold=140;s.stock.materials=600
+ const n=assemble(s,{line:2,rider:1,battery:1})
  n.realm.gold=500
  return n
 }
@@ -153,7 +155,11 @@ it('keeps a defended world playable past turn 50 and retains capital defeat',()=
  for(const defend of [false,true]){
    let s=initialState(42)
    while(s.turn<55&&!s.campaign.result){
-     if(defend&&s.realm.gold>95&&s.realm.armies.length<4)s=assemble(s,{line:5,rider:0,battery:0})
+     if(defend&&s.city.active<0){
+       const project=[5,0,6,1,4].find(i=>availableBuildings(s).includes(i))
+       if(project!==undefined)s=startBuilding(s,project)
+     }
+     if(defend&&s.realm.gold>=75&&s.realm.armies.length<5)s=assemble(s,{line:3,rider:0,battery:0})
      s=deserialize(serialize(endTurn(s)))
      expect(reserve(s)).toBeGreaterThanOrEqual(0)
    }

@@ -3,7 +3,7 @@ import {newTown} from './townCity'
 import {distance,tileById,type State} from './game'
 import type {Village} from './realm'
 import {rotation,squadSize,type Role} from './battle'
-import {materialCosts,prices} from './roster'
+import {replacementFood,materialCosts,prices} from './roster'
 
 export const improvements={
  yard:{name:'Drill yard',benefit:'+1 recruit per turn',cost:30},
@@ -18,7 +18,7 @@ export function specialty(s:State,id:string){
 }
 export const localMaterials=(k:Role)=>materialCosts[k]/squadSize
 export function localPrice(v:Village,k:Role){
- return prices[k]/squadSize-Number(!!v.depot)
+ return prices[k]/squadSize-Number(!!v.depot)-Number(v.specialization===4)
 }
 export function improve(s:State,id:string,key:Improvement){
  const v=s.realm.villages[id],cost=improvements[key].cost
@@ -37,7 +37,7 @@ export function reinforce(s:State,id:string,company:number,count:number){
  if(s.battle||blockaded(s,id)||(v?.status!=='Claimed'&&!v?.trade)||!a||(a.tile!==id&&!(v.trade&&distance(tileById(id,s)!,tileById(a.tile,s)!)===1))||!Number.isInteger(count)||count<1||count>recruitPool(s,v)||count>(v.recruits??5))return s
  const kind=specialty(s,id),cost=count*localPrice(v,kind)
  const materials=count*localMaterials(kind)
- if(s.realm.gold<cost||s.stock.materials<materials)return s
+ if(s.realm.gold<cost||s.stock.materials<materials||s.stock.supplies<count*replacementFood)return s
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===company)!
  const roster=unit.roster??Array.from({length:a.count},(_,i)=>rotation[Math.floor(i/squadSize)%rotation.length])
  const at=roster.lastIndexOf(kind)
@@ -54,6 +54,7 @@ export function reinforce(s:State,id:string,company:number,count:number){
  n.troops+=count
  n.realm.gold-=cost
  n.stock.materials-=materials
+ n.stock.supplies-=count*replacementFood
  n.realm.villages[id].recruits=(v.recruits??5)-count
  return n
 }

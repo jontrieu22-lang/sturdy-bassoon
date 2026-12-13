@@ -1,13 +1,16 @@
 import {score} from './experience'
 import type {Role} from './battle'
-export const prices={line:15,rider:25,battery:35,sapper:30}
+export const prices={line:25,rider:40,battery:50,sapper:35}
 export const kinds=Object.keys(prices) as Role[]
-export const materialCosts:Record<Role,number>={line:0,rider:30,battery:50,sapper:40}
+export const materialCosts:Record<Role,number>={line:60,rider:100,battery:140,sapper:80}
 
 import type {Army} from './realm'
 // One tactical unit still draws the same manpower from campaign reserves.
 export const squadSize=5
-export const equipmentCost=45
+export const wages:Record<Role,number>={line:2,rider:4,battery:5,sapper:3}
+export const companyWages=(a:Army)=>unitGroups(companyRoster(a)).reduce((n,u)=>n+wages[u.kind]*(a.heavy?2:1),0)
+export const enlistFood=10
+export const replacementFood=enlistFood/squadSize
 export const deployedUnits=(armies:Army[])=>armies.reduce((n,a)=>n+unitGroups(companyRoster(a)).length,0)
 export const extraUnits=(units:number)=>Math.max(0,units-5)
 export const equipmentUpkeep=(units:number)=>5*extraUnits(units)

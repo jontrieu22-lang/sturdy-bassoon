@@ -9,7 +9,7 @@ import {buildTown,townQuote,yields} from '../src/towns'
 function setup(){
  const s=learn(initialState(42),'commerce','civil-service'),id=Object.keys(s.realm.villages)[0]
  s.realm.villages[id].status='Claimed'
- s.stock.materials=2000;s.stock.supplies=1000
+ s.realm.gold=300;s.stock.materials=2000;s.stock.supplies=1000
  return {s,id}
 }
 it('grows borders in two stages and applies the network multiplier once',()=>{
@@ -67,6 +67,8 @@ it('requires the full founding price and respects both steward limits',()=>{
  auto.council.steward.budget.materials=540
  expect(councilPreview(auto).plans[0].status).toBe('held')
  auto.council.steward.budget.supplies=180
+ expect(councilPreview(auto).plans[0].status).toBe('held')
+ auto.council.steward.budget.gold=90
  expect(councilPreview(auto).state.realm.villages[id].level).toBe(1)
 })
 it('runs independent town production, growth, treasury income and upgrades',()=>{
@@ -83,6 +85,9 @@ it('runs independent town production, growth, treasury income and upgrades',()=>
  const before=goldRate(n)-assessment(n).gold
  for(let i=0;i<8;i++)n=endTurn(n)
  expect(goldRate(n)-assessment(n).gold).toBe(before+10)
+ expect(n.realm.villages[id].city?.growth).toBe(80)
+ n.realm.villages[id].city!.growth=172
+ n=endTurn(n)
  expect(n.realm.villages[id].city?.population).toBe(120)
  const next=buildTown(n,id,'grow')
  expect(next.realm.villages[id].level).toBe(2)

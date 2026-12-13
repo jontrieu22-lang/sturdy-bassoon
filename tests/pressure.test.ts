@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest'
 import {initialState,deserialize,serialize,endTurn} from '../src/game'
 import {blockaded,expenses,guardCost,hireGuard,treaty,threatened} from '../src/campaign'
-import {setCouncilOrder,councilPlan,approveAdvice,councilPreview,CAPITAL,world,facility,income} from '../src/game'
+import {storedFood,setCouncilOrder,councilPlan,approveAdvice,councilPreview,CAPITAL,world,facility,income} from '../src/game'
 import {factions,objective,specialize,truce,connected,forceStrength,contested} from '../src/campaign'
 import {localOpportunity} from '../src/research'
 import {recoverTroops,strength,goldRate} from '../src/realm'
@@ -68,20 +68,20 @@ it('keeps manual command, separate combat consent, and a review threshold for th
 it('enforces gold cap, reserve, skip and exact reinforcement costs',()=>{
  const s=setCouncilOrder(initialState(42),'marshal',{mode:'automate',priority:'recover',company:1})
  const c=s.council.marshal
- c.budget.gold=14
+ c.budget.gold=24
  expect(councilPreview(s).state).toEqual(s)
- c.budget.gold=15;c.reserve.gold=106
+ c.budget.gold=25;c.reserve.gold=76
  expect(councilPreview(s).state).toEqual(s)
- c.reserve.gold=105;c.skip=true
+ c.reserve.gold=75;c.skip=true
  expect(councilPreview(s).state).toEqual(s)
  c.skip=false
  const preview=councilPreview(s).state
  expect(preview.realm.armies).toHaveLength(1)
  expect(preview.realm.armies[0].count).toBe(20)
- expect(preview.realm.gold).toBe(105)
+ expect(preview.realm.gold).toBe(75)
  const next=endTurn(s)
- expect(next.realm.gold).toBe(105+goldRate(preview))
- expect(next.stock.supplies).toBe(s.stock.supplies+income(preview).supplies)
+ expect(next.realm.gold).toBe(75+goldRate(preview))
+ expect(next.stock.supplies).toBe(s.stock.supplies-10+storedFood(income(preview).supplies))
  expect(deserialize(serialize(next))).toEqual(next)
 })
 it('matches the recruitment forecast to the ledger and discounts strategic wounds once',()=>{
@@ -91,7 +91,7 @@ it('matches the recruitment forecast to the ledger and discounts strategic wound
  expect(strength(s,a)).toBeLessThan(strength(s,a,true))
  expect(forceStrength({tile:'26,25',goal:CAPITAL,kind:'Legion',owner:'',id:123,count:5,units:[{crew:5,role:'line',hp:5}]})).toBeCloseTo(3)
  const n=endTurn(s)
- expect(n.stock.supplies-s.stock.supplies).toBe(income(s).supplies)
+ expect(n.stock.supplies-s.stock.supplies).toBe(storedFood(income(s).supplies))
  expect(n.realm.gold-s.realm.gold).toBe(goldRate(s))
 })
 it('adds a fifth specialization with local recruitment limits and one more replacement',()=>{
@@ -146,7 +146,7 @@ it('reopens an occupied extractor after three collection cycles without destroyi
  s.realm.armies=[]
  s.campaign.forces.push({kind:'Legion',tile:site,id:400,goal:site,occupation:3,owner:factions[2].home,count:20})
  for(let i=0;i<3;i++){
-   expect(income(s).materials).toBe(expected-25)
+   expect(income(s).materials).toBe(expected-15)
    s=endTurn(s)
  }
  expect(income(s).materials).toBe(expected)

@@ -61,7 +61,7 @@ it('shares local recruits across visiting companies and keeps reserves and movem
  const first=reinforce(n,id,1,3)
  expect(first.realm.armies[0].spent).toBe(n.realm.armies[0].spent)
  expect(first.realm.armies[0].count).toBe(20)
- expect(first.realm.gold).toBe(n.realm.gold-9)
+ expect(first.realm.gold).toBe(n.realm.gold-15)
  expect(reserve(first)).toBe(reserve(n))
  expect(reinforce(first,id,2,3)).toBe(first)
  const second=reinforce(first,id,2,2)
@@ -78,7 +78,7 @@ it('persists specialties and one-time improvements with capped replenishment',()
  const loaded=deserialize(serialize(upgraded))
  expect(Object.keys(loaded.realm.villages).slice(0,3).map(key=>specialty(loaded,key))).toEqual(['line','rider','battery'])
  const hired=reinforce(loaded,id,1,5)
- expect(hired.realm.gold).toBe(n.realm.gold-55-10)
+ expect(hired.realm.gold).toBe(n.realm.gold-55-20)
  const next=endTurn(hired)
  expect(next.realm.villages[id].recruits).toBe(2)
  expect(endTurn(endTurn(next)).realm.villages[id].recruits).toBe(5)
@@ -126,7 +126,7 @@ it('charges proportional materials at villages even with a supply depot',()=>{
  v.depot=true
  for(const kind of ['battery','rider'] as const){
    v.specialty=kind
-   const cost=kind==='battery'?10:6
+   const cost=kind==='battery'?28:20
    n.stock.materials=cost*2
    expect(reinforce(n,id,1,3)).toBe(n)
    expect(reinforce(n,id,1,2).stock.materials).toBe(0)

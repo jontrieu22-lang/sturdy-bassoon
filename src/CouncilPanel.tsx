@@ -1,3 +1,5 @@
+import {target} from './economy'
+import {enlistFood,materialCosts} from './roster'
 import {isAnomaly} from './expeditions'
 import { useMemo } from 'react';
 import { Shield, Factory, Cpu, Check, Pause, UserRound } from 'lucide-react';
@@ -9,6 +11,7 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
   return <div className="council-delegation">
     <h3>End-turn automation</h3>
     <p>Make your moves first. When you press End turn, each enabled advisor may take one action before income arrives. These settings carry over between turns.</p>
+    {target(state)&&<p>Saving for {target(state)?.name} · Change the reserve in Treasury.</p>}
     <div className="auto-switches">{preview.plans.map(plan=>{
       const role=plan.role,order=state.council[role],enabled=order.mode==='automate'
       const task={steward:'Manage the economy',scholar:'Research chosen priorities',marshal:leaders.marshal.priorities[order.priority as keyof typeof leaders.marshal.priorities]}[role]
@@ -32,15 +35,15 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
           {state.realm.armies.map(a=><option value={a.id} key={a.id}>Company {a.id} · {a.count} troops</option>)}
         </select></label>
         <p>Return and reinforce at Ironhaven up to 40 troops. Manual moves take priority.</p>
-        {order.budget.materials<45&&<button className="quiet-button" onClick={()=>update({budget:{...order.budget,materials:45}})}>Allow 45 materials per turn to reinforce beyond five units</button>}
+        {(order.budget.materials<materialCosts.line||order.budget.supplies<enlistFood)&&<button className="quiet-button" onClick={()=>update({budget:{...order.budget,materials:Math.max(materialCosts.line,order.budget.materials),supplies:Math.max(enlistFood,order.budget.supplies)}})}>Allow 60 materials and 10 food per turn for reinforcements</button>}
         {order.priority==='defend'&&<label><input type="checkbox" disabled={!order.company} checked={!!order.autoCombat} onChange={e=>update({autoCombat:e.target.checked})}/> Allow automatic battles with a 40% strength advantage</label>}
       </>}
       {role==='scholar'&&anomaly&&<p>Suggested Pioneer investigation · {state.campaign.sites[anomaly]} at {anomaly}. Move manually to override scouting.</p>}
       {role==='scholar'&&<p>Priority changes affect the next discovery draw, not current choices. Labs favor Lost Technology; foundries favor Industry and Engineering. Extraction remains a separate refinement track.</p>}
-      {role==='steward'&&<p>{{gold:'Trading Post (+8), Exchange (+20 gold/turn), then Market (+15) with Steam power. Only the Market spends gold.',supplies:'Start a Granary and develop food deposits.',materials:'Start a civic Workshop, build extractors and upgrade industry.',towns:'Connect claimed villages and grow them into towns.',balanced:'Connect and grow settlements, then develop food or materials.'}[order.priority]} Generators are built only when required.</p>}
-      {role==='steward'&&['balanced','towns'].includes(order.priority)&&(order.budget.materials<540||order.budget.supplies<180)&&
-        <button className="quiet-button" onClick={()=>update({budget:{...order.budget,materials:Math.max(540,order.budget.materials),supplies:Math.max(180,order.budget.supplies)}})}>
-          Raise caps for townships · 540 materials and 180 food
+      {role==='steward'&&<p>{{gold:'Trading Post (+5), Exchange (+10 gold/turn), then Market (+8) with Steam power. Only the Market spends gold.',supplies:'Start a Granary and develop food deposits.',materials:'Start a civic Workshop, build extractors and upgrade industry.',towns:'Connect claimed villages and grow them into towns.',balanced:'Connect and grow settlements, then develop food or materials.'}[order.priority]} Generators are built only when required.</p>}
+      {role==='steward'&&['balanced','towns'].includes(order.priority)&&((order.budget.gold??80)<90||order.budget.materials<540||order.budget.supplies<180)&&
+        <button className="quiet-button" onClick={()=>update({budget:{...order.budget,gold:Math.max(90,order.budget.gold??80),materials:Math.max(540,order.budget.materials),supplies:Math.max(180,order.budget.supplies)}})}>
+          Raise caps for townships · 90 gold, 540 materials and 180 food
         </button>}
       <div className="budget-grid"><span>Resource</span><span>Turn cap</span><span>Keep at least</span>{(role==='scholar'?['data'] as const:['gold','materials','supplies','data'] as (Resource|'gold')[]).map(resource=><div className="budget-row" key={resource}><span>{{supplies:'Food',materials:'Materials',data:'Knowledge',gold:'Gold'}[resource]}</span>{(['budget','reserve'] as const).map(field=><input key={field} type="number" min="0" max="1000000" step="1" aria-label={`${leader.title} ${resource} ${field}`} value={order[field][resource]??(field==='budget'?80:40)} onChange={e=>{const amount=Number(e.target.value);if(Number.isSafeInteger(amount)&&amount>=0&&amount<=1000000)update({[field]:{...order[field],[resource]:amount}});}}/>)}</div>)}</div>
       <div className={`leader-plan ${plan.status}`}><small>{order.mode==='advise'?'ADVICE FOR TURN END':'NEXT TURN-END ORDER'}</small><strong>{plan.summary}</strong><p>{plan.reason}</p>{plan.status==='ready'&&<p className="plan-cost">Cost: {Object.entries(plan.cost).filter(([,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(' · ')||'None'}</p>}</div>

@@ -8,9 +8,10 @@ import {recordLosses} from '../src/roster'
 
 it('lets a mixed company establish a connected checkpoint without moving the Pioneer',()=>{
  const s=reserveStart(42)
+ s.stock.materials=260
  const a=assemble(s,{line:1,rider:0,battery:0,sapper:1})
- expect(a.realm.gold).toBe(s.realm.gold-45)
- expect(a.stock.materials).toBe(s.stock.materials-40)
+ expect(a.realm.gold).toBe(s.realm.gold-60)
+ expect(a.stock.materials).toBe(s.stock.materials-140)
  const id='27,25',n=moveUnit(a,1,id)
  expect(n.realm.armies[0].tile).toBe(id)
  expect(n.scout).toEqual(s.scout)

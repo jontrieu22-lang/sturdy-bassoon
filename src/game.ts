@@ -1,7 +1,8 @@
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
 import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
 import {seedExpeditions} from './expeditions'
-import {deployedUnits,equipmentUpkeep,equipmentCost,maxHP,squadSize,companyRoster,unitGroups} from './roster'
+import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
+import {deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
@@ -13,7 +14,7 @@ export type Resource = 'materials' | 'supplies' | 'data';
 export type Stock = Record<Resource, number>;
 export type JobKind = 'factory' | 'research' | 'recruit' | 'generator' | 'outpost' | 'extractor';
 export type Tile = { id: string; q: number; r: number; terrain: 'waste' | 'ridge' | 'ruins' | 'water'; resource?: Resource; name?: string; rival?: boolean };
-export type Job = { id: number; kind: JobKind; tile?: string; remaining: number; total: number; cost: Stock };
+export type Job = { id: number; kind: JobKind; tile?: string; remaining: number; total: number; cost: CouncilStock };
 export type CouncilRole = 'marshal' | 'steward' | 'scholar';
 export type CouncilMode = 'off' | 'advise' | 'automate';
 export type CouncilStock=Stock & {gold?:number}
@@ -28,9 +29,9 @@ export const leaders = {
 const emptyStock = (): Stock => ({ materials: 0, supplies: 0, data: 0 });
 export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
-  return { marshal: order('nearby', {materials:equipmentCost,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
+  return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
@@ -111,7 +112,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   populate(s);seedExpeditions(s);seedLegacy(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
@@ -130,31 +131,31 @@ export function moveScout(s: State, id: string): State {
   n.log=[`Pioneer surveyed sector ${id}. ${n.explored.length} of 2,500 hexes charted.`,...n.log].slice(0,30); return n;
 }
 export const titles: Record<JobKind, string> = { factory: 'Upgrade workshop', research: 'Research extraction', recruit: 'Train 25 troops', generator: 'Build generator', outpost: 'Build checkpoint', extractor: 'Build extractor' };
-export function quote(s: State, kind: JobKind, actor?: CouncilRole): { cost: Stock; turns: number } {
-  const amounts: Record<JobKind, [number, number, number, number]> = { factory: [180 + (s.factory - 1) * 90, 0, 0, 2], research: [0, 0, 80 + s.tech * 40, 3], recruit: [40, 60, 0, 2], generator: [160, 30, 0, 2], outpost: [140, 70, 0, 2], extractor: [90, 0, 0, 1] };
+export function quote(s: State, kind: JobKind, actor?: CouncilRole): { cost: CouncilStock; turns: number } {
+  const amounts: Record<JobKind, [number, number, number, number]> = { factory: [plans.workshop.materials + (s.factory - 1) * 90, 0, 0, 2], research: [0, 0, 80 + s.tech * 40, 3], recruit: [40, 60, 0, 2], generator: [160, 30, 0, 2], outpost: [plans.checkpoint.materials, plans.checkpoint.supplies, 0, 2], extractor: [90, 0, 0, 1] };
   let [materials, supplies, data, turns] = amounts[kind];
   const role = kind === 'recruit' ? 'marshal' : kind === 'research' ? 'scholar' : 'steward';
   if (actor === 'steward' && role === actor) materials = Math.ceil(materials * .9);
   if (actor === 'scholar' && kind === 'research') turns = Math.max(1, turns - 1);
   if (!actor && s.personalFocus === role) { materials = Math.ceil(materials * .95); supplies = Math.ceil(supplies * .95); data = Math.ceil(data * .95); }
-  return { cost: { materials, supplies, data }, turns };
+  const gold=kind==='factory'?plans.workshop.gold:kind==='outpost'?plans.checkpoint.gold:0
+  return { cost: { materials, supplies, data,...(gold?{gold}:{}) }, turns };
 }
 const powerShortage='More power needed. Build a generator in Ironhaven → Economy.'
 export const power = (s: State) => ({ reserved:s.jobs.reduce((n,j)=>n+(j.kind==='factory'?15:j.kind==='extractor'?5:0),0), used: 20 + s.factory * 15 + s.extractors.length * 5, capacity: s.generators * 80 + (hasTechnology(s,'electricity')?40:0) });
 export function income(s: State): Stock {
-  const rate: Stock = { materials: 35 + s.factory * 20, supplies: 65 - Math.ceil(s.troops / 10), data: 12 };
-  for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && !forceAt(s,id)?.occupation && t.resource) rate[t.resource] += 25 + s.tech * 10; }
+  const rate: Stock = { materials: 10 + s.factory * 20, supplies: 30 - Math.ceil(s.troops / 10), data: 12 };
+  for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && !forceAt(s,id)?.occupation && t.resource) rate[t.resource] += 15 + s.tech * 10; }
   const learned=(id:string)=>hasTechnology(s,id)
   for(const v of Object.values(s.realm.villages))if(v.status==='Claimed'){
     const output=localEconomy(v.road&&!connected(s,v.road[0])?{...v,road:undefined}:v)
     rate.data+=output.knowledge
-    rate.supplies+=output.food
+    rate.supplies+=output.exports
     rate.materials+=output.materials
   }
   const fieldUnits=deployedUnits(s.realm.armies)
   rate.materials-=equipmentUpkeep(fieldUnits)
   rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
-  rate.supplies-=Object.values(s.realm.villages).reduce((sum,v)=>sum+(v.status==='Claimed'?Math.floor((v.city?.population??0)/60)*4:0),0)
   rate.supplies+=s.realm.farm*15+(learned('agriculture')?15:0)+(learned('chemistry')?15:0)
   rate.materials+=(learned('metallurgy')?12:0)+(learned('mass-production')?25:0)
   rate.data+=(learned('mathematics')?8:0)+(learned('computing')?20:0)
@@ -165,6 +166,9 @@ export function income(s: State): Stock {
   rate.materials+=built(s,1)?10:0
   return rate;
 }
+// Divide surplus once. A deficit comes entirely out of stores.
+export const storedFood=(surplus:number)=>surplus>0?Math.round(surplus/3):surplus
+export const growthRate=(s:State,surplus:number)=>adjusted(Math.max(0,surplus-storedFood(surplus)),'growth',s.tax.index)
 export function checkpointBuilder(s:State,id:string){
  return s.scout.tile===id||s.realm.armies.some(a=>a.tile===id&&a.roster?.includes('sapper'))
 }
@@ -199,14 +203,17 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
       if (s.extractors.includes(id!)) return 'An extractor is already operating here.';
     }
   }
-  for (const key of Object.keys(cost) as Resource[]) if (s.stock[key] < cost[key]) return `Requires ${cost[key]} ${key}.`;
+  if(cost.gold&&s.realm.gold<cost.gold)return 'Requires '+cost.gold+' gold.'
+  for (const key of ['materials','supplies','data'] as const) if (s.stock[key] < cost[key]) return `Requires ${cost[key]} ${key}.`;
   return null;
 }
 export function startJob(s: State, kind: JobKind, tile?: string, actor?: CouncilRole): State {
   if (blocked(s, kind, tile, actor)) return s;
   const next = structuredClone(s), { cost, turns } = quote(s, kind, actor);
   if (!actor) next.focusLocked = true;
-  for (const key of Object.keys(cost) as Resource[]) next.stock[key] -= cost[key];
+  for (const key of ['materials','supplies','data'] as const) next.stock[key] -= cost[key];
+  next.realm.gold-=cost.gold??0
+  if(kind==='factory'||kind==='outpost')consumeGoal(next,kind==='factory'?'workshop':'checkpoint')
   if (kind === 'recruit') next.civilians -= 25;
   next.jobs.push({ id: next.nextId++, kind, tile, remaining: turns, total: turns, cost });
   next.log = [`${titles[kind]} commissioned${tile ? ` at ${tileById(tile,s)!.name || `sector ${tile}`}` : ''}.`, ...next.log].slice(0, 30);
@@ -215,7 +222,8 @@ export function startJob(s: State, kind: JobKind, tile?: string, actor?: Council
 export function cancelJob(s: State, id: number): State {
   const job = s.jobs.find(j => j.id === id); if (!job) return s;
   const n = structuredClone(s); n.jobs = n.jobs.filter(j => j.id !== id);
-  for (const key of Object.keys(job.cost) as Resource[]) n.stock[key] += job.cost[key];
+  for (const key of ['materials','supplies','data'] as const) n.stock[key] += job.cost[key];
+  n.realm.gold+=job.cost.gold??0
   if (job.kind === 'recruit') n.civilians += 25;
   n.log = [`${titles[job.kind]} cancelled. Resources refunded.`, ...n.log].slice(0, 30); return n;
 }
@@ -233,7 +241,8 @@ export function endTurn(s: State): State {
   n.realm.armies.forEach(a=>refreshMarch(n,a));
   for(const v of Object.values(n.realm.villages))if((v.status==="Claimed"||v.trade)&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1)+Number(v.specialization===4))
   const d=district(n),c=n.city,i=c.active
-  c.growth=Math.max(0,c.growth+adjusted(rate.supplies,'growth',n.tax.index))
+  c.growth+=growthRate(n,rate.supplies)
+  rate.supplies=storedFood(rate.supplies)
   if(c.growth>=d.threshold){
     c.growth-=d.threshold
     n.civilians+=90
@@ -381,7 +390,8 @@ export function deserialize(raw: string): State {
   const ids = (a: unknown) => Array.isArray(a) && new Set(a).size === a.length && a.every(id => typeof id === 'string' && tiles.some(t => t.id === id && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge'));
   if(!Array.isArray(c.online)||new Set(c.online).size!==c.online.length||!c.online.every(id=>typeof id==='string'&&tileById(id,s)&&facility(tileById(id,s)!)&&installed(s,id)))throw Error('Invalid facility')
   if (!s || ![2,3].includes(s.version) || !integer(s.turn, 1) || !s.stock || !['materials', 'supplies', 'data'].every(k => integer(s.stock[k as Resource])) || !integer(s.factory, 1) || s.factory > 4 || !integer(s.tech) || s.tech > 3 || !integer(s.generators, 1) || !integer(s.civilians) || !integer(s.troops) || !integer(s.nextId, 1) || !ids(s.outposts) || s.outposts.includes(CAPITAL) || !ids(s.extractors) || !s.extractors.every(id => tileById(id,s)!.resource && installed(s,id)) || !Array.isArray(s.jobs) || s.jobs.length > 5 || !Array.isArray(s.log) || !s.log.every(x => typeof x === 'string')) throw new Error('This save is incompatible or damaged.');
-  if (!s.jobs.every(j => j && Object.hasOwn(titles, j.kind) && integer(j.id, 1) && j.id < s.nextId && integer(j.total, 1) && integer(j.remaining, 1) && j.remaining <= j.total && j.cost && ['materials', 'supplies', 'data'].every(k => integer(j.cost[k as Resource])) && (!['outpost', 'extractor'].includes(j.kind) || typeof j.tile === 'string' && tiles.some(t => t.id === j.tile && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge')))) throw new Error('This save contains invalid projects.');
+  if(s.saving!==undefined&&(typeof s.saving!=='string'||!Object.hasOwn(plans,s.saving)))throw Error('Invalid savings goal')
+  if (!s.jobs.every(j => j && Object.hasOwn(titles, j.kind) && integer(j.id, 1) && j.id < s.nextId && integer(j.total, 1) && integer(j.remaining, 1) && j.remaining <= j.total && j.cost && (j.cost.gold===undefined||integer(j.cost.gold)) && ['materials', 'supplies', 'data'].every(k => integer(j.cost[k as Resource])) && (!['outpost', 'extractor'].includes(j.kind) || typeof j.tile === 'string' && tiles.some(t => t.id === j.tile && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge')))) throw new Error('This save contains invalid projects.');
   if (!s.scout || !tileById(s.scout.tile,s) || !integer(s.scout.moves) || s.scout.moves > pioneerMoves(s) || !Array.isArray(s.explored) || s.explored.length > SIZE * SIZE || new Set(s.explored).size !== s.explored.length || !s.explored.every(id => typeof id === 'string' && tileById(id,s)) || ![...visibleTiles(s)].every(id=>s.explored.includes(id))) throw new Error('Invalid exploration data.');
   if(s.council?.steward?.priority==='power')s.council.steward.priority='balanced'
   validateCouncil(s);
@@ -410,6 +420,8 @@ function validateCouncil(s: State) {
 }
 function allowance(s: State, role: CouncilRole, cost: CouncilStock): string | null {
   const c=s.council[role];
+  const goal=target(s),funds=balance(s)
+  if(goal&&resources.some(k=>(cost[k]??0)>0&&funds[k]-(cost[k]??0)<goal[k]))return 'Saving for '+goal.name+' in the Treasury.'
   if(cost.gold){
     if((c.spent.gold??0)+cost.gold>(c.budget.gold??80))return 'Gold spending exceeds the turn cap.'
     if(s.realm.gold-cost.gold<(c.reserve.gold??40))return 'Preserving the gold reserve.'
@@ -468,9 +480,11 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
         if((c.budget.gold??80)<80)return held('Market needs 80 gold','Raise the gold turn cap to 80.')
         const keep=c.reserve.gold??40
         if(s.realm.gold<80+keep)return held('Saving for the Market','Need '+(80+keep)+' gold to keep '+keep+' in reserve.')
-        return {role,status:'ready',market:true,summary:'Build Market',reason:'+15 gold per turn.',cost:{...emptyStock(),gold:80}}
+        const limit=allowance(s,role,{...emptyStock(),gold:80})
+        if(limit)return held('Market held',limit)
+        return {role,status:'ready',market:true,summary:'Build Market',reason:'+8 gold per turn.',cost:{...emptyStock(),gold:80}}
       }
-      return s.realm.market?held('Gold buildings complete','Exchange and Market provide +35 gold per turn.'):held('Market locked','Research Steam power under Industry to unlock +15 gold per turn.')
+      return s.realm.market?held('Gold buildings complete','Exchange and Market provide +18 gold per turn.'):held('Market locked','Research Steam power under Industry to unlock +8 gold per turn.')
     }
   }
   if(role==='steward'&&(c.priority==='towns'||c.priority==='balanced')){
@@ -480,8 +494,8 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
       for(const [tile,v] of sites){
         const q=townQuote(s,tile,work,true)
         if(!q){const required=work==='road'?'roads':v.level?'commerce':'townships';reason=!hasTechnology(s,required)?'Research '+technology(required)!.name+' first.':!v.road?'Scout a land route to the network.':'This town is fully developed.';continue}
-        const cost={...emptyStock(),materials:q.materials,supplies:q.supplies},limit=allowance(s,role,cost)
-        if(limit){reason=v.name+' needs '+q.materials+' materials and '+q.supplies+' food. '+limit;continue}
+        const cost={...emptyStock(),gold:q.gold,materials:q.materials,supplies:q.supplies},limit=allowance(s,role,cost)
+        if(limit){reason=v.name+' needs '+q.gold+' gold, '+q.materials+' materials and '+q.supplies+' food. '+limit;continue}
         return {role,status:'ready',town:work,tile,summary:v.name+' · '+q.title,reason:q.benefit,cost}
       }
     }
@@ -512,7 +526,7 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
     for(const t of world(s)){
       if(!visible.has(t.id)||t.resource!==target||!influence(s,t)||s.extractors.includes(t.id)||s.jobs.some(j=>j.tile===t.id))continue
       if(s.realm.villages[t.id]||t.terrain==='water'||t.terrain==='ridge'||(facility(t)&&!s.city.online.includes(t.id)))continue
-      candidates.push({kind:'extractor',tile:t.id,reason:'+'+(25+s.tech*10)+' '+(target==='supplies'?'food':'materials')+' per turn.'})
+      candidates.push({kind:'extractor',tile:t.id,reason:'+'+(15+s.tech*10)+' '+(target==='supplies'?'food':'materials')+' per turn.'})
     }
     if(target==='materials')candidates.push({kind:'factory',reason:'+20 materials per turn.'})
     else if(!candidates.length)return held('No food deposit available','Scout or claim a food deposit, or improve farmland in Economy.')
@@ -543,15 +557,15 @@ function enact(s: State, p: CouncilPlan): State {
   if(p.command){
     n=executeCommand(s,p.command)
     if(n===s)return s
-    if(p.cost.gold)n.council.marshal.spent.gold=p.cost.gold
   }
   else if(p.researchId){n=startDiscovery(s,p.researchId,p.role);if(n===s)return s}
   else if(p.flight){n=moveScout(s,p.flight);if(n===s)return s;for(const k of ['materials','supplies','data'] as Resource[])n.stock[k]-=p.cost[k];}
   else if(p.civic!==undefined){n=startBuilding(s,p.civic);if(n===s)return s}
-  else if(p.market){n=structuredClone(s);n.realm.gold-=80;n.realm.market=true;n.council.steward.spent.gold=80}
+  else if(p.market){n=structuredClone(s);n.realm.gold-=80;n.realm.market=true}
   else if(p.town&&p.tile){n=buildTown(s,p.tile,p.town,true);if(n===s)return s;}
   else if(p.kind){n=startJob(s,p.kind,p.tile,p.role);if(n===s)return s;}
   else return s;
+  if(p.cost.gold)n.council[p.role].spent.gold=(n.council[p.role].spent.gold??0)+p.cost.gold
   n.council[p.role].acted=true;
   n.council[p.role].completed=p.summary;
   for(const k of ['materials','supplies','data'] as Resource[])n.council[p.role].spent[k]+=p.cost[k];
@@ -573,8 +587,8 @@ export const civicPlans = [
   ['Workshop', 20, '+4 production and +10 materials each turn'],
   ['Archive', 56, '+12 knowledge each turn for research'],
   ['Survey office', 72, 'Two rings of territory and +1 Pioneer move per turn'],
-  ['Exchange', 80, '+20 gold each turn'],
-  ['Trading Post', 20, '+8 gold each turn'],
+  ['Exchange', 80, '+10 gold each turn'],
+  ['Trading Post', 20, '+5 gold each turn'],
   ['Barracks', 54, '20% less gold for units in the Army Assembler'],
 ] as const
 // Keep the saved plan indices stable. Each line offers just its next building.
@@ -610,7 +624,8 @@ export function built(s:State,i:number){
 }
 export function district(s:State){
   const home=tileById(CAPITAL,s)!
-  const plots=world(s).filter(t=>t.id!==CAPITAL&&!s.realm.villages[t.id]&&t.terrain!=='water'&&influence(s,t)).map(t=>{
+  // Every controlled plot is in sight. Preserve world order when resolving ties.
+  const plots=Array.from(visibleTiles(s),id=>tileById(id,s)!).sort((a,b)=>a.r-b.r||a.q-b.q).filter(t=>t.id!==CAPITAL&&!s.realm.villages[t.id]&&t.terrain!=='water'&&influence(s,t)).map(t=>{
     const crop=landscape(t)?harvest(t,s.city.land[t.id]):undefined
     const food=crop?crop.food:t.terrain==='waste'?5:0
     const production=crop?crop.production:t.resource==='materials'||t.terrain==='ridge'?4:1
@@ -632,8 +647,8 @@ export function district(s:State){
 }
 
 export const facilities={
-  Laboratory:{cost:60,benefit:'+15 knowledge per turn'},
-  Foundry:{cost:80,benefit:'+5 city production per turn'}
+  Laboratory:{cost:plans.lab.gold,materials:plans.lab.materials,benefit:'+15 knowledge per turn'},
+  Foundry:{cost:plans.foundry.gold,materials:plans.foundry.materials,benefit:'+5 city production per turn'}
 }
 export function facility(t:Tile){
   if(t.terrain!=='ruins')return
@@ -646,6 +661,7 @@ export function restartReason(s:State,id:string){
   if(s.city.online.includes(id))return 'Online'
   if(!influence(s,t))return 'Claim this site with a nearby checkpoint or expand your borders.'
   if(kind==='Laboratory'&&!hasTechnology(s,'mathematics'))return 'Requires Mathematics to restart laboratories.'
+  if(s.stock.materials<facilities[kind].materials)return 'Save more materials to restart.'
   if(s.realm.gold<facilities[kind].cost)return 'Save more gold to restart.'
   return null
 }
@@ -653,6 +669,8 @@ export function restart(s:State,id:string){
   if(restartReason(s,id))return s
   const n=structuredClone(s),kind=facility(tileById(id,s)!)!
   n.realm.gold-=facilities[kind].cost
+  n.stock.materials-=facilities[kind].materials
+  consumeGoal(n,kind==='Foundry'?'foundry':'lab')
   n.city.online.push(id)
   return n
 }

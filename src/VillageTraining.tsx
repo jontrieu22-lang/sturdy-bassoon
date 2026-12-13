@@ -1,4 +1,6 @@
-import {companyUnits,unitLabel} from './roster'
+import {Forecast} from './Forecast'
+import {priceText} from './economy'
+import {companyUnits,unitLabel,enlistFood,wages} from './roster'
 import {hasTechnology} from './research'
 import {specialties,specialtyBenefits,siteRequirement,roadImpact,connected,blockaded} from './campaign'
 import {townQuote,buildTown,yields} from './towns'
@@ -25,21 +27,21 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
    const q=townQuote(s,id,work)
    if(!hasTechnology(s,work==='road'?'roads':v.level?'commerce':'townships'))return <p key={work}>Requires {work==='road'?'Road Networks':v.level?'Commerce':'Township Charters'} research.</p>
    if(!q)return work==='road'&&!v.road?<p key={work}>Scout a land route to Ironhaven or a connected town.</p>:null
-   return <button key={work} className="crop" disabled={s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {q.materials} materials{q.supplies>0&&' · '+q.supplies+' food'}<small>{work==='grow'&&!v.level?'Unlock city management · ':''}{q.benefit}</small></button>
+   return <button key={work} className="crop" disabled={s.realm.gold<q.gold||s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {priceText(q)}<small>{work==='grow'&&!v.level?'Unlock city management · ':''}{q.benefit}</small><Forecast s={s} next={buildTown(s,id,work)} full/></button>
  })}
  </>}
  <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':(available>=squadSize?'Unit ready':available+' recruits available')+' · +' +((v.yard?2:1)+Number(v.specialization===4))+' per turn'}</small></b></div>
  {(v.status==='Claimed'||v.trade)&&<>
- <p>Train one unit · {maxHP[kind]} HP · {price*squadSize} gold · {materials*squadSize} materials<br/>{v.status==='Claimed'?squadSize+' civilians from '+(v.level?v.name:'Ironhaven'):'Hired locally · no civilian cost'}<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>
+ <p>Train one unit · {maxHP[kind]} HP · {price*squadSize} gold · {materials*squadSize} materials · {enlistFood} food · {wages[kind]} gold/turn<br/>{v.status==='Claimed'?squadSize+' civilians from '+(v.level?v.name:'Ironhaven'):'Hired locally · no civilian cost'}<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>
  {!companies.length&&<p>Move a company {v.trade?'beside':'onto'} this village to reinforce it.</p>}
  {companies.map(a=><div key={a.id}><b>Company {a.id}<small>{unitLabel(companyUnits(a).length)}</small></b>
- <button disabled={available<squadSize||s.realm.gold<squadSize*price||s.stock.materials<squadSize*materials} onClick={()=>commit(reinforce(s,id,a.id,squadSize))}>Train one unit</button></div>)}
+ <button disabled={available<squadSize||s.stock.supplies<enlistFood||s.realm.gold<squadSize*price||s.stock.materials<squadSize*materials} onClick={()=>commit(reinforce(s,id,a.id,squadSize))}>Train one unit</button><Forecast s={s} next={reinforce(s,id,a.id,squadSize)} full/></div>)}
  </>}
  {v.status==='Claimed'&&<>
  <h4>Village improvements</h4>
  {(Object.keys(improvements) as Improvement[]).map(key=>{
    const item=improvements[key]
-   return <button key={key} className="crop" disabled={v[key]||s.realm.gold<item.cost} onClick={()=>commit(improve(s,id,key))}>{item.name} · {v[key]?'Built':item.cost+' gold'}<small>{item.benefit}</small></button>
+   return <button key={key} className="crop" disabled={v[key]||s.realm.gold<item.cost} onClick={()=>commit(improve(s,id,key))}>{item.name} · {v[key]?'Built':item.cost+' gold'}<small>{item.benefit}</small><Forecast s={s} next={improve(s,id,key)}/></button>
  })}
  </>}
  </section>

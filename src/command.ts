@@ -24,9 +24,9 @@ export function commandPlan(s:State):CouncilPlan{
  if(!a)return held('No company assigned','Choose a company in Council.')
  if(a.spent||s.battle||s.campaign.result)return held('Manual command','No new orders for this company.')
  const company=a.id,label='Company '+company
- const ready=(order:Order,summary:string,reason:string,gold=0,materials=0):CouncilPlan=>({
+ const ready=(order:Order,summary:string,reason:string,gold=0,materials=0,supplies=0):CouncilPlan=>({
    role:'marshal',status:'ready',command:order,summary:label+' · '+summary,reason,
-   cost:{materials,supplies:0,data:0,gold}
+   cost:{materials,supplies,data:0,gold}
  })
  const hurt=a.wounds?.some(Boolean)||a.casualties?.length
  const target=c.priority==='recover'?undefined:threats(s,a)[0]
@@ -54,8 +54,8 @@ export function commandPlan(s:State):CouncilPlan{
  }
  if(a.count+5>40)return held(label+' guarding Ironhaven','Reinforcement limit reached.')
  const q=quote(s,reinforcement)
- if(q.error||s.civilians-q.recruits<90||goldRate(s)<2)return held('Reinforcements held',q.error||'Keep a work crew and positive income.')
- return ready({company,recruit:true},'Reinforce at Ironhaven','Add one Musketeer unit, up to 40 troops. Uses '+q.recruits+' civilians.',q.cost,q.materials)
+ if(q.error||s.civilians-q.recruits<90||goldRate(s)<3)return held('Reinforcements held',q.error||'Keep a work crew and positive income.')
+ return ready({company,recruit:true},'Reinforce at Ironhaven','Add one Musketeer unit, up to 40 troops. Uses '+q.recruits+' civilians.',q.cost,q.materials,q.supplies)
 }
 function casualties(f:Force){return f.kind==='Scout'?0:Math.ceil(forceStrength(f)*.15)}
 // Called only with the fresh validated order from councilPlan.

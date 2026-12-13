@@ -34,7 +34,7 @@ it('lets the company claim one site immediately and the Pioneer investigate on t
    expect(markers(s,tileById(hidden,s)!).base).toBe('')
    expect(s.realm.armies[0].roster).toEqual([...Array(10).fill('line'),...Array(5).fill('sapper')])
    expect(reserve(s)).toBe(5)
-   expect(s.realm.gold).toBe(120)
+   expect(s.realm.gold).toBe(100)
    const home=tileById(CAPITAL,s)!
    const foundry=world(s).find(t=>distance(t,home)===2&&facility(t)==='Foundry')!
    const n=moveUnit(moveScout(s,sites[0]),1,foundry.id)
@@ -88,8 +88,8 @@ function collect(name:keyof typeof finds){
 }
 it('awards permanent finds once, including a real squad with its own id',()=>{
  const convoy=collect('Abandoned convoy')
- expect(convoy.stock.materials).toBe(390)
- expect(convoy.realm.gold).toBe(140)
+ expect(convoy.stock.materials).toBe(310)
+ expect(convoy.realm.gold).toBe(120)
  expect(collect('Refugee camp').civilians).toBe(225)
  const barracks=collect('Old barracks')
  expect(barracks.realm.armies[1]).toMatchObject({id:2,count:5,tile:barracks.scout.tile})
@@ -129,14 +129,14 @@ it('applies Trading Post income and Barracks prices only after construction',()=
  s=endTurn(endTurn(endTurn(endTurn(s))))
  expect(built(s,5)).toBe(true)
  const without=structuredClone(s);without.city.progress[5]=0
- expect(goldRate(s)-goldRate(without)).toBe(8)
+ expect(goldRate(s)-goldRate(without)).toBe(5)
  expect(goldRate(s)).toBeGreaterThan(before)
  const order={line:1,sapper:1,battery:0,rider:0}
- expect(quote(s,order).cost).toBe(45)
+ expect(quote(s,order).cost).toBe(60)
  s.city.active=6
  for(let i=0;i<10&&!built(s,6);i++)s=endTurn(s)
- expect(quote(s,order)).toMatchObject({materials:40,cost:36})
- expect(assemble(s,order).realm.gold).toBe(s.realm.gold-36)
+ expect(quote(s,order)).toMatchObject({materials:140,cost:48})
+ expect(assemble(s,order).realm.gold).toBe(s.realm.gold-48)
 })
 it('keeps patrol combat optional and awards salvage and village trade only for victory',()=>{
  let s=initialState(42)

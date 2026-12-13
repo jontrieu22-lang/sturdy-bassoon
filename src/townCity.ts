@@ -20,11 +20,14 @@ export function localEconomy(v:Village,index=1){
  const done=(i:number)=>c.progress[i]>=townBuildings[i][1]
  const workers=Math.floor(c.population/60)
  const boost=v.road?1.25:1
+ const food=(12+8*level+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost
+ const net=food-(level?workers*4:0)
+ const growthFood=level?Math.ceil(Math.max(0,net)/2):0
  return {
-   food:(12+8*level+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost,
+   food,exports:net-growthFood,growthFood,
    materials:(8*level+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
    gold:done(3)?10:0,
-   knowledge:(v.specialization===2?12:0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
+   knowledge:(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
    production:adjusted(2+workers+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
    threshold:120+workers*60
  }
@@ -43,7 +46,7 @@ export function manageTown(s:State,id:string,action:'focus'|'active',index:numbe
 export function advanceTown(v:Village,messages:string[],blocked=false,index=1){
  if(v.status!=='Claimed'||!v.level)return
  const c=v.city??=newTown(),d=localEconomy(blocked?{...v,road:undefined}:v,index)
- c.growth+=adjusted(d.food,'growth',index)
+ c.growth+=adjusted(d.growthFood,'growth',index)
  if(c.growth>=d.threshold){
    c.growth-=d.threshold
    c.population+=60

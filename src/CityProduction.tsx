@@ -1,5 +1,6 @@
 import {BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
-import {civicCost,availableBuildings,buildingPaths,built,civicPlans,type State} from './game'
+import {Forecast} from './Forecast'
+import {startBuilding,civicCost,availableBuildings,buildingPaths,built,civicPlans,type State} from './game'
 
 const icons=[Wheat,Factory,BookOpen,Compass,Store,Coins,Shield]
 type Props={s:State;turns:(i:number)=>number;start:(i:number)=>void}
@@ -17,6 +18,7 @@ export function CityProduction({s,turns,start}:Props){
      <Icon size={23} aria-hidden="true"/>
      <span><b>{name}</b><br/>{benefit}
        {materials>0&&<small>{materials} materials upfront{materials>s.stock.materials?' · Need '+(materials-s.stock.materials)+' more':''}</small>}
+       {materials>0&&<Forecast s={s} next={startBuilding(s,i)}/>}
        {next!==undefined&&<small>Unlocks {civicPlans[next][0]}</small>}
      </span>
      <span><b>{time} {time===1?'turn':'turns'}</b>

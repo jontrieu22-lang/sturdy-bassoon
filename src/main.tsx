@@ -6,7 +6,8 @@ import {SiteActions} from './SiteActions'
 import {companyUnits,squadSize,unitLabel} from './roster'
 import {advantage} from './battleMap'
 import {Treasury} from './Treasury'
-import {adjusted} from './tax'
+import {growthRate,storedFood} from './game'
+import {Forecast} from './Forecast'
 import {ResearchPanel} from './ResearchPanel'
 import {hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
@@ -47,8 +48,8 @@ const icons={materials:Box,supplies:Droplets,data:Cpu};
 const jobIcons={factory:Factory,research:Cpu,recruit:Users,generator:Zap,outpost:Flag,extractor:Pickaxe};
 function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:string;onStart:(kind:JobKind,tile?:string)=>void}){
   const Icon=jobIcons[kind],reason=blocked(state,kind,tile),{cost,turns}=quote(state,kind);
-  const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Requires 15 power.',research:'+10 yield per extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',generator:'+80 power capacity for new industry.',outpost:'Claims adjacent tiles. +10% strength when attacking from this zone. Costs 4 gold per turn.',extractor:`+${25+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn. Requires 5 power.`};
-  return <article className="project"><div className={`project-art ${kind}`}><Icon size={32} strokeWidth={1}/></div><div className="project-body"><div className="project-heading"><h3>{titles[kind]}</h3><small>{turns} turns</small></div><p>{descriptions[kind]}</p><div className="project-bottom"><div className="costs">{(Object.keys(cost) as Resource[]).filter(k=>cost[k]>0).map(k=>{const I=icons[k];return <span key={k} title={names[k]}><I size={15}/>{cost[k]} <span className="sr-only">{names[k]}</span></span>;})}</div><button className="add-project" disabled={!!reason} aria-label={titles[kind]} title={reason||titles[kind]} onClick={()=>onStart(kind,tile)}><Plus size={18}/></button></div>{reason&&<span className="reason">{reason}</span>}</div></article>;
+  const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Requires 15 power.',research:'+10 yield per extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',generator:'+80 power capacity for new industry.',outpost:'Claims adjacent tiles. +10% strength when attacking from this zone. Costs 4 gold per turn.',extractor:`+${15+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn. Requires 5 power.`};
+  return <article className="project"><div className={`project-art ${kind}`}><Icon size={32} strokeWidth={1}/></div><div className="project-body"><div className="project-heading"><h3>{titles[kind]}</h3><small>{turns} turns</small></div><p>{descriptions[kind]}</p><div className="project-bottom"><div className="costs">{!!cost.gold&&<span title="Gold"><Coins size={15}/>{cost.gold} gold</span>}{(['materials','supplies','data'] as const).filter(k=>cost[k]>0).map(k=>{const I=icons[k];return <span key={k} title={names[k]}><I size={15}/>{cost[k]} <span className="sr-only">{names[k]}</span></span>;})}</div><button className="add-project" disabled={!!reason} aria-label={titles[kind]} title={reason||titles[kind]} onClick={()=>onStart(kind,tile)}><Plus size={18}/></button></div>{!reason&&<Forecast s={state} next={startJob(state,kind,tile)} full/>}{reason&&<span className="reason">{reason}</span>}</div></article>;
 }
 function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose:()=>void;wide?:boolean}){
   const ref=useRef<HTMLElement>(null);
@@ -122,7 +123,7 @@ function App(){
  const idle=active<0&&civicPlans.some((_,i)=>!built(s,i))
  const city=()=>{show('City');open('Ironhaven')}
  const windowOpen=!!pending||!!panel&&panel!=='Sector'
- const header=[['Gold',r.gold,goldRate(s),Coins],['Food',s.stock.supplies,rate.supplies,Wheat],['Materials',s.stock.materials,rate.materials,Box],['Knowledge',s.stock.data,rate.data,Book]] as const
+ const header=[['Gold',r.gold,goldRate(s),Coins],['Food',s.stock.supplies,storedFood(rate.supplies),Wheat],['Materials',s.stock.materials,rate.materials,Box],['Knowledge',s.stock.data,rate.data,Book]] as const
  const discovery=s.research.active
  const available=researchChoices(s).filter(key=>!researchBlocked(s,key)).length
  const researchStatus=discovery?technology(discovery.id)!.name+' · '+researchTurns(s)+' turns remaining':available+' available discoveries'
@@ -270,7 +271,7 @@ function App(){
    <b>{ownerName(village.patron!)} holds {village.name}</b>
    <p>Production, taxes and training have stopped. Reclaim the town to recover its people and buildings.</p>
    {!contact&&engage}
-   <button className="crop" disabled={r.gold<ransomPrice(s,id)} onClick={()=>commit(ransom(s,id))}>Negotiate withdrawal · {ransomPrice(s,id)} gold</button>
+   <button className="crop" disabled={r.gold<ransomPrice(s,id)} onClick={()=>commit(ransom(s,id))}>Negotiate withdrawal · {ransomPrice(s,id)} gold</button><Forecast s={s} next={ransom(s,id)} full/>
  </section>}
  {village&&village.status!=='Occupied'&&<section className="relic">
  <b>◇ {townNames[village.level??0]} · {village.patron?ownerName(village.patron):village.status}</b>
@@ -312,7 +313,7 @@ function App(){
  {known&&protectedByCheckpoint(s,id)&&<p>Checkpoint territory · +10% strength for attacks from here.</p>}
  {site&&<div className="relic"><b>{online?'Online':'Dormant'} · {facilities[site].benefit}</b>
  <p>{site==='Laboratory'?'A fractured data ring surrounds a sealed research vault.':'A cracked furnace feeds a row of automated presses.'}</p>
- {!online&&<><button disabled={!!restartReason(s,id)} onClick={()=>{commit(restart(s,id));tell(site+' online')}}>Restart · {facilities[site].cost} gold</button><p>{restartReason(s,id)??'Inside your borders · No Pioneer needed.'}</p></>}</div>}
+ {!online&&<><button disabled={!!restartReason(s,id)} onClick={()=>{commit(restart(s,id));tell(site+' online')}}>Restart · {facilities[site].cost} gold · {facilities[site].materials} materials</button><Forecast s={s} next={restart(s,id)} full/><p>{restartReason(s,id)??'Inside your borders · No Pioneer needed.'}</p></>}</div>}
  {!village&&seen.has(id)&&!['water','ridge'].includes(t.terrain)&&(!rivalLand(s,t)||influence(s,t))&&<>
  {checkpointBuilder(s,id)&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
@@ -337,7 +338,7 @@ function App(){
    if(next===s)return
    commit(next);close();tell(civicPlans[i][0]+' started. End your turn to advance construction.')
  }}/>
- <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold} <progress value={c.growth} max={d.threshold}/>{rate.supplies>0?Math.max(1,Math.ceil((d.threshold-c.growth)/adjusted(rate.supplies,'growth',s.tax.index)))+' turns to +90 villagers':'More food needed'}</span>
+ <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold} <progress value={c.growth} max={d.threshold}/>{growthRate(s,rate.supplies)>0?Math.max(1,Math.ceil((d.threshold-c.growth)/growthRate(s,rate.supplies)))+' turns to +90 villagers':'More food needed'}</span>
  <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':civicPlans[active][0]}</span>
  <span>Worked tiles<strong>{d.worked.length} / {d.workers}</strong>One per 90 villagers</span></div>
  {s.campaign.machinery>0&&<p>Recovered machinery · +5 production for {s.campaign.machinery} turns</p>}
@@ -345,16 +346,17 @@ function App(){
  <div className="council-tabs">{priorities.map((name,i)=><button key={i} aria-pressed={c.focus===i} className={c.focus===i?'active':''} onClick={()=>mutate(n=>n.city.focus=i)}>{name}</button>)}</div>
  <p>Villagers work nearby land. Surplus food grows the population and production advances construction.</p>
  {d.worked.map(p=><button key={p.t.id} onClick={()=>center(p.t.id)}>{p.t.id} · {p.food} food · {p.production} production · {p.knowledge} knowledge</button>)}</details>
-  {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level).map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
+  {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level&&v.status==='Claimed').map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
  <button onClick={()=>open('Orders')}>Work orders & turn history</button></div>:tab==='Army Assembler'?assembler:<>
  {header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}
+ <p>Food · {rate.supplies} net harvest · {growthRate(s,rate.supplies)} growth after taxes · {storedFood(rate.supplies)} to stores</p>
  {!!(d.labs||d.foundries||s.outposts.length)&&<p>{d.labs} labs · +{15*d.labs} knowledge &nbsp; {d.foundries} foundries · +{5*d.foundries} production &nbsp; {s.outposts.length} checkpoints · −{maintenance*s.outposts.length} gold / turn</p>}
  {(upgradeWorkshop||needGenerator||upgradeFarm||market)&&<h3>Available upgrades</h3>}
  {(workshopReady(s)||needGenerator||s.extractors.length>0)&&<p>Power · {grid.used}/{grid.capacity}{grid.reserved?' · '+grid.reserved+' reserved':''}</p>}
  {needGenerator&&project('generator')}
  {upgradeWorkshop&&project('factory')}
- {upgradeFarm&&<div className="line">Farmland {r.farm}/4 · +15 food per turn<button disabled={r.gold<40} onClick={()=>commit(buildFarm(s))}>Improve · 40 gold</button></div>}
- {market&&<div className="line">Market · +15 gold per turn<button disabled={r.gold<80} onClick={()=>commit(buildMarket(s))}>Build · 80 gold</button></div>}
+ {upgradeFarm&&<div className="line">Farmland {r.farm}/4 · +15 food per turn<Forecast s={s} next={buildFarm(s)}/><button disabled={r.gold<40} onClick={()=>commit(buildFarm(s))}>Improve · 40 gold</button></div>}
+ {market&&<div className="line">Market · +8 gold per turn<Forecast s={s} next={buildMarket(s)}/><button disabled={r.gold<80} onClick={()=>commit(buildMarket(s))}>Build · 80 gold</button></div>}
  </>}
  {orders}</>}
  {panel==='Research'&&<><ResearchPanel s={s} commit={commit}/>{s.extractors.length>0&&s.tech<3&&<><h3>Extraction refinements</h3>{project('research')}</>}{orders}</>}
@@ -368,9 +370,9 @@ function App(){
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+companyUnits(u).filter(unit=>unit.kind===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
  <p>{u.walker?'Walker chassis · +60% strength, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · +35% strength, slower movement':'Light equipment'}{(hasTechnology(s,'ironsides')||hasTechnology(s,'modular'))&&' · Refits require a friendly settlement and consume the turn.'}</p>
- {hasTechnology(s,'ironsides')&&<button disabled={!!u.spent||!canRecover(s,u)} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor'}</button>}
- {hasTechnology(s,'walkers')&&<button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials</button>}
- {hasTechnology(s,'modular')&&<button disabled={!!u.spent||!canRecover(s,u)||!u.casualties?.length||s.stock.materials<30} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Repair two casualties · 30 materials</button>}
+ {hasTechnology(s,'ironsides')&&<button disabled={!!u.spent||!canRecover(s,u)} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor · double wages'}<Forecast s={s} next={refitCompany(s,u.id,u.heavy?'light':'heavy')}/></button>}
+ {hasTechnology(s,'walkers')&&<button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials · double wages<Forecast s={s} next={refitCompany(s,u.id,'walker')}/></button>}
+ {hasTechnology(s,'modular')&&<button disabled={!!u.spent||!canRecover(s,u)||!u.casualties?.length||s.stock.materials<30} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Repair two casualties · 30 materials<Forecast s={s} next={refitCompany(s,u.id,'repair')}/></button>}
  <button disabled={!hasTechnology(s,'militia')||companyUnits(u).length<2} onClick={()=>commit(splitCompany(s,u.id))}>{hasTechnology(s,'militia')?'Split':'Split · needs Organized Militia'}</button>
  <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Marshal assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign Marshal · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}

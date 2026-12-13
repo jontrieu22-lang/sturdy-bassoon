@@ -51,18 +51,35 @@ Open **Realm → Frontier** for a bearing and distance from Ironhaven. Take the 
 
 A legion that takes a claimed settlement can hold it indefinitely. Its buildings, population and specialty remain intact. To restore its income, roads and recruitment, win a battle there, negotiate a withdrawal for 160 gold plus 60 per settlement level, or capture the rival capital. An eight-turn truce starts at 80 gold and costs 40 more each time with the same rival. It leaves occupied towns in rival hands.
 
-Beyond five field units across all companies, each extra unit bought in the Army Assembler needs 45 more materials. Each unit over the limit consumes 5 materials per turn. The Marshal respects your turn cap and reserve. For older saves, check the Marshal’s materials cap before delegating reinforcements.
+## Planning purchases
+
+Select **Gold → Save for** to earmark funds for one project. Your council can spend the surplus. Direct orders can still use the reserve. Wages, repairs and upkeep continue. Estimates use current net income and base costs, before personal discounts, future production, tax rounding and world events.
+
+A new game starts with 100 gold, 240 materials, 240 food and zero knowledge. Before taxes and expenses Ironhaven generates 8 gold, 30 materials and 30 food per turn. The first Granary, Workshop and Trading Post use production alone. About two thirds of the capital's food surplus grows its population. The rest enters stores. In a developed town, residents eat first, then half of the surplus supports local growth and the remainder feeds Ironhaven.
+
+| Unit | Gold | Materials | Food | Gold per turn |
+| --- | ---: | ---: | ---: | ---: |
+| Musketeers | 25 | 60 | 10 | 2 |
+| Iron Couriers | 40 | 100 | 10 | 4 |
+| Arc Artillery | 50 | 140 | 10 | 5 |
+| Sappers | 35 | 80 | 10 | 3 |
+
+Heavy companies pay double wages. Each field unit beyond five across all companies consumes 5 extra materials per turn. Restoring a lost crew member takes two food and a fifth of the unit's materials. In older saves, check the Marshal's caps before delegating recruitment.
+
+Peaceful annexation costs 80 gold after protection. Townships require 90 gold, 600 materials and 180 food. Industrial towns require another 180 gold, 1,000 materials and 300 food. Roads increase food and materials by 25% and give research towns 3 extra knowledge. Garrison towns save one gold per local recruit.
+
+Read the [100-world economy results](docs/economy-playtest.md) for strategy comparisons.
 
 ## Play the frontier update
 
 Play is open-ended. You can continue past turn 50, complete research and conquer rival capitals without ending your world. Losing Ironhaven ends play. Find frontier reports, logistics and repairs under Menu → Realm. Select Knowledge or Research to choose a discovery.
 
-Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Company 1 starts with two Musketeer units and one Sapper unit. Each draws five people from the strategic reserve, leaving five available. The company costs three gold and three food per turn in field upkeep. Choose any combination of these opening moves.
+Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Company 1 starts with two Musketeer units and one Sapper unit. Each draws five people from the strategic reserve, leaving five available. The company costs seven gold and three food per turn in field upkeep. Choose any combination of these opening moves.
 
 - **Explore.** Select a beacon or open Frontier. Any company or the Pioneer can claim a gold cache or visit a contact. Only the Pioneer can investigate a blue anomaly. The chosen unit spends one move on the site. The Pioneer starts with two moves per turn. Reach a nearby anomaly on turn one and search it on turn two. Your company can claim the other site on turn one. The Survey office increases Pioneer movement to three.
-- **Expand.** Select the company badge and move to a highlighted tile. Its Sappers can build a checkpoint within three hexes of a connected settlement. A checkpoint near a foundry lets you restart it for 80 gold once construction finishes.
+- **Expand.** Select the company badge and move to a highlighted tile. Its Sappers can build a checkpoint within three hexes of a connected settlement. A checkpoint near a foundry lets you restart it for 80 gold and 150 materials once construction finishes.
 - **Deal with a village.** Trade, negotiate protection, or march next door to fight. A roaming Automata patrol can contest a nearby materials deposit during turns 2–4. Defeating it yields 90 materials and 25 gold. A neutral village requesting protection also opens trade for free. Early rival scouts can be intercepted before they locate Ironhaven.
-- **Develop.** Choose one building in Ironhaven. A Granary grows the population and unlocks Barracks. A Workshop boosts materials and production, unlocking the Archive and then the Survey office. A Trading Post earns eight gold per turn and unlocks the Exchange. The first building usually takes three or four turns at the default citizen priority. Switching projects preserves progress. Research runs independently of construction.
+- **Develop.** Choose one building in Ironhaven. A Granary grows the population and unlocks Barracks. A Workshop boosts materials and production, unlocking the Archive and then the Survey office. A Trading Post earns five gold per turn and unlocks the Exchange. The first building usually takes three or four turns at the default citizen priority. Switching projects preserves progress. Research runs independently of construction.
 
 City upgrades appear under **Economy** when relevant. Finish a Workshop to upgrade industry, discover Agriculture to improve farmland, or research Steam Power to build a Market. Generators appear when there is too little spare power for another upgrade or extractor. Find extraction refinements under **Research** after building an extractor.
 
@@ -104,7 +121,7 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 ## Reproduce the balance review
 
-Run `npm run --silent benchmark > /tmp/steel-results.json` followed by `python3 scripts/summary.py /tmp/steel-results.json`. The default compares seven policies on 30 identical seeds through turn 50 and five rosters on 24 battle maps. Set `WORLDS=2` for a smoke test, or `ONLY=world` or `ONLY=combat` to isolate a suite. The tactics script favors immediate eliminations, damage and cover. It does not use construction, withdrawal or special abilities. Human playtesting is still needed.
+Run `npm run --silent benchmark > /tmp/steel-results.json` followed by `python3 scripts/summary.py /tmp/steel-results.json`. The default compares eight policies on 30 identical seeds through turn 50 and five rosters on 24 battle maps. Set `WORLDS=2` for a smoke test, or `ONLY=world` or `ONLY=combat` to isolate a suite. The tactics script favors immediate eliminations, damage and cover. It does not use construction, withdrawal or special abilities. Human playtesting is still needed.
 
 ## Validation
 

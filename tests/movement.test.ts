@@ -45,7 +45,7 @@ it('moves directly over multiple hexes with the displayed cost and respects obst
 it('scales daily AP and saves fractional progress for huge companies',()=>{
  for(const [count,period] of [[101,2],[151,3]]){
    let s=reserveStart(42)
-   s.troops=count
+   s.troops=count;s.realm.gold=2000;s.stock.supplies=2000;s.stock.materials=2000
    const a={tile:CAPITAL,id:1,spent:0,count,leader:false,heavy:false}
    s.realm.armies.push(a)
    expect([20,21,41,61].map(count=>speed(s,{...a,count}))).toEqual([4,3,2,1])

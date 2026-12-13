@@ -1,4 +1,5 @@
-import {isRelic,relics} from './legacy'
+import {Forecast} from './Forecast'
+import {resolveRelic,isRelic,relics} from './legacy'
 import {canExploreSite,visibleForce} from './campaign'
 import {isAnomaly,siteAccess,siteDescription,siteKind} from './expeditions'
 import {groundRoutes,type State} from './game'
@@ -34,7 +35,7 @@ export function SiteActions({s,id,preferred,send,collect,locate,decide}:Props){
      {isRelic(site)?<div className="relic-choices">
        <small>One permanent choice · Pioneer · 1 move</small>
        <button className="site-action" disabled={!ready||s.stock.materials<relics[site].cost} onClick={()=>decide(true)}>
-         <b>{relics[site].action} · {relics[site].cost} materials</b><small>{relics[site].benefit}</small>
+         <b>{relics[site].action} · {relics[site].cost} materials</b><small>{relics[site].benefit}</small><Forecast s={s} next={resolveRelic(s,id,true)}/>
        </button>
        <button className="site-action" disabled={!ready} onClick={()=>decide(false)}>{relics[site].salvage}</button>
        {here.length>0&&!ready&&<p>Investigate next turn with a fresh move.</p>}

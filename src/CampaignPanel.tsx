@@ -1,11 +1,12 @@
+import {Forecast} from './Forecast'
 import {signal,isRelic} from './legacy'
 import {ExperienceBar} from './ExperienceBar'
 import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
-import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
+import {deals,trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
+import {companyWages,deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
 
@@ -18,7 +19,7 @@ export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:For
    {active&&<p>{blocked?'Trade and recruitment are suspended.':'The patrol threatens trade worth 4 gold per turn. A blockade also stops recruitment and trust growth.'} Clear it at any time to secure trade.</p>}
    <button className="crop" onClick={()=>center(f.tile)}>Locate patrol · {f.tile}<small>Move a company alongside and win for 90 materials and 25 gold{active?' plus trade':''}.</small></button>
    {active&&<button className="crop" onClick={council}>Open Marshal orders<small>Choose Defend and reinforce, then assign a company. Automatic battles require opt-in.</small></button>}
-   {active&&<button className="crop" disabled={s.realm.gold<guardCost||!!s.campaign.result} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.{s.realm.gold<guardCost&&' Need '+(guardCost-s.realm.gold)+' more gold.'}</small></button>}
+   {active&&<button className="crop" disabled={s.realm.gold<guardCost||!!s.campaign.result} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.{s.realm.gold<guardCost&&' Need '+(guardCost-s.realm.gold)+' more gold.'}</small><Forecast s={s} next={hireGuard(s,id)}/></button>}
  </section>
 }
 export function CampaignPanel({s,commit,center,council}:{council:()=>void,center:(id:string)=>void}&Props){
@@ -34,7 +35,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  const held=Object.entries(s.realm.villages).filter(([,v])=>v.status==='Occupied')
  return <section className="campaign">
  <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?'Ironhaven fell':'Capital integrity · '+c.fort+'/100'}</h3>
- <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials</button>}</div>
+ <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials<Forecast s={s} next={repair(s)}/></button>}</div>
  <div className="council-tabs">{['Frontier','Logistics','Reports','Chronicle'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
  {held.map(([key,v])=><button className="crop occupied-town" key={key} onClick={()=>center(key)}>
@@ -60,7 +61,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  {factions.map((f,i)=>{
  const r=c.rivals[i],price=trucePrice(s,r.home),last=events.find(e=>e.rival===r.home)
  return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}{last&&<small className="rival-memory">Turn {last.turn} · {last.title}</small>}</span>
- {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<price} onClick={()=>commit(truce(s,f.home))}>Truce · {price} gold</button>}</div>})}
+ {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<price} onClick={()=>commit(truce(s,f.home))}>Truce · {price} gold<Forecast s={s} next={truce(s,f.home)}/></button>}</div>})}
  <p>Truces pause invasions for eight turns and lift temporary disruptions. Occupied towns need a separate withdrawal. Each repeat truce costs 40 more gold. Attacking breaks the pact.</p>
  </>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
@@ -87,9 +88,9 @@ export function Diplomacy({s,id,commit}:Props&{id:string}){
  if(blockaded(s,id))return <p>Clear the blockade to resume negotiations.</p>
  if(v.patron)return <p>Under {ownerName(v.patron)} protection. Defeat the defenders or conquer their patron.</p>
  return <section>
- {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn and paid recruitment from adjacent companies</small></button>:
- !v.protected?<button className="crop" disabled={g<45} onClick={()=>commit(treaty(s,id,'protect'))}>Offer protection · 45 gold<small>Defend this trading partner for three turns to unlock annexation.</small></button>:
- <button className="crop" disabled={g<110||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · 110 gold<small>Trust {Math.min(3,v.trust??0)}/3 · +12 food, −2 administration and −4 trade gold per turn, plus empire size costs</small></button>}
+ {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn and paid recruitment from adjacent companies</small><Forecast s={s} next={treaty(s,id,'trade')}/></button>:
+ !v.protected?<button className="crop" disabled={g<45} onClick={()=>commit(treaty(s,id,'protect'))}>Offer protection · 45 gold<small>Defend this trading partner for three turns to unlock annexation.</small><Forecast s={s} next={treaty(s,id,'protect')}/></button>:
+ <button className="crop" disabled={g<deals.annex||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · {deals.annex} gold<small>Trust {Math.min(3,v.trust??0)}/3 · +12 food, −2 administration and −4 trade gold per turn, plus empire size costs</small><Forecast s={s} next={treaty(s,id,'annex')} full/></button>}
  <p>{v.trade?'Attacking ends trade. ':''}A second raid sends survivors to a rival for protection.</p>
  </section>
 }
@@ -118,7 +119,7 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
  return <div className="company-tools">
  <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
- <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {Math.ceil(a.count/5)*(a.heavy?2:1)} gold/turn</p>
+ <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {companyWages(a)} gold/turn</p>
  {battles.length>0&&<details><summary>Service history · {battles.length}</summary>{battles.map((e,i)=><p key={i}>Turn {e.turn} · {e.title}<br/>{e.detail}</p>)}</details>}
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
  <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>

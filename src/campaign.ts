@@ -1,8 +1,9 @@
+import {consumeGoal,trucePrice} from './economy'
 import {remember,isRelic,recordVeterans} from './legacy'
 import {collectFind,isAnomaly} from './expeditions'
 import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
-import {effectiveness,maxHP,companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
+import {companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import type {Role} from './battle'
@@ -43,7 +44,7 @@ export function supplied(s:State,id:string){
 export function expenses(s:State){
  const villages=Object.values(s.realm.villages),towns=villages.filter(v=>v.status==='Claimed')
  const size=towns.length+s.realm.cities.length
- return {wages:s.realm.armies.reduce((n,a)=>n+Math.ceil(a.count/5)*(a.heavy?2:1),0),
+ return {wages:s.realm.armies.reduce((n,a)=>n+companyWages(a),0),
    administration:towns.reduce((n,v)=>n+2+4*(v.level??0),0)+Math.max(0,size-1)**2,
    trade:Object.entries(s.realm.villages).filter(([id,v])=>v.trade&&!v.patron&&!blockaded(s,id)).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?(v.specialization===3?15:3):0),0)}
 }
@@ -145,7 +146,7 @@ function reachable(s:State,target:string){
  }
  return false
 }
-export const deals={trade:30,protect:45,annex:110}
+export const deals={trade:30,protect:45,annex:80}
 export function treaty(s:State,id:string,action:keyof typeof deals){
  const v=s.realm.villages[id]
  if(blockaded(s,id)||!v||v.status!=='Neutral'||v.patron||!s.explored.includes(id)||s.realm.gold<deals[action]||s.battle)return s
@@ -160,7 +161,7 @@ export function treaty(s:State,id:string,action:keyof typeof deals){
  }
  return n
 }
-export const trucePrice=(s:State,home:string)=>80+40*(s.legacy?.treaties[home]??0)
+export {trucePrice}
 export const ransomPrice=(s:State,id:string)=>160+60*(s.realm.villages[id]?.level??0)
 export function liberate(s:State,id:string,detail:string){
  const v=s.realm.villages[id]
@@ -195,6 +196,7 @@ export function truce(s:State,home:string){
  n.campaign.forces=n.campaign.forces.filter(f=>!(f.owner===home&&f.occupation))
  if(n.legacy)n.legacy.treaties[home]=(n.legacy.treaties[home]??0)+1
  remember(n,{tile:CAPITAL,title:'Truce with '+ownerName(home),detail:price+' gold for eight turns of peace.',rival:home})
+ consumeGoal(n,'truce')
  n.realm.gold-=price;n.campaign.rivals.find(v=>v.home===home)!.pact=8
  return n
 }
@@ -546,12 +548,12 @@ export function repair(s:State){
  return n
 }
 export const specialties=['Breadbasket','Manufacturing','Research','Rail junction','Garrison'] as const
-export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge','+12 gold while linked','+1 recruit and +1 casualty recovery per company']
+export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold while linked','−1 gold per recruit, +1 recruit and +1 casualty recovery per company']
 export function roadImpact(s:State,id:string){
  const v=s.realm.villages[id]
  if(!v?.road)return ''
  const linked=localEconomy(v),base=localEconomy({...v,road:undefined})
- return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+(v.specialization===3?15:3)+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials and road supply.'
+ return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+(v.specialization===3?15:3)+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials'+(v.specialization===2?', 3 knowledge':'')+' and road supply.'
 }
 export function siteRequirement(s:State,id:string,k:number){
  const adjacent=neighbors(s,id).filter(t=>s.explored.includes(t.id))

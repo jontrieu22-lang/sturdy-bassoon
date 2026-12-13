@@ -8,7 +8,7 @@ import {reinforce} from '../src/localRecruits'
 
 it('accounts for opening company wages, carries fractions and defaults older saves to Standard',()=>{
  const s=initialState(42)
- expect(goldRate(s)).toBe(12)
+ expect(goldRate(s)).toBe(4)
  const raw=JSON.parse(serialize(s))
  delete raw.tax
  expect(deserialize(JSON.stringify(raw)).tax).toEqual(initialTax())
@@ -33,10 +33,10 @@ it('applies all four rates to both settlements and keeps food independent',()=>{
  for(const [i,growth,production] of [[0,1.25,1.1],[1,1,1],[2,.65,.9],[3,.25,.75]]){
    const n=changePolicy(s,i),next=endTurn(n)
    expect(assessment(n).gold).toBe((i+1)*3)
-   expect(next.city.growth).toBe(Math.round(food*growth))
+   expect(next.city.growth).toBe(Math.round((food-Math.round(food/3))*growth))
    expect(next.city.progress[0]).toBe(Math.round(base*production))
    const town=Object.values(next.realm.villages)[0].city!
-   expect(town.growth).toBe(Math.round(20*growth))
+   expect(town.growth).toBe(Math.round(8*growth))
    expect(town.progress[0]).toBe(Math.round(5*production))
  }
 })

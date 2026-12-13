@@ -7,7 +7,9 @@ it('works different tiles by priority and grows another crew',()=>{
  s.city.focus=2
  expect(district(s).knowledge).toBeGreaterThan(base.knowledge)
  s.city.focus=0
- expect(district(endTurn(endTurn(endTurn(endTurn(s))))).workers).toBe(3)
+ let n=s
+ for(let i=0;i<18&&district(n).workers===2;i++)n=endTurn(n)
+ expect(district(n).workers).toBe(3)
 })
 it('retains paused production and extends borders after surveying',()=>{
  let s=initialState(42)

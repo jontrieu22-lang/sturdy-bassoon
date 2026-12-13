@@ -11,7 +11,8 @@ import {initialState,tileById} from '../src/game'
 
 it('buys the quoted company at home and deploys the chosen roles after loading',()=>{
  const s=learn(reserveStart(42),'cavalry','artillery'),order={line:1,rider:3,battery:0}
- expect(quote(s,order).cost).toBe(90)
+ s.realm.gold=175;s.stock.materials=360
+ expect(quote(s,order)).toMatchObject({cost:145,materials:360,supplies:40})
  const n=deserialize(serialize(assemble(s,order)))
  expect(n.realm.gold).toBe(30)
  expect(reserve(n)).toBe(0)
@@ -31,6 +32,7 @@ it('buys the quoted company at home and deploys the chosen roles after loading',
 })
 it('only converts missing reserves and blocks invalid purchases',()=>{
  const s=learn(reserveStart(42),'cavalry','artillery'),order={line:5,rider:0,battery:0}
+ s.realm.gold=125;s.stock.materials=300
  const n=assemble(s,order)
  expect(n.civilians).toBe(s.civilians-5)
  expect(n.troops).toBe(25)
@@ -39,16 +41,18 @@ it('only converts missing reserves and blocks invalid purchases',()=>{
  s.civilians=4
  expect(assemble(s,order)).toBe(s)
 })
-it('quotes and charges materials for mixed mechanized squads only',()=>{
+it('quotes and charges materials for all units in mixed companies',()=>{
  const s=learn(reserveStart(42),'cavalry','artillery'),order={line:1,rider:2,battery:1}
- s.stock.materials=109
- expect(quote(s,order)).toMatchObject({materials:110,cost:100})
+ s.realm.gold=180;s.stock.materials=399
+ expect(quote(s,order)).toMatchObject({materials:400,cost:155})
  expect(assemble(s,order)).toBe(s)
- s.stock.materials=110
+ s.stock.materials=400
  const n=assemble(s,order)
  expect(n.stock.materials).toBe(0)
- expect(n.realm.gold).toBe(20)
- expect(assemble(n,{line:1,rider:0,battery:0}).realm.gold).toBe(5)
+ expect(n.realm.gold).toBe(25)
+ expect(assemble(n,{line:1,rider:0,battery:0})).toBe(n)
+ n.stock.materials=60
+ expect(assemble(n,{line:1,rider:0,battery:0}).realm.gold).toBe(0)
 })
 
 it('offers only unlocked squads in the assembler',()=>{

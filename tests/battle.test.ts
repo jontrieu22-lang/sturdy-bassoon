@@ -45,7 +45,7 @@ it('can finish a complete battle, choose spoils and preserve casualties',()=>{
  }
  expect(result(b)).toBe('Victory')
  const ended=resolveBattle({...s,battle:b},'Raided')
- expect(ended.realm.gold).toBe(195)
+ expect(ended.realm.gold).toBe(175)
  expect(ended.realm.villages[b.target].raidTurns).toBe(10)
  expect(ended.troops).toBe(remaining(b))
  expect(ended.battle).toBeUndefined()

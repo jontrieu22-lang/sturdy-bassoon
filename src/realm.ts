@@ -4,11 +4,11 @@ import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './res
 import {conquerCapital,breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
-import {effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
+import {replacementFood,effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
 import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
 export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
-export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
+export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=skyline
 export function ledger(s:State){
@@ -16,16 +16,16 @@ export function ledger(s:State){
  const villages=Object.values(s.realm.villages)
  const income={
    'Population taxes':assessment(s).gold,
-   'Capital revenue':13,
+   'Capital revenue':8,
    'Trade routes':trade,
    'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
    'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'&&v.level?localEconomy(v).gold:0),0),
-   'Exchange and market':(built(s,4)?20:0)+15*Number(s.realm.market),
-   'Trading Post':built(s,5)?8:0,
+   'Exchange and market':(built(s,4)?10:0)+8*Number(s.realm.market),
+   'Trading Post':built(s,5)?5:0,
    'Captured capitals':20*s.realm.cities.length,
    'Technology':30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))
  }
- const costs={'Army wages':wages,'Troop upkeep':Math.ceil(s.troops/25),'Checkpoints':maintenance*s.outposts.length,'Administration':administration}
+ const costs={'Army wages':wages,'Reserve upkeep':Math.floor(reserve(s)/25),'Checkpoints':maintenance*s.outposts.length,'Administration':administration}
  const sum=(rows:Record<string,number>)=>Object.values(rows).reduce((a,b)=>a+b,0)
  return {income,costs,net:sum(income)-sum(costs)}
 }
@@ -177,6 +177,8 @@ export function recoverTroops(s:State){
    const index=Math.floor(roll()*a.casualties.length)
    const cost=healCost(a.casualties[index])
    if(s.stock.materials<cost){messages.push('Company '+a.id+' needs '+cost+' materials for repairs.');continue}
+   if(s.stock.supplies<replacementFood){messages.push('Company '+a.id+' needs food for replacements.');break}
+   s.stock.supplies-=replacementFood
    s.stock.materials-=cost
    const [kind]=a.casualties.splice(index,1)
    if(!a.casualties.length)delete a.casualties
