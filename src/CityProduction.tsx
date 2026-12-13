@@ -1,5 +1,5 @@
 import {BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
-import {availableBuildings,buildingPaths,built,civicPlans,type State} from './game'
+import {civicCost,availableBuildings,buildingPaths,built,civicPlans,type State} from './game'
 
 const icons=[Wheat,Factory,BookOpen,Compass,Store,Coins,Shield]
 type Props={s:State;turns:(i:number)=>number;start:(i:number)=>void}
@@ -12,10 +12,11 @@ export function CityProduction({s,turns,start}:Props){
    const [name,cost,benefit]=civicPlans[i],Icon=icons[i]
    const path=buildingPaths.find(line=>line.includes(i))!
    const next=path.slice(path.indexOf(i)+1).find(k=>!built(s,k))
-   const time=turns(i)
-   return <button className="plan" key={i} disabled={i===active} onClick={()=>start(i)}>
+   const time=turns(i),materials=civicCost(s,i)
+   return <button className="plan" key={i} disabled={i===active||materials>s.stock.materials} onClick={()=>start(i)}>
      <Icon size={23} aria-hidden="true"/>
      <span><b>{name}</b><br/>{benefit}
+       {materials>0&&<small>{materials} materials upfront{materials>s.stock.materials?' · Need '+(materials-s.stock.materials)+' more':''}</small>}
        {next!==undefined&&<small>Unlocks {civicPlans[next][0]}</small>}
      </span>
      <span><b>{time} {time===1?'turn':'turns'}</b>

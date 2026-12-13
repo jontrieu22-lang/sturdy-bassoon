@@ -1,7 +1,7 @@
 import {seedExpeditions} from './expeditions'
 import {maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
-import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
+import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
@@ -143,12 +143,14 @@ export function income(s: State): Stock {
     rate.supplies+=output.food
     rate.materials+=output.materials
   }
-  rate.supplies-=s.realm.armies.reduce((sum,a)=>sum+Math.ceil(a.count/5),0)
+  const fieldUnits=s.realm.armies.reduce((sum,a)=>sum+Math.ceil(a.count/5),0)
+  rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
+  rate.supplies-=Object.values(s.realm.villages).reduce((sum,v)=>sum+(v.status==='Claimed'?Math.floor((v.city?.population??0)/60)*4:0),0)
   rate.supplies+=s.realm.farm*15+(learned('agriculture')?15:0)+(learned('chemistry')?15:0)
   rate.materials+=(learned('metallurgy')?12:0)+(learned('mass-production')?25:0)
   rate.data+=(learned('mathematics')?8:0)+(learned('computing')?20:0)
   const city=district(s)
-  rate.supplies+=city.food+(built(s,0)?20:0)-city.workers*10
+  rate.supplies+=city.food+(built(s,0)?20:0)-city.workers*10-Math.max(0,city.workers-2)*8
   rate.data+=city.labs*15+city.knowledge+(built(s,2)?12:0)
   rate.materials+=built(s,1)?10:0
   return rate;
@@ -345,13 +347,17 @@ export function deserialize(raw: string): State {
   c.land ??= {}
   if(Object.entries(c.land).some(([id,v])=>!['farm','graze'].includes(v)||tileById(id,s)?.resource!=='supplies'))throw Error('Invalid land use')
   c.online ??= []
-  if(Array.isArray(c.progress)&&(oldOpening||c.progress.length===5)){
+  if(Array.isArray(c.progress)&&(oldOpening||c.planVersion===2||c.progress.length===5)){
     // Preserve completed buildings and the fraction of each paused project.
-    const old=c.progress.length===5?[20,26,22,30,36]:[12,14,16,30,36,18,18]
+    const old=c.progress.length===5?[20,26,22,30,36]:!oldOpening?[18,20,22,30,36,20,22]:[12,14,16,30,36,18,18]
     if(c.progress.length!==old.length||!c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<=old[i]))throw Error('Invalid city progress')
     c.progress=civicPlans.map(([,cost],i)=>i<old.length?Math.floor(c.progress[i]*cost/old[i]):0)
-    c.planVersion=2
+    c.planVersion=3
+    c.funded=c.progress.flatMap((v,i)=>v>0||c.active===i?[i]:[])
+
   }
+  c.funded??=[]
+  if(!Array.isArray(c.funded)||c.funded.some(i=>!Number.isInteger(i)||!civicPlans[i]))throw Error('Invalid commissions')
   if(oldOpening&&Number.isInteger(s.scout?.moves)&&s.scout.moves>=0&&s.scout.moves<=4){
     s.scout.moves=Math.max(0,pioneerMoves(s)-(4-s.scout.moves))
   }
@@ -425,7 +431,9 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
     const civic=c.priority==='gold'?(!built(s,5)&&!built(s,4)?5:4):c.priority==='supplies'?0:c.priority==='materials'?1:undefined
     if(civic!==undefined&&s.city.active===-1&&availableBuildings(s).includes(civic)){
       const [name,total,benefit]=civicPlans[civic]
-      return {role,status:'ready',civic,summary:'Start '+name,reason:benefit+'. Uses '+(total-s.city.progress[civic])+' city production.',cost:emptyStock()}
+      const cost={...emptyStock(),materials:civicCost(s,civic)},limit=allowance(s,role,cost)
+      if(limit)return held(name+' needs '+cost.materials+' materials',limit)
+      return {role,status:'ready',civic,summary:'Start '+name,reason:benefit+'. Uses '+(total-s.city.progress[civic])+' city production.',cost}
     }
     if(c.priority==='gold'){
       if(civic!==undefined&&!built(s,civic))return held(s.city.active===civic?civicPlans[civic][0]+' underway':'Waiting for idle production',civicPlans[civic][2]+'. Current production stays in place.')
@@ -454,12 +462,13 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
   }
   if(role==='scholar'&&c.priority==='conserve')return held('Conserving knowledge','Research spending is paused by your priority.');
   if(role==='scholar'&&c.priority!=='extraction'){
-    const choices=researchChoices(s).sort((a,b)=>Number(technology(b)!.discipline===c.priority)-Number(technology(a)!.discipline===c.priority))
+    const priority=(id:string)=>Number(technology(id)!.discipline===c.priority)*2+Number(!!localOpportunity(s,id))
+    const choices=researchChoices(s).sort((a,b)=>priority(b)-priority(a))
     let reason='No discoveries available.'
     for(const id of choices){
       const cost=emptyStock()
       reason=researchBlocked(s,id,role)||''
-      if(!reason)return {role,status:'ready',researchId:id,summary:'Research '+technology(id)!.name,reason:technology(id)!.unlock,cost}
+      if(!reason)return {role,status:'ready',researchId:id,summary:'Research '+technology(id)!.name,reason:localOpportunity(s,id)||technology(id)!.unlock,cost}
     }
     return held('Research held',reason)
   }
@@ -525,11 +534,11 @@ export function approveAdvice(s: State, role: CouncilRole): State {
 export const civicPlans = [
   ['Granary', 18, '+20 food each turn for faster growth'],
   ['Workshop', 20, '+4 production and +10 materials each turn'],
-  ['Archive', 22, '+12 knowledge each turn for research'],
-  ['Survey office', 30, 'Two rings of territory and +1 Pioneer move per turn'],
-  ['Exchange', 36, '+20 gold each turn'],
+  ['Archive', 56, '+12 knowledge each turn for research'],
+  ['Survey office', 72, 'Two rings of territory and +1 Pioneer move per turn'],
+  ['Exchange', 80, '+20 gold each turn'],
   ['Trading Post', 20, '+8 gold each turn'],
-  ['Barracks', 22, '20% less gold for units in the Army Assembler'],
+  ['Barracks', 54, '20% less gold for units in the Army Assembler'],
 ] as const
 // Keep the saved plan indices stable. Each line offers just its next building.
 export const buildingPaths=[[0,6],[1,2,3],[5,4]]
@@ -541,16 +550,23 @@ export function availableBuildings(s:State):number[]{
   })
   return options
 }
+// Materials are committed once even if the player switches projects before ending the turn.
+export function civicCost(s:State,index:number){
+  return s.city.funded.includes(index)||s.city.progress[index]>0?0:[0,0,140,200,180,0,135][index]
+}
 export function startBuilding(s:State,index:number){
   if(s.battle||s.campaign.result||s.city.active===index||!availableBuildings(s).includes(index))return s
+  const materials=civicCost(s,index)
+  if(materials>s.stock.materials)return s
   const n=structuredClone(s)
+  if(materials){n.city.funded.push(index);n.stock.materials-=materials}
   n.city.active=index
   return n
 }
 export const workshopReady=(s:State)=>built(s,1)||s.factory>1
 export const priorities=['Growth','Construction','Discovery'] as const
 function cityState(){
-  return {planVersion:2,land:{} as Record<string,Cultivation>,online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
+  return {planVersion:3,funded:[] as number[],land:{} as Record<string,Cultivation>,online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
 }
 export function built(s:State,i:number){
   return s.city.progress[i]>=civicPlans[i][1]

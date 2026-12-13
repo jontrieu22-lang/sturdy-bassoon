@@ -41,7 +41,7 @@ export function expenses(s:State){
  const villages=Object.values(s.realm.villages),towns=villages.filter(v=>v.status==='Claimed')
  const size=towns.length+s.realm.cities.length
  return {wages:s.realm.armies.reduce((n,a)=>n+Math.ceil(a.count/5)*(a.heavy?2:1),0),
-   administration:towns.reduce((n,v)=>n+2*(v.level??0),0)+Math.max(0,size-1)**2,
+   administration:towns.reduce((n,v)=>n+2+4*(v.level??0),0)+Math.max(0,size-1)**2,
    trade:Object.entries(s.realm.villages).filter(([id,v])=>v.trade&&!v.patron&&!blockaded(s,id)).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?(v.specialization===3?15:3):0),0)}
 }
 export const fieldNames=['Vale · Quartermaster','Soren · Vanguard','Iris · Engineer']

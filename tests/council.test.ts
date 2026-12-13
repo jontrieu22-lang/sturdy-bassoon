@@ -35,7 +35,7 @@ describe('economic priorities',()=>{
  })
  it('requires Steam power, respects gold limits and buys the Market only once',()=>{
    const s=setCouncilOrder(enabled('steward'),'steward',{priority:'gold'})
-   s.city.progress[4]=36
+   s.city.progress[4]=civicPlans[4][1]
    expect(councilPlan(s,'steward').reason).toMatch(/Steam power/)
    s.realm.levels[0]=3
    s.council.steward.budget.gold=79

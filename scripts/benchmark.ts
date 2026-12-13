@@ -11,6 +11,7 @@ import {goldRate} from '../src/realm'
 import {companyUnits} from '../src/roster'
 import {battles} from './skirmishes'
 
+const build=execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim()
 const seeds=Array.from({length: Number(process.env.WORLDS || 30)},(_,i)=>Math.imul(0x9e3779b1,i+1)>>>0)
 const styles=['idle','auto','builder','trader','military','defender']
 function simulate(seed:number,style:string){
@@ -66,4 +67,4 @@ function simulate(seed:number,style:string){
 }
 const worlds=process.env.ONLY==='combat'?[]:styles.flatMap(style=>seeds.map(seed=>simulate(seed,style)))
 const combat=process.env.ONLY==='world'?[]:battles()
-console.log(JSON.stringify({build:execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim(),seeds,worlds,combat}))
+console.log(JSON.stringify({build,seeds,worlds,combat}))

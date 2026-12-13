@@ -55,7 +55,7 @@ it('preserves old completions, partial work and spent movement when loading olde
  old.city.active=3
  old.scout.moves=3
  const n=deserialize(JSON.stringify(old))
- expect(n.city.progress).toEqual([18,10,0,15,0,20,0])
+ expect(n.city.progress).toEqual([18,10,0,36,0,20,0])
  expect(n.scout.moves).toBe(1)
  expect(availableBuildings(n)).toContain(3)
  expect(startBuilding(startBuilding(n,1),3).city.active).toBe(3)
@@ -64,4 +64,20 @@ it('preserves old completions, partial work and spent movement when loading olde
  old.scout.moves=4
  old.city.active=-1
  expect(deserialize(JSON.stringify(old)).scout.moves).toBe(3)
+})
+
+it('charges materials once and migrates existing commissioned buildings',()=>{
+ const s=initialState(42)
+ s.city.progress[1]=20
+ const n=startBuilding(s,2)
+ expect(n.stock.materials).toBe(s.stock.materials-140)
+ expect(startBuilding(startBuilding(n,0),2).stock).toEqual(n.stock)
+ s.stock.materials=139
+ expect(startBuilding(s,2)).toBe(s)
+ const old=JSON.parse(serialize(s))
+ old.city.planVersion=2;old.city.progress=[18,20,11,0,36,20,22]
+ const loaded=deserialize(JSON.stringify(old))
+ expect(loaded.city.progress[2]).toBe(28)
+ expect(built(loaded,4)).toBe(true)
+ expect(startBuilding(loaded,2).stock).toEqual(loaded.stock)
 })

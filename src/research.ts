@@ -1,5 +1,5 @@
 import type {State, CouncilRole} from './game'
-import {district, income, world, tileById, CAPITAL} from './game'
+import {facility,district, income, world, tileById, CAPITAL} from './game'
 import {companyRoster} from './roster'
 
 export const disciplines = {industry:'Industry',military:'Military',civilization:'Civilization',engineering:'Engineering',lost:'Lost Technology'} as const
@@ -185,4 +185,21 @@ export function refitCompany(s:State,id:number,mode:'light'|'heavy'|'walker'|'re
  else {unit.heavy=mode!=='light';unit.walker=mode==='walker';if(mode==='walker')n.stock.materials-=100}
  unit.spent=99 // Refit consumes this turn; normal march refresh restores movement.
  return n
+}
+
+// Only reference opportunities the player has already charted.
+export function localOpportunity(s:State,id:string){
+ const known=Object.entries(s.realm.villages).filter(([key])=>s.explored.includes(key))
+ const town=known.find(([,v])=>v.status==='Claimed'&&!v.road)?.[1]
+ if(id==='roads'&&town)return 'Connect '+town.name+' for +25% food and materials.'
+ if(id==='townships'){
+   const place=known.find(([,v])=>v.status==='Claimed'&&!v.level)?.[1]
+   if(place)return 'Develop '+place.name+' for local production and wider borders.'
+ }
+ if(id==='mathematics'){
+   const lab=s.explored.find(key=>!s.city.online.includes(key)&&facility(tileById(key,s)!)==='Laboratory')
+   if(lab)return 'Restart the lab at '+lab+' once controlled · 60 gold, +15 knowledge per turn.'
+ }
+ if(id==='cavalry'&&s.campaign.forces.some(f=>f.patrol))return 'Recruit fast Couriers at Ironhaven to pursue the roaming patrol.'
+ if(id==='field-medicine'&&s.realm.armies.some(a=>a.casualties?.length))return 'Bring depleted companies home to restore two casualties per turn.'
 }

@@ -50,7 +50,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
    {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue})=>{
      const draft=decisions[u.id]
      return <article key={u.id}>
-      <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name}</b><strong>+{earned} XP</strong></div>
+      <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name} · {u.hp} HP</b><strong>+{earned} XP</strong></div>
       <div className="xp-line"><span>{current.xp>=50?'★ ':''}{current.name}</span><span>{xp} XP total</span></div>
       {!!earned&&<p>{Object.entries(gains).map(([key,value])=>key+' +'+value).join(' · ')}</p>}
       {ranks.filter(r=>r.xp>previous.xp&&r.xp<=xp).map(r=><div className="rank-up" key={r.name}>{r.name} · {r.reward}</div>)}

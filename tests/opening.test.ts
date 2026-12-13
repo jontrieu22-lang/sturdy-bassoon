@@ -120,7 +120,7 @@ it('expires temporary production and enforces the three-turn caravan window',()=
  expect(district(n).production).toBe(base+5)
  n=endTurn(endTurn(endTurn(n)))
  expect(n.campaign.machinery).toBe(0)
- expect(built(n,3)).toBe(true)
+ expect(n.city.progress[3]).toBe(base*3+15)
 })
 it('applies Trading Post income and Barracks prices only after construction',()=>{
  let s=initialState(42)
@@ -134,7 +134,7 @@ it('applies Trading Post income and Barracks prices only after construction',()=
  const order={line:1,sapper:1,battery:0,rider:0}
  expect(quote(s,order).cost).toBe(45)
  s.city.active=6
- s=endTurn(endTurn(endTurn(endTurn(s))))
+ for(let i=0;i<10&&!built(s,6);i++)s=endTurn(s)
  expect(quote(s,order)).toMatchObject({materials:40,cost:36})
  expect(assemble(s,order).realm.gold).toBe(s.realm.gold-36)
 })
@@ -166,7 +166,7 @@ it('preserves legacy map generation, armies, and fractional progress across relo
  old.realm.armies=[]
  delete old.campaign.machinery
  const n=deserialize(JSON.stringify(old))
- expect(n.city.progress).toEqual([18,10,22,15,36,0,0])
+ expect(n.city.progress).toEqual([18,10,56,36,80,0,0])
  expect(n.realm.armies).toHaveLength(0)
  expect(n.campaign.sites).toEqual({})
  expect(world(n)).toEqual(world({seed:42}))

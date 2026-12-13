@@ -1,14 +1,15 @@
 import {useState} from 'react'
 import {Miniature} from './Battlefield'
 import {roles,maxHP,squadSize,type Role} from './battle'
-import {canRecruit,kinds,squadPrice,materialCosts,quote,type Order} from './assembly'
+import {assemble,canRecruit,kinds,squadPrice,materialCosts,quote,type Order} from './assembly'
 import {unitLabel} from './roster'
-import {built,type State} from './game'
-import {pace,reserve} from './realm'
+import {income,built,type State} from './game'
+import {goldRate,pace,reserve} from './realm'
 
 export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
  const [order,set]=useState<Order>({line:0,rider:0,battery:0,sapper:0})
  const {count,cost,materials,recruits,error}=quote(s,order)
+ const proposed=error?undefined:assemble(s,order)
  const change=(k:Role,d:number)=>set({...order,[k]:order[k]+d})
  return <section className="assembler">
  <h3>Army Assembler</h3>
@@ -23,6 +24,7 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
   <button aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
  </div>)}
  <p aria-live="polite">{unitLabel(count/squadSize)} · {cost} gold · {materials} materials {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} civilians recruited from {s.civilians}{count>40?' · Extra units enter as reinforcements':''}</p>
+ {proposed&&<p>New net income per turn · {goldRate(proposed)} gold · {income(proposed).supplies} food{goldRate(proposed)<0?' · Treasury deficit':''}</p>}
  <button disabled={!!error} onClick={()=>buy(order)}>Buy army · {cost} gold · {materials} materials</button> {error||'Ready immediately in Ironhaven'}
  </section>
 }

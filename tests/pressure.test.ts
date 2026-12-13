@@ -9,6 +9,7 @@ function opening(){
 }
 it('warns for three full decisions, suspends income and trust, and restores trade once',()=>{
  const {s,id}=opening()
+ s.realm.gold=300
  const start=treaty(treaty(s,id,'trade'),id,'protect')
  const later=endTurn(endTurn(start))
  expect(expenses(later).trade).toBe(4)
