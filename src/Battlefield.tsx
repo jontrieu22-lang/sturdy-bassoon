@@ -1,4 +1,4 @@
-import {CombatGuide} from './CombatGuide'
+import {CombatGuide,MoveMarks} from './CombatGuide'
 import {canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage,openLayouts,differentLayout,terrainNotes,type OpenLayout} from './battleMap'
 import {kinds,companyUnits,unitLabel} from './roster'
@@ -9,7 +9,7 @@ import {useLayoutEffect,useRef,useState} from 'react'
 import {Shield,ShieldHalf,Mountain,Waves,Flag,Star,Shuffle,ChevronRight} from 'lucide-react'
 import {columns,maxRange,type Squad,maxHP,artilleryDeadZone,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,unitsLeft,unitMax,result,type Battle} from './battle'
 import {BattleReport} from './BattleReport'
-import {rank,nextRank,xpOf,total,specialties} from './experience'
+import {rank,nextReward,perks,xpOf,total,specialties} from './experience'
 import type {State} from './game'
 import './battle.css'
 
@@ -17,7 +17,7 @@ function terrain(b:Battle,i:number,u?:Squad){
  if(coverLevel(b,i)===2)return 'Full cover · −2 damage'
  if(b.cover.includes(i))return 'Half cover · −1 damage'
  if(b.hills.includes(i))return u&&role(u)==='rider'?'Hill · melee unchanged':'Hill · +1 ranged reach'
- if(b.troughs.includes(i))return 'Trough · +1 AP to enter'
+ if(b.troughs.includes(i))return u?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough · +1 AP to enter'
  return ''
 }
 
@@ -91,12 +91,13 @@ function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
  }}/>
 }
 function Experience({unit}:{unit:Squad}){
- const xp=xpOf(unit),earned=total(unit.gains??{}),next=nextRank(xp)
+ const xp=xpOf(unit),earned=total(unit.gains??{}),next=nextReward(unit)
  return <div className="xp-readout">
    <div className="xp-line"><b>{isVeteran(unit)&&'★ '}{rank(xp).name}</b><span>{xp+earned} XP{earned>0&&' (+'+earned+')'}</span></div>
    {next&&<><progress aria-label={'Progress to '+next.name} max={next.xp} value={Math.min(next.xp,xp+earned)}/>
-     {xp+earned>=next.xp?'Promotion after battle':next.xp-xp-earned+' XP to '+next.name}</>}
+     {xp+earned>=next.xp?'Promotion after battle':Math.max(0,next.xp-xp-earned)+' XP to '+next.name}</>}
    {unit.specialty&&<div>{unit.specialty} · {specialties[unit.specialty]}</div>}
+   {unit.perks?.map(p=><div key={p}>{p} · {perks[p]}</div>)}
    {xp>=200&&<div>Standard · adjacent allies deal +1 damage</div>}
  </div>
 }
@@ -252,10 +253,10 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
   onKeyDown={e=>{if(e.key==='Escape'){if(target)dismissAttack();setBuilding(false);showOrders(false);previewMove(-1);point(-1)}}}>
  {Array.from({length:cells},(_,i)=>{
    const u=b.squads.find(v=>v.pos===i),cover=b.cover.includes(i),wall=b.walls.includes(i)
-   const deployTile=canPlace(b,i)
+   const deployTile=canPlace(b,i,u??active)
    const cost=moves.get(i)
    const attackCost=active&&role(active)==='battery'?2:active&&role(active)==='rider'?0:1
-   const moveOnly=active&&cost!==undefined&&(active.attacked||active.ap-cost<attackCost)
+   const moveOnly=!!active&&cost!==undefined&&(active.attacked||active.ap-cost<attackCost)
    const buildHere=building&&active&&canBuild(b,active,i)
    const full=coverLevel(b,i)===2
    const tooClose=!deploying&&active&&role(active)==='battery'&&i!==active.pos&&artilleryDeadZone(active.pos,i)
@@ -293,7 +294,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
        else animate(i)
      }}}>
     {(hill||trough)&&<span className={hill?'rise':'hollow'}/>}
-    {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?(full?'1':'½'):hill?(role(u)==='rider'?'':'+1'):'+1'}</b>}</span>}
+    {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?(full?'1':'½'):hill?(role(u)==='rider'?'':'+1'):u.perks?.includes('Pathfinder')?'':'+1'}</b>}</span>}
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(xpOf(u)>=200?'legend ':'')+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
@@ -304,6 +305,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {u.holding&&<em>Hold</em>}</span>}
     {beat&&beat.loss>0&&actor&&role(actor)!=='rider'&&i===beat.path[0]&&<span className="pulse"/>}
     {beat&&beat.loss>0&&i===beat.path[1]&&<strong className="hit-loss" key={beat.actor}>−{beat.loss}</strong>}
+    {cost!==undefined&&<MoveMarks cost={cost} moveOnly={moveOnly}/>}
     {moves.has(i)&&hover===i&&!target&&!orders&&<span className={'move-price'+(i<columns?' below':'')}>{pendingMove===i?'Tap to move · ':''}{moves.get(i)} AP</span>}
     {buildHere&&<span className="build-mark">{cover?'↑': '+'}</span>}
     {!!hit&&<strong>−{hit}</strong>}
@@ -326,12 +328,14 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  </div>
  {!deploying&&!beat&&<div className="board-help">Hover or tap the selected unit for orders · <span className="mouse-help">Hover to preview movement</span><span className="touch-help">Tap a tile to preview, then tap again to move</span></div>}
  <div className="prediction" aria-live="polite">{building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:active&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:active?<b>{active.ap} AP left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
- <div className="fieldkey"><span>AP = action points</span><span>● Keeps an attack available</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span>{b.squads.some(isVeteran)&&<span><Star className="veteran-star" aria-hidden="true"/>Veteran or higher</span>}<span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> Trough +1 AP to enter</span></div>
+ <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span>{b.squads.some(isVeteran)&&<span><Star className="veteran-star" aria-hidden="true"/>Veteran or higher</span>}<span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
  </div>
  <aside aria-label="Unit orders">
- {demo&&!beat&&<CombatGuide start={deploying?1:2}/>}
+ {!beat&&!outcome&&<CombatGuide start={deploying?1:2} campaign={!demo}
+   intro={!demo&&!b.practice&&state.battleNumber===1&&deploying&&!b.guideSeen}
+   onDismiss={()=>update({...b,guideSeen:true})}/>}
  {deploying?<div className="deployment">
- <small>DEPLOYMENT · A–C</small>
+ <small>DEPLOYMENT · {active?.perks?.includes('Vanguard')?'A–D':'A–C'}</small>
  <h2>Arrange your units</h2>
  {b.layout&&<p><b>{b.layout}</b> · {terrainNotes[b.layout as keyof typeof terrainNotes]}</p>}
  {demo&&<button onClick={()=>setPicking(true)}>Change units</button>}

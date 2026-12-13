@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest'
-import {act,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
-import {graduate,serviceRecord,xpOf} from '../src/experience'
-import {startCombat} from '../src/deployment'
+import {act,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
+import {graduate,nextReward,serviceRecord,xpOf} from '../src/experience'
+import {canPlace,place,startCombat} from '../src/deployment'
 import {deserialize,initialState,serialize} from '../src/game'
 import {companyUnits} from '../src/roster'
 
@@ -62,13 +62,14 @@ it('carries promotions into fresh practice maps and resets action and contributi
  a.xp=[23];a.gains={Hit:2};a.attacked=true
  c.xp=[99];c.nickname='Masons';c.gains={Construction:2}
  d.xp=[198];d.nickname='Rooks';d.specialty='Sentinel';d.gains={Hit:2}
- const next=continuePractice(state,{[c.id]:{specialty:'Scout'}},43).battle!
+ const next=continuePractice(state,{[c.id]:{specialty:'Scout'},[d.id]:{picks:{150:'Courier'}}},43).battle!
  const [line,sapper,rider]=next.squads
  expect(unitMax(line)).toBe(11)
  expect(line.hp).toBe(11)
  expect(line.gains).toBeUndefined()
  expect(line.attacked).toBeFalsy()
  expect(stride(next,sapper)).toBe(3)
+ expect(rider.perks).toEqual(['Courier'])
  expect(xpOf(rider)).toBe(200)
  rider.pos=55;line.pos=56
  const enemy=next.squads.find(u=>u.enemy)!
@@ -86,4 +87,57 @@ it('migrates legacy victories once for armies and current battles',()=>{
  expect(companyUnits(restored.realm.armies[0]).map(u=>u.nickname).slice(0,2)).toEqual(['Ash','Elm'])
  expect(restored.realm.armies[0].experience?.[0]).toBe(100)
  expect(restored.battle!.squads[0]).toMatchObject({hp:11,xp:Array(5).fill(50)})
+})
+it('offers missed perks to existing Elites, caps choices and keeps them through campaign saves',()=>{
+ const {state,b,first,enemy}=arena()
+ first.xp=[450];first.nickname='Fox';first.specialty='Sentinel'
+ const picks={150:'Courier',250:'Mentor',350:'Pathfinder'} as const
+ expect(serviceRecord(b,first).perkDue).toEqual([150,250,350])
+ expect(graduate(b,false,{[first.id]:{picks:{150:'Courier'}}})).toBeUndefined()
+ expect(graduate(b,false,{[first.id]:{picks:{...picks,350:'Courier'}}})).toBeUndefined()
+ const decisions={[first.id]:{picks,specialty:'Scout' as const}}
+ const unit=graduate(b,false,decisions)![0]
+ expect(nextReward(unit)).toBeUndefined()
+ expect(unitMax(unit)).toBe(11)
+ expect(forecast(b,enemy,unit).armor).toBe(1)
+ const saved=deserialize(serialize(resolveBattle(state,'Retreat',decisions)))
+ expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({specialty:'Sentinel',perks:Object.values(picks)})
+})
+it('allows Courier transit but never occupation, with Pathfinder waiving only the trough cost',()=>{
+ const {b,first,second,enemy}=arena()
+ enemy.pos=58;b.troughs=[57];first.ap=1
+ first.perks=['Courier']
+ expect(moveCosts(b,first).has(57)).toBe(false)
+ first.perks.push('Pathfinder')
+ expect(moveCosts(b,first).get(57)).toBe(1)
+ expect(route(b,55,57)).toEqual([55,56,57])
+ expect(moveCosts(b,first).has(second.pos)).toBe(false)
+ expect(route(b,55,second.pos)).toEqual([])
+ expect(moveCosts(b,first).has(enemy.pos)).toBe(false)
+})
+it('keeps column D exclusive to Vanguard even on swaps',()=>{
+ const {b,first,second}=arena()
+ b.deploying=true;first.perks=['Vanguard']
+ expect(canPlace(b,58,first)).toBe(true)
+ expect(canPlace(b,59,first)).toBe(false)
+ expect(canPlace(b,58,second)).toBe(false)
+ const moved=place(b,first.id,58)
+ expect(moved.squads[0].pos).toBe(58)
+ expect(place(moved,first.id,second.pos)).toBe(moved)
+})
+it('grants Mentor XP once on victory to allies below Elite and shows the next reward',()=>{
+ const {b,first,second}=arena()
+ first.xp=[149];first.gains={Hit:2}
+ expect(nextReward(first)?.xp).toBe(150)
+ expect(serviceRecord(b,first).perkDue).toEqual([150])
+ first.perks=['Mentor'];first.xp=[199]
+ expect(nextReward(first)?.xp).toBe(200)
+ first.xp=[200]
+ expect(nextReward(first)?.xp).toBe(250)
+ b.squads.push({...first,id:999,pos:80})
+ expect(serviceRecord(b,second).gains.Mentor).toBeUndefined()
+ b.squads=b.squads.filter(u=>!u.enemy)
+ expect(serviceRecord(b,second).earned).toBe(8)
+ second.xp=[100]
+ expect(serviceRecord(b,second).earned).toBe(5)
 })

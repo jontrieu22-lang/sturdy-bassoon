@@ -2,7 +2,7 @@ import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
 import {continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,type Squad} from './battle'
-import {graduate,ranks,serviceRecord,specialties,type Decisions,type Honors} from './experience'
+import {graduate,ranks,serviceRecord,specialties,perks,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
 
@@ -15,6 +15,20 @@ const names={
 function suggestion(u:Squad,value?:string){
  const list=names[role(u)]
  return list[(list.indexOf(value??'')+1)%list.length]
+}
+
+function PromotionChoice<T extends string>({name,label,options,selected,choose,excluded=[]}:{
+ name:string,label:string,options:Record<T,string>,selected?:T,choose:(value?:T)=>void,excluded?:(T|undefined)[]
+}){
+ return <fieldset className={selected?'specialty-locked':undefined}>
+   <legend>{selected?label+' confirmed':label==='Specialization'?'Choose a specialization':'Choose a '+label}</legend>
+   {selected?<div className="specialty-summary">
+     <CircleCheck aria-hidden="true" size={26}/>
+     <div role="status"><strong>{selected} locked in</strong><div>{options[selected]}</div></div>
+     <button autoFocus aria-label={'Undo '+selected+' for '+name} onClick={()=>choose()}><Undo2 size={16}/> Undo</button>
+   </div>:(Object.keys(options) as T[]).filter(key=>!excluded.includes(key)).map(key=>
+     <button key={key} onClick={()=>choose(key)}>{key} · {options[key]}</button>)}
+ </fieldset>
 }
 
 export function BattleReport({state,original,cancel,finish}:{state:State,original:number,cancel:()=>void,finish:(s:State)=>void}){
@@ -31,7 +45,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
  const captured=b.city||choice==='Claimed'||!!b.practice
  const rows=b.squads.filter(u=>!u.enemy).map(u=>serviceRecord(b,u,captured))
  const ready=!!graduate(b,captured,decisions)
- const change=(id:number,fields:Honors)=>set(old=>({...old,[id]:{...old[id],...fields}}))
+ const change=(id:number,fields:Decisions[number])=>set(old=>({...old,[id]:{...old[id],...fields}}))
  function confirm(){
    if(!ready)return
    if(b.practice)finish(continuePractice(state,decisions,crypto.getRandomValues(new Uint32Array(1))[0]))
@@ -44,7 +58,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
   {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 5 capture XP.</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Lost units return as recruits.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
-   {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue})=>{
+   {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue})=>{
      const draft=decisions[u.id],specialty=draft?.specialty
      return <article key={u.id}>
       <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name}</b><strong>+{earned} XP</strong></div>
@@ -60,15 +74,11 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
         </div>
         {u.nickname&&<button onClick={()=>change(u.id,{nickname:u.nickname})}>Keep {u.nickname}</button>}
       </div>}
-      {choiceDue&&<fieldset className={specialty?'specialty-locked':undefined}>
-        <legend>{specialty?'Specialization confirmed':'Choose a specialization'}</legend>
-        {specialty?<div className="specialty-summary">
-          <CircleCheck aria-hidden="true" size={26}/>
-          <div role="status"><strong>{specialty} locked in</strong><div>{specialties[specialty]}</div></div>
-          <button autoFocus aria-label={'Undo '+specialty+' for '+(draft.nickname||squadName(u))} onClick={()=>change(u.id,{specialty:undefined})}><Undo2 size={16}/> Undo</button>
-        </div>:(Object.keys(specialties) as (keyof typeof specialties)[]).map(key=>
-          <button key={key} onClick={()=>change(u.id,{specialty:key})}>{key} · {specialties[key]}</button>)}
-      </fieldset>}
+      {choiceDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Specialization" options={specialties}
+        selected={specialty} choose={value=>change(u.id,{specialty:value})}/>}
+      {perkDue.map(level=><PromotionChoice key={level} name={draft?.nickname||squadName(u)} label={level+' XP perk'} options={perks}
+        selected={draft?.picks?.[level]} excluded={[...(u.perks??[]),...Object.values(draft?.picks??{})]}
+        choose={value=>change(u.id,{picks:{...draft?.picks,[level]:value}})}/>)}
      </article>
    })}
    {b.practice&&outcome!=='Defeat'&&<p>Continue with your company at full HP. Recruits replace losses. Refreshing resets practice progress.</p>}

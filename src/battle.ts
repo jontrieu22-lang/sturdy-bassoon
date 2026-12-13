@@ -15,7 +15,7 @@ export type Battle={
  practice?:boolean,rosterChosen?:boolean,
  fullCover?:number[],waitingNames?:Partial<Record<Role,string[]>>,
  researchAbilities?:string[];usedResearchAbilities?:string[];
- deploying?:boolean,layout?:string,fortified?:boolean,force?:number,waitingXP?:number[],
+ guideSeen?:boolean,deploying?:boolean,layout?:string,fortified?:boolean,force?:number,waitingXP?:number[],
  waiting?:Role[],target:string,company:number,name:string,city:boolean,round:number,serial:number,
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
  hills:number[],troughs:number[],walls:number[],cover:number[],stride:number,bonus:number,log:string[]
@@ -90,8 +90,9 @@ function paths(b:Battle,origin:number,limit:number,movement=true){
  const seen=new Map([[origin,0]]),previous=new Map<number,number>()
  const blocked=new Set(b.walls)
  const unit=b.squads.find(u=>u.pos===origin)
- const extra=movement&&unit?stride(b,unit):0
- if(movement)for(const u of b.squads)blocked.add(u.pos)
+ const extra=movement&&unit&&!unit.perks?.includes('Pathfinder')?stride(b,unit):0
+ const passAllies=movement&&unit?.perks?.includes('Courier')
+ if(movement)for(const u of b.squads)if(!passAllies||u.enemy!==unit?.enemy)blocked.add(u.pos)
  const pending=new Set([origin])
  while(pending.size){
    const p=[...pending].reduce((a,c)=>seen.get(a)!<=seen.get(c)!?a:c)
@@ -102,6 +103,9 @@ function paths(b:Battle,origin:number,limit:number,movement=true){
      if(cost>limit||cost>=(seen.get(k)??Infinity))continue
      seen.set(k,cost);previous.set(k,p);pending.add(k)
    }
+ }
+ if(passAllies)for(const ally of b.squads){
+   seen.delete(ally.pos) // Keep predecessor links for routes through allies.
  }
  seen.delete(origin)
  return {seen,previous}
@@ -176,7 +180,7 @@ export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
 export type Beat={before:Battle,actor:number,path:number[],loss:number}
 export function route(b:Battle,from:number,to:number){
  const {previous}=paths(b,from,Infinity)
- if(!previous.has(to))return []
+ if(!previous.has(to)||b.squads.some(u=>u.pos===to))return []
  const path=[to]
  while(path[0]!==from)path.unshift(previous.get(path[0])!)
  return path
@@ -330,7 +334,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  if(!survivors)return s
  const members=survivors.flatMap(u=>{
    const original=b.squads.find(x=>x.id===u.id)!
-   const honors:Honors|null=u.nickname||u.specialty?{nickname:u.nickname,specialty:u.specialty}:null
+   const honors:Honors|null=u.nickname||u.specialty?{nickname:u.nickname,specialty:u.specialty,perks:u.perks}:null
    return Array.from({length:u.crew??squadSize},()=>({kind:role(u),wound:unitMax(original)-u.hp,xp:xpOf(u),honors}))
  })
  members.push(...waiting.map((kind,i)=>({kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0,honors:b.waitingHonors?.[i]??null})))
@@ -471,8 +475,8 @@ export function continuePractice(s:State,decisions:Decisions,seed:number){
    if(unit.enemy)continue
    const i=survivors.findIndex(u=>role(u)===role(unit))
    if(i<0)continue
-   const {xp,nickname,specialty}=survivors.splice(i,1)[0]
-   Object.assign(unit,{xp,nickname,specialty})
+   const {xp,nickname,specialty,perks}=survivors.splice(i,1)[0]
+   Object.assign(unit,{xp,nickname,specialty,perks})
    unit.hp=unitMax(unit)
  }
  return next
