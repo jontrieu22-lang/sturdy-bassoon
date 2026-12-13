@@ -85,6 +85,18 @@ function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
    transform:flip?'scaleX(-1)':undefined
  }}/>
 }
+function UnitHealth({hp,max}:{hp:number,max:number}){
+ return <span className="unit-health" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>
+   <span>{hp}</span>
+   <svg viewBox={max<=10?"0 0 39 24":"0 0 60 24"} aria-hidden="true">
+     {Array.from({length:max},(_,i)=>{
+       const group=Math.floor(i/5)*21,stroke=i%5,x=group+3+4*stroke
+       return <path key={i} className={i<hp?'lit':''} d={stroke===4?`M${group+1} 18l16 -12`:`M${x} 3v18`}/>
+     })}
+   </svg>
+ </span>
+}
+
 export function Miniature({kind,enemy=false}:{kind:Role,enemy?:boolean}){
  if(kind==='sapper')return <span aria-hidden="true" className={'piece sapper'+(enemy?' red-sapper':'')}/>
  return <Piece name={enemy?`red${kind}`:kind}/>
@@ -107,7 +119,7 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[])=>void}){
  <span><Miniature kind={k}/></span><strong>{roles[k].name}</strong>
  <b>{squadCosts[k]} resources</b>
  <small>{maxHP[k]} HP · {roles[k].ap} AP · Range {roles[k].min}–{roles[k].max}</small>
- {k==='line'?'Ranged volleys':k==='rider'?'×1.5 damage vs all units':k==='sapper'?'Armor and sandbags':'7×7 blind spot · 2 AP to fire'}
+ {k==='line'?'Ranged volleys':k==='rider'?'×1.5 damage vs all units':k==='sapper'?'Armor and sandbags':'5×5 blind spot · 2 AP to fire'}
  </button>)}</div>
  <h2>Your company</h2>
  {order.length?<><p>Remove a unit to refund its full cost.</p>
@@ -246,7 +258,8 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
-    <Miniature kind={role(u)} enemy={u.enemy}/><span className="unit-health" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={maxHP[role(u)]} aria-valuenow={u.hp}><i style={{width:(100*u.hp/maxHP[role(u)])+'%'}}/></span>
+    <Miniature kind={role(u)} enemy={u.enemy}/>
+    <UnitHealth hp={u.hp} max={maxHP[role(u)]}/>
     {u.holding&&<em>Hold</em>}</span>}
     {beat&&beat.loss>0&&actor&&role(actor)!=='rider'&&i===beat.path[0]&&<span className="pulse"/>}
     {beat&&beat.loss>0&&i===beat.path[1]&&<strong className="hit-loss" key={beat.actor}>−{beat.loss}</strong>}
@@ -298,7 +311,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'A strike costs 1 AP if available. ×1.5 damage against every unit.'}</p>
  {!active.attacked&&(role(active)==='rider'||active.ap>=(role(active)==='battery'?2:1))&&<span>{targets.length?`${targets.length} ${targets.length===1?'enemy is':'enemies are'} in range. Select a marked enemy to preview damage.`:'No enemy in attack range from here.'}</span>}
  {role(active)==='line'&&active.ap===2&&!active.attacked&&<span>Move for 1 AP to keep a shot. Moving for 2 AP leaves no shot.</span>}
- {role(active)==='battery'&&<span>Striped tiles are too close. The 7×7 blind spot includes diagonals.</span>}
+ {role(active)==='battery'&&<span>Striped tiles are too close. The 5×5 blind spot includes diagonals.</span>}
  </>}
  </div>
  <div className="stats">Attack range: {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)} {maxRange(b,active)===1?'tile':'tiles'}<br/>{isVeteran(active)?<div>★ Veteran · +1 opening AP</div>:!demo&&<div>Veteran progress · {Math.min(2,...(active.xp??[0]))}/2 XP</div>}{active.hp}/{maxHP[role(active)]} HP{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>

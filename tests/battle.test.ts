@@ -171,7 +171,7 @@ it('blocks the whole artillery square even on hills and across diagonals',()=>{
  b.walls=[];b.hills=[60]
  for(const enemy of [false,true]){
    const u={...b.squads[0],role:'battery' as const,pos:60,enemy}
-   for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++)expect(inRange(b,u,60+x+y*11)).toBe(false)
+   for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++)expect(inRange(b,u,60+x+y*11)).toBe(Math.abs(x)===3||Math.abs(y)===3)
    expect(inRange(b,u,60+4+3*11)).toBe(true)
    expect(inRange(b,u,60+5+4*11)).toBe(true)
    expect(inRange(b,u,60+5+5*11)).toBe(false)
@@ -238,7 +238,8 @@ it('limits artillery at close range and reduces long shots on both sides',()=>{
  b.bonus=1;b.cover=[];b.hills=[]
  for(const enemy of [true,false]){
    const u={...b.squads[0],enemy,role:'battery' as const,pos:44},v={...b.squads[1],enemy:!enemy,pos:48}
-   expect(inRange(b,u,47)).toBe(false)
+   expect(inRange(b,u,46)).toBe(false)
+   expect(inRange(b,u,47)).toBe(true)
    expect(inRange(b,u,48)).toBe(true)
    expect(damage(b,u,v)).toBe(5)
    expect(damage(b,u,{...v,pos:51})).toBe(4)

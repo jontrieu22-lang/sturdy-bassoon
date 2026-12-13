@@ -107,7 +107,7 @@ export const roles={
  line:{power:4,name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles.'},
  rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Strike once, even after moving at full range. Costs 1 AP if available. ×1.5 damage against all units.'},
  sapper:{power:3,name:'Sappers',symbol:'S',min:1,max:6,ap:2,move:2,tip:'Armor absorbs 1 damage per hit. Firing ends activation. Builds checkpoints on the world map.'},
- battery:{power:5,name:'Arc artillery',symbol:'A',min:4,max:8,ap:2,move:1,tip:'Cannot attack inside its 7×7 square. Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
+ battery:{power:5,name:'Arc artillery',symbol:'A',min:3,max:8,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
 }
 export function role(u:Squad){return u.role??'line'}
 const callsigns=['Kestrel','Hearth','Falcon','Forge','Ember','Rook','Copper','Storm']
