@@ -95,3 +95,7 @@
 @media(max-width:620px){.square .ground-mark b{display:none}.square .ground-mark{bottom:0}.square .ground-mark svg{width:10px;height:10px}}
 .battle-perk{color:#f4d49d;font:600 14px Barlow;text-align:center;padding:4px 0 7px}
 .battle .square.fortified{border-bottom:2px solid #ffc58299;background-image:linear-gradient(#9b381533,#9b381533)}
+.battle .square.deploy-tile{background-color:#08726359;box-shadow:inset 0 0 0 1px #8bf0d0}
+.battle .square.deploy-tile:enabled:hover{background-color:#68dac880}
+.deployment .formations{display:flex;gap:5px}
+.deployment .formations button{flex:1;padding:8px 4px}

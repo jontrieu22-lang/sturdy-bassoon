@@ -10,7 +10,7 @@ export {columns,cells}
 export type Squad={xp?:number[],role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  researchAbilities?:string[];usedResearchAbilities?:string[];
- layout?:string,fortified?:boolean,force?:number,waitingXP?:number[],
+ deploying?:boolean,layout?:string,fortified?:boolean,force?:number,waitingXP?:number[],
  waiting?:Role[],target:string,company:number,name:string,city:boolean,round:number,serial:number,
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
  hills:number[],troughs:number[],walls:number[],cover:number[],stride:number,bonus:number,log:string[]
@@ -44,7 +44,7 @@ function deploy(b:Battle,enemy:boolean){
    b[pool]-=hp
  }
 }
-export function beginBattle(s:State,target:string,company:number){
+export function beginBattle(s:State,target:string,company:number,terrainSeed?:number){
  const a=s.realm.armies.find(u=>u.id===company),t=tileById(target,s),v=s.realm.villages[target]
  if(s.battle||!t||!s.explored.includes(target)||!a||a.count<1||a.spent>=speed(s,a)||distance(tileById(a.tile,s)!,t)!==1)return s
  const contact=visibleForce(s,target)
@@ -52,8 +52,8 @@ export function beginBattle(s:State,target:string,company:number){
  if(!contact&&!city&&v?.status!=='Neutral')return s
  const defense=contact?.count??(city?60:v.defense)
  const fortified=city||!!(contact&&t.rival&&t.name&&!s.realm.cities.includes(target))
- const b:Battle={force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
-   fortified,...battlefield(s.seed+t.q*17+t.r*31+s.turn,fortified),
+ const b:Battle={deploying:true,force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
+   fortified,...battlefield(terrainSeed??(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+t.q*17+t.r*31+s.turn),fortified),
    researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a)/a.count,log:['Your turn. Select a blue squad, then a highlighted square.']}
  deploy(b,false);deploy(b,true)
  if(contact&&!fortified)for(const u of b.squads)if(!u.enemy)u.ap++
@@ -62,6 +62,7 @@ export function beginBattle(s:State,target:string,company:number){
  breakPact(n,contact?.owner??v?.patron??target)
  if(v){n.realm.villages[target].trade=false;n.realm.villages[target].protected=false;n.realm.villages[target].trust=0}
  n.battle=b
+ n.battleNumber=(s.battleNumber??0)+1
  n.realm.armies.find(u=>u.id===company)!.spent++
  return n
 }
@@ -182,6 +183,7 @@ function walk(b:Battle,u:Squad,p:number,beats?:Beat[],cost=1){
  u.ap-=cost
 }
 export function act(b:Battle,id:number,pos:number,beats?:Beat[]){
+ if(b.deploying)return b
  const n=structuredClone(b),u=n.squads.find(x=>x.id===id)
  if(!u||u.enemy||!u.ap||result(b))return b
  const v=n.squads.find(x=>x.pos===pos)
@@ -194,7 +196,7 @@ export function act(b:Battle,id:number,pos:number,beats?:Beat[]){
  return n
 }
 export function nextRound(b:Battle,beats?:Beat[]){
- if(result(b))return b
+ if(b.deploying||result(b))return b
  const n=structuredClone(b),before=remaining(n)
  for(const u of n.squads.filter(x=>x.enemy)){
    const friends=n.squads.filter(x=>!x.enemy)
@@ -213,6 +215,19 @@ export function nextRound(b:Battle,beats?:Beat[]){
        const score=(hit?100+damage(n,probe,v)*10:0)+(n.cover.includes(pos)?(hit?2:0.4):0)
          -(battery?Math.abs(6-dist):hit?-dist:dist)+(pos===u.pos?0.25:0)
        if(score>best){best=score;move=pos;target=hit?v:undefined}
+     }
+   }
+   // When a wall blocks the approach, follow the shortest route to a valid attack tile.
+   if(!target){
+     const {seen,previous}=paths(n,u.pos,Infinity)
+     let goal:number|undefined
+     for(const [p,d] of seen){
+       if(goal!==undefined&&d>=seen.get(goal)!)continue
+       if(friends.some(v=>inRange(n,{...u,pos:p},v.pos)))goal=p
+     }
+     if(goal!==undefined){
+       while(!options.has(goal))goal=previous.get(goal)!
+       move=goal
      }
    }
    if(move!==u.pos)walk(n,u,move,beats,options.get(move))
@@ -267,26 +282,21 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
  return n
 }
 
-export function exercise(s:State,ironbridge=false){
+export function exercise(s:State,ironbridge=false,terrainSeed=s.seed){
  const target=Object.keys(s.realm.villages)[0],v=tileById(target,s)!
  const home=tileById(CAPITAL,s)!
  const hex=world(s).find(t=>distance(t,v)===1&&distance(t,home)===2)!
  const n=structuredClone(s)
  n.realm.armies.push({id:n.realm.serial++,tile:hex.id,count:20,spent:0,leader:false,heavy:false})
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
- if(!ironbridge)return beginBattle(n,target,1)
+ if(!ironbridge)return beginBattle(n,target,1,terrainSeed)
  const village=n.realm.villages[target]
  village.name="Ironbridge"
  village.defense=20
- const scenario=beginBattle(n,target,1)
+ const scenario=beginBattle(n,target,1,terrainSeed)
  const b=scenario.battle!
- b.layout="Bridge crossing"
- b.walls=[5,15,17,37,61,81,83,93]
- b.cover=[2,8,23,27,31,35,41,45,53,57,63,67,71,75,90,96]
- b.hills=[13,19,47,51,79,85]
- b.troughs=[16,28,38,48,50,60,70,82]
+ Object.assign(b,battlefield(terrainSeed,false,true))
  const starts=[35,57,12,44,63,41,86,54]
- for(const key of ['walls','cover','hills','troughs'] as const)b[key]=b[key].map(p=>p+columns)
  b.squads.forEach((u,i)=>{u.pos=starts[i]+columns})
  return scenario
 }
@@ -297,7 +307,7 @@ export const researchAbilities={
  ai:{name:'AI command override',description:'Restore every friendly squad to full AP. Does not reset attacks.'},
 } as const
 export function researchAbility(b:Battle,id:keyof typeof researchAbilities):Battle{
- if(result(b)||!b.researchAbilities?.includes(id)||b.usedResearchAbilities?.includes(id)||(id==='siegecraft'&&!b.walls.length))return b
+ if(b.deploying||result(b)||!b.researchAbilities?.includes(id)||b.usedResearchAbilities?.includes(id)||(id==='siegecraft'&&!b.walls.length))return b
  const n=structuredClone(b);(n.usedResearchAbilities??=[]).push(id)
  if(id==='siegecraft')n.walls.shift()
  else for(const u of n.squads)if(!u.enemy)u.ap=Math.max(u.ap,Math.min(roles[role(u)].ap,id==='ai'?roles[role(u)].ap:u.ap+1))

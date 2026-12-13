@@ -1,3 +1,4 @@
+import {canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage} from './battleMap'
 import {researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
@@ -40,9 +41,10 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  const [selected,pick]=useState(0),[leaving,confirm]=useState(false)
  const ours=b.squads.filter(u=>!u.enemy)
  const active=beat?undefined:ours.find(u=>u.id===selected&&u.ap)||ours.find(u=>u.ap)
- const moves=active?moveCosts(b,active):new Map()
+ const deploying=!!b.deploying
+ const moves=active&&!deploying?moveCosts(b,active):new Map()
  const spec=active&&roles[role(active)]
- const targets=active?b.squads.filter(v=>v.enemy&&inRange(b,active,v.pos)):[]
+ const targets=active&&!deploying?b.squads.filter(v=>v.enemy&&inRange(b,active,v.pos)):[]
  const [hover,point]=useState(-1)
  const preview=targets.find(v=>v.pos===hover)??targets[0]
  const original=state.realm.armies.find(a=>a.id===b.company)!.count
@@ -57,7 +59,7 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  const finish=(choice?:keyof typeof outcomes|'Retreat')=>commit(resolveBattle(state,choice))
  return <main className="battle">
  <header><div><small>STEEL AND ALLOY · COMPANY {b.company}</small><h1>{b.name} <span> / {b.layout??'Old rail yard'}</span></h1></div>
- <div className="round">Round {b.round}<small>{actor?.enemy?'Enemy turn':outcome||'Your turn'}</small></div>
+ <div className="round">{deploying?'Deployment':'Round '+b.round}<small>{actor?.enemy?'Enemy turn':outcome||'Your turn'}</small></div>
  {beat?<button onClick={skip}>Skip playback</button>:<button onClick={()=>confirm(true)} disabled={!!outcome}><Flag size={15}/> Retreat</button>}</header>
  <section className="arena" inert={!!beat}>
  <div className="field">
@@ -66,17 +68,18 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  <div className="gridfield" ref={board}>
  {Array.from({length:cells},(_,i)=>{
    const u=b.squads.find(v=>v.pos===i),cover=b.cover.includes(i),wall=b.walls.includes(i)
-   const zone=active&&inRange(b,active,i)
+   const deployTile=canPlace(b,i)
+   const zone=!deploying&&active&&inRange(b,active,i)
    const hit=active&&u?.enemy&&zone?forecast(b,active,u).loss:0
    const name=String.fromCharCode(65+i%columns)+(1+Math.floor(i/columns))
    const hill=b.hills.includes(i),trough=b.troughs.includes(i)
    const effect=terrain(b,i,u??active)
    const Icon=cover?ShieldHalf:hill?Mountain:Waves
-   const action=hit?'Attack · '+hit+' damage':moves.has(i)?'Move · '+moves.get(i)+' AP':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
-   return <button key={i} data-cost={moves.get(i)} disabled={!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!u.ap))}
+   const action=deployTile&&!u?'Deploy selected squad':hit?'Attack · '+hit+' damage':moves.has(i)?'Move · '+moves.get(i)+' AP':wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' squad '+u.id+' · '+u.hp+' troops':'Out of reach'
+   return <button key={i} data-cost={moves.get(i)} disabled={deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy||!u.ap))}
     onPointerEnter={()=>point(i)} onFocus={()=>point(i)} title={name+' · '+(u?roles[role(u)].name+' · '+u.hp+'/5 troops · '+attackPercent(u.hp)+'% attack power · ':'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(u?roles[role(u)].name+' ':'')+action+(effect?' · '+effect:'')}
-    className={['square',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
-    onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active)animate(i)}}>
+    className={['square',deployTile&&'deploy-tile',(b.fortified??b.city)&&i%columns>=7?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',moves.has(i)?'walk':'',hit?'strike':'',u&&active?.id===u.id?'chosen':''].join(' ')}
+    onClick={()=>{if(u&&!u.enemy)pick(u.id);else if(active&&deploying)update(place(b,active.id,i));else if(active)animate(i)}}>
     {(hill||trough)&&<span className={hill?'rise':'hollow'}/>}
     {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?'½':hill?(role(u)==='rider'?'':'+1'):'+1'}</b>}</span>}
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
@@ -90,11 +93,19 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
    </button>
  })}
  </div>
- <div className="prediction" aria-live="polite">{beat?<b>{caption}</b>:active&&moves.has(hover)?<b>Move · {moves.get(hover)} AP · {terrain(b,hover,active)||'Open ground'}</b>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · −{forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:<span>M · Laser musketeers &nbsp; C · Mechanical cavalry &nbsp; A · Arc artillery</span>}</div>
+ <div className="prediction" aria-live="polite">{deploying?<b>Select a squad, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active&&moves.has(hover)?<b>Move · {moves.get(hover)} AP · {terrain(b,hover,active)||'Open ground'}</b>:active&&preview?<><b>{roles[role(preview)].name} {preview.id} · −{forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:<span>M · Laser musketeers &nbsp; C · Mechanical cavalry &nbsp; A · Arc artillery</span>}</div>
  <div className="fieldkey"><span>Gold · attack range</span><span>Numbers · AP cost</span><span>Bars · troops</span><span>Red −N · damage</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1 damage</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> Trough +1 AP to enter</span></div>
  </div>
  <aside aria-label="Squad orders">
- {actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?'DEFENDERS':'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
+ {deploying?<div className="deployment">
+ <small>DEPLOYMENT · A–C</small>
+ <h2>Arrange your squads</h2>
+ <p>Choose a formation or place squads individually. Select a squad, then an empty teal tile. Changes cost no AP.</p>
+ <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
+ <p>{spec?.name} · Squad {active?.id}</p>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{u.ap} AP</span></button>)}</div>
+ <button className="advance" onClick={()=>{point(-1);update(startCombat(b))}}>Start battle <ChevronRight size={18}/></button>
+ </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?'DEFENDERS':'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
  <small>{active?'SQUAD '+active.id+'  /  '+active.ap+' AP':'FIELD ORDERS'}</small>
  <h2>{spec?.name??'Orders complete'}</h2>
@@ -109,8 +120,8 @@ export function Battlefield({state,commit}:{state:State,commit:(s:State)=>void})
  <button className="advance" disabled={!!outcome} onClick={()=>{pick(0);animate()}}>End round <ChevronRight size={18}/></button>
  <p>Front · normal damage<br/>Flank · +1 &nbsp; Rear · +2<br/>Shields reduce damage by 1. Facing is free while a squad has AP.</p>
  </>}
- <small>FIELD REPORT</small>
- {b.log.slice(0,3).map((l,i)=><div className="dispatch" key={i}>{l}</div>)}
+ {!deploying&&<><small>FIELD REPORT</small>
+ {b.log.slice(0,3).map((l,i)=><div className="dispatch" key={i}>{l}</div>)}</>}
  </aside>
  </section>
  {(outcome||leaving)&&<div className="report" role="dialog" aria-modal="true"><section>

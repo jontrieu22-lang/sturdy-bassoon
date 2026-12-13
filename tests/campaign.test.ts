@@ -1,3 +1,4 @@
+import {startCombat} from '../src/deployment'
 import {learn} from './researchFixtures'
 import {it,expect} from 'vitest'
 import {initialState,CAPITAL,serialize,deserialize,endTurn,world,facility,income} from '../src/game'
@@ -23,7 +24,7 @@ it('allows field battles and removes only the defeated force',()=>{
  const n=beginBattle(s,'26,25',1),b=n.battle!
  expect(b.force).toBe(10)
  for(const u of b.squads)expect(u.ap).toBe(roles[role(u)].ap+Number(!u.enemy))
- for(const u of nextRound(b).squads)expect(u.ap).toBe(roles[role(u)].ap)
+ for(const u of nextRound(startCombat(b)).squads)expect(u.ap).toBe(roles[role(u)].ap)
  b.squads=b.squads.filter(u=>!u.enemy)
  const won=resolveBattle(n)
  expect(won.campaign.forces).toHaveLength(0)

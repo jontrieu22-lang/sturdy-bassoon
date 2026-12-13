@@ -1,9 +1,10 @@
+import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
 import {moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
-const demo=()=>exercise(initialState(42))
+const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
 it('opens with four squads and spends AP only on legal moves',()=>{
  const s=demo(),b=s.battle!,u=b.squads[0]
  expect(b.squads.filter(x=>!x.enemy).map(x=>x.hp)).toEqual([5,5,5,5])
@@ -67,7 +68,7 @@ it('stages reinforcements for a large city encounter and captures it once',()=>{
  s.troops=98
  s.realm.armies.push({id:1,count:93,tile:'6,7',spent:0,heavy:false,leader:false})
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
- const n=beginBattle(s,'5,7',1),b=n.battle!
+ const n=beginBattle(s,'5,7',1),b=startCombat(n.battle!)
  expect(b.reserve).toBe(53)
  expect(b.reinforcements).toBe(20)
  b.squads.shift()
@@ -80,7 +81,7 @@ it('stages reinforcements for a large city encounter and captures it once',()=>{
 })
 it('supports a cavalry move, single strike and withdrawal',()=>{
  const b=demo().battle!,c=b.squads.find(u=>u.role==='rider'&&!u.enemy)!,v=b.squads.find(u=>u.enemy)!
- b.walls=[];b.cover=[];b.squads=[c,v];c.pos=33;v.pos=37;v.face='N'
+ b.walls=[];b.cover=[];b.troughs=[];b.squads=[c,v];c.pos=33;v.pos=37;v.face='N'
  const moved=act(b,c.id,36)
  const hit=act(moved,c.id,37)
  expect(hit.squads[0].ap).toBe(1)
@@ -245,4 +246,34 @@ it('limits city protection to defenders holding the fortified columns',()=>{
  expect(forecast(b,u,v).detail).toContain('city defense')
  u.pos--;v.pos--
  expect(damage(b,u,v)).toBe(base)
+})
+it('varies terrain within each district and keeps the same seed reproducible',()=>{
+ for(const [city,bridge] of [[false,false],[true,false],[false,true]]){
+   const boards=new Set<string>()
+   for(let seed=0;seed<100;seed++){
+     const map=battlefield(seed,city,bridge)
+     expect(battlefield(seed,city,bridge)).toEqual(map)
+     boards.add(JSON.stringify([map.walls,map.cover,map.hills,map.troughs].map(a=>a.sort((x,y)=>x-y))))
+   }
+   expect(boards.size).toBe(100)
+ }
+})
+it('allows free deployment only before battle and persists custom positions',()=>{
+ const s=exercise(initialState(42)),b=s.battle!,u=b.squads[0]
+ expect(nextRound(b)).toBe(b)
+ expect(act(b,u.id,u.pos+1)).toBe(b)
+ expect(place(b,u.id,3)).toBe(b)
+ expect(place(b,u.id,b.walls[0])).toBe(b)
+ for(const shape of ['Line','Wedge','Spread'] as const){
+   const n=formation(b,shape)
+   expect(new Set(n.squads.map(x=>x.pos)).size).toBe(n.squads.length)
+   expect(n.squads.filter(x=>x.enemy)).toEqual(b.squads.filter(x=>x.enemy))
+   expect(n.squads.every(x=>!n.walls.includes(x.pos))).toBe(true)
+ }
+ const custom=place(b,u.id,0)
+ expect(custom.squads[0]).toEqual({...u,pos:0})
+ expect(deserialize(serialize({...s,battle:custom})).battle).toEqual(custom)
+ const live=startCombat(custom)
+ expect(place(live,u.id,1)).toBe(live)
+ expect(formation(live,'Line')).toBe(live)
 })

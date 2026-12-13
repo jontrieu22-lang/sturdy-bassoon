@@ -1,3 +1,4 @@
+import {startCombat} from '../src/deployment'
 import {describe,it,expect} from 'vitest'
 import {initialState,endTurn,serialize,deserialize,startJob,blocked,income,power,setCouncilOrder,councilPlan,approveAdvice,world,facility,restart,groundRoutes,CAPITAL,distance,type State} from '../src/game'
 import {advanceResearch,technologies,disciplines,technology,eligible,drawResearch,researchContext,discoveryWeight,researchChoices,researchRate,startDiscovery,cancelDiscovery,hasTechnology,runOperation,refitCompany} from '../src/research'
@@ -142,7 +143,7 @@ describe('technology unlocks change playable capabilities',()=>{
  it('unlocks one-use tactical abilities without refreshing spent attacks',()=>{
   const s=learn(rich(),'combined-arms','siegecraft','ai'),demo=exercise(s)
   const target=demo.battle!.target;delete demo.battle;demo.realm.armies[0].spent=0
-  const campaign=beginBattle(demo,target,demo.realm.armies[0].id),b=campaign.battle!
+  const campaign=beginBattle(demo,target,demo.realm.armies[0].id),b=startCombat(campaign.battle!)
   const first=b.squads.find(u=>!u.enemy)!;first.ap=0;first.attacked=true
   const rally=researchAbility(b,'combined-arms');expect(rally.squads.find(u=>u.id===first.id)!.ap).toBe(1);expect(researchAbility(rally,'combined-arms')).toBe(rally)
   const override=researchAbility(rally,'ai');expect(override.squads.find(u=>u.id===first.id)!.ap).toBe(roles[role(first)].ap);expect(override.squads.find(u=>u.id===first.id)!.attacked).toBe(true)
