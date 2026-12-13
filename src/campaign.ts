@@ -170,6 +170,15 @@ export function liberate(s:State,id:string,detail:string){
  delete v.patron
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
 }
+export function conquerCapital(s:State,home:string){
+ s.realm.cities.push(home)
+ for(const [id,owner] of Object.entries(s.realm.frontier))if(owner===home)delete s.realm.frontier[id]
+ s.campaign.forces=s.campaign.forces.filter(u=>u.owner!==home)
+ for(const [id,v] of Object.entries(s.realm.villages))if(v.patron===home){
+   if(v.status==='Occupied')liberate(s,id,'The fall of '+ownerName(home)+' ended the occupation.')
+   else delete v.patron
+ }
+}
 export function ransom(s:State,id:string){
  const v=s.realm.villages[id],price=ransomPrice(s,id)
  if(s.campaign.result||s.battle||v?.status!=='Occupied'||!v.patron||s.realm.gold<price)return s
@@ -279,6 +288,8 @@ function battle(s:State,f:Force,id:string,news:string[]){
  if(win){
    removeForce(s,f.id)
    news.push(name+' held against '+f.kind+'.')
+   if(f.owner&&(capital||local||defenders.length))remember(s,{tile:id,title:name+' held',
+     detail:ownerName(f.owner)+' was repelled by the defenders.',rival:f.owner,company:defenders[0]?.id})
  }else{
    f.count=Math.max(1,f.count-Math.ceil(defense*.45))
    if(f.units){
@@ -443,14 +454,7 @@ function frontier(s:State,news:string[]){
  const c=s.campaign
  for(const [i,r] of c.rivals.entries()){
    const f=factions[i]
-   if(s.realm.cities.includes(r.home)){
-     c.forces=c.forces.filter(u=>u.owner!==r.home)
-     for(const [id,v] of Object.entries(s.realm.villages))if(v.patron===r.home){
-       if(v.status==='Occupied')liberate(s,id,'The fall of '+f.name+' ended the occupation.')
-       else delete v.patron
-     }
-     continue
-   }
+   if(s.realm.cities.includes(r.home))continue
    r.gold+=f.income+Object.values(s.realm.villages).filter(v=>v.patron===r.home).length*3
    if(r.pact)continue
    const start=neighbors(s,r.home).find(t=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&!s.realm.villages[t.id])

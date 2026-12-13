@@ -1,6 +1,6 @@
 import {recordVeterans,remember} from './legacy'
 import {hasTechnology} from './research'
-import {liberate,factions,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
+import {liberate,conquerCapital,factions,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
@@ -372,8 +372,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  }
  if(outcome==='Victory'){
    if(b.city){
-     n.realm.cities.push(b.target)
-     for(const [id,owner] of Object.entries(n.realm.frontier))if(owner===b.target)delete n.realm.frontier[id]
+     conquerCapital(n,b.target)
    }else if(liberation){
      liberate(n,b.target,'Company '+a.id+' drove out the garrison. Residents returned to work.')
    }else if(!b.force&&choice&&choice!=='Retreat'){

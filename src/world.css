@@ -266,6 +266,7 @@
 .occupied-town small,.relic-choices small,.rival-memory,.recent-deed {display:block;margin-top:5px}
 .campaign .chronicle p {margin:6px 0 9px}
 .chronicle button {font-size:14px;margin-right:8px}
+.board .hex-mark.ancient {max-width:9em}
 .board .hex-mark.ancient,.board .formation.decorated {border:1px solid #ffdb87;color:#ffe199;background:#352614;box-shadow:0 0 8px #ffc95788}
 .board .formation.armored {box-shadow:0 0 0 2px #abbac0,0 2px 6px #141821}
 .board .hex-mark.occupied {background:#842529;color:#fff0cd}

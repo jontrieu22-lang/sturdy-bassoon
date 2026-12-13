@@ -37,6 +37,22 @@ The sandbox has no deadline. Try [a fresh world](https://sturdy-bassoon-git-dev-
 - Inspect a village to see potential specialties before annexation. Breadbasket, Manufacturing, Research and Rail junction boost different yields. Garrison increases recruit recovery and restores an extra casualty to each company in town. Roads supply troops and boost output while connected.
 - Open **Frontier** for rival targets. Redridge favors checkpoints, Brasswatch trade routes, and Cinderhold industry. A legion occupying a site can disrupt it for three turns. Intercept it or negotiate a truce to restore access earlier.
 
+## Landmarks and the Chronicle
+
+Open **Realm → Frontier** for a bearing and distance from Ironhaven. Take the Pioneer to the signal and keep one move to investigate. Each landmark offers one permanent choice. Salvage it for supplies now or invest materials to restore it.
+
+| Landmark | Restore | Salvage |
+| --- | --- | --- |
+| Glass Meridian | 180 materials for 10 knowledge per turn | 100 gold |
+| Titan Works | 220 materials for 5 production per turn in Ironhaven | 240 materials |
+| Last Relay | 150 materials to recruit the Ninth Lancers, veteran Iron Couriers with 50 XP | 180 food and 45 gold |
+
+**Realm → Chronicle** records major battles, veteran names and losses, settlement changes, treaties and discoveries. Use a record to revisit the location or find a surviving company. Ironhaven’s skyline grows with civic projects, industry and the Market.
+
+A legion that takes a claimed settlement can hold it indefinitely. Its buildings, population and specialty remain intact. To restore its income, roads and recruitment, win a battle there, negotiate a withdrawal for 160 gold plus 60 per settlement level, or capture the rival capital. An eight-turn truce starts at 80 gold and costs 40 more each time with the same rival. It leaves occupied towns in rival hands.
+
+Beyond five field units across all companies, each extra unit bought in the Army Assembler needs 45 more materials. Each unit over the limit consumes 5 materials per turn. The Marshal respects your turn cap and reserve. For older saves, check the Marshal’s materials cap before delegating reinforcements.
+
 ## Play the frontier update
 
 Play is open-ended. You can continue past turn 50, complete research and conquer rival capitals without ending your world. Losing Ironhaven ends play. Find frontier reports, logistics and repairs under Menu → Realm. Select Knowledge or Research to choose a discovery.

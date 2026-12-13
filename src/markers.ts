@@ -18,7 +18,7 @@ export function markers(s:State,t:Tile){
   const deposit=t.resource&&{data:'Knowledge',supplies:'',materials:'Materials'}[t.resource]
   const village=s.realm.villages[t.id]
   const name=village?(village.status==='Occupied'?'Occupied · ':'')+village.name+(village.level?' ✦'.repeat(village.level):'')+(village.road?' ⇄':''):site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
-  const state=village?.patron?'◆':village?({Neutral:'◇',Occupied:'⚔',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
+  const state=village?.patron&&village.status!=='Occupied'?'◆':village?({Neutral:'◇',Occupied:'⚔',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
   const force=visibleForce(s,t.id)
   const signal=s.explored.includes(t.id)&&s.campaign.sites[t.id]
   const historic=s.explored.includes(t.id)&&s.legacy?.sites[t.id]

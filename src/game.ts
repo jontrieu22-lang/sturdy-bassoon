@@ -1,7 +1,7 @@
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
 import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
 import {seedExpeditions} from './expeditions'
-import {maxHP,squadSize,companyRoster,unitGroups} from './roster'
+import {deployedUnits,equipmentUpkeep,equipmentCost,maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
@@ -28,7 +28,7 @@ export const leaders = {
 const emptyStock = (): Stock => ({ materials: 0, supplies: 0, data: 0 });
 export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
-  return { marshal: order('nearby', {materials:0,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
+  return { marshal: order('nearby', {materials:equipmentCost,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
 export type State = { legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
@@ -151,8 +151,8 @@ export function income(s: State): Stock {
     rate.supplies+=output.food
     rate.materials+=output.materials
   }
-  const fieldUnits=s.realm.armies.reduce((sum,a)=>sum+Math.ceil(a.count/5),0)
-  rate.materials-=Math.max(0,fieldUnits-5)*5
+  const fieldUnits=deployedUnits(s.realm.armies)
+  rate.materials-=equipmentUpkeep(fieldUnits)
   rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
   rate.supplies-=Object.values(s.realm.villages).reduce((sum,v)=>sum+(v.status==='Claimed'?Math.floor((v.city?.population??0)/60)*4:0),0)
   rate.supplies+=s.realm.farm*15+(learned('agriculture')?15:0)+(learned('chemistry')?15:0)
@@ -388,6 +388,10 @@ export function deserialize(raw: string): State {
   if((s.version as number)===2){migrateResearch(s);s.version=3;}
   validateResearch(s);
   seedLegacy(s)
+  const history=s.legacy!
+  if(!Array.isArray(history.events)||!history.events.every(e=>e&&integer(e.turn,1)&&typeof e.title==='string'&&typeof e.detail==='string'&&typeof e.tile==='string'&&tileById(e.tile,s))||
+     !history.sites||!Object.entries(history.sites).every(([id,r])=>tileById(id,s)&&r&&isRelic(r.name)&&typeof r.restored==='boolean'&&!s.campaign.sites[id])||
+     !history.treaties||!Object.values(history.treaties).every(n=>integer(n)))throw Error('Invalid realm history')
   return s;
 }
 

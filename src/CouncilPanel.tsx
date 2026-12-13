@@ -32,6 +32,7 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
           {state.realm.armies.map(a=><option value={a.id} key={a.id}>Company {a.id} · {a.count} troops</option>)}
         </select></label>
         <p>Return and reinforce at Ironhaven up to 40 troops. Manual moves take priority.</p>
+        {order.budget.materials<45&&<button className="quiet-button" onClick={()=>update({budget:{...order.budget,materials:45}})}>Allow 45 materials per turn to reinforce beyond five units</button>}
         {order.priority==='defend'&&<label><input type="checkbox" disabled={!order.company} checked={!!order.autoCombat} onChange={e=>update({autoCombat:e.target.checked})}/> Allow automatic battles with a 40% strength advantage</label>}
       </>}
       {role==='scholar'&&anomaly&&<p>Suggested Pioneer investigation · {state.campaign.sites[anomaly]} at {anomaly}. Move manually to override scouting.</p>}

@@ -1,4 +1,4 @@
-import {skyline,resolveRelic,relics,isRelic} from './legacy'
+import {signal,skyline,resolveRelic,relics,isRelic} from './legacy'
 import {CityProduction} from './CityProduction'
 import {companyHealth} from './armyStatus'
 import {ArmyPreview,FormationButton} from './ArmyPreview'
@@ -74,7 +74,16 @@ function App(){
    window.addEventListener('keydown',cancel)
    return()=>window.removeEventListener('keydown',cancel)
  },[panel])
- const commit=(n:State)=>{if(s.campaign.result&&n.seed===s.seed&&n!==s)return;aim(null);set(n);if(firstPlay)return;try{localStorage.setItem(KEY,serialize(n))}catch{tell('Storage unavailable')}}
+ const commit=(n:State)=>{
+   if(s.campaign.result&&n.seed===s.seed&&n!==s)return
+   aim(null);set(n)
+   if(n.seed===s.seed&&n.explored.length>s.explored.length){
+     const found=n.explored.find(key=>isRelic(n.campaign.sites[key])&&!s.explored.includes(key))
+     if(found)tell(n.campaign.sites[found]+' discovered · Open Frontier to locate it')
+   }
+   if(firstPlay)return
+   try{localStorage.setItem(KEY,serialize(n))}catch{tell('Storage unavailable')}
+ }
  useEffect(()=>{commit(loaded.state)},[])
  useEffect(()=>{if(!note)return;const timer=setTimeout(()=>tell(''),4500);return()=>clearTimeout(timer)},[note])
  const r=s.realm,t=tileById(id,s)!,seen=visibleTiles(s),known=s.explored.includes(id),rate=income(s),a=r.armies.find(v=>v.id===army)
@@ -123,6 +132,7 @@ function App(){
  const patrol=s.campaign.forces.find(f=>f.patrol&&(f.tile===id||f.patrol===id||f.goal===id))
  const finds=s.explored.filter(key=>s.campaign.sites[key])
  const landmark=finds.find(key=>isRelic(s.campaign.sites[key]))
+ const rumor=!finds.length&&signal(s)
  const historic=s.legacy?.sites[id]
  const localPatrol=s.campaign.forces.find(f=>f.patrol)
  const request=localPatrol?.patrol?r.villages[localPatrol.patrol]:undefined
@@ -192,6 +202,7 @@ function App(){
    }
    return <Modal title={'Engage '+name+'?'} onClose={cancel}>
      <p>Company {company.id} · {unitLabel(health.units.length)} · {health.hp}/{health.max} HP · {marchCost>0?marchCost+' to march + ':''}1 move to attack</p>
+     {!force&&v?.status==="Occupied"&&<p>Defeat the fortified garrison to restore {v.name} and its buildings.</p>}
      {truce&&<p>Attacking breaks your truce with {ownerName(owner)}.</p>}
      {(v?.trade||v?.protected||!!v?.trust)&&<p>Attacking ends village agreements and resets trust.</p>}
      <div className="engage-actions"><button onClick={cancel}>Cancel</button><button onClick={fight}>Yes, engage</button></div>
@@ -210,7 +221,7 @@ function App(){
    {!intercepts.length&&<><p>No company can reach this scout and spend one more move to attack.</p>
      <button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>:<div className="relic">
- <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id)),!!contact)}</p>
+ <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id))||(!contact&&village?.status==="Occupied"),!!contact)}</p>
  {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {unitLabel(companyUnits(u).length)}</option>)}</select>}
  {attacker?<><p>Company {attacker.id} · {unitLabel(companyUnits(attacker).length)} against {Math.ceil((contact?.count??village?.defense??60)/squadSize)}</p>
  <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>{commit(beginBattle(s,id,attacker.id));close()}}>{attacker.spent>=speed(s,attacker)?'No moves left':'Command battle · 1 move'}</button>
@@ -231,8 +242,8 @@ function App(){
  <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
  {moving===null&&(s.campaign.fort<100||danger)&&<button className="war-status alert" onClick={()=>open('Realm')}>{occupied?occupied.name+' occupied · ':rivalPlans.length?'⚑ Rival claim · ':danger?'⚔ Hostiles in sight · ':''}Ironhaven {s.campaign.fort}%</button>}
- {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0)&&
-   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':landmark?'✧ '+s.campaign.sites[landmark]:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
+ {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0||rumor)&&
+   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':landmark?'✧ '+s.campaign.sites[landmark]:rumor?'Signal · Search '+rumor.direction:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rival</span></div>
  <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}

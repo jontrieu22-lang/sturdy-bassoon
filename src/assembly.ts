@@ -3,7 +3,7 @@ import {built,CAPITAL,type State} from './game'
 import {reserve} from './realm'
 import type {Role} from './battle'
 
-import {prices,kinds,materialCosts,squadSize} from './roster'
+import {prices,kinds,materialCosts,squadSize,equipmentCost,deployedUnits,extraUnits} from './roster'
 export {prices,kinds,materialCosts}
 export type Order=Record<Role,number>
 type OrderInput=Omit<Order,'sapper'>&{sapper?:number}
@@ -18,9 +18,8 @@ export function quote(s:State,input:OrderInput){
  const count=kinds.reduce((sum,k)=>sum+squadSize*order[k],0)
  const cost=kinds.reduce((sum,k)=>sum+squadPrice(s,k)*order[k],0)
  // Charge logistics only for the portion over the free allowance, across all companies.
- const deployed=s.realm.armies.reduce((total,a)=>total+a.count,0)
- const excess=(people:number)=>Math.max(0,Math.ceil(people/squadSize)-5)
- const equipment=45*(excess(deployed+count)-excess(deployed))
+ const deployed=deployedUnits(s.realm.armies)
+ const equipment=equipmentCost*(extraUnits(deployed+count/squadSize)-extraUnits(deployed))
  const materials=equipment+kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
  const recruits=Math.max(0,count-reserve(s))
  const error=kinds.some(k=>!Number.isSafeInteger(order[k])||order[k]<0)||!count?'Choose a unit':

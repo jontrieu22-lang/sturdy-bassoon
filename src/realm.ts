@@ -1,7 +1,7 @@
-import {skyline,remember} from './legacy'
+import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
-import {breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
+import {conquerCapital,breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import {effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
@@ -93,7 +93,12 @@ export function march(s:State,a:Army,id:string){
  if(enemy&&strength(s,a)<69)return 'Requires 69 strength including city defense'
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
  unit.tile=id;unit.spent+=cost
- if(enemy){breakPact(n,id);promote(unit);recordLosses(unit,companyRoster(unit).slice(0,-10));n.troops-=10;n.realm.cities.push(id);for(const [key,owner] of Object.entries(n.realm.frontier))if(owner===id)delete n.realm.frontier[key]}
+ if(enemy){
+   breakPact(n,id);promote(unit);recordLosses(unit,companyRoster(unit).slice(0,-10));n.troops-=10
+   conquerCapital(n,id)
+   recordVeterans(n,a,unit,id)
+   remember(n,{tile:id,title:t.name+' captured',detail:'Company '+unit.id+' lost 10 troops taking the capital.',company:unit.id,rival:id})
+ }
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  return n
 }
@@ -116,7 +121,7 @@ export function populate(s:State){
  sites.forEach((t,i)=>s.realm.villages[t.id]={name:names[i],specialty:kinds[Math.floor(roll()*kinds.length)],defense:i?16+((s.seed+t.q+t.r)%21):15,status:'Neutral'})
 }
 export const outcomes={
- Claimed:'Claim · town upgrades, local recruits, +12 food per turn and permanent control',
+ Claimed:'Claim · town upgrades, local recruits, +12 food per turn while held',
  Subjugated:'Subjugate · +6 gold per turn in tribute',
  Raided:'Raid · 75 gold now, recover in 10 turns'
 } as const
@@ -146,6 +151,7 @@ export function confront(s:State,id:string,unit:number,choice:keyof typeof outco
  const n=structuredClone(s),v=n.realm.villages[id],company=n.realm.armies.find(u=>u.id===unit)!
  recordLosses(company,companyRoster(company).slice(0,-3));n.troops-=3;company.spent++
  promote(company)
+ recordVeterans(n,a,company,id)
  settleVillage(n,id,choice)
  if(choice==='Claimed')company.tile=id
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]

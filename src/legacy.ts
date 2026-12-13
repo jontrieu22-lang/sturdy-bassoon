@@ -17,7 +17,7 @@ export const relics={
  'Last Relay':{
   clue:'Someone is tapping a cavalry muster code on the old wire.',
   story:'The Ninth Lancers have guarded this signal tower since the collapse. Their walkers need new joints before they can ride.',
-  action:'Refit the Ninth Lancers',cost:150,benefit:'One named veteran Courier unit here · 50 XP, normal upkeep',salvage:'Take the supply train · +180 food and 45 gold'
+  action:'Refit the Ninth Lancers',cost:150,benefit:'Ninth Lancers · Veteran Iron Couriers · 50 XP, normal upkeep',salvage:'Take the supply train · +180 food and 45 gold'
  }
 }
 export type Relic=keyof typeof relics

@@ -23,7 +23,7 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
   <strong>{order[k]}</strong>
   <button aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
  </div>)}
- {equipment>0&&<p>Field equipment · {equipment} materials included. Each unit beyond five across all companies needs 45 materials.</p>}
+ {equipment>0&&<p>Field equipment · {equipment} materials included. Each unit beyond five across all companies costs 45 materials up front and 5 per turn.</p>}
  {proposed&&s.stock.materials>=600&&proposed.stock.materials<600&&Object.values(s.realm.villages).some(v=>v.status==='Claimed'&&!v.level)&&<p className="tradeoff">This order leaves {proposed.stock.materials} materials. A township needs 600 before discounts.</p>}
  <p aria-live="polite">{unitLabel(count/squadSize)} · {cost} gold · {materials} materials {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} civilians recruited from {s.civilians}{count>40?' · Extra units enter as reinforcements':''}</p>
  {proposed&&<p>New net income per turn · {goldRate(proposed)} gold · {income(proposed).supplies} food · {income(proposed).materials} materials{goldRate(proposed)<0?' · Treasury deficit':''}</p>}

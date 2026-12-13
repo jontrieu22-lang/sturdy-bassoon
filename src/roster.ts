@@ -7,6 +7,10 @@ export const materialCosts:Record<Role,number>={line:0,rider:30,battery:50,sappe
 import type {Army} from './realm'
 // One tactical unit still draws the same manpower from campaign reserves.
 export const squadSize=5
+export const equipmentCost=45
+export const deployedUnits=(armies:Army[])=>armies.reduce((n,a)=>n+unitGroups(companyRoster(a)).length,0)
+export const extraUnits=(units:number)=>Math.max(0,units-5)
+export const equipmentUpkeep=(units:number)=>5*extraUnits(units)
 export const maxHP:Record<Role,number>={line:10,rider:12,battery:8,sapper:15}
 export const healthCap=(kind:Role,xp=0)=>maxHP[kind]+Number(xp>=25)
 // Scale offensive output once per living unit, independent of the strategic reserve.
