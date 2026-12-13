@@ -1,7 +1,7 @@
 // Deterministic action policies. Run via npm run benchmark > results.log or vite-node directly for JSON.
 import {execFileSync} from 'node:child_process'
 import {initialState,endTurn,availableBuildings,startBuilding,setCouncilOrder,councilRoles,world,influence,facility,restart,startJob,built,income,CAPITAL} from '../src/game'
-import {treaty,visibleForce,exploreSite,connected} from '../src/campaign'
+import {contested,hireGuard,threatened,treaty,visibleForce,exploreSite,connected} from '../src/campaign'
 import {buildTown} from '../src/towns'
 import {moveUnit} from '../src/movement'
 import {isAnomaly} from '../src/expeditions'
@@ -20,11 +20,12 @@ function simulate(seed:number,style:string){
  const sites=s.explored.filter(id=>s.campaign.sites[id])
  const anomaly=sites.find(id=>isAnomaly(s.campaign.sites[id]))!,shared=sites.find(id=>id!==anomaly)!
  const actions:string[]=[],turns=[]
- let firstDamage=0,firstRival=0,fights=0
+ let firstDamage=0,firstRival=0,firstContest=0,fights=0,secured=0
  if(style==='auto'||style==='defender')for(const role of councilRoles)s=setCouncilOrder(s,role,{mode:'automate'})
  if(style==='defender')Object.assign(s.council.marshal,{priority:'defend',company:1,autoCombat:true})
  if(style==='trader')s=setCouncilOrder(s,'marshal',{mode:'automate'})
  for(let t=1;t<=50;t++){
+   if(contested(s).length)firstContest ||= t
    if(s.campaign.fort<100)firstDamage ||= t
    if(s.campaign.forces.some(f=>f.owner&&visibleForce(s,f.tile)))firstRival ||= t
    if([5,10,20,30,50].includes(t)||s.campaign.result){
@@ -52,6 +53,7 @@ function simulate(seed:number,style:string){
        const id=(style==='military'?['militia','cavalry','artillery']:['roads','townships','commerce','mathematics','steam','agriculture']).find(k=>choices.includes(k))??choices[0]
        if(id)s=startDiscovery(s,id)
      }
+     if(style==='trader'&&threatened(s,village))s=hireGuard(s,village)
      if(style!=='military'){
        for(const k of ['trade','protect','annex'] as const)s=treaty(s,village,k)
        for(const k of ['road','grow'] as const)s=buildTown(s,village,k)
@@ -60,10 +62,12 @@ function simulate(seed:number,style:string){
      if(style==='military'?t%5===0:style==='builder'&&[10,15,20].includes(t))s=assemble(s,{line:3,rider:0,battery:0})
      actions.push([t,s.city.active,s.research.active?.id,s.realm.villages[village].status,s.realm.armies.length,s.jobs.map(j=>j.tile)].join('/'))
    }
+   const patrol=threatened(s,village)
    s=endTurn(s)
+   if(patrol&&s.campaign.forces.every(f=>f.id!==patrol.id)&&s.realm.villages[village].trade)secured++
    if(/held against|breached|Company attacked|pillaged|intercepted/i.test(s.log[0]))fights++
  }
- return {seed,style,turns,actions,firstDamage,firstRival,lost:s.campaign.result?s.turn:0}
+ return {seed,style,turns,actions,secured,firstContest,firstDamage,firstRival,lost:s.campaign.result?s.turn:0}
 }
 const worlds=process.env.ONLY==='combat'?[]:styles.flatMap(style=>seeds.map(seed=>simulate(seed,style)))
 const combat=process.env.ONLY==='world'?[]:battles()

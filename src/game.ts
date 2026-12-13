@@ -1,3 +1,4 @@
+import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
 import {seedExpeditions} from './expeditions'
 import {maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
@@ -15,11 +16,11 @@ export type Job = { id: number; kind: JobKind; tile?: string; remaining: number;
 export type CouncilRole = 'marshal' | 'steward' | 'scholar';
 export type CouncilMode = 'off' | 'advise' | 'automate';
 export type CouncilStock=Stock & {gold?:number}
-export type CouncilOrder = { mode: CouncilMode; priority: string; budget: CouncilStock; reserve: CouncilStock; spent: CouncilStock; acted: boolean; skip: boolean; completed?: string };
+export type CouncilOrder = { company?:number; autoCombat?:boolean; mode: CouncilMode; priority: string; budget: CouncilStock; reserve: CouncilStock; spent: CouncilStock; acted: boolean; skip: boolean; completed?: string };
 export type Council = Record<CouncilRole, CouncilOrder>;
 export const councilRoles: CouncilRole[] = ['steward', 'scholar', 'marshal'];
 export const leaders = {
-  marshal: { name: 'Mara Voss', title: 'Marshal', perk: 'Pathfinder', description: 'Delegated scouting costs 4 supplies instead of 8. Avoids known rival territory.', priorities: { nearby: 'Chart the frontier', east: 'Explore east', west: 'Explore west', north: 'Explore north', south: 'Explore south' } },
+  marshal: { name: 'Mara Voss', title: 'Marshal', perk: 'Pathfinder', description: 'Delegated scouting costs 4 supplies instead of 8. Avoids known rival territory.', priorities: { defend:'Defend and reinforce', recover:'Regroup and replenish', nearby: 'Chart the frontier', east: 'Explore east', west: 'Explore west', north: 'Explore north', south: 'Explore south' } },
   steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Develops claimed towns and links roads.', priorities: { balanced: 'Balanced development', towns:'Towns & roads', gold:'Gold income', materials: 'Materials production', supplies: 'Food production' } },
   scholar: { name: 'Dr. Elara Quill', title: 'Scholar', perk: 'Archive specialist', description: 'Priorities favor future discoveries. Delegated breakthroughs progress 25% faster; extraction refinements take one fewer turn.', priorities: { balanced:'Explore all disciplines',industry:'Industry',military:'Military',civilization:'Civilization',engineering:'Engineering',lost:'Lost Technology',extraction:'Extraction refinements',conserve:'Conserve research reserves' } },
 } as const;
@@ -376,8 +377,8 @@ export function deserialize(raw: string): State {
   return s;
 }
 
-export type CouncilPlan = { researchId?:string; civic?:number; market?:boolean; town?:TownWork; role: CouncilRole; status: 'ready' | 'held' | 'done'; summary: string; reason: string; cost: CouncilStock; kind?: JobKind; tile?: string; flight?: string };
-export function setCouncilOrder(s: State, role: CouncilRole, patch: Partial<Pick<CouncilOrder,'mode'|'priority'|'budget'|'reserve'|'skip'>>): State {
+export type CouncilPlan = { command?:CommandOrder; researchId?:string; civic?:number; market?:boolean; town?:TownWork; role: CouncilRole; status: 'ready' | 'held' | 'done'; summary: string; reason: string; cost: CouncilStock; kind?: JobKind; tile?: string; flight?: string };
+export function setCouncilOrder(s: State, role: CouncilRole, patch: Partial<Pick<CouncilOrder,'company'|'autoCombat'|'mode'|'priority'|'budget'|'reserve'|'skip'>>): State {
   const n = structuredClone(s); n.council[role] = {...n.council[role],...patch}; validateCouncil(n); return n;
 }
 export function setPersonalFocus(s: State, focus: State['personalFocus']): State {
@@ -387,10 +388,14 @@ export function setPersonalFocus(s: State, focus: State['personalFocus']): State
 }
 function validateCouncil(s: State) {
   const stock=(v: CouncilStock)=>v && (v.gold===undefined||Number.isSafeInteger(v.gold)&&v.gold>=0&&v.gold<=1000000) && ['materials','supplies','data'].every(k=>Number.isSafeInteger(v[k as Resource])&&v[k as Resource]>=0&&v[k as Resource]<=1000000);
-  if(!s.council||!councilRoles.every(role=>{const c=s.council[role];return c&&['off','advise','automate'].includes(c.mode)&&Object.hasOwn(leaders[role].priorities,c.priority)&&stock(c.budget)&&stock(c.reserve)&&stock(c.spent)&&typeof c.acted==='boolean'&&typeof c.skip==='boolean'&&(c.completed===undefined||typeof c.completed==='string');}) || !['none',...councilRoles].includes(s.personalFocus)||typeof s.focusLocked!=='boolean'||!Array.isArray(s.councilReports)||s.councilReports.length>8||!s.councilReports.every(r=>r&&Number.isSafeInteger(r.turn)&&r.turn>=1&&Array.isArray(r.entries)&&r.entries.length<=20&&r.entries.every(e=>typeof e==='string'))) throw new Error('Invalid council orders.');
+  if(!s.council||!councilRoles.every(role=>{const c=s.council[role];return c&&(c.company===undefined||Number.isSafeInteger(c.company)&&c.company>0)&&(c.autoCombat===undefined||typeof c.autoCombat==='boolean')&&['off','advise','automate'].includes(c.mode)&&Object.hasOwn(leaders[role].priorities,c.priority)&&stock(c.budget)&&stock(c.reserve)&&stock(c.spent)&&typeof c.acted==='boolean'&&typeof c.skip==='boolean'&&(c.completed===undefined||typeof c.completed==='string');}) || !['none',...councilRoles].includes(s.personalFocus)||typeof s.focusLocked!=='boolean'||!Array.isArray(s.councilReports)||s.councilReports.length>8||!s.councilReports.every(r=>r&&Number.isSafeInteger(r.turn)&&r.turn>=1&&Array.isArray(r.entries)&&r.entries.length<=20&&r.entries.every(e=>typeof e==='string'))) throw new Error('Invalid council orders.');
 }
-function allowance(s: State, role: CouncilRole, cost: Stock): string | null {
+function allowance(s: State, role: CouncilRole, cost: CouncilStock): string | null {
   const c=s.council[role];
+  if(cost.gold){
+    if((c.spent.gold??0)+cost.gold>(c.budget.gold??80))return 'Gold spending exceeds the turn cap.'
+    if(s.realm.gold-cost.gold<(c.reserve.gold??40))return 'Preserving the gold reserve.'
+  }
   for(const k of ['materials','supplies','data'] as Resource[]) {
     if(!cost[k])continue
     if(c.spent[k]+cost[k]>c.budget[k]) return `${k} spending would exceed this turn's allowance.`;
@@ -421,6 +426,10 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
   if(c.mode==='off')return held('Off','Direct player control.');
   if(c.skip)return held('Skipped this turn','Your override takes priority.');
   if(role==='marshal') {
+    if(c.priority==='defend'||c.priority==='recover'){
+      const plan=commandPlan(s),limit=allowance(s,role,plan.cost)
+      return limit?held('Marshal held',limit):plan
+    }
     if(!s.scout.moves)return held('Pioneer awaiting next turn','You already used its remaining walking range.');
     if(c.mode==='automate'&&s.scout.moves<pioneerMoves(s))return held('Pioneer moved manually','The Marshal leaves the Pioneer where you placed it.')
     const cost={materials:0,supplies:4,data:0},limit=allowance(s,role,cost);if(limit)return held('Journey held',limit);
@@ -459,6 +468,11 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
       }
     }
     if(c.priority==='towns')return held('No town project available',sites.length&&sites.every(([,v])=>v.road&&v.level===2)?'All towns fully developed.':reason)
+  }
+  if(role==='steward'&&c.priority==='balanced'&&s.city.active===-1&&s.turn>1){
+    const order=goldRate(s)<6?[5,4,0,1,2,3,6]:income(s).supplies<20?[0,1,5,2,3,4,6]:[1,5,0,2,4,6,3]
+    const civic=order.find(i=>availableBuildings(s).includes(i)&&!allowance(s,role,{...emptyStock(),materials:civicCost(s,i)}))
+    if(civic!==undefined)return {role,status:'ready',civic,summary:'Start '+civicPlans[civic][0],reason:civicPlans[civic][2],cost:{...emptyStock(),materials:civicCost(s,civic)}}
   }
   if(role==='scholar'&&c.priority==='conserve')return held('Conserving knowledge','Research spending is paused by your priority.');
   if(role==='scholar'&&c.priority!=='extraction'){
@@ -508,7 +522,12 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
 function enact(s: State, p: CouncilPlan): State {
   if(p.status!=='ready')return s;
   let n:State;
-  if(p.researchId){n=startDiscovery(s,p.researchId,p.role);if(n===s)return s}
+  if(p.command){
+    n=executeCommand(s,p.command)
+    if(n===s)return s
+    if(p.cost.gold)n.council.marshal.spent.gold=p.cost.gold
+  }
+  else if(p.researchId){n=startDiscovery(s,p.researchId,p.role);if(n===s)return s}
   else if(p.flight){n=moveScout(s,p.flight);if(n===s)return s;for(const k of ['materials','supplies','data'] as Resource[])n.stock[k]-=p.cost[k];}
   else if(p.civic!==undefined){n=startBuilding(s,p.civic);if(n===s)return s}
   else if(p.market){n=structuredClone(s);n.realm.gold-=80;n.realm.market=true;n.council.steward.spent.gold=80}

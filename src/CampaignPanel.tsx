@@ -2,7 +2,7 @@ import {ExperienceBar} from './ExperienceBar'
 import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
-import {CAPITAL,distance,facility,tileById,type State} from './game'
+import {setCouncilOrder,CAPITAL,distance,facility,tileById,type State} from './game'
 import {contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
 import {squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
@@ -15,6 +15,7 @@ export function PatrolNotice({s,f,commit,center}:{f:Force,center:(id:string)=>vo
    <b>{active?v.name+(blocked?' · Blockaded':' · '+(f.blockadeTurn!-s.turn)+' turns to blockade'):'Contested materials'}</b>
    {active&&<p>{blocked?'Trade and recruitment are suspended.':'Do nothing and the patrol will block trade (+4 gold/turn), trust and recruitment.'} Clear it at any time to secure trade.</p>}
    <button className="crop" onClick={()=>center(f.tile)}>Locate patrol · {f.tile}<small>Move a company alongside and win for 90 materials and 25 gold{active?' plus trade':''}.</small></button>
+   {active&&<button className="crop" onClick={()=>commit(setCouncilOrder(s,'marshal',{priority:'defend',mode:'advise'}))}>Request Marshal advice<small>Assign a company in Council. No automatic spending or combat.</small></button>}
    {active&&<button className="crop" disabled={s.realm.gold<guardCost} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.</small></button>}
  </section>
 }
