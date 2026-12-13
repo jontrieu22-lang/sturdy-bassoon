@@ -1,4 +1,4 @@
-import {forceStrength,initiative,interceptionLosses,survivingForce} from './campaign'
+import {battleForce,forceStrength,initiative,interceptionLosses,survivingForce} from './campaign'
 import {result,unitsLeft} from './battle'
 import {companyUnits,damagePlan,lossLabel} from './roster'
 import {strength} from './realm'
@@ -10,7 +10,7 @@ export function attackForecast(s:State){
  const b=s.battle
  if(!b?.deploying||b.practice||b.defending||s.incoming?.length||s.campaign.result||result(b))return
  const a=s.realm.armies.find(u=>u.id===b.company)
- const f=s.campaign.forces.find(u=>u.id===b.force)
+ const f=battleForce(s)
  if(!a||(b.force&&!f))return
  const attack=strength(s,a)*initiative
  const base=f?forceStrength(f):b.defense

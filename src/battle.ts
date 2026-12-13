@@ -1,6 +1,6 @@
 import {recordVeterans,remember} from './legacy'
 import {hasTechnology} from './research'
-import {incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,forceRoster,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
+import {battleForce,campBounty,forceLabel,incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,forceRoster,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
 
@@ -80,7 +80,7 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  if(!contact&&!city&&v?.status!=='Neutral'&&v?.status!=='Occupied')return s
  const defense=contact?.kind==='Scout'?1:contact?.count??(city?60:v.defense)
  const fortified=city||(!contact&&v?.status==='Occupied')||!!(contact&&t.rival&&t.name&&!s.realm.cities.includes(target))
- const b:Battle={deploying:true,waitingHonors:a.honors?.slice(),waitingWounds:a.wounds?.slice(),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
+ const b:Battle={deploying:true,waitingHonors:a.honors?.slice(),waitingWounds:a.wounds?.slice(),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?forceLabel(contact):(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    fortified,...battlefield(terrainSeed??(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+t.q*17+t.r*31+s.turn),fortified),
    doctrines:s.research.completed.slice(),equipmentArmor:a.walker?2:a.heavy?1:0,researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a,true)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
  mobilize(b,contact)
@@ -430,7 +430,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)
  if(!b.defending&&!a)return s
  const waiting=b.waiting??(a?companyRoster(a).slice(a.count-b.reserve):[])
- const survivors=graduate(b,b.city||choice==='Claimed',decisions)
+ const survivors=graduate(b,!b.force&&(b.city||choice==='Claimed'),decisions)
  if(!survivors)return s
  const members=survivors.flatMap(u=>{
    const original=b.squads.find(x=>x.id===u.id)!
@@ -451,7 +451,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  }
  let salvage=''
  if(b.force){
-   const f=n.campaign.forces.find(x=>x.id===b.force)
+   const f=battleForce(n)
    if(f){
      f.count=remaining(b,true)
      f.units=b.squads.filter(u=>u.enemy).map(u=>({role:role(u),hp:u.hp,crew:u.crew??squadSize})).concat(b.enemyUnits??[])
@@ -473,12 +473,20 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
      finishDefense(n,news)
      return n
    }
-   if(outcome==='Victory'&&f&&a){salvage=patrolReward(n,f)
-       if(f.patrol){
-         const summary=survivors.map(u=>role(u)+' '+u.hp+' HP · '+xpOf(u)+' XP').join(', ')
-         n.campaign.reports=['T'+s.turn+' · Company '+a.id+' secured '+f.goal+salvage+' · '+summary,...n.campaign.reports].slice(0,24)
-       }
-       removeForce(n,b.force)}
+   if(outcome==='Victory'&&f&&a){
+     if(f.camp){
+       const bounty=campBounty(f)
+       n.realm.gold+=bounty
+       salvage=' · Camp cleared · +'+bounty+' gold'
+     }else{
+       salvage=patrolReward(n,f)
+       removeForce(n,b.force)
+     }
+     if(f.patrol||f.camp){
+       const summary=survivors.map(u=>role(u)+' '+u.hp+' HP · '+xpOf(u)+' XP').join(', ')
+       n.campaign.reports=['T'+s.turn+' · Company '+a.id+' secured '+f.goal+salvage+' · '+summary,...n.campaign.reports].slice(0,24)
+     }
+   }
  }
  if(!a)return s
  const lost=unitLabel(companyUnits(a).length-unitsLeft(b))
@@ -493,7 +501,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
    }else if(!b.force&&choice&&choice!=='Retreat'){
      settleVillage(n,b.target,choice)
    }
-   if(b.city||choice==='Claimed')a.tile=b.target
+   if(!b.force&&(b.city||choice==='Claimed'))a.tile=b.target
  }
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  n.log=[b.name+' · '+(outcome||'Retreat')+' · '+lost+' lost'+salvage,...n.log].slice(0,30)

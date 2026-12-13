@@ -12,15 +12,23 @@ export const capitalPlots=[0,1,2,3,4,5,6]
 export const townPlots=[0,2,5,6]
 // Upper projects follow the original plans so ground plots keep their save IDs.
 export const deckCost={gold:60,materials:180,production:48}
-export const upperPlots=[7,8,9]
-export const deckPlan:Plan=['Upper deck',deckCost.production,'Opens three elevated plots above the original city.']
+export const centerPlot=capitalPlots.length
+export const upperPlot=(plot:number)=>centerPlot+1+plot
+export const upperFloor=(ground:number[])=>[centerPlot,...ground.map(upperPlot)]
+export const streetPlot=(plot:number)=>plot>centerPlot?plot-centerPlot-1:plot
+export const deckPlan:Plan=['Upper deck',deckCost.production,'Opens a central industry and another ring of street plots.']
 export const upperPlans:readonly Plan[]=[
  ['Glasshouse',36,'+16 food per turn'],
  ['Steelworks',46,'+12 materials and +2 production per turn'],
  ['Observatory',44,'+10 knowledge per turn'],
  ['Sky market',48,'+6 gold per turn']
 ]
-export const catalog=(base:readonly Plan[])=>[...base,deckPlan,...upperPlans]
+// Keep the existing four industry IDs. Regular buildings have one ID per floor.
+export const ringStart=(deck:number)=>deck+1+upperPlans.length
+export const catalog=(base:readonly Plan[])=>[...base,deckPlan,...upperPlans,...base.map(([name,cost,benefit]):Plan=>[
+ name,cost,name==='Survey office'?'Third ring of territory and +1 Pioneer move per turn':
+ name==='Barracks'?'+1 training point in Ironhaven. The recruitment discount applies once.':benefit
+])]
 export const hasDeck=(c:Site,base:number)=>c.progress[base]===deckCost.production
 export function elevated(city:Site|undefined,capital:boolean){
  return !!city&&hasDeck(city,capital?capitalPlots.length:townPlots.length)
@@ -34,9 +42,7 @@ export const districts=[
  {name:'Signal hill',bonus:'knowledge',amount:3},
  {name:'Quayside',bonus:'gold',amount:1},
  {name:'Coal yard',bonus:'materials',amount:4},
- {name:'West gantry',bonus:'materials',amount:5},
- {name:'Meridian tower',bonus:'knowledge',amount:4},
- {name:'East lift',bonus:'gold',amount:2}
+ {name:'Upper center',bonus:'knowledge',amount:4}
 ] as const
 export const bonusNames=['food','materials','production','knowledge','gold','training'] as const
 type Yield=Record<typeof bonusNames[number],number>
@@ -45,6 +51,15 @@ const rates:Record<string,Partial<Yield>>={
  'Survey office':{knowledge:5,production:2},Exchange:{gold:4},'Trading Post':{gold:3},
  Barracks:{training:1},Glasshouse:{food:16},Steelworks:{materials:12,production:2},
  Observatory:{knowledge:10},'Sky market':{gold:6}
+}
+// Street-level base yields live in district(), income(), ledger() and localEconomy().
+// Each second copy contributes the same base yield plus its own crews and upgrades.
+const capitalYield:Record<string,Partial<Yield>>={
+ Granary:{food:20},Workshop:{production:4,materials:10},Archive:{knowledge:12},
+ 'Survey office':{},Exchange:{gold:10},'Trading Post':{gold:5},Barracks:{training:1}
+}
+const townYield:Record<string,Partial<Yield>>={
+ Granary:{food:12},Workshop:{production:3,materials:8},Archive:{knowledge:8},Exchange:{gold:10}
 }
 export function bonusText(name:string){
  return Object.entries(rates[name]).map(([k,n])=>'+'+n+' '+k).join(' · ')
@@ -59,7 +74,7 @@ export function plotLayout(c:Site,plots:number[]){
    if(slot>=0)layout[slot]=Number(key)
  }
  // Include buildings commissioned by older versions, including paused construction.
- c.progress.slice(0,plots.filter(p=>!upperPlots.includes(p)).length).forEach((n,i)=>{
+ c.progress.slice(0,plots.filter(p=>p<centerPlot).length).forEach((n,i)=>{
    if((n>0||c.active===i)&&!layout.includes(i))layout[layout.indexOf(-1)]=i
  })
  return layout
@@ -81,8 +96,12 @@ export function output(c:Site,plans:readonly Plan[],workers:number){
    if(!level)continue
    const assigned=staff.filter(j=>j===i).length
    const rate=rates[plans[i][0]]
-   for(const k of bonusNames)extra[k]+=(rate[k]??0)*(level-1+assigned+Number(upperPlots.includes(lot.plot)))
-   const district=districts[lot.plot]
+   for(const k of bonusNames)extra[k]+=(rate[k]??0)*(level-1+assigned+Number(lot.plot===centerPlot))
+   if(lot.plot>centerPlot){
+     const base=(plans.length===ringStart(capitalPlots.length)+capitalPlots.length?capitalYield:townYield)[plans[i][0]]
+     for(const k of bonusNames)extra[k]+=base[k]??0
+   }
+   const district=districts[streetPlot(lot.plot)]
    if(assigned)extra[district.bonus]+=district.amount
  }
  return {...extra,staff}
@@ -128,20 +147,49 @@ export function advanceConstruction(c:Site,plans:readonly Plan[],production:numb
  }
  return finished
 }
+// Migrate the original three-platform deck once. Keep its middle industry
+// (or the first occupied platform), converting the others to their local peers.
+function migratePlatforms(c:Site,base:readonly Plan[],ground:number[]){
+ const deck=base.length,first=ringStart(deck),dev=c.development!
+ if(c.progress.length!==first)return
+ c.progress.push(...base.map(()=>0))
+ const entries=Object.entries(dev.lots).filter(([key])=>Number(key)>deck)
+   .sort(([,a],[,b])=>Math.abs(a.plot-8)-Math.abs(b.plot-8)||a.plot-b.plot)
+ const oldPlots=new Set<number>()
+ for(const [key,lot] of entries){
+   const i=Number(key)
+   if(!Number.isInteger(i)||i>=first||![7,8,9].includes(lot.plot)||oldPlots.has(lot.plot))throw Error('Invalid legacy platform')
+   oldPlots.add(lot.plot)
+ }
+ entries.forEach(([key,lot],position)=>{
+   if(!position){lot.plot=centerPlot;return}
+   const i=Number(key),kind=i-deck-1
+   const j=base.findIndex(p=>p[0]===['Granary','Workshop','Archive','Exchange'][kind])
+   const next=first+j
+   dev.lots[next]={...lot,plot:upperPlot(ground[lot.plot===7?0:ground.length-1])}
+   delete dev.lots[i]
+   c.progress[next]=Math.floor(c.progress[i]*base[j][1]/upperPlans[kind][1])
+   c.progress[i]=0
+   if(c.active===i)c.active=next
+   if(dev.queue)dev.queue=dev.queue.map(n=>n===i?next:n)
+   dev.staff=dev.staff.map(n=>n===i?next:n)
+ })
+}
 export function validateDevelopment(c:Site,base:readonly Plan[],ground:number[]){
  if(!Array.isArray(c.progress))throw Error('Invalid construction progress')
+ const dev=c.development??=emptyDevelopment()
+ if(!dev.lots||typeof dev.lots!=='object'||Array.isArray(dev.lots)||!Array.isArray(dev.staff))throw Error('Invalid town layout')
+ migratePlatforms(c,base,ground)
  const deck=base.length,plans=catalog(base),extended=c.progress.length===plans.length
- const plots=hasDeck(c,deck)?[...ground,...upperPlots]:ground
+ const plots=hasDeck(c,deck)?[...ground,...upperFloor(ground)]:ground
  if((!extended&&c.progress.length!==deck)||
     !c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<=plans[i][1]))throw Error('Invalid construction progress')
 
- const dev=c.development??=emptyDevelopment()
- if(!dev.lots||typeof dev.lots!=='object'||Array.isArray(dev.lots)||!Array.isArray(dev.staff))throw Error('Invalid town layout')
  const used=new Set<number>()
  for(const [key,lot] of Object.entries(dev.lots)){
    const i=Number(key)
    if(!Number.isInteger(i)||String(i)!==key||!plans[i]||i===deck||!lot||!plots.includes(lot.plot)||used.has(lot.plot)||
-      (i>deck)!==upperPlots.includes(lot.plot)||
+      (i>deck)!==(lot.plot>=centerPlot)||(i>=ringStart(deck))!==(lot.plot>centerPlot)||
       !Number.isInteger(lot.level)||lot.level<0||lot.level>3||!!lot.level!==(c.progress[i]>=plans[i][1])||
       (lot.work!==undefined&&(!upgradeCosts[lot.level-1]||!Number.isInteger(lot.work)||lot.work<0||lot.work>=upgradeCosts[lot.level-1].production)))throw Error('Invalid building')
    used.add(lot.plot)

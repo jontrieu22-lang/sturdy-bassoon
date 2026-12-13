@@ -1,8 +1,8 @@
 import {memo} from 'react'
-import {upperPlots,buildQueue,districts,levelAt,type Plan,type Site} from './development'
+import {centerPlot,streetPlot,buildQueue,districts,levelAt,type Plan,type Site} from './development'
 import './townscape.css'
 
-const parcels=[[205,158],[410,137],[615,158],[156,263],[664,263],[282,358],[538,358],[163,226],[410,142],[657,226]]
+const parcels=[[205,158],[410,137],[615,158],[156,263],[664,263],[282,358],[538,358],[410,249]]
 const roofs={
  Granary:'#bb5932',Workshop:'#435465',Archive:'#397575','Survey office':'#365677',
  Exchange:'#468977','Trading Post':'#b74d37',Barracks:'#863a2d',Hall:'#356f6a'
@@ -142,7 +142,7 @@ const Valley=memo(function Valley({population,local,buildings,growth}:{populatio
  </svg>
 })
 // The lower streets remain visible between the elevated stations.
-function HighCity({streets}:{streets:{name:string,level:number}[]}){
+function HighCity({streets,platforms}:{platforms:number[],streets:{name:string,level:number}[]}){
  return <svg className="town-valley" viewBox="0 0 820 428" aria-hidden="true">
  <defs>
    <linearGradient id="haze" x2="0" y2="1"><stop stopColor="#446e79"/><stop offset=".27" stopColor="#f4c98c"/><stop offset=".65" stopColor="#897960"/><stop offset="1" stopColor="#152e39"/></linearGradient>
@@ -175,16 +175,16 @@ function HighCity({streets}:{streets:{name:string,level:number}[]}){
  {each(12,i=><use href="#spire-city" transform={'translate('+i*74+' 407) scale('+(0.6+i*3%8*.11)+')'}/>)}
  {each(29,i=><House x={i*30} y={290+i*13%82} w={.68} h={.85+i%4*.12} roof={i%2?'#395963':'#964d36'}/>)}
  <path d="M0 313Q409 252 820 305V428H0Z" fill="#132b36" opacity=".38"/>
- <g strokeLinecap="round" fill="none">
- {[24,17,10].map((width,i)=><path key={i} d="M-14 162L163 226L410 142L657 226L835 162" stroke={['#172929','#cf9351','#465a56'][i]} strokeWidth={width}/>)}
- <path d="M0 150L163 214L410 130L657 214L820 150" stroke="#ffdf94" strokeWidth="3"/>
- </g>
- {upperPlots.map(i=><use key={i} href="#sky-pier" x={parcels[i][0]} y={parcels[i][1]}/>)}
  <path d="M-30 353Q409 251 850 353" stroke="#202b28" strokeWidth="17" fill="none"/>
  <path d="M-30 346Q409 244 850 346" stroke="#f1ba6d" strokeWidth="3" fill="none"/>
  <g className="deck-tram"><rect x="-34" y="-16" width="68" height="16" rx="6" fill="#924737" stroke="#1d2829" strokeWidth="3"/><path d="M-28 -9h56" strokeDasharray="6 3" strokeWidth="6" stroke="#ffedaa"/></g>
  {streets.map(({name,level},i)=><g key={i} transform={'translate('+(65+i*690/Math.max(1,streets.length-1))+' '+(414-i%2*17)+') scale(.83)'}><Building name={name} level={level}/></g>)}
  {each(15,i=><House x={i*60} y={454-i%3*8} w={1.06} h={1.1} roof={i%3?'#344950':'#943e32'}/>)}
+ {platforms.filter(p=>p!==centerPlot).map(p=><g key={p}>
+   {[16,10,5].map((width,i)=><path key={i} d={'M410 249L'+parcels[streetPlot(p)].join(' ')} stroke={['#172929','#cf9351','#465a56'][i]} strokeWidth={width}/>)}
+ </g>)}
+ {[...platforms].sort((a,b)=>parcels[streetPlot(a)][1]-parcels[streetPlot(b)][1]).map(p=>
+   <use key={p} href="#sky-pier" transform={'translate('+parcels[streetPlot(p)].join(' ')+') scale('+(p===centerPlot?'.87':'.74')+')'}/>)}
  </svg>
 }
 
@@ -210,7 +210,7 @@ export function Townscape({c,plans,plots,layout,selected,choose,workers,local,vi
  const finished=plans.filter((_,i)=>levelAt(c,plans,i)).map(p=>p[0])
  const growth=plans.reduce((sum,_,i)=>sum+levelAt(c,plans,i),0)
  return <div className={'town-view'+(upper?' high-city':'')} role="group" aria-label={upper?'Upper deck plots':'Building plots'}>
- {upper?<HighCity streets={layout.slice(0,local?4:7).map(i=>({name:plans[i][0],level:levelAt(c,plans,i)}))}/>:
+ {upper?<HighCity platforms={plots.slice(local?4:7)} streets={layout.slice(0,local?4:7).map(i=>({name:plans[i][0],level:levelAt(c,plans,i)}))}/>:
  <Valley buildings={finished.join()} growth={growth} population={Math.min(12,workers)} local={local}/>}
  {!upper&&(raised||raising)&&<svg className="skyline-works" viewBox="0 0 820 428" aria-hidden="true">
    {[0,1].map(i=><g key={i} transform={i?'translate(820) scale(-1 1)':''}>
@@ -221,18 +221,19 @@ export function Townscape({c,plans,plots,layout,selected,choose,workers,local,vi
    {raised?<path d="M0 0H820L700 29H120Z" fill="#244448" stroke="#ce9450" strokeWidth="5"/>:<path d="M0 0Q410 96 820 0" fill="none" stroke="#33281e" strokeWidth="4"/>}
  </svg>}
  {plots.map((plot,slot)=>{
- if(upper!==upperPlots.includes(plot))return null
+ if(upper!==(plot>=centerPlot))return null
  const i=layout[slot],level=i<0?0:levelAt(c,plans,i),active=i>=0&&c.active===i
  const name=i<0?'':plans[i][0],label=i<0?'Open plot':name+(level?' · '+['','I','II','III'][level]:'')
  if(view&&i<0)return null
- const [x,y]=parcels[plot]
- return <button type="button" key={plot} aria-label={label+' · '+districts[plot].name} aria-pressed={!view&&selected===plot} title={name||districts[plot].name}
-  className={'parcel'+(active?' constructing':'')} style={{left:x/8.2+'%',top:y/4.28+'%'}} onClick={()=>choose(plot)}>
+ const [x,y]=parcels[streetPlot(plot)]
+ return <button type="button" key={plot} aria-label={label+' · '+districts[streetPlot(plot)].name} aria-pressed={!view&&selected===plot} title={name||districts[streetPlot(plot)].name}
+  className={'parcel'+(plot===centerPlot?' centerpiece':'')+(active?' constructing':'')} style={{left:x/8.2+'%',top:y/4.28+'%'}} onClick={()=>choose(plot)}>
  <svg viewBox="-96 -110 192 158" aria-hidden="true">
  {!view&&<path className="lot-face" d="M-86 0L0 -38L86 0L0 38Z"/>}
- {i<0?<g><circle r="16" fill="#162f2a" stroke="#ffde91" strokeWidth="2"/><path fill="none" d="M-9 0H9M0 -9V9" stroke="#ffe4a6" strokeWidth="4"/></g>:level?upper?<ElevatedBuilding name={name} level={level}/>:<Building name={name} level={level}/>:<Scaffold progress={c.progress[i]/plans[i][1]}/>}
+ {i<0?<g><circle r="16" fill="#162f2a" stroke="#ffde91" strokeWidth="2"/><path fill="none" d="M-9 0H9M0 -9V9" stroke="#ffe4a6" strokeWidth="4"/></g>:level?plot===centerPlot?<ElevatedBuilding name={name} level={level}/>:<Building name={name} level={level}/>:<Scaffold progress={c.progress[i]/plans[i][1]}/>}
  {active&&level>0&&<g transform="translate(49 -10) scale(.64)"><Scaffold progress={0}/></g>}
  </svg>
+ {!view&&plot===centerPlot&&i<0&&<span>Center</span>}
  {!view&&i>=0&&<span>{active?'⚒ ':order.includes(i)?(order.indexOf(i)+1)+' · ':''}{label}</span>}
  </button>
  })}

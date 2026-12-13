@@ -84,7 +84,9 @@
 .deck-build{padding:10px 14px;background:linear-gradient(100deg,#284a42,#163032);border-left:3px solid #cea566}
 .deck-build div{flex:1}
 .modal .deck-build small{display:block;font:14px/1.4 Barlow,sans-serif;text-transform:none;letter-spacing:0;color:#dce4cc}
-.town-view.high-city .parcel{width:27%}
+.town-view.high-city .parcel{width:22%}
+.town-view.high-city .centerpiece{width:24%}
+.high-city .centerpiece .lot-face{stroke:#ffcb64;stroke-width:4}
 .high-city .parcel .lot-face{fill:#19363480;stroke-width:2.5}
 .high-city .parcel[aria-pressed=true] .lot-face{fill:#eda95088;stroke:#fffaca;stroke-width:4}
 @media(max-width:550px){

@@ -128,6 +128,25 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          add('beam',x,y+.77,z,.4,.18,.34,0x901d21)
          add('beam',x,y+.69,z+.08,.39,.052,.33,0x171c21)
          add('rock',x+.135,y+.92,z,.066,.15,.066,0xffc841)
+       }else if(s.campaign.camps[t.id]){
+         const camp=s.campaign.camps[t.id],machine=camp.kind==='Automata'
+         add('rim',x,y+.04,z,.75,1,.75,camp.count?0xbd5728:0x62544b)
+         for(const side of [-1,1]){
+           const px=x+side*.38
+           if(!camp.count){
+             add('rock',px,y+.07,z,.23,.12,.26,0x413c36)
+             continue
+           }
+           if(machine){
+             add('beam',px,y+.24,z,.32,.48,.41,0x313842)
+             add('beam',px,y+.4,z,.35,.09,.44,0xff5025)
+             add('beam',px,y+.63,z,.16,.31,.15,0x29262c)
+           }else{
+             add('roof',px,y+.2,z,.34,.44,.37,0x9e3924)
+             add('beam',px,y+.11,z+.19,.12,.23,.19,0x32241d)
+           }
+         }
+         if(camp.count)add('rock',x,y+.14,z+.35,.15,.23,.15,0xffac32)
        }else if(settlement&&!s.outposts.includes(t.id)){
          const level=t.id===CAPITAL?skyline(s):village?.level??0
          const industrial=t.id===CAPITAL&&level>0

@@ -1,9 +1,10 @@
 import {assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
-import {catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
+import {ringStart,catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
 import {deposit,loadRival} from './rivalIndustry'
 import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
 import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
+import {settleFrontier} from './frontierVillages'
 import {seedExpeditions} from './expeditions'
 import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
 import {numberRecruits,deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
@@ -35,11 +36,12 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
-export const pioneerMoves=(s:State)=>SCOUT_MOVES+Number(built(s,3))
+export const surveyRadius=(s:State)=>1+Number(built(s,3))+Number(built(s,ringStart(civicPlans.length)+3))
+export const pioneerMoves=(s:State)=>SCOUT_MOVES+surveyRadius(s)-1
 export const distance = (a: Pick<Tile, 'q' | 'r'>, b: Pick<Tile, 'q' | 'r'>) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 const cache = new Map<number, Tile[]>();
 export function world(s: Pick<State, 'seed'|'frontierMap'>): Tile[] {
@@ -96,7 +98,7 @@ export function influence(s: State, t: Tile) {
   if(v)return v.status==='Claimed'
   if(s.realm.frontier[t.id])return false
   if(!t.rival&&Object.entries(s.realm.villages).some(([key,v])=>v.status==='Claimed'&&v.level&&distance(tileById(key,s)!,t)<=v.level))return true
-  return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= (id===CAPITAL&&built(s,3)?2:1)); }
+  return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= (id===CAPITAL?surveyRadius(s):1)); }
 // Occupation suspends access. Existing facilities and extractors remain in the save.
 function installed(s:State,id:string){
  const t=tileById(id,s)
@@ -117,7 +119,7 @@ export function visibleTiles(s: State): Set<string> {
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
   const s: State = { mobilization:newMobilization(), contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
-  populate(s);seedExpeditions(s);seedLegacy(s);s.research=initialResearch(s);discover(s); return s;
+  populate(s);seedExpeditions(s);seedLegacy(s);settleFrontier(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string, unit=0): string | null {
   const p=pioneer(s,unit)
@@ -199,6 +201,7 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
     const t = id ? tileById(id,s) : undefined;
     if (!t) return 'Select a map sector first.';
     if (!visibleTiles(s).has(t.id)) return 'Scout this sector before constructing here.';
+    if(s.campaign.camps[t.id])return 'Camp sites cannot be settled, even after clearing them.'
     if(s.realm.villages[t.id])return 'A village already occupies this tile.'
     if (rivalLand(s,t) && !influence(s,t)) return 'Capture the rival capital first.';
     if (t.terrain === 'ridge' || t.terrain === 'water') return 'This terrain cannot support construction.';
@@ -206,7 +209,7 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
     if (kind === 'outpost') {
       if(!checkpointBuilder(s,t.id))return 'Move the Pioneer or a company with Sappers here to establish a checkpoint.';
       if (id === CAPITAL || s.realm.cities.includes(id!) || s.outposts.includes(id!)) return 'This sector already has a settlement.';
-      if (![CAPITAL, ...s.realm.cities, ...s.outposts].some(home => distance(tileById(home,s)!, t) <= (hasTechnology(s,'frontier-charter')?5:home===CAPITAL&&built(s,3)?4:3))) return 'Connect to a city or completed checkpoint within 3 hexes.';
+      if (![CAPITAL, ...s.realm.cities, ...s.outposts].some(home => distance(tileById(home,s)!, t) <= (hasTechnology(s,'frontier-charter')?5:home===CAPITAL?2+surveyRadius(s):3))) return 'Connect to a city or completed checkpoint within 3 hexes.';
       if(goldRate({...s,outposts:[...s.outposts,t.id]})<maintenance*s.jobs.filter(j=>j.kind==='outpost').length)return 'Increase gold income to cover checkpoint upkeep.';
     } else {
       if (s.campaign.forces.some(f=>f.patrol&&f.goal===id))return 'Clear the Automata patrol to extract here.';
@@ -353,6 +356,7 @@ export function deserialize(raw: string): State {
     s.battle.hills=[];s.battle.troughs=[]
   }
   s.campaign??=campaign()
+  s.campaign.camps??={}
   if(s.campaign.rivals.length!==factions.length)throw Error('Invalid rival list')
   s.campaign.rivals=s.campaign.rivals.map((r,i)=>loadRival(r,factions[i].home))
   // Old scouts stored a five-person crew. Keep any damage from a prior intercept.
@@ -433,6 +437,7 @@ export function deserialize(raw: string): State {
   for(const v of Object.values(s.realm.villages))if(v.city)validateDevelopment(v.city,townBuildings,townPlots)
   validateMobilization(s)
   seedLegacy(s)
+  settleFrontier(s)
   const history=s.legacy!
   if(!Array.isArray(history.events)||!history.events.every(e=>e&&integer(e.turn,1)&&typeof e.title==='string'&&typeof e.detail==='string'&&typeof e.tile==='string'&&tileById(e.tile,s))||
      !history.sites||!Object.entries(history.sites).every(([id,r])=>tileById(id,s)&&r&&isRelic(r.name)&&typeof r.restored==='boolean'&&!s.campaign.sites[id])||
@@ -698,7 +703,7 @@ export function district(s:State){
   const online=s.city.online.filter(id=>influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation)
   const labs=online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
   const foundries=online.length-labs
-  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'automation')?extra.staff.filter(i=>i===1).length*2:0)+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'automation')?extra.staff.filter(i=>i===1||i===ringStart(civicPlans.length)+1).length*2:0)+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const normalProduction=adjusted(base,'production',s.tax.index)
   const production=s.campaign.machinery?adjusted(base+5,'production',s.tax.index):normalProduction
   const food=extra.food+worked.reduce((v,p)=>v+p.food,0)
@@ -784,7 +789,7 @@ function expandRivals(s:State){
    for(const {q,r} of border){
      for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]]){
        const t=tileById(`${q+x},${r+y}`,s)
-       if(!t||protectedRoads.has(t.id)||t.terrain==='water'||rivalLand(s,t)||s.realm.villages[t.id]||influence(s,t))continue
+       if(!t||s.campaign.camps[t.id]||protectedRoads.has(t.id)||t.terrain==='water'||rivalLand(s,t)||s.realm.villages[t.id]||influence(s,t))continue
        if(s.jobs.some(j=>j.tile===t.id)||hasPioneer(s,t.id)||s.realm.armies.some(a=>a.tile===t.id))continue
        options.add(t)
      }

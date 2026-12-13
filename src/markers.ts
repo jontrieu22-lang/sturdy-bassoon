@@ -3,7 +3,7 @@ import {pioneers,managed} from './pioneers'
 import {isRelic} from './legacy'
 import {siteKind} from './expeditions'
 import {squadSize} from './roster'
-import {visibleForce,threatened,blockaded} from './campaign'
+import {forceLabel,visibleForce,threatened,blockaded} from './campaign'
 import {CAPITAL,facility,type State,type Tile} from './game'
 
 export function occupants(s:State,id:string){
@@ -26,7 +26,7 @@ export function markers(s:State,t:Tile){
   const force=visibleForce(s,t.id)
   const signal=s.explored.includes(t.id)&&s.campaign.sites[t.id]
   const historic=s.explored.includes(t.id)&&s.legacy?.sites[t.id]
-  const base=force?.occupation?'⚔ Occupied · '+force.occupation+'T':force?.patrol&&threatened(s,force.patrol)?(blockaded(s,force.patrol)?'⚔ Blockade':'⚔ Patrol · '+(force.blockadeTurn!-s.turn)+'T'):force?.kind==='Scout'?'Scout':force?'⚔ '+force.kind+' '+Math.ceil(force.count/squadSize):isRelic(signal||undefined)?'✧ '+signal:historic?(historic.restored?'✧ ':'× ')+historic.name:signal?(siteKind(signal)==='Anomaly'?'✦ Anomaly':siteKind(signal)==='Cache'?'◆ Cache':'◇ '+signal):[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
+  const base=force?.occupation?'⚔ Occupied · '+force.occupation+'T':force?.patrol&&threatened(s,force.patrol)?(blockaded(s,force.patrol)?'⚔ Blockade':'⚔ Patrol · '+(force.blockadeTurn!-s.turn)+'T'):force?.kind==='Scout'?'Scout':force?'⚔ '+forceLabel(force)+' '+Math.ceil(force.count/squadSize):s.explored.includes(t.id)&&s.campaign.camps[t.id]?'× Camp ruins':isRelic(signal||undefined)?'✧ '+signal:historic?(historic.restored?'✧ ':'× ')+historic.name:signal?(siteKind(signal)==='Anomaly'?'✦ Anomaly':siteKind(signal)==='Cache'?'◆ Cache':'◇ '+signal):[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
   const settlement:Settlement|undefined=force||!s.explored.includes(t.id)?undefined:
     t.id===CAPITAL?{name:'Ironhaven',panel:'Ironhaven'}:
     village?.status==='Claimed'?{name:village.name,panel:village.level?'Town':'Sector'}:

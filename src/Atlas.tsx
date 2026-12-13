@@ -147,6 +147,19 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
             g.lineStyle(2,0x70edff);g.strokeCircle(x,y-4,14)
             g.fillStyle(0x70edff);g.fillTriangle(x,y-15,x-6,y-4,x+6,y-4);g.fillTriangle(x,y+7,x-6,y-4,x+6,y-4)
           }
+          const camp=s.campaign.camps[t.id]
+          if(camp)for(const side of [-1,1]){
+            const px=x+side*10
+            g.fillStyle(0x413634)
+            if(!camp.count)g.fillCircle(px,y+5,4)
+            else if(camp.kind==='Raiders'){
+              g.fillTriangle(px-10,y+8,px,y-10,px+10,y+8)
+              g.fillStyle(0xc4532a);g.fillTriangle(px-7,y+6,px,y-6,px+7,y+6)
+            }else{
+              g.fillRect(px-6,y-9,12,17)
+              g.fillStyle(0xff8040);g.fillRect(px-5,y-6,10,4)
+            }
+          }
           if(hostile?.kind==='Scout'){
             g.fillStyle(0x302224);g.fillCircle(x,y-10,9);g.fillRect(x-7,y,14,10)
             g.fillStyle(0xb62720);g.fillRect(x-9,y-4,18,10);g.fillRect(x-10,y-22,20,8)

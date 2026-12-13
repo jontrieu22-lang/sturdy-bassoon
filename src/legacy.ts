@@ -33,12 +33,7 @@ export function remember(s:State,entry:Omit<Entry,'turn'>){
  if(!s.legacy)return
  s.legacy.events.unshift({...entry,turn:s.turn})
 }
-export function seedLegacy(s:State){
- if(s.legacy)return
- s.legacy={events:[],sites:{},treaties:{}}
- if(!s.frontierMap)return
- const home=tileById(CAPITAL,s)!
- // Only place landmarks on a landmass reachable on foot. Leave existing finds and explored land intact.
+export function reachableLand(s:State){
  const accessible=new Set([CAPITAL])
  for(const id of accessible){
    const {q,r}=tileById(id,s)!
@@ -47,6 +42,15 @@ export function seedLegacy(s:State){
      if(t&&t.terrain!=='water'&&!t.rival&&!s.realm.villages[t.id]&&!accessible.has(t.id))accessible.add(t.id)
    }
  }
+ return accessible
+}
+export function seedLegacy(s:State){
+ if(s.legacy)return
+ s.legacy={events:[],sites:{},treaties:{}}
+ if(!s.frontierMap)return
+ const home=tileById(CAPITAL,s)!
+ // Only place landmarks on a landmass reachable on foot. Leave existing finds and explored land intact.
+ const accessible=reachableLand(s)
  const unavailable=new Set([...s.explored,...s.outposts,...s.extractors,...s.jobs.map(j=>j.tile),...s.campaign.forces.map(f=>f.tile)])
  const candidates=world(s).filter(t=>accessible.has(t.id)&&!unavailable.has(t.id)&&t.terrain==='waste'&&!t.resource&&!t.name&&!s.campaign.sites[t.id])
  const random=seededRandom(s.seed^0xbe11)
@@ -58,7 +62,7 @@ export function seedLegacy(s:State){
    s.campaign.sites[site.id]=names.splice(Math.floor(random()*names.length),1)[0]
  }
 }
-function bearing(from:Tile,to:Tile){
+export function bearing(from:Tile,to:Tile){
  const dy=to.r-from.r,dx=to.q-from.q+dy/2
  const angle=Math.round(Math.atan2(dy*.866,dx)*4/Math.PI)
  return ['east','southeast','south','southwest','west','northwest','north','northeast'][(angle+8)%8]

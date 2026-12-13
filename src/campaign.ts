@@ -4,7 +4,7 @@ import {hasTechnology} from './research'
 import {consumeGoal,trucePrice} from './economy'
 import {remember,isRelic,recordVeterans} from './legacy'
 import {collectFind,isAnomaly} from './expeditions'
-import {CAPITAL,built,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
+import {CAPITAL,surveyRadius,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
 import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,damageCompany,damagePlan,lossLabel,rotation} from './roster'
 import {localEconomy} from './townCity'
@@ -17,16 +17,30 @@ export const factions=[
  {home:'43,12',name:'Brasswatch',style:'Mercantile',income:10,size:22},
  {home:'37,43',name:'Cinderhold',style:'Industrial',income:8,size:36}
 ]
-export type Force={occupation?:number,blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Force={camp?:true,origin?:string,occupation?:number,blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Camp=Force & {camp:true,kind:'Raiders'|'Automata'}
+export const forceLabel=(f:Force)=>f.camp?(f.kind==='Raiders'?'Rogue camp':'Automaton camp'):f.kind
+export const campBounty=(f:Force)=>f.kind==='Raiders'?75:100
 export function campaign(){
- return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>initialRival(f.home)),
+ return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:factions.map(f=>initialRival(f.home)),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
 }
 export type Campaign=ReturnType<typeof campaign>
 const hex=(s:State,id:string)=>tileById(id,s)!
 const dist=(s:State,a:string,b:string)=>distance(hex(s,a),hex(s,b))
 export const ownerName=(home:string)=>factions.find(f=>f.home===home)?.name??'Wilds'
-export function forceAt(s:State,id:string){return s.campaign.forces.find(f=>f.tile===id)}
+// Camps stay on their original hex even at zero strength. Only parties in
+// forces take movement turns. Camp guards use negative IDs in tactical battles.
+export function forceAt(s:State,id:string){
+ const camp=s.campaign.camps[id]
+ return camp?.count?camp:s.campaign.forces.find(f=>f.tile===id)
+}
+export function battleForce(s:State){
+ const b=s.battle
+ if(!b?.force)return
+ const guard=s.campaign.camps[b.target]
+ return guard?.id===b.force&&guard.count?guard:s.campaign.forces.find(f=>f.id===b.force)
+}
 export function connected(s:State,id:string){
  const seen=new Set<string>()
  let key=id
@@ -45,12 +59,12 @@ export function friendlyTerritory(s:State,id:string){
  if(s.realm.villages[id]?.status==='Occupied'||rivalLand(s,tile)&&!influence(s,tile))return false
  if(Object.entries(s.realm.villages).some(([key,v])=>v.road&&connected(s,key)&&v.road.some(p=>dist(s,p,id)<=1)))return true
  if(!influence(s,tile))return false
- if(dist(s,CAPITAL,id)<=(built(s,3)?2:1)||s.realm.cities.some(city=>dist(s,city,id)<=1)||
+ if(dist(s,CAPITAL,id)<=surveyRadius(s)||s.realm.cities.some(city=>dist(s,city,id)<=1)||
     Object.entries(s.realm.villages).some(([key,v])=>v.status==='Claimed'&&dist(s,key,id)<=(v.level??0)))return true
  // Flood from cities so an isolated group of posts cannot supply itself.
  const network=new Set([CAPITAL,...s.realm.cities])
  for(const home of network){
-   const reach=hasTechnology(s,'frontier-charter')?5:home===CAPITAL&&built(s,3)?4:3
+   const reach=hasTechnology(s,'frontier-charter')?5:home===CAPITAL?2+surveyRadius(s):3
    for(const post of s.outposts){
      if(network.has(post)||forceAt(s,post)?.occupation||dist(s,home,post)>reach)continue
      if(dist(s,post,id)<=1)return true
@@ -284,6 +298,27 @@ function step(s:State,f:Force){
      queue.set(t.id,first||t.id)
    }
  }
+}
+// Each camp has a fixed slot, so clearing one removes its raids from the
+// calendar. A party already in the field keeps marching after losing its base.
+const firstRaid=12,raidInterval=6
+function raidFromCamp(s:State,events:string[]){
+ const c=s.campaign,camps=Object.values(c.camps)
+ const slot=(s.turn-firstRaid)/raidInterval
+ if(slot<0||!Number.isInteger(slot)||!camps.length)return
+ const camp=camps[slot%camps.length]
+ const parties=c.forces.filter(f=>f.origin)
+ if(!camp.count||parties.length>=2||parties.some(f=>f.origin===camp.tile))return
+ const targets=[CAPITAL,...s.realm.cities,...Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].status==='Claimed')]
+ const goal=targets.sort((a,b)=>dist(s,camp.tile,a)-dist(s,camp.tile,b))[0]
+ const exit=neighbors(s,camp.tile).filter(t=>!t.name&&!s.realm.villages[t.id]&&!c.camps[t.id]&&!forceAt(s,t.id)&&
+   !c.sites[t.id]&&!s.legacy?.sites[t.id]&&!hasPioneer(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&
+   !s.outposts.includes(t.id)&&!s.city.online.includes(t.id)&&!s.extractors.includes(t.id)&&!s.jobs.some(j=>j.tile===t.id))
+   .sort((a,b)=>dist(s,a.id,goal)-dist(s,b.id,goal))[0]
+ if(!exit)return
+ c.forces.push({id:c.serial++,tile:exit.id,origin:camp.tile,kind:camp.kind,count:camp.kind==='Raiders'?10:15,goal,owner:''})
+ if(!s.explored.includes(camp.tile))s.explored.push(camp.tile)
+ events.unshift(forceLabel(camp)+' at '+camp.tile+' sent '+camp.kind+' toward '+objectiveName(s,goal)+'. Clear the camp for '+campBounty(camp)+' gold.')
 }
 function spawn(s:State,tile:string,kind:Force['kind'],count:number,goal:string,owner=''){
  if(forceAt(s,tile))return
@@ -592,7 +627,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  // Frontier signals vary with the world seed and pause while sites await exploration.
  const signal=seededRandom(s.seed^Math.imul(s.turn,0x9e3779b1))
  if(Object.values(c.sites).filter(site=>site==='Vault colony'||site==='Lost metropolis').length<5&&signal()<1/6){
-   const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.legacy?.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
+   const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.realm.villages[t.id]&&!c.camps[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.legacy?.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
    const rng=seededRandom(s.seed+s.turn)
    const t=candidates[Math.floor(rng()*candidates.length)]
    if(t){
@@ -600,8 +635,6 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
      c.sites[t.id]=site
      if(!s.explored.includes(t.id))s.explored.push(t.id)
      events.push('Anomaly · '+site+' at '+t.id+'. Send the Pioneer.')
-     if(site==='Vault colony')spawn(s,t.id,'Raiders',12,CAPITAL)
-     else if(s.city.online.length||signal()<.25)spawn(s,t.id,'Automata',16,CAPITAL)
    }
  }
  if(s.turn%10===0){
@@ -610,6 +643,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  }
  frontier(s,events)
  localFrontier(s,events)
+ raidFromCamp(s,events)
  for(const id of links)if(before.has(id)!==connected(s,id))events.push(s.realm.villages[id].name+' · '+roadImpact(s,id))
  for(const f of contested(s))if(f.goal===CAPITAL&&dist(s,f.tile,CAPITAL)<=6&&dist(s,f.tile,CAPITAL)>3)
    events.push(ownerName(f.owner)+' approaching Ironhaven. Reinforce or seek a truce.')
@@ -625,7 +659,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
 }
 export function visibleForce(s:State,id:string){
  const f=forceAt(s,id)
- return f&&(f.kind==='Core'||visibleTiles(s).has(id))?f:undefined
+ return f&&(f.kind==='Core'||f.camp&&s.explored.includes(id)||visibleTiles(s).has(id))?f:undefined
 }
 export function roadBonus(s:State,id:string){
  return roads(s).some(p=>p.includes(id)&&connected(s,p[0]))?1:0
