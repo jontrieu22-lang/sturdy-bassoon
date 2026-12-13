@@ -8,7 +8,7 @@ import {goldRate,pace,reserve} from './realm'
 
 export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
  const [order,set]=useState<Order>({line:0,rider:0,battery:0,sapper:0})
- const {count,cost,materials,recruits,error}=quote(s,order)
+ const {count,cost,materials,recruits,error,equipment}=quote(s,order)
  const proposed=error?undefined:assemble(s,order)
  const change=(k:Role,d:number)=>set({...order,[k]:order[k]+d})
  return <section className="assembler">
@@ -23,8 +23,10 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
   <strong>{order[k]}</strong>
   <button aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
  </div>)}
+ {equipment>0&&<p>Field equipment · {equipment} materials included. Each unit beyond five across all companies needs 45 materials.</p>}
+ {proposed&&s.stock.materials>=600&&proposed.stock.materials<600&&Object.values(s.realm.villages).some(v=>v.status==='Claimed'&&!v.level)&&<p className="tradeoff">This order leaves {proposed.stock.materials} materials. A township needs 600 before discounts.</p>}
  <p aria-live="polite">{unitLabel(count/squadSize)} · {cost} gold · {materials} materials {count>0&&" · "+pace(s,{count,heavy:false})}<br/>{count-recruits} from reserve · {recruits} civilians recruited from {s.civilians}{count>40?' · Extra units enter as reinforcements':''}</p>
- {proposed&&<p>New net income per turn · {goldRate(proposed)} gold · {income(proposed).supplies} food{goldRate(proposed)<0?' · Treasury deficit':''}</p>}
+ {proposed&&<p>New net income per turn · {goldRate(proposed)} gold · {income(proposed).supplies} food · {income(proposed).materials} materials{goldRate(proposed)<0?' · Treasury deficit':''}</p>}
  <button disabled={!!error} onClick={()=>buy(order)}>Buy army · {cost} gold · {materials} materials</button> {error||'Ready immediately in Ironhaven'}
  </section>
 }

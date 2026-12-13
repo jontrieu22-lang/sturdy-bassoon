@@ -1,3 +1,4 @@
+import {skyline,remember} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
 import {breakPact,commander,expenses,forceAt,healCost,promote,roadBonus,veteran} from './campaign'
@@ -9,7 +10,7 @@ export const stages=['Village','Township','Industrial city','Metropolis','Imperi
 export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:120,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
-export const stage=(s:State)=>Math.min(4,s.factory-1+Number(s.realm.market))
+export const stage=skyline
 export function ledger(s:State){
  const {wages,administration,trade}=expenses(s)
  const villages=Object.values(s.realm.villages)
@@ -85,7 +86,7 @@ export function march(s:State,a:Army,id:string){
  if(distance(tileById(a.tile,s)!,t)!==1)return 'Select an adjacent hex'
  if(forceAt(s,id))return 'Enemy company present'
  if(t.terrain==='water'&&!hasTechnology(s,'bridges'))return 'Water blocks the march'
- if(s.realm.villages[id]?.status==='Neutral')return 'Choose how to engage this village'
+ if(['Neutral','Occupied'].includes(s.realm.villages[id]?.status))return 'Choose how to engage this village'
  const cost=t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1
  if(a.spent+cost>speed(s,a))return 'Insufficient movement'
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
@@ -97,7 +98,7 @@ export function march(s:State,a:Army,id:string){
  return n
 }
 
-export type Village={specialization?:number,trade?:boolean,protected?:boolean,trust?:number,raids?:number,patron?:string,city?:import("./townCity").TownCity,road?:string[],level?:number,raidTurns?:number,specialty?:import("./battle").Role,recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Claimed'|'Subjugated'|'Raided'}
+export type Village={specialization?:number,trade?:boolean,protected?:boolean,trust?:number,raids?:number,patron?:string,city?:import("./townCity").TownCity,road?:string[],level?:number,raidTurns?:number,specialty?:import("./battle").Role,recruits?:number,yard?:boolean,depot?:boolean,name:string,defense:number,status:'Neutral'|'Occupied'|'Claimed'|'Subjugated'|'Raided'}
 export function populate(s:State){
  const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
  const home=tileById(CAPITAL,s)!
@@ -122,6 +123,7 @@ export const outcomes={
 export function settleVillage(s:State,id:string,choice:keyof typeof outcomes){
  const village=s.realm.villages[id]
  breakPact(s,village.patron)
+ remember(s,{tile:id,title:village.name+' · '+choice,detail:outcomes[choice],rival:village.patron})
  village.status=choice
  village.trade=false;village.protected=false;village.trust=0;delete village.patron
  if(choice==='Raided')village.raids=(village.raids??0)+1

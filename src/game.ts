@@ -1,3 +1,4 @@
+import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
 import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
 import {seedExpeditions} from './expeditions'
 import {maxHP,squadSize,companyRoster,unitGroups} from './roster'
@@ -29,7 +30,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:0,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
@@ -91,6 +92,12 @@ export function influence(s: State, t: Tile) {
   if(s.realm.frontier[t.id])return false
   if(!t.rival&&Object.entries(s.realm.villages).some(([key,v])=>v.status==='Claimed'&&v.level&&distance(tileById(key,s)!,t)<=v.level))return true
   return (!t.rival || s.realm.cities.some(id=>distance(tileById(id,s)!,t)<=1)) && [CAPITAL, ...s.realm.cities, ...s.outposts].some(id => distance(tileById(id,s)!, t) <= (id===CAPITAL&&built(s,3)?2:1)); }
+// Occupation suspends access. Existing facilities and extractors remain in the save.
+function installed(s:State,id:string){
+ const t=tileById(id,s)
+ return !!t&&(influence(s,t)||Object.entries(s.realm.villages).some(([key,v])=>
+   v.status==='Occupied'&&distance(tileById(key,s)!,t)<=(v.level??0)))
+}
 export function visibleTiles(s: State): Set<string> {
   const seen = new Set<string>();
   for(const path of roads(s)) for(const id of path) seen.add(id)
@@ -105,7 +112,7 @@ export function visibleTiles(s: State): Set<string> {
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
   const s: State = { contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
-  populate(s);seedExpeditions(s);s.research=initialResearch(s);discover(s); return s;
+  populate(s);seedExpeditions(s);seedLegacy(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
   const t = tileById(id,s); if(!t) return 'Select a sector within the world.';
@@ -145,6 +152,7 @@ export function income(s: State): Stock {
     rate.materials+=output.materials
   }
   const fieldUnits=s.realm.armies.reduce((sum,a)=>sum+Math.ceil(a.count/5),0)
+  rate.materials-=Math.max(0,fieldUnits-5)*5
   rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
   rate.supplies-=Object.values(s.realm.villages).reduce((sum,v)=>sum+(v.status==='Claimed'?Math.floor((v.city?.population??0)/60)*4:0),0)
   rate.supplies+=s.realm.farm*15+(learned('agriculture')?15:0)+(learned('chemistry')?15:0)
@@ -152,6 +160,7 @@ export function income(s: State): Stock {
   rate.data+=(learned('mathematics')?8:0)+(learned('computing')?20:0)
   const city=district(s)
   rate.supplies+=city.food+(built(s,0)?20:0)-city.workers*10-Math.max(0,city.workers-2)*8
+  if(restored(s,'Glass Meridian'))rate.data+=10
   rate.data+=city.labs*15+city.knowledge+(built(s,2)?12:0)
   rate.materials+=built(s,1)?10:0
   return rate;
@@ -232,7 +241,10 @@ export function endTurn(s: State): State {
   }
   if(i>=0){
     c.progress[i]=Math.min(civicPlans[i][1],c.progress[i]+d.production)
-    if(built(n,i)){messages.push(civicPlans[i][0]+' complete.');c.active=-1}
+    if(built(n,i)){
+      messages.push(civicPlans[i][0]+' complete.');c.active=-1
+      remember(n,{tile:CAPITAL,title:civicPlans[i][0]+' completed',detail:'Ironhaven · '+civicPlans[i][2]})
+    }
   }
   for(const v of Object.values(n.realm.villages)){
     advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]),n.tax.index)
@@ -268,6 +280,7 @@ export function endTurn(s: State): State {
   advanceResearch(n,messages);
   if(n.turn===10&&!hasTechnology(n,'ironsides'))messages.push('Ironsides is now available as a guaranteed research choice.');
   campaignTurn(n,messages,unpaid)
+  for(const id of n.explored)if(!s.explored.includes(id)&&isRelic(n.campaign.sites[id]))messages.push(n.campaign.sites[id]+' discovered at '+id+'.')
   n.log = [`Turn ${n.turn}: ${messages.join(' ') || 'Production collected. The frontier holds.'}`, ...n.log].slice(0, 30);
   if((n.turn-1)%4===0)expandRivals(n)
   discover(n);
@@ -366,14 +379,15 @@ export function deserialize(raw: string): State {
   const tiles = world(s);
   const integer = (n: unknown, min = 0) => Number.isSafeInteger(n) && (n as number) >= min;
   const ids = (a: unknown) => Array.isArray(a) && new Set(a).size === a.length && a.every(id => typeof id === 'string' && tiles.some(t => t.id === id && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge'));
-  if(!Array.isArray(c.online)||new Set(c.online).size!==c.online.length||!c.online.every(id=>typeof id==='string'&&tileById(id,s)&&facility(tileById(id,s)!)&&influence(s,tileById(id,s)!)))throw Error('Invalid facility')
-  if (!s || ![2,3].includes(s.version) || !integer(s.turn, 1) || !s.stock || !['materials', 'supplies', 'data'].every(k => integer(s.stock[k as Resource])) || !integer(s.factory, 1) || s.factory > 4 || !integer(s.tech) || s.tech > 3 || !integer(s.generators, 1) || !integer(s.civilians) || !integer(s.troops) || !integer(s.nextId, 1) || !ids(s.outposts) || s.outposts.includes(CAPITAL) || !ids(s.extractors) || !s.extractors.every(id => tileById(id,s)!.resource && influence(s, tileById(id,s)!)) || !Array.isArray(s.jobs) || s.jobs.length > 5 || !Array.isArray(s.log) || !s.log.every(x => typeof x === 'string')) throw new Error('This save is incompatible or damaged.');
+  if(!Array.isArray(c.online)||new Set(c.online).size!==c.online.length||!c.online.every(id=>typeof id==='string'&&tileById(id,s)&&facility(tileById(id,s)!)&&installed(s,id)))throw Error('Invalid facility')
+  if (!s || ![2,3].includes(s.version) || !integer(s.turn, 1) || !s.stock || !['materials', 'supplies', 'data'].every(k => integer(s.stock[k as Resource])) || !integer(s.factory, 1) || s.factory > 4 || !integer(s.tech) || s.tech > 3 || !integer(s.generators, 1) || !integer(s.civilians) || !integer(s.troops) || !integer(s.nextId, 1) || !ids(s.outposts) || s.outposts.includes(CAPITAL) || !ids(s.extractors) || !s.extractors.every(id => tileById(id,s)!.resource && installed(s,id)) || !Array.isArray(s.jobs) || s.jobs.length > 5 || !Array.isArray(s.log) || !s.log.every(x => typeof x === 'string')) throw new Error('This save is incompatible or damaged.');
   if (!s.jobs.every(j => j && Object.hasOwn(titles, j.kind) && integer(j.id, 1) && j.id < s.nextId && integer(j.total, 1) && integer(j.remaining, 1) && j.remaining <= j.total && j.cost && ['materials', 'supplies', 'data'].every(k => integer(j.cost[k as Resource])) && (!['outpost', 'extractor'].includes(j.kind) || typeof j.tile === 'string' && tiles.some(t => t.id === j.tile && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge')))) throw new Error('This save contains invalid projects.');
   if (!s.scout || !tileById(s.scout.tile,s) || !integer(s.scout.moves) || s.scout.moves > pioneerMoves(s) || !Array.isArray(s.explored) || s.explored.length > SIZE * SIZE || new Set(s.explored).size !== s.explored.length || !s.explored.every(id => typeof id === 'string' && tileById(id,s)) || ![...visibleTiles(s)].every(id=>s.explored.includes(id))) throw new Error('Invalid exploration data.');
   if(s.council?.steward?.priority==='power')s.council.steward.priority='balanced'
   validateCouncil(s);
   if((s.version as number)===2){migrateResearch(s);s.version=3;}
   validateResearch(s);
+  seedLegacy(s)
   return s;
 }
 
@@ -602,10 +616,10 @@ export function district(s:State){
   plots.sort((a,b)=>b.score-a.score||distance(home,a.t)-distance(home,b.t))
   const workers=Math.floor(s.civilians/90)
   const worked=plots.slice(0,workers)
-  const online=s.city.online.filter(id=>!forceAt(s,id)?.occupation)
+  const online=s.city.online.filter(id=>influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation)
   const labs=online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
   const foundries=online.length-labs
-  const base=4+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const base=4+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const normalProduction=adjusted(base,'production',s.tax.index)
   const production=s.campaign.machinery?adjusted(base+5,'production',s.tax.index):normalProduction
   const food=worked.reduce((v,p)=>v+p.food,0)

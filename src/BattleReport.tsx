@@ -29,8 +29,9 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
  },[])
  const patrol=state.campaign.forces.find(f=>f.id===b.force)?.patrol
  const partner=patrol&&state.realm.villages[patrol]
- const village=outcome==='Victory'&&!b.practice&&!b.city&&!b.force
- const captured=b.city||choice==='Claimed'||!!b.practice
+ const liberation=!b.force&&state.realm.villages[b.target]?.status==='Occupied'
+ const village=!liberation&&outcome==='Victory'&&!b.practice&&!b.city&&!b.force
+ const captured=liberation||b.city||choice==='Claimed'||!!b.practice
  const rows=b.squads.filter(u=>!u.enemy).map(u=>serviceRecord(b,u,captured))
  const ready=!!graduate(b,captured,decisions)
  const change=(id:number,fields:Honors)=>set(old=>({...old,[id]:{...old[id],...fields}}))
@@ -44,6 +45,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
   <h2 id="report-title">{outcome||'Withdraw company?'}</h2>
   <p>{unitLabel(unitsLeft(b))} left · {original-unitsLeft(b)} lost</p>
   {patrol&&outcome==='Victory'&&<p>Company {b.company} · +90 materials · +25 gold{partner&&partner.status==='Neutral'&&!partner.patron&&' · '+partner.name+' trade active (+4 gold/turn)'}</p>}
+  {liberation&&outcome==='Victory'&&<p>{b.name} is free. Production, trade and recruitment can resume.</p>}
   {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 5 capture XP.</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Lost units return as recruits.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
@@ -70,7 +72,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
    })}
    {b.practice&&outcome!=='Defeat'&&<p>Continue with your company at full HP. Recruits replace losses. Refreshing resets practice progress.</p>}
    {!ready&&<p role="status">Complete each promotion above to continue.</p>}
-   {(!b.practice||outcome!=='Defeat')&&<button className="advance" disabled={!ready} onClick={confirm}>{b.practice?'Continue with company':!outcome?'Withdraw':choice?outcomes[choice].split(' ·')[0]:outcome==='Victory'&&b.city?'Take city':'Return to world'}</button>}
+   {(!b.practice||outcome!=='Defeat')&&<button className="advance" disabled={!ready} onClick={confirm}>{b.practice?'Continue with company':!outcome?'Withdraw':liberation?'Liberate '+b.name:choice?outcomes[choice].split(' ·')[0]:outcome==='Victory'&&b.city?'Take city':'Return to world'}</button>}
    {b.practice&&<button disabled={!ready} onClick={()=>window.location.reload()}>New demo battle</button>}
    {village&&<button onClick={()=>choose(undefined)}>Change village decision</button>}
    {!outcome&&<button onClick={cancel}>Keep fighting</button>}

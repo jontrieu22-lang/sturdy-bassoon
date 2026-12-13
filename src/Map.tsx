@@ -1,3 +1,4 @@
+import {skyline,isRelic} from './legacy'
 import {isAnomaly} from './expeditions'
 import {visibleForce} from './campaign'
 import {roads} from './towns'
@@ -103,6 +104,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          add('beam',x+.2,y+.88,z+.05,.1,.1,.04,0xffe4a3)
        }
        const village=s.realm.villages[t.id]
+       const historic=s.legacy?.sites[t.id],landmark=historic?.name??s.campaign.sites[t.id]
        const settlement=!!village||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival
        if(s.outposts.includes(t.id)){
          const px=x-.48
@@ -124,17 +126,71 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          add('beam',x,y+.69,z+.08,.39,.052,.33,0x171c21)
          add('rock',x+.135,y+.92,z,.066,.15,.066,0xffc841)
        }else if(settlement&&!s.outposts.includes(t.id)){
-         for(let i=0;i<(t.id===CAPITAL?3+s.factory+Number(s.realm.market):village?2+(village.level??0):3);i++){
-           const a=x+.49*Math.cos(i*2.4),b=z+.46*Math.sin(i*2.4),h=.28+i%3*.09
+         const level=t.id===CAPITAL?skyline(s):village?.level??0
+         const industrial=t.id===CAPITAL&&level>0
+         if(industrial){
+           // Brass gatehouse, stacks and the illuminated furnace of the growing capital.
+           add('rim',x,y+.04,z,.88,1,.88,0xd6a54a)
+           add('beam',x,y+.28,z,.63,.56,.58,0x455957)
+           add('beam',x,y+.58,z,.72,.08,.68,0xca8847)
+           add('beam',x,y+.24,z+.305,.24,.34,.04,0xffbb4d)
+           for(let j=0;j<level;j++){
+             const px=x-.52+j*.32,h=.75+j%2*.32
+             add('beam',px,y+h/2,z-.38,.16,h,.16,0x423933)
+             for(const band of [h-.18,h])add('beam',px,y+band,z-.38,.19,.067,.19,0xd29350)
+             add('beam',px,y+h+.045,z-.38,.11,.02,.11,0xffce59)
+           }
+           if(level>=2)for(const side of [-1,1]){
+             const px=x+side*.58
+             add('beam',px,y+.29,z,.29,.58,.41,0x32575b)
+             add('roof',px,y+.71,z,.26,.27,.32,0xbd763e)
+             for(const i of [-1,1])add('beam',px+i*.06,y+.33,z+.21,.05,.14,.025,0x96eced)
+           }
+           if(level>=3){
+             add('beam',x,y+.82,z,.39,.46,.39,0x174e53)
+             add('rock',x,y+1.06,z,.28,.23,.28,0xdeb463)
+             add('beam',x,y+1.31,z,.06,.42,.06,0x60442f)
+             add('rock',x,y+1.56,z,.08,.11,.08,0x8affff)
+           }
+         }
+         const houses=industrial?3+level:t.id===CAPITAL?4:village?2+level:3
+         for(let i=0;i<houses;i++){
+           const a=industrial?x-.58+i*1.16/(houses-1):x+.49*Math.cos(i*2.4)
+           const b=industrial?z+.45+.11*Math.sin(i):z+.46*Math.sin(i*2.4),h=industrial?.22+i%2*.06:.28+i%3*.09
            add('beam',a,y+h/2,b,.34,h,.32,0xe8c68a,.24)
            add('roof',a,y+h+.12,b,.32,.29,.31,i%2?0xa03922:0x593632,.24)
            add('beam',a,y+.12,b+.165,.08,.2,.035,0x422c22)
          }
-         add('beam',x,y+.53,z,.055,1.06,.055,0x4c3323)
-         add('beam',x+.19,y+.94,z,.38,.22,.04,village?({Neutral:0xfff2cd,Claimed:0x14515a,Subjugated:0xe4ae3a,Raided:0x655851})[village.status]:t.rival&&!captured?0xb7321e:0x14515a)
+         if(village?.specialization!==undefined){
+           const color=[0xeac854,0xd17040,0x69e7ff,0x77bd86,0xd7362c][village.specialization]
+           add('rim',x,y+.05,z,.85,1,.85,color)
+           add('beam',x-.35,y+.54,z-.27,.28,1.08,.28,0x1f4149)
+           add('roof',x-.35,y+1.17,z-.27,.32,.23,.32,color)
+         }
+         const bannerX=x+(industrial?-.62:0)
+         add('beam',bannerX,y+.53,z,.055,1.06,.055,0x4c3323)
+         add('beam',bannerX+.19,y+.94,z,.38,.22,.04,village?({Neutral:0xfff2cd,Occupied:0xb7321e,Claimed:0x14515a,Subjugated:0xe4ae3a,Raided:0x655851})[village.status]:t.rival&&!captured?0xb7321e:0x14515a)
        }else if(s.outposts.includes(t.id)&&!site){
          add('beam',x+.15,y+.21,z,.53,.42,.48,0xbc8656)
          add('roof',x+.15,y+.52,z,.49,.27,.49,0x236056)
+       }else if(isRelic(landmark)){
+         const glow=historic?(historic.restored?0x56ffd2:0x83614b):0xffcf67
+         const height=historic&&!historic.restored?.25:1
+         add('rim',x,y+.055,z,.81,1,.81,glow)
+         if(landmark==='Last Relay'){
+           for(const side of [-1,1])add('beam',x+.22*side,y+.52*height,z,.09,1.1*height,.12,0x2a444e,0,.3*side)
+           for(let i=0;i<12;i++){
+             const angle=i*Math.PI/6
+             add('beam',x+.35*Math.cos(angle),y+(.93+.35*Math.sin(angle))*height,z,.1,.19*height,.12,i%3?0x8c5534:glow,0,angle)
+           }
+           add('rock',x,y+.93*height,z,.15,.15,.15,glow)
+         }else for(let i=-1;i<=1;i++){
+           const px=x+i*.39,h=(i===0?1.25:.78)*height,glass=landmark==='Glass Meridian'
+           add('beam',px,y+h/2,z,.31,h,.42,glass?0x1c5966:0x644334)
+           for(const f of [.32,.66,.94])add('beam',px,y+h*f,z,.34,.06,.46,glass?0x83d5d8:0xc7804a)
+           add('beam',px,y+.32*height,z+.24,.12,.55*height,.03,glow)
+           if(!glass)add('rock',px,y+h,z,.21,.21*height,.21,0xb57d42)
+         }
        }else if(s.campaign.sites[t.id]&&isAnomaly(s.campaign.sites[t.id])){
          // A floating crystal framed by broken arcs, distinct from the brass crates.
          add('rim',x,y+.05,z,.56,1,.56,0x57e4ec)
@@ -251,11 +307,15 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          }
          node.textContent=marks.base
          if(s.campaign.sites[t.id]&&!hostile)node.classList.add(isAnomaly(s.campaign.sites[t.id])?'anomaly':'find')
+         if(isRelic(landmark))node.classList.add('ancient')
+         if(village?.status==='Occupied')node.classList.add('occupied')
          if(hostile)node.style.background='#832a22'
          node.style.opacity=live?'1':'.72'
        }
        if(marks.units){
          const node=badge('formation',-.49)
+         if(marks.army.startsWith('★'))node.classList.add('decorated')
+         if(s.realm.armies.some(a=>a.tile===t.id&&(a.heavy||a.walker)))node.classList.add('armored')
          for(const [key,value] of [['worker',marks.pioneer?'⚒':''],['companies',marks.army],['troops',marks.unitCount?String(marks.unitCount):'']]){
            if(!value)continue
            const part=document.createElement('b')

@@ -1,3 +1,4 @@
+import {recordVeterans,remember} from './legacy'
 import {CAPITAL,distance,tileById,type State,type CouncilPlan} from './game'
 import {assemble,quote} from './assembly'
 import {armyRoutes,moveUnit} from './movement'
@@ -23,9 +24,9 @@ export function commandPlan(s:State):CouncilPlan{
  if(!a)return held('No company assigned','Choose a company in Council.')
  if(a.spent||s.battle||s.campaign.result)return held('Manual command','No new orders for this company.')
  const company=a.id,label='Company '+company
- const ready=(order:Order,summary:string,reason:string,gold=0):CouncilPlan=>({
+ const ready=(order:Order,summary:string,reason:string,gold=0,materials=0):CouncilPlan=>({
    role:'marshal',status:'ready',command:order,summary:label+' · '+summary,reason,
-   cost:{materials:0,supplies:0,data:0,gold}
+   cost:{materials,supplies:0,data:0,gold}
  })
  const hurt=a.wounds?.some(Boolean)||a.casualties?.length
  const target=c.priority==='recover'?undefined:threats(s,a)[0]
@@ -54,7 +55,7 @@ export function commandPlan(s:State):CouncilPlan{
  if(a.count+5>40)return held(label+' guarding Ironhaven','Reinforcement limit reached.')
  const q=quote(s,reinforcement)
  if(q.error||s.civilians-q.recruits<90||goldRate(s)<2)return held('Reinforcements held',q.error||'Keep a work crew and positive income.')
- return ready({company,recruit:true},'Reinforce at Ironhaven','Add one Musketeer unit, up to 40 troops. Uses '+q.recruits+' civilians.',q.cost)
+ return ready({company,recruit:true},'Reinforce at Ironhaven','Add one Musketeer unit, up to 40 troops. Uses '+q.recruits+' civilians.',q.cost,q.materials)
 }
 function casualties(f:Force){return f.kind==='Scout'?0:Math.ceil(forceStrength(f)*.15)}
 // Called only with the fresh validated order from councilPlan.
@@ -69,11 +70,14 @@ export function executeCommand(s:State,order:Order){
  const a=next.realm.armies.find(u=>u.id===order.company)!
  const f=next.campaign.forces.find(u=>u.id===order.contact)
  if(!f||distanceTo(next,a.tile,f.tile)!==1||a.spent>=speed(next,a))return s
+ const before=structuredClone(a)
  const loss=casualties(f)
  if(loss){recordLosses(a,companyRoster(a).slice(0,-loss));next.troops-=loss}
  a.spent++
  promote(a)
  const report='Company '+a.id+' intercepted '+f.kind+' · '+loss+' troops lost · +5 XP'+patrolReward(next,f)
+ recordVeterans(next,before,a,f.tile)
+ remember(next,{title:'Marshal interception',detail:report,company:a.id,tile:f.tile,rival:f.owner})
  removeForce(next,f.id)
  next.campaign.reports=['T'+next.turn+' · '+report,...next.campaign.reports].slice(0,24)
  next.log=[report,...next.log].slice(0,30)

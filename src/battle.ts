@@ -1,5 +1,6 @@
+import {recordVeterans,remember} from './legacy'
 import {hasTechnology} from './research'
-import {factions,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
+import {liberate,factions,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
@@ -63,9 +64,9 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  if(s.battle||!t||!s.explored.includes(target)||!a||a.count<1||a.spent>=speed(s,a)||distance(tileById(a.tile,s)!,t)!==1)return s
  const contact=visibleForce(s,target)
  const city=!contact&&!!(t.rival&&t.name&&!s.realm.cities.includes(target))
- if(!contact&&!city&&v?.status!=='Neutral')return s
+ if(!contact&&!city&&v?.status!=='Neutral'&&v?.status!=='Occupied')return s
  const defense=contact?.kind==='Scout'?1:contact?.count??(city?60:v.defense)
- const fortified=city||!!(contact&&t.rival&&t.name&&!s.realm.cities.includes(target))
+ const fortified=city||(!contact&&v?.status==='Occupied')||!!(contact&&t.rival&&t.name&&!s.realm.cities.includes(target))
  const b:Battle={deploying:true,waitingHonors:a.honors?.slice(),waitingWounds:a.wounds?.slice(),enemyUnits:structuredClone(contact?.units),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    fortified,...battlefield(terrainSeed??(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+t.q*17+t.r*31+s.turn),fortified),
    researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a,true)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
@@ -331,9 +332,12 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  const b=s.battle
  if(!b)return s
  const outcome=result(b)
+ const liberation=!b.force&&s.realm.villages[b.target]?.status==='Occupied'
+ if(liberation&&outcome==='Victory')choice='Claimed'
  if(!outcome&&choice!=='Retreat')return s
  if(outcome==='Victory'&&!b.force&&!b.city&&(!choice||choice==='Retreat'))return s
  const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)!
+ const before=structuredClone(a)
  const lost=a.count-remaining(b)
  const waiting=b.waiting??companyRoster(a).slice(a.count-b.reserve)
  const survivors=graduate(b,b.city||choice==='Claimed',decisions)
@@ -370,6 +374,8 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
    if(b.city){
      n.realm.cities.push(b.target)
      for(const [id,owner] of Object.entries(n.realm.frontier))if(owner===b.target)delete n.realm.frontier[id]
+   }else if(liberation){
+     liberate(n,b.target,'Company '+a.id+' drove out the garrison. Residents returned to work.')
    }else if(!b.force&&choice&&choice!=='Retreat'){
      settleVillage(n,b.target,choice)
    }
@@ -377,6 +383,13 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  }
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  n.log=[b.name+' · '+(outcome||'Retreat')+' · '+lost+' troops lost'+salvage,...n.log].slice(0,30)
+ if(!b.practice){
+   recordVeterans(n,before,a,b.target)
+   const rival=s.campaign.forces.find(f=>f.id===b.force)?.owner||s.realm.villages[b.target]?.patron||(b.city?b.target:undefined)
+   const names=survivors.map(u=>u.nickname).filter(Boolean)
+   remember(n,{title:b.name+' · '+(outcome||'Retreat'),tile:b.target,company:b.company,rival,
+     detail:'Company '+b.company+' · '+lost+' troops lost'+(names.length?' · Returned with '+names.join(', '):'')+salvage})
+ }
  delete n.battle
  return n
 }

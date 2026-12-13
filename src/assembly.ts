@@ -17,7 +17,11 @@ export function quote(s:State,input:OrderInput){
  const order={sapper:0,...input}
  const count=kinds.reduce((sum,k)=>sum+squadSize*order[k],0)
  const cost=kinds.reduce((sum,k)=>sum+squadPrice(s,k)*order[k],0)
- const materials=kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
+ // Charge logistics only for the portion over the free allowance, across all companies.
+ const deployed=s.realm.armies.reduce((total,a)=>total+a.count,0)
+ const excess=(people:number)=>Math.max(0,Math.ceil(people/squadSize)-5)
+ const equipment=45*(excess(deployed+count)-excess(deployed))
+ const materials=equipment+kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
  const recruits=Math.max(0,count-reserve(s))
  const error=kinds.some(k=>!Number.isSafeInteger(order[k])||order[k]<0)||!count?'Choose a unit':
    order.rider&&!canRecruit(s,'rider')?'Research Mechanical Cavalry to recruit Iron Couriers':
@@ -25,7 +29,7 @@ export function quote(s:State,input:OrderInput){
    cost>s.realm.gold?'Need '+(cost-s.realm.gold)+' more gold':
    materials>s.stock.materials?"Need "+(materials-s.stock.materials)+" more materials":
    recruits>s.civilians?'Need '+(recruits-s.civilians)+' more civilians':''
- return {count,cost,materials,recruits,error}
+ return {count,cost,materials,recruits,equipment,error}
 }
 export function assemble(s:State,input:OrderInput){
  const order={sapper:0,...input}

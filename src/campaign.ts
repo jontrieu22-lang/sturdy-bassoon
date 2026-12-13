@@ -1,3 +1,4 @@
+import {remember,isRelic,recordVeterans} from './legacy'
 import {collectFind,isAnomaly} from './expeditions'
 import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
@@ -28,6 +29,7 @@ export function connected(s:State,id:string){
  while(key!==CAPITAL&&!s.realm.cities.includes(key)){
    if(seen.has(key))return false
    seen.add(key)
+   if(s.realm.villages[key]?.status==='Occupied')return false
    const path=s.realm.villages[key]?.road
    if(!path||path.some(p=>forceAt(s,p)))return false
    key=path[path.length-1]
@@ -152,15 +154,39 @@ export function treaty(s:State,id:string,action:keyof typeof deals){
  n.realm.gold-=deals[action]
  if(action==='trade')t.trade=true
  if(action==='protect')t.protected=true
- if(action==='annex'){t.status='Claimed';t.trade=false;t.protected=false}
+ if(action==='annex'){
+   t.status='Claimed';t.trade=false;t.protected=false
+   remember(n,{tile:id,title:t.name+' joined Ironhaven',detail:'The village joined peacefully after three turns of protection.'})
+ }
+ return n
+}
+export const trucePrice=(s:State,home:string)=>80+40*(s.legacy?.treaties[home]??0)
+export const ransomPrice=(s:State,id:string)=>160+60*(s.realm.villages[id]?.level??0)
+export function liberate(s:State,id:string,detail:string){
+ const v=s.realm.villages[id]
+ if(v?.status!=='Occupied')return
+ remember(s,{tile:id,title:v.name+' liberated',detail,rival:v.patron})
+ v.status='Claimed'
+ delete v.patron
+ s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
+}
+export function ransom(s:State,id:string){
+ const v=s.realm.villages[id],price=ransomPrice(s,id)
+ if(s.campaign.result||s.battle||v?.status!=='Occupied'||!v.patron||s.realm.gold<price)return s
+ const n=structuredClone(s)
+ n.realm.gold-=price
+ liberate(n,id,'Paid '+price+' gold to '+ownerName(v.patron)+' for the withdrawal of its garrison.')
  return n
 }
 export function truce(s:State,home:string){
  const r=s.campaign.rivals.find(v=>v.home===home)
- if(!r||r.pact||s.realm.gold<80||s.realm.cities.includes(home))return s
+ const price=trucePrice(s,home)
+ if(s.battle||s.campaign.result||!r||r.pact||s.realm.gold<price||s.realm.cities.includes(home))return s
  const n=structuredClone(s)
  n.campaign.forces=n.campaign.forces.filter(f=>!(f.owner===home&&f.occupation))
- n.realm.gold-=80;n.campaign.rivals.find(v=>v.home===home)!.pact=8
+ if(n.legacy)n.legacy.treaties[home]=(n.legacy.treaties[home]??0)+1
+ remember(n,{tile:CAPITAL,title:'Truce with '+ownerName(home),detail:price+' gold for eight turns of peace.',rival:home})
+ n.realm.gold-=price;n.campaign.rivals.find(v=>v.home===home)!.pact=8
  return n
 }
 // Unit zero is the Pioneer, as in movement orders. Only the chosen unit pays.
@@ -173,7 +199,7 @@ export function canExploreSite(s:State,id:string,unit:number){
  return !!a&&a.count>0&&a.tile===id&&a.spent<speed(s,a)
 }
 export function exploreSite(s:State,id:string,unit=0){
- if(!canExploreSite(s,id,unit))return s
+ if(isRelic(s.campaign.sites[id])||!canExploreSite(s,id,unit))return s
  const n=structuredClone(s),site=n.campaign.sites[id]
  delete n.campaign.sites[id]
  if(unit===0)n.scout.moves--
@@ -216,8 +242,10 @@ function spawn(s:State,tile:string,kind:Force['kind'],count:number,goal:string,o
  s.campaign.forces.push({id:s.campaign.serial++,tile,owner,count,kind,goal})
 }
 function losses(s:State,a:Army,count:number){
+ const before=structuredClone(a)
  const loss=Math.min(count,a.count)
  recordLosses(a,companyRoster(a).slice(0,a.count-loss));s.troops-=loss
+ recordVeterans(s,before,a,a.tile)
  if(!a.count)s.realm.armies=s.realm.armies.filter(u=>u.id!==a.id)
 }
 export function removeForce(s:State,id:number){
@@ -264,6 +292,13 @@ function battle(s:State,f:Force,id:string,news:string[]){
    if(capital){
      s.campaign.fort=Math.max(0,s.campaign.fort-Math.max(12,f.count))
      news.push('Ironhaven breached! Integrity '+s.campaign.fort+'/100.')
+   }else if(local?.status==='Claimed'&&f.owner&&f.kind==='Legion'&&!defenders.some(a=>a.count)){
+     local.status='Occupied';local.patron=f.owner
+     local.trade=false;local.protected=false
+     const detail=ownerName(f.owner)+' seized '+local.name+'. Defeat the garrison or pay for its withdrawal.'
+     news.push(detail)
+     remember(s,{tile:id,title:local.name+' fell',detail,rival:f.owner})
+     removeForce(s,f.id)
    }else if(local||s.realm.cities.includes(id)){
      s.realm.gold=Math.max(0,s.realm.gold-35)
      s.stock.materials=Math.max(0,s.stock.materials-70)
@@ -349,6 +384,7 @@ function operate(s:State,f:Force,news:string[]){
  }
  if(dist(s,f.tile,f.goal)<=1){
    const v=s.realm.villages[f.goal]
+   if(v?.status==='Occupied'){f.goal=CAPITAL;return}
    if(v?.status==='Neutral'&&!v.protected&&f.owner){
      if(!v.patron){v.patron=f.owner;v.trade=false;v.defense+=5;if(s.explored.includes(f.goal))news.push(ownerName(f.owner)+' took '+v.name+'.')}
      f.goal=CAPITAL
@@ -409,7 +445,10 @@ function frontier(s:State,news:string[]){
    const f=factions[i]
    if(s.realm.cities.includes(r.home)){
      c.forces=c.forces.filter(u=>u.owner!==r.home)
-     for(const v of Object.values(s.realm.villages))if(v.patron===r.home)delete v.patron
+     for(const [id,v] of Object.entries(s.realm.villages))if(v.patron===r.home){
+       if(v.status==='Occupied')liberate(s,id,'The fall of '+f.name+' ended the occupation.')
+       else delete v.patron
+     }
      continue
    }
    r.gold+=f.income+Object.values(s.realm.villages).filter(v=>v.patron===r.home).length*3
@@ -451,7 +490,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  // Frontier signals vary with the world seed and pause while sites await exploration.
  const signal=seededRandom(s.seed^Math.imul(s.turn,0x9e3779b1))
  if(Object.values(c.sites).filter(site=>site==='Vault colony'||site==='Lost metropolis').length<5&&signal()<1/6){
-   const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
+   const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.legacy?.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
    const rng=seededRandom(s.seed+s.turn)
    const t=candidates[Math.floor(rng()*candidates.length)]
    if(t){
@@ -464,7 +503,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
    }
  }
  if(s.turn%10===0){
-   const factory=s.city.online.find(id=>!forceAt(s,id)?.occupation&&facility(hex(s,id))==='Foundry')
+   const factory=s.city.online.find(id=>influence(s,hex(s,id))&&!forceAt(s,id)?.occupation&&facility(hex(s,id))==='Foundry')
    if(factory){s.stock.materials+=90;events.push('Autonomous foundry cycle · +90 materials.')}
  }
  frontier(s,events)
@@ -529,6 +568,7 @@ export function specialize(s:State,id:string,k:number){
  if(specialReason(s,id,k))return s
  const n=structuredClone(s)
  n.realm.villages[id].specialization=k
+ remember(n,{tile:id,title:n.realm.villages[id].name+' · '+specialties[k],detail:specialtyBenefits[k]+' per turn.'})
  n.stock.materials-=120
  return n
 }

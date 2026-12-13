@@ -28,7 +28,7 @@ export function armyRoutes(s:State,unit:number){
        const id=(q+dx)+','+(r+dy)
        if(!explored.has(id))continue
        const t=tileById(id,s)
-       if(!t||visibleForce(s,id)||(t.terrain==='water'&&!hasTechnology(s,'bridges'))||s.realm.villages[id]?.status==='Neutral'||
+       if(!t||visibleForce(s,id)||(t.terrain==='water'&&!hasTechnology(s,'bridges'))||['Neutral','Occupied'].includes(s.realm.villages[id]?.status)||
           (t.name&&t.rival&&!s.realm.cities.includes(id)))continue
        const next=cost+(t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1)
        if(next<=budget&&next<(routes.get(id)?.cost??Infinity))
@@ -78,7 +78,7 @@ export function destinations(s:State,unit:number){
    const {q,r}=tileById(a.tile,s)!
    for(const [dx,dy] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]){
      const id=(q+dx)+','+(r+dy),t=tileById(id,s)
-     if(s.explored.includes(id)&&(visibleForce(s,id)||s.realm.villages[id]?.status==='Neutral'||(t?.name&&t.rival&&!s.realm.cities.includes(id))))
+     if(s.explored.includes(id)&&(visibleForce(s,id)||['Neutral','Occupied'].includes(s.realm.villages[id]?.status)||(t?.name&&t.rival&&!s.realm.cities.includes(id))))
        options.set(id,'Encounter')
    }
  }

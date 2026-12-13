@@ -254,3 +254,19 @@
  .preview-recovery{padding-top:4px}
  .preview-heading button{min-height:26px}
 }
+
+.signal-note,.chronicle article,.occupied-town {
+  margin:12px 0;padding:14px 16px;border:1px solid #a48750;border-left:3px solid #dab874;
+  background:linear-gradient(110deg,#223f3b,#182724);color:#efdfbb;text-align:left;
+}
+.signal-note {display:grid;gap:5px}
+.signal-note small,.chronicle small,.rival-memory,.recent-deed {color:#ecca84;letter-spacing:.04em}
+.signal-note strong,.chronicle h4 {font:21px Georgia,serif;color:#fff1c9;margin:0}
+.occupied-town {width:100%;background:#48251f;border-color:#db805d}
+.occupied-town small,.relic-choices small,.rival-memory,.recent-deed {display:block;margin-top:5px}
+.campaign .chronicle p {margin:6px 0 9px}
+.chronicle button {font-size:14px;margin-right:8px}
+.board .hex-mark.ancient,.board .formation.decorated {border:1px solid #ffdb87;color:#ffe199;background:#352614;box-shadow:0 0 8px #ffc95788}
+.board .formation.armored {box-shadow:0 0 0 2px #abbac0,0 2px 6px #141821}
+.board .hex-mark.occupied {background:#842529;color:#fff0cd}
+.tradeoff {color:#f2be7d;border-left:2px solid #e4a35b;padding-left:10px}

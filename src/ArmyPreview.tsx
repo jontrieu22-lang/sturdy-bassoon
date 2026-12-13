@@ -32,6 +32,7 @@ type PreviewProps={s:State;a:Army;companies:Army[];select:(unit:number)=>void}
 export function ArmyPreview({s,a,companies,select}:PreviewProps){
  const [folded,fold]=useState(false)
  const {hp,max,units,wounded,closest}=companyHealth(a)
+ const last=s.legacy?.events.find(e=>e.company===a.id)
  const casualties=a.casualties?.length??0
  const supply=a.supply??capacity(a)
  const cycle=(delta:number)=>select(companies[(companies.indexOf(a)+delta+companies.length)%companies.length].id)
@@ -51,6 +52,7 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
        <span>{unitLabel(units.length)}</span><span>{strength(s,a)} strength</span>
        <span className={supply<=2?'low-supply':''}>{supply}/{capacity(a)} supply</span>
      </div>
+     {last&&<small className="recent-deed">Turn {last.turn} · {last.title}</small>}
      <div key={a.id} className="preview-body" tabIndex={0} aria-label="Unit health and experience">
        {units.map(unit=>{
          const {kind,start,hp,max,nickname,code,rank,veteran}=unit

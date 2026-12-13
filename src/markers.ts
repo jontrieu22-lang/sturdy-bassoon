@@ -1,3 +1,4 @@
+import {isRelic} from './legacy'
 import {siteKind} from './expeditions'
 import {companyUnits,squadSize} from './roster'
 import {visibleForce,threatened,blockaded} from './campaign'
@@ -16,12 +17,13 @@ export function markers(s:State,t:Tile){
   const site=facility(t),post=s.outposts.includes(t.id),job=s.jobs.find(j=>j.tile===t.id)
   const deposit=t.resource&&{data:'Knowledge',supplies:'',materials:'Materials'}[t.resource]
   const village=s.realm.villages[t.id]
-  const name=village?village.name+(village.level?' ✦'.repeat(village.level):'')+(village.road?' ⇄':''):site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
-  const state=village?.patron?'◆':village?({Neutral:'◇',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
+  const name=village?(village.status==='Occupied'?'Occupied · ':'')+village.name+(village.level?' ✦'.repeat(village.level):'')+(village.road?' ⇄':''):site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
+  const state=village?.patron?'◆':village?({Neutral:'◇',Occupied:'⚔',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
   const force=visibleForce(s,t.id)
   const signal=s.explored.includes(t.id)&&s.campaign.sites[t.id]
-  const base=force?.occupation?'⚔ Occupied · '+force.occupation+'T':force?.patrol&&threatened(s,force.patrol)?(blockaded(s,force.patrol)?'⚔ Blockade':'⚔ Patrol · '+(force.blockadeTurn!-s.turn)+'T'):force?.kind==='Scout'?'Scout':force?'⚔ '+force.kind+' '+Math.ceil(force.count/squadSize):signal?(siteKind(signal)==='Anomaly'?'✦ Anomaly':siteKind(signal)==='Cache'?'◆ Cache':'◇ '+signal):[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
-  const army=companies.length?'⚔'+companies.length:''
+  const historic=s.explored.includes(t.id)&&s.legacy?.sites[t.id]
+  const base=force?.occupation?'⚔ Occupied · '+force.occupation+'T':force?.patrol&&threatened(s,force.patrol)?(blockaded(s,force.patrol)?'⚔ Blockade':'⚔ Patrol · '+(force.blockadeTurn!-s.turn)+'T'):force?.kind==='Scout'?'Scout':force?'⚔ '+force.kind+' '+Math.ceil(force.count/squadSize):isRelic(signal||undefined)?'✧ '+signal:historic?(historic.restored?'✧ ':'× ')+historic.name:signal?(siteKind(signal)==='Anomaly'?'✦ Anomaly':siteKind(signal)==='Cache'?'◆ Cache':'◇ '+signal):[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
+  const army=companies.length?(companies.some(a=>a.experience?.some(x=>x>=50))?'★':'⚔')+companies.length:''
   const units=[pioneer?'⚒':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')
-  return {base,units,army,pioneer,troops,unitCount,important:!!(force||signal||village||site||post||t.name||job)}
+  return {base,units,army,pioneer,troops,unitCount,important:!!(historic||force||signal||village||site||post||t.name||job)}
 }

@@ -1,9 +1,10 @@
+import {signal,isRelic} from './legacy'
 import {ExperienceBar} from './ExperienceBar'
 import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
+import {trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
 import {squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
@@ -28,16 +29,23 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  const nearby=s.turn<=5?s.explored.map(key=>tileById(key,s)!).filter(t=>distance(home,t)<=3):[]
  const village=nearby.find(t=>s.realm.villages[t.id]?.status==='Neutral')
  const foundry=nearby.find(t=>distance(home,t)===2&&facility(t)==='Foundry'&&!s.city.online.includes(t.id))
- const sites=s.explored.filter(key=>c.sites[key])
+ const sites=s.explored.filter(key=>c.sites[key]).sort((a,b)=>Number(isRelic(c.sites[b]))-Number(isRelic(c.sites[a])))
+ const hint=signal(s),events=s.legacy?.events??[]
+ const held=Object.entries(s.realm.villages).filter(([,v])=>v.status==='Occupied')
  return <section className="campaign">
  <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?'Ironhaven fell':'Capital integrity · '+c.fort+'/100'}</h3>
  <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials</button>}</div>
- <div className="council-tabs">{['Frontier','Logistics','Reports'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
+ <div className="council-tabs">{['Frontier','Logistics','Reports','Chronicle'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
+ {held.map(([key,v])=><button className="crop occupied-town" key={key} onClick={()=>center(key)}>
+   <b>{v.name} under {ownerName(v.patron!)} occupation</b><small>Retake the town or negotiate a withdrawal →</small>
+ </button>)}
  {contacts.filter(f=>f.patrol).map(f=><PatrolNotice council={council} key={f.id} s={s} f={f} center={center} commit={commit}/>)}
+ {hint&&<aside className="signal-note"><small>INTERCEPTED SIGNAL · {hint.band} HEXES FROM IRONHAVEN</small>
+   <strong>Search {hint.direction} with the Pioneer</strong><span>{hint.clue}</span></aside>}
  {sites.length>0&&<><h3>Expedition sites</h3>
  <div className="front-grid">{sites.map(key=><button key={key} onClick={()=>center(key)}>
-   <small>{siteKind(c.sites[key])} · {siteAccess(c.sites[key])}</small><br/>
+   <small>{isRelic(c.sites[key])?'✧ Landmark':siteKind(c.sites[key])} · {siteAccess(c.sites[key])}</small><br/>
    <b>{c.sites[key]} · {key}</b><br/>{siteDescription(c.sites[key])}<br/>View site →
  </button>)}</div></>}
  {(village||foundry)&&<><h3>Near Ironhaven</h3>
@@ -50,17 +58,28 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  <h3>Rival empires</h3>
  {contested(s).map(f=><button className="crop" key={f.id} onClick={()=>center(f.goal)}>{ownerName(f.owner)} · {f.occupation?'Occupying':'Targeting'} {objectiveName(s,f.goal)}<small>{f.occupation?f.occupation+' turns of disruption':'Reinforce, intercept or negotiate a truce below.'}</small></button>)}
  {factions.map((f,i)=>{
- const r=c.rivals[i]
- return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}</span>
- {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<80} onClick={()=>commit(truce(s,f.home))}>Truce · 80 gold</button>}</div>})}
- <p>Truces pause invasions for eight turns and release occupied sites. Attacking breaks the pact.</p>
+ const r=c.rivals[i],price=trucePrice(s,r.home),last=events.find(e=>e.rival===r.home)
+ return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}{last&&<small className="rival-memory">Turn {last.turn} · {last.title}</small>}</span>
+ {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<price} onClick={()=>commit(truce(s,f.home))}>Truce · {price} gold</button>}</div>})}
+ <p>Truces pause invasions for eight turns and lift temporary disruptions. Occupied towns need a separate withdrawal. Each repeat truce costs 40 more gold. Attacking breaks the pact.</p>
  </>:tab==='Logistics'?<>
- <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
+ <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{Math.max(0,s.realm.armies.reduce((n,a)=>n+Math.ceil(a.count/5),0)-5)*5} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
  <p>Start a turn on a working road for +1 AP. Home territory and nearby roads refill supplies. The wilds cost 1 supply per turn, hostile territory costs 2. Empty supply or unpaid wages cause attrition.</p>
  <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A rail junction adds 12 more. Township specialties depend on nearby terrain.</p>
  {Object.entries(s.realm.villages).filter(([,v])=>v.road||v.trade).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {v.trade?blockaded(s,id)?'Blockaded':'Trade partner':roadImpact(s,id)}</button>)}
  {s.realm.armies.map(a=><div key={a.id} className="line">Company {a.id} · {a.supply??capacity(a)}/{capacity(a)} supply <button onClick={()=>center(a.tile)}>Locate</button></div>)}
- </>:c.reports.length?c.reports.map((line,i)=><p key={i}>{line}</p>):<p>No dispatches yet.</p>}
+ </>:tab==='Chronicle'?<section className="chronicle">
+ <h3>Ironhaven · World {s.seed}</h3>
+ {!events.length&&<p>Build your first civic project, restore a landmark or bring a company home from battle to start your history.</p>}
+ {events.map((event,i)=>{
+   const a=s.realm.armies.find(u=>u.id===event.company)
+   return <article key={i}><small>TURN {event.turn}{event.rival?' · '+ownerName(event.rival):''}</small>
+     <h4>{event.title}</h4><p>{event.detail}</p>
+     {s.explored.includes(event.tile)&&<button onClick={()=>center(event.tile)}>View {event.tile} →</button>}
+     {a&&<button onClick={()=>center(a.tile)}>Find Company {a.id} →</button>}
+   </article>
+ })}
+ </section>:c.reports.length?c.reports.map((line,i)=><p key={i}>{line}</p>):<p>No dispatches yet.</p>}
  </section>
 }
 export function Diplomacy({s,id,commit}:Props&{id:string}){
@@ -95,10 +114,12 @@ export function MergeCompanies({s,companies,preferred,onMerge}:{
 
 export function CompanyTools({s,a,commit}:Props&{a:Army}){
  const roster=companyRoster(a),health=companyHealth(a)
+ const battles=s.legacy?.events.filter(e=>e.company===a.id)??[]
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
  return <div className="company-tools">
  <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
  <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {Math.ceil(a.count/5)*(a.heavy?2:1)} gold/turn</p>
+ {battles.length>0&&<details><summary>Service history · {battles.length}</summary>{battles.map((e,i)=><p key={i}>Turn {e.turn} · {e.title}<br/>{e.detail}</p>)}</details>}
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
  <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
  {health.units.map(unit=>{

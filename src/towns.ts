@@ -1,3 +1,4 @@
+import {remember} from './legacy'
 import {hasTechnology} from './research'
 import {connected,forceAt} from './campaign'
 import {localEconomy,newTown} from './townCity'
@@ -54,6 +55,7 @@ export function buildTown(s:State,id:string,work:TownWork,delegated=false){
  n.stock.supplies-=q.supplies
  if(q.road)v.road=q.road
  else {v.level=(v.level??0)+1;v.city??=newTown()}
+ remember(n,{tile:id,title:v.name+' · '+q.title,detail:q.benefit})
  if(!delegated)n.focusLocked=true
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
  return n

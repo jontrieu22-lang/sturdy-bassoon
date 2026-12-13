@@ -1,3 +1,4 @@
+import {isRelic,relics} from './legacy'
 import {CAPITAL,distance,tileById,world,type State,type Tile} from './game'
 import {seededRandom} from './random'
 import type {Role} from './battle'
@@ -25,6 +26,7 @@ export function siteKind(site:string){
 export const isAnomaly=(site:string)=>siteKind(site)==='Anomaly'
 export const siteAccess=(site:string)=>isAnomaly(site)?'Pioneer only':'Any unit'
 export function siteDescription(site:string){
+ if(isRelic(site))return relics[site].story
  return Object.hasOwn(finds,site)?finds[site as keyof typeof finds]:site==='Vault colony'?'Rescue 60 settlers.':'Search for salvage. A cave-in may end the expedition.'
 }
 

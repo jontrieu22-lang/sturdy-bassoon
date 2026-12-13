@@ -1,3 +1,4 @@
+import {isRelic,relics} from './legacy'
 import {canExploreSite,visibleForce} from './campaign'
 import {isAnomaly,siteAccess,siteDescription,siteKind} from './expeditions'
 import {groundRoutes,type State} from './game'
@@ -6,10 +7,10 @@ import {speed} from './realm'
 
 type Props={
  s:State;id:string;preferred:number
- send:(unit:number)=>void;collect:(unit:number)=>void;locate:()=>void
+ decide:(restore:boolean)=>void;send:(unit:number)=>void;collect:(unit:number)=>void;locate:()=>void
 }
 
-export function SiteActions({s,id,preferred,send,collect,locate}:Props){
+export function SiteActions({s,id,preferred,send,collect,locate,decide}:Props){
  const site=s.campaign.sites[id],kind=siteKind(site)
  const action=kind==='Cache'?'Claim cache':kind==='Contact'?'Visit':'Explore anomaly'
  const units=[{unit:0,name:'Pioneer',tile:s.scout.tile,moves:s.scout.moves}]
@@ -30,7 +31,14 @@ export function SiteActions({s,id,preferred,send,collect,locate}:Props){
    <b className={isAnomaly(site)?'anomaly-title':''}>{kind} · {siteAccess(site)}</b>
    <p><strong>{site}</strong> · {siteDescription(site)}</p>
    {guarded?<p>Clear the defenders to access this site.</p>:<>
-     {here.map(u=><button className="site-action" key={u.unit} disabled={!canExploreSite(s,id,u.unit)} onClick={()=>collect(u.unit)}>
+     {isRelic(site)?<div className="relic-choices">
+       <small>One permanent choice · Pioneer · 1 move</small>
+       <button className="site-action" disabled={!ready||s.stock.materials<relics[site].cost} onClick={()=>decide(true)}>
+         <b>{relics[site].action} · {relics[site].cost} materials</b><small>{relics[site].benefit}</small>
+       </button>
+       <button className="site-action" disabled={!ready} onClick={()=>decide(false)}>{relics[site].salvage}</button>
+       {here.length>0&&!ready&&<p>Investigate next turn with a fresh move.</p>}
+     </div>:here.map(u=><button className="site-action" key={u.unit} disabled={!canExploreSite(s,id,u.unit)} onClick={()=>collect(u.unit)}>
        {action} · {u.name} · {u.moves>0?'1 move':'No moves left'}
      </button>)}
      {routes.map(u=><button className="site-action" key={u.unit} onClick={()=>send(u.unit)}>
