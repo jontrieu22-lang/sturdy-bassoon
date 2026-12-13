@@ -6,7 +6,7 @@ import {speed,strength,outcomes,settleVillage} from './realm'
 import {earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
 import {healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize,maxHP}
-import {battlefield,columns,cells} from './battleMap'
+import {battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
 export {columns,cells}
 export type Squad=Honors & {gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
@@ -412,6 +412,20 @@ export function resourcesLeft(order:Role[]){
  return order.reduce((left,k)=>left-squadCosts[k],practiceBudget)
 }
 
+export function practiceMap(b:Battle,layout:OpenLayout,seed:number):Battle{
+ if(!b.practice||!b.deploying||b.layout==='Bridge crossing')return b
+ const terrain=battlefield(seed,false,false,layout)
+ // A custom deployment in column C may now be on a ruin. Column B stays clear.
+ const occupied=new Set(b.squads.map(u=>u.pos))
+ const squads=b.squads.map(u=>{
+   if(!terrain.walls.includes(u.pos))return u
+   const pos=positions.find(p=>p%columns===1&&!occupied.has(p))!
+   occupied.add(pos)
+   return {...u,pos}
+ })
+ return {...b,...terrain,squads}
+}
+
 export function chooseDemoRoster(s:State,order:Role[]){
  const b=s.battle
  if(!b?.practice||!b.deploying||!order.length||
@@ -450,6 +464,9 @@ export function continuePractice(s:State,decisions:Decisions,seed:number){
  const army=s.realm.armies.find(a=>a.id===old.company)!
  const order=unitGroups(companyRoster(army)).map(g=>g.kind)
  const next=chooseDemoRoster(exercise(initialState(42),old.name==='Ironbridge',seed,true),order)
+ if(old.layout!=='Bridge crossing'&&next.battle!.layout===old.layout){
+   next.battle=practiceMap(next.battle!,differentLayout(old.layout,seed),seed)
+ }
  for(const unit of next.battle!.squads){
    if(unit.enemy)continue
    const i=survivors.findIndex(u=>role(u)===role(unit))

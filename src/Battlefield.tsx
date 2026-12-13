@@ -1,12 +1,12 @@
 import {CombatGuide} from './CombatGuide'
 import {canPlace,place,formation,formations,startCombat} from './deployment'
-import {advantage} from './battleMap'
+import {advantage,openLayouts,differentLayout,terrainNotes,type OpenLayout} from './battleMap'
 import {kinds,companyUnits,unitLabel} from './roster'
-import {practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,squadName,renameSquad,isVeteran,toggleHold,canAct,chooseDemoRoster,researchAbilities,researchAbility} from './battle'
+import {practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,squadName,renameSquad,isVeteran,toggleHold,canAct,practiceMap,chooseDemoRoster,researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useLayoutEffect,useRef,useState} from 'react'
-import {Shield,ShieldHalf,Mountain,Waves,Flag,ChevronRight} from 'lucide-react'
+import {Shield,ShieldHalf,Mountain,Waves,Flag,Shuffle,ChevronRight} from 'lucide-react'
 import {columns,maxRange,type Squad,maxHP,artilleryDeadZone,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,unitsLeft,unitMax,result,type Battle} from './battle'
 import {BattleReport} from './BattleReport'
 import {rank,nextRank,xpOf,total,specialties} from './experience'
@@ -118,14 +118,37 @@ export function Miniature({kind,enemy=false}:{kind:Role,enemy?:boolean}){
  return <Piece name={enemy?`red${kind}`:kind}/>
 }
 
-function Muster({b,onReady}:{b:Battle,onReady:(order:Role[])=>void}){
+function MapPicker({map,change}:{map:Battle,change:(layout:OpenLayout)=>void}){
+ const layout=map.layout as keyof typeof terrainNotes
+ const fixed=layout==='Bridge crossing'
+ return <div className="map-picker">
+   <div className="terrain-sample" data-district={layout} aria-hidden="true">
+     {Array.from({length:cells},(_,i)=><div key={i}>
+       {map.walls.includes(i)?<Piece name={i%2?'boiler':'ruin'}/>:map.cover.includes(i)?<Piece name="crates"/>:
+         map.hills.includes(i)?<i className="rise"/>:map.troughs.includes(i)?<i className="hollow"/>:null}
+     </div>)}
+   </div>
+   <div>
+     <small>BATTLEFIELD · {map.squads.filter(u=>u.enemy).length} ENEMY UNITS</small>
+     {fixed?<b>{layout}</b>:<div className="district-controls">
+       <select aria-label="Battlefield" value={layout} onChange={e=>change(e.target.value as OpenLayout)}>
+         {openLayouts.map(name=><option key={name}>{name}</option>)}
+       </select>
+       <button aria-label="Shuffle battlefield" title="Shuffle battlefield" onClick={()=>change(differentLayout(layout,crypto.getRandomValues(new Uint32Array(1))[0]))}><Shuffle size={17}/></button>
+     </div>}
+     <p aria-live="polite">{terrainNotes[layout]}</p>
+   </div>
+ </div>
+}
+
+function Muster({b,onReady}:{b:Battle,onReady:(order:Role[],map:Battle)=>void}){
+ const [map,setMap]=useState(b)
  const [order,setOrder]=useState<Role[]>(()=>b.rosterChosen?b.squads.filter(u=>!u.enemy).map(role):[])
  const left=resourcesLeft(order)
- const enemies=b.squads.filter(u=>u.enemy)
  return <main className="battle muster"><section>
  <small>STEEL AND ALLOY · {b.name.toUpperCase()}</small>
  <div className="muster-title"><h1>Choose your company</h1><CombatGuide/></div>
- <p>{b.layout} · {enemies.length} enemy units</p>
+ <MapPicker map={map} change={layout=>setMap(practiceMap(b,layout,crypto.getRandomValues(new Uint32Array(1))[0]))}/>
  <div className="budget" aria-live="polite">
    <strong>{left} of {practiceBudget} resources left</strong>
    <span>{order.length} {order.length===1?'unit':'units'}</span>
@@ -140,7 +163,7 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[])=>void}){
  <h2>Your company</h2>
  {order.length?<><p>Remove a unit to refund its full cost.</p>
  <div className="slots">{order.map((k,i)=><button key={i} aria-label={'Remove '+roles[k].name+' for '+squadCosts[k]+' resources'} onClick={()=>setOrder(order.filter((_,j)=>j!==i))}><span><Miniature kind={k}/></span>+{squadCosts[k]}</button>)}</div></>:<p>Recruit at least one unit to deploy.</p>}
- <button className="advance" disabled={!order.length} onClick={()=>onReady(order)}>Deploy company <ChevronRight size={18}/></button>
+ <button className="advance" disabled={!order.length} onClick={()=>onReady(order,map)}>Deploy company <ChevronRight size={18}/></button>
  </section></main>
 }
 
@@ -209,7 +232,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     onClick={()=>{showOrders(false);previewMove(-1);setBuilding(!building)}}>
     {building?'Cancel build':'Sandbags · 1 AP'}
   </button>
- if(deploying&&picking)return <Muster b={b} onReady={order=>{commit(chooseDemoRoster(state,order));selectSquad(0);setPicking(false)}}/>
+ if(deploying&&picking)return <Muster b={b} onReady={(order,map)=>{commit(chooseDemoRoster({...state,battle:map},order));selectSquad(0);setPicking(false)}}/>
  return <main className="battle" onClickCapture={e=>{
    if(!target||!(e.target instanceof Element)||e.target.closest('.attack-preview,.strike'))return
    setTargetPos(-1)
@@ -224,7 +247,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <div className="balance"><span>Ironhaven · {unitLabel(unitsLeft(b))} {b.reserve>0&&'('+(unitsLeft(b)-ours.length)+' reserve)'}</span><span>{b.name==='Scout'?'Scout':b.force?'Field force':b.city?'Empire':'Village'} · {unitLabel(unitsLeft(b,true))} {b.reinforcements>0&&'('+Math.ceil(b.reinforcements/5)+' reserve)'}</span></div>
  <div className="battle-perk">{advantage(b.fortified??b.city,!!b.force,b.round)}</div>
  {building&&<div className="build-hint">Choose your tile or an adjacent tile. + builds half cover. ↑ upgrades to full. Uses your attack. {buildButton}</div>}
- <div className="gridfield" ref={board}
+ <div className="gridfield" data-district={b.layout} ref={board}
   onPointerLeave={()=>{if(!touch.current){showOrders(false);point(-1)}}}
   onKeyDown={e=>{if(e.key==='Escape'){if(target)dismissAttack();setBuilding(false);showOrders(false);previewMove(-1);point(-1)}}}>
  {Array.from({length:cells},(_,i)=>{
@@ -308,6 +331,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {deploying?<div className="deployment">
  <small>DEPLOYMENT · A–C</small>
  <h2>Arrange your units</h2>
+ {b.layout&&<p><b>{b.layout}</b> · {terrainNotes[b.layout as keyof typeof terrainNotes]}</p>}
  {demo&&<button onClick={()=>setPicking(true)}>Change units</button>}
  <p>Choose a formation or place units individually. Select a unit, then an empty teal tile. Changes cost no AP.</p>
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
