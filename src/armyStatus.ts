@@ -3,6 +3,18 @@ import type {Army} from './realm'
 import {rank,nextRank} from './experience'
 import {companyUnits,regimentLabel} from './roster'
 
+// Badges reflect experience and base stats, so healing never swaps the portrait.
+export function representative<T extends {xp:number,kind:Role,max:number}>(units:T[]){
+ let best:T|undefined
+ for(const u of units){
+   if(!best||u.xp>best.xp||u.xp===best.xp&&(
+     roles[u.kind].power>roles[best.kind].power||
+     roles[u.kind].power===roles[best.kind].power&&u.max>best.max
+   ))best=u
+ }
+ return best
+}
+
 // Saved names and short labels are ordered within each role. Wounds and
 // promotion progress use the actual roster positions, including partial units.
 export function companyHealth(a:Army){

@@ -154,7 +154,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
           if(marks.settlement){
             place(settlementButton(t.id,marks.settlement,(key,panel)=>latest.current.onSettlement(key,panel)),18)
           }else if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
-          if(marks.units)place(formationBadge(t.id,marks,(key,worker)=>latest.current.onToken(key,worker)),-18)
+          if(marks.units)place(formationBadge(t.id,marks,(key,worker)=>latest.current.onToken(key,worker)),marks.base||latest.current.targets.has(t.id)?-18:0)
           if(!live){g.fillStyle(0x564a37,.4);g.fillPoints(polygon(x,y),true);}
         }
         const cost=latest.current.targets.get(t.id)

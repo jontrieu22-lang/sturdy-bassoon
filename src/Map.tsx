@@ -321,7 +321,8 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        if(marks.units){
          const node=formationBadge(t.id,marks,(key,worker)=>latest.current.onToken(key,worker))
          host.append(node)
-         labels.push({node,at:new T.Vector3(x,.33,z-.49)})
+         const offset=marks.base||latest.current.targets.has(t.id)?-.49:0
+         labels.push({node,at:new T.Vector3(x,.33,z+offset)})
        }
      }
 

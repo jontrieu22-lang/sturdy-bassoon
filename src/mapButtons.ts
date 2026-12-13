@@ -1,3 +1,6 @@
+import {pieceStyle} from './Piece'
+import {roles} from './battle'
+import {unitLabel} from './roster'
 import type {markers} from './markers'
 import type {Controls} from './movement'
 
@@ -26,7 +29,7 @@ export function settlementButton(id:string,place:NonNullable<Marks['settlement']
 export function formationBadge(id:string,marks:Marks,select:Controls['onToken']){
  const node=document.createElement('span')
  node.className='hex-mark formation'
- if(marks.army.startsWith('★'))node.classList.add('decorated')
+ if(marks.lead?.veteran)node.classList.add('decorated')
  if(marks.armored)node.classList.add('armored')
  if(marks.pioneer){
    const count=marks.workers.length
@@ -39,12 +42,29 @@ export function formationBadge(id:string,marks:Marks,select:Controls['onToken'])
    if(marks.automated)worker.classList.add('managed')
    node.append(worker)
  }
- if(marks.army){
-   const army=button(marks.companyCount>1?'Choose from '+marks.companyCount+' companies':'Select company',()=>select(id,false))
+ const lead=marks.lead
+ if(lead){
+   const action=marks.companyCount>1?'Choose from '+marks.companyCount+' companies':'Select company'
+   const label=[action,unitLabel(marks.unitCount),lead.nickname||lead.designation,roles[lead.kind].name,lead.rank,lead.xp+' XP'].join(' · ')
+   const army=button(label,()=>select(id,false))
    army.dataset.tile=id
    army.dataset.unit='army'
    army.className='companies'
-   army.textContent=marks.army
+   const portrait=document.createElement('span')
+   portrait.className='army-portrait'
+   portrait.dataset.kind=lead.kind
+   portrait.setAttribute('aria-hidden','true')
+   const art=document.createElement('span')
+   art.className=lead.kind==='sapper'?'piece sapper':'piece'
+   if(lead.kind!=='sapper')Object.assign(art.style,pieceStyle(lead.kind))
+   portrait.append(art)
+   army.append(portrait)
+   if(marks.companyCount>1){
+     const stack=document.createElement('span')
+     stack.className='company-count'
+     stack.textContent=String(marks.companyCount)
+     army.append(stack)
+   }
    const count=document.createElement('span')
    count.className='troops'
    count.textContent=String(marks.unitCount)

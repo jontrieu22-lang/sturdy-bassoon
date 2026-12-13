@@ -67,7 +67,20 @@
 .board .formation button,.board button.settlement{display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:manipulation;cursor:pointer;min-height:26px;min-width:27px;font:700 max(11px,var(--mark-size))/1 Barlow,sans-serif;padding:0;margin:0}
 .board .formation button{border:0;color:inherit;background:transparent;gap:4px;padding-left:5px;border-radius:3px}
 .board .formation button.worker{background:#ffd27c;color:#173833;font-size:16px;gap:2px;padding:0 3px}
-.board .formation .troops{padding:6px;background:#233c39;color:white}
+.board .formation button.companies{position:relative;padding:0;gap:0;background:linear-gradient(#30504b,#102622)}
+.army-portrait{position:relative;width:34px;height:30px;background:radial-gradient(#dcb778aa,transparent 74%)}
+.army-portrait .piece{inset:-8% -2%;filter:brightness(1.18) drop-shadow(0 1px 1px #100a04)}
+.formation.decorated .army-portrait::after,.formation .company-count{position:absolute;top:-6px;border:1px solid #f1c572;border-radius:9px;background:#162521;color:#ffd66a;line-height:14px;min-width:16px;font-size:11px}
+.formation.decorated .army-portrait::after{content:'★';left:-4px}
+.formation.decorated .companies:not(:has(.company-count)) .army-portrait::after{left:auto;right:0}
+.formation .company-count{right:-5px;padding:0 2px;background:#843629;color:white}
+.board .formation .troops{padding:2px 5px;border-left:1px solid #f4cd8577;color:white}
+[data-detail=mid] .army-portrait{width:26px;height:25px}
+.board [data-detail=mid] .formation .troops{padding:2px 3px}
+.board [data-detail=mid] .formation button.worker{min-width:21px;padding:0 1px}
+.board [data-detail=mid] .formation .worker::before{width:18px;height:18px}
+[data-detail=far] .army-portrait{width:21px;height:19px}
+[data-detail=far] .formation.decorated .army-portrait::after,[data-detail=far] .formation .company-count{font-size:9px;min-width:12px;line-height:10px;top:-4px}
 .board button.settlement:not([hidden]){display:inline-flex;gap:5px;padding:3px 7px 3px 5px;max-width:none;background:linear-gradient(#23443e,#112d28);color:#fff3d2;border:1px solid #f1cd83;box-shadow:0 2px 4px #24160888}
 .board button.settlement[hidden]{display:none}
 .board button.settlement::before{content:'';width:17px;height:17px;background:url('./castle.svg') center/contain no-repeat}
@@ -175,6 +188,8 @@
 .preview-recovery{padding:8px 0 1px;border-top:1px solid #ac995366;color:#e0e0ca;font-size:13px}
 .preview-recovery b{display:block;color:#ffcc82;margin-bottom:2px}
 .roster .formation-choice{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:5px}
+.formation-choice .preview-art{width:28px;flex-shrink:0}
+.formation-choice>span:first-child b:last-child{margin-left:auto;white-space:nowrap}
 .roster .formation-choice>span:last-child{font-weight:400;font-size:13px;flex-wrap:wrap}
 .context:has(.formation-choice) .roster{max-height:none}
 @media(max-width:950px),(max-height:570px){
