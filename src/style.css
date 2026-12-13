@@ -47,3 +47,7 @@
 
 /* Keep the modal's grid track inside the viewport, including wide research content. */
 .modal-backdrop{grid-template-columns:minmax(0,1fr)}.modal{min-width:0;justify-self:center}.research-settings>*{min-width:0;flex:1 1 220px}.discovery-card{min-width:0;overflow-wrap:anywhere}.modal .discovery-card button{width:100%;margin:10px 0}.research-hall .muted{font-size:12px}
+
+.research-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.research-tabs button{flex:1;padding:10px}
+.research-tabs button[aria-pressed=true]{border-color:#c4aa6d;color:#e2c98c;background:#b69d531c;box-shadow:inset 0 -2px #c4aa6d}
