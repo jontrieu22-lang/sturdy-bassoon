@@ -153,7 +153,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
 
  <p><Users size={17}/> {remaining(b)} survivors · {original-remaining(b)} lost</p>
  {demo?<>{!outcome&&<button onClick={()=>confirm(false)}>Keep fighting</button>}<button onClick={()=>window.location.reload()}>New demo battle</button></>:outcome==='Victory'&&!b.city&&!b.force?(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>finish(k)}>{outcomes[k]}</button>):
- outcome?<button onClick={()=>finish()}>{outcome==='Victory'&&!b.force?'Take city':'Return to campaign'}</button>:<>
+ outcome?<button onClick={()=>finish()}>{outcome==='Victory'&&!b.force?'Take city':'Return to world'}</button>:<>
  <p>Your losses and the movement spent will stand. {b.force?'Enemy losses persist.':'The defenders will recover.'}</p>
  <button onClick={()=>confirm(false)}>Keep fighting</button><button onClick={()=>finish('Retreat')}>Withdraw</button></>}
  </section></div>}

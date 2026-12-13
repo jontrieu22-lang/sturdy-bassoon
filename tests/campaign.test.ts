@@ -83,7 +83,7 @@ it('handles attrition, recovery, fort repairs and one-time expeditions',()=>{
  expect(e.civilians).toBe(fixed.civilians+60)
  expect(exploreSite(e,CAPITAL)).toBe(e)
 })
-it('resolves restoration, technology, industrial and conquest victories',()=>{
+it('allows continued play after reaching former victory thresholds',()=>{
  for(const goal of ['Restoration','Technological','Industrial','Domination']){
    const s=initialState(42)
    if(goal==='Restoration'||goal==='Industrial'){
@@ -96,10 +96,19 @@ it('resolves restoration, technology, industrial and conquest victories',()=>{
      learn(s,'ai');s.tech=3;s.city.online=world(s).filter(t=>facility(t)==='Laboratory').slice(0,3).map(t=>t.id)
    }else s.realm.cities=['5,7','43,12','37,43']
    checkResult(s)
-   expect(s.campaign.result).toBe(goal)
+   expect(s.campaign.result).toBe('')
  }
 })
-it('plays a seeded campaign to defeat or turn 50 survival with save round trips',()=>{
+it('reopens old victory saves without losing progress',()=>{
+ for(const goal of ['Survival','Restoration','Technological','Industrial','Domination']){
+   const world=endTurn(initialState(42))
+   world.campaign.result=goal
+   const resumed=deserialize(serialize(world))
+   expect(resumed.research).toEqual(world.research)
+   expect(endTurn(resumed).turn).toBe(3)
+ }
+})
+it('keeps a defended world playable past turn 50 and retains capital defeat',()=>{
  for(const defend of [false,true]){
    let s=initialState(42)
    while(s.turn<55&&!s.campaign.result){
@@ -107,7 +116,10 @@ it('plays a seeded campaign to defeat or turn 50 survival with save round trips'
      s=deserialize(serialize(endTurn(s)))
      expect(reserve(s)).toBeGreaterThanOrEqual(0)
    }
-   expect(s.campaign.result).toBe(defend?'Survival':'Defeat')
-   expect(endTurn(s)).toBe(s)
+   expect(s.campaign.result).toBe(defend?'':'Defeat')
+   if(defend){
+     expect(s.campaign.awakened).toBe(false)
+     expect(endTurn(s).turn).toBe(56)
+   }else expect(endTurn(s)).toBe(s)
  }
 },30000)

@@ -68,7 +68,7 @@ export const researchChoices=(s:State)=>[...s.research.offers,...technologies.fi
 export const researchRate=(s:State,delegated=s.research.active?.delegated??false)=>Math.max(1,Math.floor(income(s).data*(delegated?1.25:1)))
 export function researchQuote(s:State,id:string,actor?:CouncilRole){const t=technology(id)!;return {materials:0,supplies:0,data:Math.ceil(t.points*(!actor&&s.personalFocus==='scholar'?.95:1)),gold:10}}
 export function researchBlocked(s:State,id:string,actor?:CouncilRole){
- if(s.campaign.result)return 'This campaign has ended.'
+ if(s.campaign.result)return 'Ironhaven has fallen.'
  if(s.battle)return 'Finish the battle first.'
  if(!technology(id)||!researchChoices(s).includes(id))return 'Choose an offered discovery.'
  if(s.research.active||s.jobs.some(j=>j.kind==='research'))return 'Research is already underway.'
@@ -123,7 +123,7 @@ export const operations={
  survey:{tech:'computing',name:'Drone survey',cost:{data:30},benefit:'Reveal five hexes around the Pioneer.'},
 } as const
 export function operationReason(s:State,key:keyof typeof operations){
- if(s.campaign.result)return 'This campaign has ended.'
+ if(s.campaign.result)return 'Ironhaven has fallen.'
  if(s.battle)return 'Finish the battle first.'
  if(!hasTechnology(s,operations[key].tech))return `Requires ${technology(operations[key].tech)!.name}.`
  if(s.research.operationTurn===s.turn)return 'One research operation per turn.'

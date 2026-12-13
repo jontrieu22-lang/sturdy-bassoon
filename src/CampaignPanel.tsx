@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {CAPITAL,distance,tileById,type State} from './game'
-import {repair,capacity,commander,expenses,factions,fieldNames,objectives,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
+import {repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
 import {kinds,companyRoster} from './roster'
 import {roles} from './battle'
 import type {Army} from './realm'
@@ -11,11 +11,11 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
  const c=s.campaign,e=expenses(s)
  const contacts=c.forces.filter(f=>visibleForce(s,f.tile))
  return <section className="campaign">
- <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?(c.result==='Defeat'?'Ironhaven fell':c.result+' victory'):'Capital integrity · '+c.fort+'/100'}</h3>
- <progress value={c.fort} max={100}/><p>{c.awakened?'Network awake · '+c.cores+' of 3 cores stopped':'Machine resurgence expected on turn 38'}</p>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials</button>}</div>
- <div className="council-tabs">{['Frontier','Victory','Logistics','Reports'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
+ <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?'Ironhaven fell':'Capital integrity · '+c.fort+'/100'}</h3>
+ <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials</button>}</div>
+ <div className="council-tabs">{['Frontier','Logistics','Reports'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
- <p>Intercept a marked force from an adjacent tile. At turn end, companies defend their tile automatically. Reserve troops defend Ironhaven. A breach at zero integrity ends the campaign.</p>
+ <p>Intercept a marked force from an adjacent tile. At turn end, companies defend their tile automatically. Reserve troops defend Ironhaven. Ironhaven falls at zero integrity.</p>
  <div className="front-grid">{contacts.map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind} × {f.count}<br/>Locate {f.tile}</button>)}
  {Object.entries(c.sites).map(([key,name])=><button key={key} onClick={()=>center(key)}>◇ {name} · {key}<br/>Send Pioneer</button>)}</div>
  {!contacts.length&&<p>No hostile companies in sight.</p>}
@@ -24,10 +24,8 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
  const r=c.rivals[i]
  return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}</span>
  {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<80} onClick={()=>commit(truce(s,f.home))}>Truce · 80 gold</button>}</div>})}
- <p>Truces pause invasions for eight turns. Allies damage adjacent machine cores. Attacking breaks the pact.</p>
- </>:tab==='Victory'?<>
- <p>Complete any one objective. Only survival needs 50 turns. Finish the current turn to resolve the outcome.</p>
- {objectives(s).map(([title,detail,done])=><div className="line" key={title}><strong>{done?'✓ ':''}{title}</strong><span>{detail}</span></div>)}</>:tab==='Logistics'?<>
+ <p>Truces pause invasions for eight turns. Attacking breaks the pact.</p>
+ </>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
  <p>Start a turn on a working road for +1 AP. Home territory and nearby roads refill supplies. The wilds cost 1 supply per turn, hostile territory costs 2. Empty supply or unpaid wages cause attrition.</p>
  <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A rail junction adds 12 more. Township specialties depend on nearby terrain.</p>

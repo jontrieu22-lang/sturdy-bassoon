@@ -1,6 +1,6 @@
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,researchQuote,startDiscovery,technology,type Research} from './research'
-import {campaign,campaignTurn,connected,forceAt,type Campaign} from './campaign'
+import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
@@ -256,6 +256,8 @@ export function deserialize(raw: string): State {
     s.battle.hills=[];s.battle.troughs=[]
   }
   s.campaign??=campaign()
+  // Old victory screens no longer lock a surviving world.
+  checkResult(s)
   s.tax??=initialTax()
   const {index,unlock,carry}=s.tax
   if(!Number.isInteger(index)||!policies[index]||!Number.isSafeInteger(unlock)||unlock<1||unlock>s.turn+5||!Number.isInteger(carry)||carry<0||carry>=100)throw Error('Invalid tax policy')
