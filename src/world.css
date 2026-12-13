@@ -133,3 +133,14 @@
 .front-grid button b{color:#ffdb8a}
 .board .hex-mark.scout{pointer-events:auto;cursor:pointer;border-color:#ffb494;color:#fff7dd;padding:3px 6px}
 .board .hex-mark.scout:is(:hover,:focus-visible){outline:2px solid #ffd774}
+.hex-mark.anomaly{background:#113449;border-color:#6decff;color:#acf6ff;max-width:8em}
+.relic .anomaly-title{color:#88eafa}
+.relic .site-action{display:block;width:100%;margin-top:6px}
+.board button.move-cost.attack{pointer-events:auto;cursor:pointer;min-width:32px;height:32px;font:700 19px/1 Barlow;border-radius:50%;background:#772b24;border:2px solid coral;color:#fff3d6}
+.board button.move-cost.attack:is(:hover,:focus-visible){outline:2px solid #ffd774;background:#a33b2e}
+.engage-actions{display:flex;justify-content:flex-end;gap:6px}
+.modal .engage-actions button:last-child{background:#e8bc72;color:#182721;font-weight:bold}
+.merge-companies{padding:10px;border:1px solid #8c794f;background:#162b27}
+.merge-companies label{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.merge-companies select{max-width:80%;padding:4px;background:#263f39;color:#ffe9ba;border:1px solid #54716a}
+.merge-companies button{width:100%;padding:9px;background:#e8bc72;color:#182721;font-weight:bold}

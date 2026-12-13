@@ -1,3 +1,4 @@
+import {siteKind} from './expeditions'
 import {companyUnits,squadSize} from './roster'
 import {visibleForce} from './campaign'
 import {facility,type State,type Tile} from './game'
@@ -19,7 +20,7 @@ export function markers(s:State,t:Tile){
   const state=village?.patron?'◆':village?({Neutral:'◇',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
   const force=visibleForce(s,t.id)
   const signal=s.explored.includes(t.id)&&s.campaign.sites[t.id]
-  const base=force?.kind==='Scout'?'Scout':force?'⚔ '+force.kind+' '+Math.ceil(force.count/squadSize):signal?'◇ '+signal:[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
+  const base=force?.kind==='Scout'?'Scout':force?'⚔ '+force.kind+' '+Math.ceil(force.count/squadSize):signal?(siteKind(signal)==='Anomaly'?'✦ Anomaly':siteKind(signal)==='Cache'?'◆ Cache':'◇ '+signal):[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
   const army=companies.length?'⚔'+companies.length:''
   const units=[pioneer?'⚒':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')
   return {base,units,army,pioneer,troops,unitCount,important:!!(force||signal||village||site||post||t.name||job)}

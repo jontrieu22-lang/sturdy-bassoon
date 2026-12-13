@@ -1,3 +1,4 @@
+import {isAnomaly} from './expeditions'
 import {visibleForce} from './campaign'
 import {roads} from './towns'
 import {borderLayer} from './territory'
@@ -128,6 +129,11 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
           if(s.realm.villages[t.id]||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2+(s.realm.villages[t.id]?.level??0);for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
           const hostile=visibleForce(s,t.id)
+          if(!hostile&&s.campaign.sites[t.id]&&isAnomaly(s.campaign.sites[t.id])){
+            g.fillStyle(0x15384e);g.fillCircle(x,y-4,14)
+            g.lineStyle(2,0x70edff);g.strokeCircle(x,y-4,14)
+            g.fillStyle(0x70edff);g.fillTriangle(x,y-15,x-6,y-4,x+6,y-4);g.fillTriangle(x,y+7,x-6,y-4,x+6,y-4)
+          }
           if(hostile?.kind==='Scout'){
             g.fillStyle(0x302224);g.fillCircle(x,y-10,9);g.fillRect(x-7,y,14,10)
             g.fillStyle(0xb62720);g.fillRect(x-9,y-4,18,10);g.fillRect(x-10,y-22,20,8)

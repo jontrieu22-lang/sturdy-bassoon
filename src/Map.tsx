@@ -1,3 +1,4 @@
+import {isAnomaly} from './expeditions'
 import {visibleForce} from './campaign'
 import {roads} from './towns'
 import {borderLayer} from './territory'
@@ -134,6 +135,14 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }else if(s.outposts.includes(t.id)&&!site){
          add('beam',x+.15,y+.21,z,.53,.42,.48,0xbc8656)
          add('roof',x+.15,y+.52,z,.49,.27,.49,0x236056)
+       }else if(s.campaign.sites[t.id]&&isAnomaly(s.campaign.sites[t.id])){
+         // A floating crystal framed by broken arcs, distinct from the brass crates.
+         add('rim',x,y+.05,z,.56,1,.56,0x57e4ec)
+         add('rock',x,y+.56,z,.19,.33,.19,0x66ffff)
+         for(const sign of [-1,1])for(let i=-3;i<=3;i++){
+           const angle=i*Math.PI/10
+           add('beam',x+sign*.42*Math.cos(angle),y+.54+.42*Math.sin(angle),z,.09,.12,.13,i%2?0x246079:0x79dff8,0,sign*angle)
+         }
        }else if(s.campaign.sites[t.id]){
          // A brass signal mast and two salvage crates stand above the grass.
          add('beam',x,y+.48,z,.07,.96,.07,0x453322)
@@ -241,7 +250,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
            node.onclick=()=>latest.current.onSelect(t.id)
          }
          node.textContent=marks.base
-         if(s.campaign.sites[t.id])node.classList.add('find')
+         if(s.campaign.sites[t.id]&&!hostile)node.classList.add(isAnomaly(s.campaign.sites[t.id])?'anomaly':'find')
          if(hostile)node.style.background='#832a22'
          node.style.opacity=live?'1':'.72'
        }
@@ -266,7 +275,11 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      if(cost){
        const attack=cost==='Encounter'||cost.startsWith('Capture')
        add('rim',x,y+.048,z,.92,1,.92,attack?0xff692b:0x65ffea)
-       const node=document.createElement('span')
+       const node=document.createElement(cost==='Encounter'?'button':'span')
+       if(cost==='Encounter'){
+         node.setAttribute('aria-label','Engage at '+t.id)
+         node.onclick=()=>latest.current.onSelect(t.id)
+       }
        node.className='move-cost'+(attack?' attack':'')
        node.textContent=cost==='Encounter'?'⚔':attack?'−10':cost.split(' ')[0]
        host.append(node);labels.push({node,at:new T.Vector3(x,y+.03,z)})

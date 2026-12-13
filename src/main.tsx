@@ -1,5 +1,4 @@
-import {siteDescription} from './expeditions'
-import {groundRoutes} from './game'
+import {SiteActions} from './SiteActions'
 import {companyUnits,squadSize,unitLabel} from './roster'
 import {advantage} from './battleMap'
 import {Treasury} from './Treasury'
@@ -7,8 +6,8 @@ import {adjusted} from './tax'
 import {ResearchPanel} from './ResearchPanel'
 import {hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
-import {CampaignPanel,CompanyTools,Diplomacy} from './CampaignPanel'
-import {visibleForce,exploreSite,ownerName} from './campaign'
+import {CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from './CampaignPanel'
+import {visibleForce,exploreSite,ownerName,reorganize} from './campaign'
 import {TownPanel} from './TownPanel'
 import {townNames} from './towns'
 import {VillageTraining} from './VillageTraining'
@@ -48,7 +47,7 @@ function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:s
 }
 function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose:()=>void;wide?:boolean}){
   const ref=useRef<HTMLElement>(null);
-  useEffect(()=>{const prior=document.activeElement as HTMLElement|null;ref.current?.querySelector<HTMLButtonElement>('button')?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();if(e.key==='Tab'){const nodes=Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select,input,[tabindex="0"]')||[]);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};document.addEventListener('keydown',handler);return()=>{document.removeEventListener('keydown',handler);prior?.focus();};},[]);
+  useEffect(()=>{const prior=document.activeElement as HTMLElement|null;ref.current?.querySelector<HTMLButtonElement>('button')?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();onClose()}if(e.key==='Tab'){const nodes=Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select,input,[tabindex="0"]')||[]);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};document.addEventListener('keydown',handler);return()=>{document.removeEventListener('keydown',handler);prior?.focus();};},[]);
   return <div className="modal-backdrop"><section ref={ref} className={`modal ${wide?'village-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title"><button className="close-modal" onClick={onClose} aria-label="Close window"><X/></button><small>STEEL AND ALLOY · COUNCIL CHAMBERS</small><h2 id="dialog-title">{title}</h2>{children}</section></div>;
 }
 import {canRecover,stage,stages,goldRate,march,mobility,pace,speed,strength,reserve} from './realm'
@@ -61,6 +60,7 @@ function App(){
  const [command,send]=useState<MapCommand>({action:'home',sequence:0})
  const focus=(action:MapCommand['action'])=>send(c=>({action,sequence:c.sequence+1}))
  const [moving,aim]=useState<number|null>(null)
+ const [pending,setPending]=useState<string|null>(null)
  const targets=React.useMemo(()=>moving===null?new Map<string,string>():destinations(s,moving),[s,moving])
  useEffect(()=>{
    if(panel)aim(null)
@@ -100,7 +100,7 @@ function App(){
  }
  const idle=active<0&&civicPlans.some((_,i)=>!built(s,i))
  const city=()=>{show('City');open('Ironhaven')}
- const windowOpen=!!panel&&panel!=='Sector'
+ const windowOpen=!!pending||!!panel&&panel!=='Sector'
  const header=[['Gold',r.gold,goldRate(s),Coins],['Food',s.stock.supplies,rate.supplies,Wheat],['Materials',s.stock.materials,rate.materials,Box],['Knowledge',s.stock.data,rate.data,Book]] as const
  const discovery=s.research.active
  const available=researchChoices(s).filter(key=>!researchBlocked(s,key)).length
@@ -108,7 +108,6 @@ function App(){
  const danger=s.campaign.forces.some(f=>!f.patrol&&visibleForce(s,f.tile))
  const patrol=s.campaign.forces.find(f=>f.patrol&&(f.tile===id||f.patrol===id||f.goal===id))
  const finds=s.explored.filter(key=>s.campaign.sites[key])
- const route=known&&s.campaign.sites[id]?groundRoutes(s).get(id):undefined
  const localPatrol=s.campaign.forces.find(f=>f.patrol)
  const request=localPatrol?.patrol?r.villages[localPatrol.patrol]:undefined
  const wantsHelp=request?.status==='Neutral'&&!request.patron&&!request.trade
@@ -133,18 +132,19 @@ function App(){
    close();select(key);pick(unit);aim(unit)
  }
  function clickTile(key:string){
+   if(moving&&targets.get(key)==='Encounter'){setPending(key);return}
    if(visibleForce(s,key)?.kind==='Scout'){visit(key);return}
    if(moving!==null){
      if(targets.has(key)){
-       if(targets.get(key)==='Encounter'){visit(key);return}
        const next=moveUnit(s,moving,key)
        commit(next);select(key)
        if(next.troops<s.troops)tell('City captured · 10 troops lost')
-       if(moving&&(next.realm.villages[key]?.status==="Claimed"||next.realm.armies.find(u=>u.id===moving)?.roster?.includes('sapper')&&!blocked(next,'outpost',key)))visit(key)
-       if(!moving&&(next.campaign.sites[key]||facility(tileById(key,next)!)||!blocked(next,'outpost',key)))visit(key)
+       if(next.campaign.sites[key]||moving&&occupants(next,key).companies.length>1)visit(key)
+       else if(moving&&(next.realm.villages[key]?.status==="Claimed"||next.realm.armies.find(u=>u.id===moving)?.roster?.includes('sapper')&&!blocked(next,'outpost',key)))visit(key)
+       else if(!moving&&(facility(tileById(key,next)!)||!blocked(next,'outpost',key)))visit(key)
      }else{
        aim(null)
-       if(key===id||r.villages[key]&&s.explored.includes(key))visit(key)
+       if(key===id||(r.villages[key]||s.campaign.sites[key])&&s.explored.includes(key))visit(key)
      }
      return
    }
@@ -155,6 +155,26 @@ function App(){
    else visit(key)
  }
  if(s.battle)return <Battlefield demo={demo} state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
+ function confirmEncounter(target:string,company:NonNullable<typeof a>){
+   const force=visibleForce(s,target),v=r.villages[target]
+   const name=force?.kind??v?.name??tileById(target,s)?.name
+   const owner=force?.owner??v?.patron??target
+   const truce=s.campaign.rivals.some(f=>f.home===owner&&f.pact)
+   const marchCost=force?.kind==='Scout'?(scoutApproach(s,company,target)?.cost??1)-1:0
+   const cancel=()=>setPending(null)
+   const fight=()=>{
+     const next=force?.kind==='Scout'?interceptScout(s,company.id,target):beginBattle(s,target,company.id)
+     cancel()
+     if(!next.battle){tell('This target is out of reach.');return}
+     commit(next)
+   }
+   return <Modal title={'Engage '+name+'?'} onClose={cancel}>
+     <p>Company {company.id} · {unitLabel(companyUnits(company).length)} · {marchCost>0?marchCost+' to march + ':''}1 move to attack</p>
+     {truce&&<p>Attacking breaks your truce with {ownerName(owner)}.</p>}
+     {(v?.trade||v?.protected||!!v?.trust)&&<p>Attacking ends village agreements and resets trust.</p>}
+     <div className="engage-actions"><button onClick={cancel}>Cancel</button><button onClick={fight}>Yes, engage</button></div>
+   </Modal>
+ }
  const engage=scout?<div className="relic">
    {distance(t,tileById(CAPITAL,s)!)<=3&&scoutOwner&&!scoutOwner.located&&!scoutOwner.pact&&
      <p>Intercept before ending the turn to keep Ironhaven hidden.</p>}
@@ -181,7 +201,7 @@ function App(){
    else choose(key,unit)
  }} selected={id} command={command} disabled={windowOpen} onSelect={clickTile}/>
  {moving!==null&&<div className="move-hint"><b>{moving&&a?'Company '+moving+' · '+mobility(s,a):'Pioneer'}</b>
- <span>{targets.size?'Choose a highlighted tile · numbers show movement cost':'No moves available'}</span>
+ <span>{targets.size?'Choose a tile · numbers show move cost · ⚔ engage':'No moves available'}</span>
  <button onClick={()=>visit(id)}>Inspect</button><button onClick={()=>aim(null)}>Cancel</button></div>}
  <div className="chart-overlay"/>
  <header><b>Steel and Alloy</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{if(name==='Gold')return open('Treasury');if(name==='Knowledge')return open('Research');show('Economy');open('Ironhaven')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
@@ -201,15 +221,15 @@ function App(){
    {patrol.tile!==id&&<button onClick={()=>center(patrol.tile)}>Locate patrol</button>}
  </section>}
  {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>{engage}</section>}
- {known&&s.campaign.sites[id]&&<section className="relic"><b>{s.campaign.sites[id]}</b><p>{siteDescription(s.campaign.sites[id])}</p>
- {s.scout.tile===id?<button disabled={!s.scout.moves||!!contact} onClick={()=>{
-   const next=exploreSite(s,id)
-   commit(next);tell(next.log[0])
-   if(next.campaign.caravan>s.campaign.caravan)open('Treasury')
- }}>{s.scout.moves?'Explore · 1 move':'Explore next turn'}</button>:
- route?<button onClick={()=>commit(moveUnit(s,0,id))}>Send Pioneer · {route.length} moves{route.length===s.scout.moves?' · explore next turn':''}</button>:
- <button onClick={()=>{choose(s.scout.tile,0);focus('scout')}}>Locate Pioneer</button>}
- </section>}
+ {known&&s.campaign.sites[id]&&<SiteActions s={s} id={id} preferred={army}
+   locate={()=>{choose(s.scout.tile,0);focus('scout')}}
+   send={unit=>{commit(moveUnit(s,unit,id));pick(unit)}}
+   collect={unit=>{
+     const next=exploreSite(s,id,unit)
+     if(next===s)return
+     commit(next);tell(next.log[0])
+     if(next.campaign.caravan>s.campaign.caravan)open('Treasury')
+   }}/>}
  {known&&t.terrain==='ridge'&&<p>Mountain pass · +40% garrison defense</p>}
  <h2>{known?village?.name||t.name||site||land||(s.outposts.includes(id)?'Checkpoint':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
  {village&&<section className="relic">
@@ -238,6 +258,11 @@ function App(){
  {known&&!land&&t.resource&&(site||s.outposts.includes(id)||t.name)&&<p>{names[t.resource]} deposit</p>}
  {s.jobs.filter(j=>j.tile===id).map(j=><p key={j.id}>{titles[j.kind]} · {j.remaining} turns left</p>)}
  {id===CAPITAL&&<button onClick={city}>Manage Ironhaven · {reserve(s)} in reserve</button>}
+ {stack.companies.length>1&&<MergeCompanies key={id} s={s} companies={stack.companies} preferred={army} onMerge={(from,to)=>{
+   const next=reorganize(s,from,to)
+   if(next===s)return
+   commit(next);pick(to);tell('Company '+from+' merged into Company '+to)
+ }}/>}
  {stack.count>0&&<section className="roster"><strong>Select a formation</strong>
  {stack.pioneer&&<button data-unit="0" data-tile={id} aria-pressed={!a} onClick={()=>{choose(id,0)}}>⚒ Pioneer <span>{s.scout.moves}/4 moves</span></button>}
  {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {unitLabel(stack.unitCount)}</small>}
@@ -260,7 +285,8 @@ function App(){
  <strong>{idle?'Choose production →':active>=0?civicPlans[active][0]+' · '+turns(active)+' turns':'Manage Ironhaven'}</strong>
  {idle?'Ironhaven has idle builders':active>=0&&s.turn<6?'Send the Pioneer and company out':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
- {windowOpen&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
+ {pending&&a&&confirmEncounter(pending,a)}
+ {panel&&panel!=='Sector'&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
  {panel==='Treasury'&&<Treasury s={s} commit={commit}/>}
  {panel==='Realm'&&<><CampaignPanel s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start a new world</button>}</>}
  {panel==='Town'&&village&&<TownPanel s={s} id={id} commit={commit}/>}

@@ -43,6 +43,18 @@ function credit(s:State,a:Army){
  return rate>6?rate:a.marchCredit??(rate===6?6:0)
 }
 export const speed=(s:State,a:Army)=>Math.floor(credit(s,a)/6)+(a.roadMove??0)
+// A combined column inherits the most movement spent and only shared bonuses.
+export function mergeMovement(s:State,merged:Army,a:Army,b:Army){
+ merged.spent=Math.max(a.spent,b.spent)
+ merged.roadMove=Math.min(a.roadMove??0,b.roadMove??0)
+ delete merged.marchCredit
+ if(marchRate(s,merged)<=6){
+   // Newly slow columns start on their own schedule. Existing slow columns
+   // cannot gain banked movement by absorbing a fresh company.
+   const bank=(u:Army)=>marchRate(s,u)<=6?credit(s,u):credit(s,merged)
+   merged.marchCredit=Math.min(bank(a),bank(b))
+ }
+}
 export function refreshMarch(s:State,a:Army){
  const rate=marchRate(s,a)
  if(rate<=6)a.marchCredit=Math.min(12,Math.max(0,credit(s,a)-6*a.spent)+rate)

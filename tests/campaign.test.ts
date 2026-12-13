@@ -6,7 +6,7 @@ import {initialState,CAPITAL,serialize,deserialize,endTurn,world,facility,income
 import {assemble} from '../src/assembly'
 import {beginBattle,resolveBattle,roles,role,nextRound} from '../src/battle'
 import {checkResult,connected,expenses,exploreSite,promote,reorganize,repair,specialize,treaty,truce,visibleForce} from '../src/campaign'
-import {reserve,strength} from '../src/realm'
+import {reserve,strength,speed,refreshMarch} from '../src/realm'
 import {buildTown} from '../src/towns'
 import {destinations} from '../src/movement'
 
@@ -52,7 +52,47 @@ it('transfers veteran squads and merges without duplicating troops or movement',
  expect(merged.realm.armies[0].count).toBe(25)
  expect(reserve(merged)).toBe(0)
  s.realm.armies[0].spent=1
+ expect(reorganize(s,1,2,'rider')).toBe(s)
+ const afterMove=reorganize(s,1,2)
+ expect(afterMove.realm.armies[0].spent).toBe(1)
+ expect(speed(afterMove,afterMove.realm.armies[0])).toBe(3)
+})
+it('merges only companies on the same tile, retaining their roster, equipment and history',()=>{
+ const s=assemble(army(),{line:1,battery:0,rider:0})
+ const [a,b]=s.realm.armies
+ a.tile='26,25'
  expect(reorganize(s,1,2)).toBe(s)
+ expect(reorganize(s,1,1)).toBe(s)
+ b.tile=a.tile
+ Object.assign(a,{spent:2,heavy:true,walker:true,leader:true,supply:4,roadMove:1,
+   wounds:Array(20).fill(3),experience:Array(20).fill(2),casualties:['rider'],squadNames:{line:['First','Second']}})
+ Object.assign(b,{spent:1,casualties:['battery'],commander:2})
+ const n=deserialize(serialize(reorganize(s,1,2)))
+ expect(n.realm.armies).toHaveLength(1)
+ const merged=n.realm.armies[0]
+ expect(merged).toMatchObject({id:2,tile:'26,25',count:25,spent:2,heavy:true,walker:true,leader:true,commander:2,
+   supply:4,roadMove:0,casualties:['battery','rider'],squadNames:{line:['','First','Second']}})
+ expect(merged.wounds).toEqual([...Array(5).fill(0),...a.wounds!])
+ expect(merged.experience).toEqual([...Array(5).fill(0),...a.experience!])
+ expect(merged.roster).toEqual([...b.roster!,...a.roster!])
+ expect(destinations(n,2).size).toBe(0)
+ expect(reserve(n)).toBe(reserve(s))
+ expect(s.realm.armies).toHaveLength(2)
+})
+it('applies the new march rate immediately and never grants banked moves on a merge',()=>{
+ const s=assemble(army(),{line:1,battery:0,rider:0})
+ for(const a of s.realm.armies){a.count=60;a.roster=Array(60).fill('line')}
+ const n=reorganize(s,1,2),a=n.realm.armies[0]
+ expect(speed(n,a)).toBe(0)
+ refreshMarch(n,a)
+ expect(speed(n,a)).toBe(0)
+ refreshMarch(n,a)
+ expect(speed(n,a)).toBe(1)
+ s.realm.armies[0].count=110
+ s.realm.armies[0].marchCredit=4
+ s.realm.armies[1].count=110
+ s.realm.armies[1].marchCredit=8
+ expect(reorganize(s,1,2).realm.armies[0].marchCredit).toBe(4)
 })
 it('annexes after three protected turns and can specialize a linked town',()=>{
  const s=army(),id=Object.keys(s.realm.villages)[0]

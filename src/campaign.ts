@@ -1,7 +1,7 @@
-import {collectFind} from './expeditions'
+import {collectFind,isAnomaly} from './expeditions'
 import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
-import {strength,reserve,type Army} from './realm'
-import {companyRoster,recordLosses,materialCosts} from './roster'
+import {strength,reserve,speed,mergeMovement,type Army} from './realm'
+import {companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
 import {seededRandom} from './random'
 import type {Role} from './battle'
 import {roads} from './towns'
@@ -53,14 +53,42 @@ export function veteran(a:Army){
 export function promote(a:Army){
  a.experience=Array.from({length:a.count},(_,i)=>Math.min(4,(a.experience?.[i]??0)+1))
 }
+export function mergedCompany(s:State,from:Army,to:Army):Army{
+ const combined:Army={
+   ...to,count:to.count+from.count,roster:[...companyRoster(to),...companyRoster(from)],
+   heavy:to.heavy||from.heavy,walker:to.walker||from.walker,leader:to.leader||from.leader,
+   supply:Math.min(to.supply??capacity(to),from.supply??capacity(from)),
+   casualties:[...to.casualties??[],...from.casualties??[]]
+ }
+ for(const key of ['experience','wounds'] as const){
+   if(to[key]||from[key])combined[key]=[to,from].flatMap(a=>Array.from({length:a.count},(_,i)=>a[key]?.[i]??0))
+ }
+ if(to.squadNames||from.squadNames){
+   combined.squadNames={}
+   for(const kind of kinds){
+     const names=[to,from].flatMap(a=>companyUnits(a).filter(u=>u.kind===kind).map((_,i)=>a.squadNames?.[kind]?.[i]??''))
+     if(names.some(Boolean))combined.squadNames[kind]=names
+   }
+ }
+ mergeMovement(s,combined,from,to)
+ return combined
+}
+
 export function reorganize(s:State,from:number,to:number,kind?:Role){
+ if(s.battle||s.campaign.result||from===to)return s
  const n=structuredClone(s),units=n.realm.armies,a=units.find(u=>u.id===from),b=units.find(u=>u.id===to)
- if(!a||!b||a===b||a.tile!==b.tile||a.spent||b.spent||s.battle)return s
+ if(!a||!b||a.tile!==b.tile)return s
+ if(!kind){
+   units[units.indexOf(b)]=mergedCompany(s,a,b)
+   units.splice(units.indexOf(a),1)
+   return n
+ }
+ if(a.spent||b.spent)return s
  const source=companyRoster(a),dest=companyRoster(b)
- const start=kind?source.indexOf(kind):0
+ const start=source.indexOf(kind)
  if(start<0)return s
- let count=kind?1:a.count
- while(kind&&count<5&&source[start+count]===kind)count++
+ let count=1
+ while(count<5&&source[start+count]===kind)count++
  const xp=a.experience??Array(a.count).fill(0),other=b.experience??Array(b.count).fill(0)
  const damage=a.wounds?.splice(start,count)
  if(damage&&!b.wounds)b.wounds=Array(b.count).fill(0)
@@ -98,10 +126,21 @@ export function truce(s:State,home:string){
  n.realm.gold-=80;n.campaign.rivals.find(v=>v.home===home)!.pact=8
  return n
 }
-export function exploreSite(s:State,id:string){
- if(s.campaign.result||forceAt(s,id)||!s.campaign.sites[id]||s.scout.tile!==id||!s.scout.moves||s.battle)return s
+// Unit zero is the Pioneer, as in movement orders. Only the chosen unit pays.
+export function canExploreSite(s:State,id:string,unit:number){
+ const site=s.campaign.sites[id]
+ if(!site||s.battle||s.campaign.result||forceAt(s,id)||!s.explored.includes(id))return false
+ if(unit===0)return s.scout.tile===id&&s.scout.moves>0
+ if(isAnomaly(site))return false
+ const a=s.realm.armies.find(u=>u.id===unit)
+ return !!a&&a.count>0&&a.tile===id&&a.spent<speed(s,a)
+}
+export function exploreSite(s:State,id:string,unit=0){
+ if(!canExploreSite(s,id,unit))return s
  const n=structuredClone(s),site=n.campaign.sites[id]
- delete n.campaign.sites[id];n.scout.moves--
+ delete n.campaign.sites[id]
+ if(unit===0)n.scout.moves--
+ else n.realm.armies.find(u=>u.id===unit)!.spent++
  const roll=seededRandom(s.seed+hex(s,id).q+hex(s,id).r*50)()
  let report=collectFind(n,id,site)
  if(!report) {
@@ -323,7 +362,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
      const site=signal()<.5?'Vault colony':'Lost metropolis'
      c.sites[t.id]=site
      if(!s.explored.includes(t.id))s.explored.push(t.id)
-     events.push('Transmission · '+site+' at '+t.id+'. Send the Pioneer.')
+     events.push('Anomaly · '+site+' at '+t.id+'. Send the Pioneer.')
      if(site==='Vault colony')spawn(s,t.id,'Raiders',12,CAPITAL)
      else if(s.city.online.length||signal()<.25)spawn(s,t.id,'Automata',16,CAPITAL)
    }

@@ -11,6 +11,19 @@ export const finds={
  'Merchant caravan':'Trade 40 food for 20 gold once per turn for three turns.'
 }
 const names=Object.keys(finds) as (keyof typeof finds)[]
+// Keep the stored site names stable so existing maps gain the same access rules.
+export function siteKind(site:string){
+ switch(site){
+   case 'Abandoned convoy':
+   case 'Data cache':
+   case 'Old barracks':return 'Cache'
+   case 'Merchant caravan':
+   case 'Refugee camp':return 'Contact'
+   default:return 'Anomaly'
+ }
+}
+export const isAnomaly=(site:string)=>siteKind(site)==='Anomaly'
+export const siteAccess=(site:string)=>isAnomaly(site)?'Pioneer only':'Any unit'
 export function siteDescription(site:string){
  return Object.hasOwn(finds,site)?finds[site as keyof typeof finds]:site==='Vault colony'?'Rescue 60 settlers.':'Search for salvage. A cave-in may end the expedition.'
 }
@@ -31,12 +44,13 @@ export function seedExpeditions(s:State){
  }
  // Both signals can be reached and searched with four Pioneer moves.
  const nearby=available.filter(t=>distance(t,home)>=2&&distance(t,home)<=3)
- const first=pick(nearby)
+ // Put the shared site two steps away so even a route over a ridge leaves
+ // the starting company enough movement to collect it immediately.
+ const first=pick(nearby.filter(t=>distance(t,home)===2))
  const separated=nearby.filter(t=>distance(t,first)>=3)
  const second=pick(separated.length?separated:nearby.filter(t=>t!==first))
- const type=pick(names)
- place(first,type)
- place(second,pick(names.filter(name=>name!==type)))
+ place(first,pick(names.filter(name=>!isAnomaly(name))))
+ place(second,pick(['Derelict machinery','Vault colony']))
  // Spread hidden finds across the rest of the world without revealing their positions.
  const distant=available.filter(t=>distance(t,home)>=5)
  for(let tries=0;tries<400&&placed.length<62;tries++){

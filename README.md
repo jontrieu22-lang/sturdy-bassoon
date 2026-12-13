@@ -34,7 +34,7 @@ Play is open-ended. You can continue past turn 50, complete research and conquer
 
 Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Company 1 starts with two Musketeer units and one Sapper unit. Each draws five people from the strategic reserve, leaving five available. The company costs three gold and three food per turn in field upkeep. Choose any combination of these opening moves.
 
-- **Explore.** Select one of the two gold expedition beacons or open Frontier. Send the Pioneer and spend one move to search. Each starting site is reachable and searchable on turn one. Further sites appear through exploration.
+- **Explore.** Select a beacon or open Frontier. Any company or the Pioneer can claim a gold cache or visit a contact. Only the Pioneer can investigate a blue anomaly. The chosen unit spends one move on the site. You can clear both starting sites on turn one by sending the company and Pioneer in different directions.
 - **Expand.** Select the company badge and move to a highlighted tile. Its Sappers can build a checkpoint within three hexes of a connected settlement. A checkpoint near a foundry lets you restart it for 80 gold once construction finishes.
 - **Deal with a village.** Trade, negotiate protection, or march next door to fight. A roaming Automata patrol can contest a nearby materials deposit during turns 2–4. Defeating it yields 90 materials and 25 gold. A neutral village requesting protection also opens trade for free. Early rival scouts can be intercepted before they locate Ironhaven.
 - **Develop.** The Granary, Workshop, Archive, Trading Post and Barracks cost 12, 14, 16, 18 and 18 production respectively. The Trading Post earns eight gold per turn. Barracks cut the Army Assembler gold price by 20%. Research runs independently of construction.
@@ -89,7 +89,11 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 [Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. Survivors carry damage into the next fight and recover 20% of maximum HP per turn in a friendly city or claimed village.
 
-Select a visible rival scout and choose **Attack scout**. A company automatically approaches along an affordable route and spends one move to start the battle. Defeat the scout before it reports Ironhaven's position. Each scout is one individual with 10 HP and the infantry combat profile.
+Select a company and click a highlighted ⚔ to see the target and movement cost. **Yes, engage** starts combat. **Cancel** or Escape keeps the company selected without spending movement.
+
+To merge, move two companies onto the same tile and select their shared badge. Choose the company to keep and click **Merge**. The combined army uses that company's commander, keeps the strongest equipment, and inherits the higher movement expenditure and lower supply. Its new size determines its pace. You can merge after moving. Individual transfers still require two unspent companies.
+
+You can also select a visible rival scout and choose **Attack scout**. A company automatically approaches along an affordable route and spends one move to start the battle. Defeat the scout before it reports Ironhaven's position. Each scout is one individual with 10 HP and the infantry combat profile.
 
 | Unit | HP | AP | Reach | Special rule |
 | --- | --- | --- | --- | --- |

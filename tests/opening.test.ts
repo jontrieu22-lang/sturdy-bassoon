@@ -1,13 +1,13 @@
 import {expect,it} from 'vitest'
 import {initialState,serialize,deserialize,endTurn,groundRoutes,moveScout,blocked,distance,tileById,CAPITAL,district,built,world,facility} from '../src/game'
-import {goldRate,reserve} from '../src/realm'
+import {goldRate,reserve,speed} from '../src/realm'
 import {quote,assemble} from '../src/assembly'
 import {exploreSite} from '../src/campaign'
 import {beginBattle,resolveBattle} from '../src/battle'
 import {startDiscovery} from '../src/research'
 import {armyRoutes,moveUnit} from '../src/movement'
 import {markers} from '../src/markers'
-import {tradeCaravan,finds} from '../src/expeditions'
+import {tradeCaravan,finds,isAnomaly} from '../src/expeditions'
 
 it('guarantees two different first-turn finds and an independent deployed company',()=>{
  const rewards=new Set<string>()
@@ -15,7 +15,13 @@ it('guarantees two different first-turn finds and an independent deployed compan
    const s=initialState(seed),routes=groundRoutes(s)
    const sites=s.explored.filter(key=>s.campaign.sites[key])
    expect(sites).toHaveLength(2)
-   expect(s.campaign.sites[sites[0]]).not.toBe(s.campaign.sites[sites[1]])
+   const shared=sites.find(id=>!isAnomaly(s.campaign.sites[id]))!
+   const anomaly=sites.find(id=>isAnomaly(s.campaign.sites[id]))!
+   expect(markers(s,tileById(anomaly,s)!).base).toContain('Anomaly')
+   const looted=exploreSite(moveUnit(s,1,shared),shared,1)
+   expect(looted.campaign.sites[shared]).toBeUndefined()
+   const searched=exploreSite(moveScout(looted,anomaly),anomaly)
+   expect(searched.campaign.sites[anomaly]).toBeUndefined()
    for(const id of sites){
      rewards.add(s.campaign.sites[id])
      expect(routes.get(id)!.length).toBeLessThan(4)
@@ -31,7 +37,38 @@ it('guarantees two different first-turn finds and an independent deployed compan
    expect(n.scout.tile).toBe(sites[0])
    expect(blocked(n,'outpost',foundry.id)).toBeNull()
  }
- expect(rewards.size).toBe(Object.keys(finds).length)
+ expect(rewards).toEqual(new Set([...Object.keys(finds),'Vault colony']))
+})
+
+it('lets ordinary companies collect unguarded caches once, charging only the selected company',()=>{
+ const s=assemble(initialState(42),{line:1,rider:0,battery:0})
+ s.campaign.sites[CAPITAL]='Abandoned convoy'
+ expect(exploreSite(s,CAPITAL,99)).toBe(s)
+ const a=s.realm.armies[1]
+ a.spent=speed(s,a)
+ expect(exploreSite(s,CAPITAL,2)).toBe(s)
+ a.spent=0
+ a.tile='26,25'
+ expect(exploreSite(s,CAPITAL,2)).toBe(s)
+ a.tile=CAPITAL
+ s.campaign.forces.push({id:99,tile:CAPITAL,kind:'Raiders',count:10,owner:'',goal:CAPITAL})
+ expect(exploreSite(s,CAPITAL,2)).toBe(s)
+ s.campaign.forces.pop()
+ const n=deserialize(serialize(exploreSite(s,CAPITAL,2)))
+ expect(n.realm.gold).toBe(s.realm.gold+20)
+ expect(n.realm.armies.map(u=>u.spent)).toEqual([0,1])
+ expect(n.scout.moves).toBe(s.scout.moves)
+ expect(exploreSite(n,CAPITAL,1)).toBe(n)
+ expect(exploreSite(n,CAPITAL,0)).toBe(n)
+})
+it('reserves anomalies for the Pioneer, even with Sappers on the same tile',()=>{
+ for(const site of ['Derelict machinery','Vault colony','Lost metropolis']){
+   const s=initialState(42)
+   s.campaign.sites[CAPITAL]=site
+   const saved=deserialize(serialize(s))
+   expect(exploreSite(saved,CAPITAL,1)).toBe(saved)
+   expect(exploreSite(saved,CAPITAL,0).campaign.sites[CAPITAL]).toBeUndefined()
+ }
 })
 
 function collect(name:keyof typeof finds){

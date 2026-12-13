@@ -1,10 +1,10 @@
-import {siteDescription} from './expeditions'
+import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
-import {squadSize,kinds,companyRoster,companyUnits,maxHP} from './roster'
+import {mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
+import {squadSize,kinds,unitLabel,companyRoster,companyUnits,maxHP} from './roster'
 import {roles} from './battle'
-import type {Army} from './realm'
+import {mobility,pace,type Army} from './realm'
 
 type Props={s:State;commit:(s:State)=>void}
 export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props){
@@ -28,9 +28,10 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
      <small>Clear the patrol for 90 materials and 25 gold →</small>
    </button>
  })}
- {sites.length>0&&<><h3>Pioneer expeditions</h3>
+ {sites.length>0&&<><h3>Expedition sites</h3>
  <div className="front-grid">{sites.map(key=><button key={key} onClick={()=>center(key)}>
-   <b>◇ {c.sites[key]} · {key}</b><br/>{siteDescription(c.sites[key])}<br/>View site →
+   <small>{siteKind(c.sites[key])} · {siteAccess(c.sites[key])}</small><br/>
+   <b>{c.sites[key]} · {key}</b><br/>{siteDescription(c.sites[key])}<br/>View site →
  </button>)}</div></>}
  {(village||foundry)&&<><h3>Near Ironhaven</h3>
  <div className="front-grid">
@@ -64,6 +65,25 @@ export function Diplomacy({s,id,commit}:Props&{id:string}){
  <p>{v.trade?'Attacking ends trade. ':''}A second raid sends survivors to a rival for protection.</p>
  </section>
 }
+export function MergeCompanies({s,companies,preferred,onMerge}:{
+ s:State;companies:Army[];preferred:number;onMerge:(from:number,to:number)=>void
+}){
+ const [destination,setDestination]=useState(preferred)
+ const [source,setSource]=useState(0)
+ const to=companies.find(u=>u.id===destination)??companies[0]
+ const others=companies.filter(u=>u!==to)
+ const from=others.find(u=>u.id===source)??others[0]
+ const result=mergedCompany(s,from,to)
+ const option=(u:Army)=><option key={u.id} value={u.id}>Company {u.id} · {unitLabel(companyUnits(u).length)}</option>
+ return <section className="merge-companies">
+   <label>Keep <select value={to.id} onChange={e=>setDestination(Number(e.target.value))}>{companies.map(option)}</select></label>
+   {others.length>1&&<label>Add <select value={from.id} onChange={e=>setSource(Number(e.target.value))}>{others.map(option)}</select></label>}
+   <p>{fieldNames[commander(to)]} · {result.walker?'Walker':result.heavy?'Heavy':'Light'}<br/>
+     {unitLabel(companyUnits(result).length)} · {mobility(s,result)} · {pace(s,result)}</p>
+   <button onClick={()=>onMerge(from.id,to.id)}>Merge Company {from.id} into {to.id}</button>
+ </section>
+}
+
 export function CompanyTools({s,a,commit}:Props&{a:Army}){
  const roster=companyRoster(a),xp=a.experience??[]
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
@@ -76,8 +96,8 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
    const score=Math.min(...Array.from({length:size},(_,i)=>xp[start+i]??0))
    return <p key={start}>{roles[kind].name} · {hp}/{maxHP[kind]} HP · {score>=4?'Elite':score>=2?'Veteran':'Regular'}</p>
  })}</details>
- {others.map(b=><section key={b.id}><p>To Company {b.id} · Both companies must be unspent.</p>
- <button disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id))}>Merge all</button>
+ {others.map(b=><section key={b.id}><p>To Company {b.id} · Individual transfers require two unspent companies.</p>
+ <button onClick={()=>commit(reorganize(s,a.id,b.id))}>Merge into Company {b.id}</button>
  {kinds.filter(k=>roster.includes(k)).map(k=><button key={k} disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id,k))}>Transfer {roles[k].name}</button>)}</section>)}
  </div>
 }
