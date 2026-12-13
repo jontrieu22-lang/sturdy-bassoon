@@ -24,14 +24,14 @@ it('lets a mixed company establish a connected checkpoint without moving the Pio
  recordLosses(n.realm.armies[0],Array(5).fill('line'))
  expect(blocked(n,'outpost',id)).toMatch(/Sappers/)
 })
-it('uses slower armored Sappers with extended direct range and minimum one damage',()=>{
+it('uses armored Sappers with short direct range and minimum one damage',()=>{
  const s=exercise(initialState(42),false,42,true)
  const b=chooseDemoRoster(s,['sapper','line','battery','line','rider','line']).battle!
  const u=b.squads[0],v=b.squads.find(x=>x.enemy)!
  b.walls=[];b.hills=[];b.cover=[];u.pos=55;v.pos=58
  expect(stride(b,u)).toBe(2)
- expect(inRange(b,u,61)).toBe(true)
- expect(inRange(b,u,62)).toBe(false)
+ expect(inRange(b,u,58)).toBe(true)
+ expect(inRange(b,u,59)).toBe(false)
  expect(damage(b,v,u)).toBe(3)
  b.cover=[55]
  expect(damage(b,v,u)).toBe(2)

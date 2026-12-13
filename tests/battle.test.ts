@@ -82,12 +82,12 @@ it('stages reinforcements for a large city encounter and captures it once',()=>{
 })
 it('supports a cavalry move, single strike and withdrawal',()=>{
  const b=demo().battle!,c=b.squads.find(u=>u.role==='rider'&&!u.enemy)!,v=b.squads.find(u=>u.enemy)!
- b.walls=[];b.cover=[];b.troughs=[];b.squads=[c,v];c.pos=33;v.pos=37
- const moved=act(b,c.id,36)
- const hit=act(moved,c.id,37)
+ b.walls=[];b.cover=[];b.troughs=[];b.squads=[c,v];c.pos=33;v.pos=36
+ const moved=act(b,c.id,35)
+ const hit=act(moved,c.id,36)
  expect(hit.squads[0].ap).toBe(2)
  expect(hit.squads[1].hp).toBe(4)
- expect(act(hit,c.id,37)).toBe(hit)
+ expect(act(hit,c.id,36)).toBe(hit)
  const back=act(hit,c.id,33)
  expect(back.squads[0].pos).toBe(33)
  expect(back.squads[0].ap).toBe(1)
@@ -98,7 +98,7 @@ it('uses the same damage from every side for both teams',()=>{
  for(const enemy of [false,true]){
    const v={...b.squads[0],pos:60,enemy,role:'line' as const}
    for(const kind of ['line','rider','battery'] as const){
-     const distance=kind==='rider'?1:4
+     const distance=kind==='rider'?1:3
      for(const step of [-11,-1,1,11]){
        const u={...v,enemy:!enemy,role:kind,pos:60+distance*step}
        for(const role of ['line','rider','battery','sapper'] as const){
@@ -111,21 +111,21 @@ it('uses the same damage from every side for both teams',()=>{
 })
 it('applies cover and distant volley penalties together',()=>{
  const b=demo().battle!,u=b.squads[0],v=b.squads.find(x=>x.enemy)!
- u.pos=33;v.pos=38;b.walls=[];b.cover=[]
+ u.pos=33;v.pos=37;b.walls=[];b.cover=[];b.hills=[]
  expect(inRange(b,u,v.pos)).toBe(true)
  expect(damage(b,u,v)).toBe(3)
  b.cover=[v.pos];expect(damage(b,u,v)).toBe(2)
  expect(act(b,u.id,v.pos).squads.find(x=>x.id===v.id)?.hp).toBe(8)
- v.pos=39;expect(inRange(b,u,v.pos)).toBe(false)
+ v.pos=38;expect(inRange(b,u,v.pos)).toBe(false)
 })
 it('arc artillery ignores walls but cannot fire close or after moving',()=>{
  const b=demo().battle!,u=b.squads.find(x=>x.role==='battery')!
  u.pos=55;b.walls=[57]
  expect(inRange(b,u,56)).toBe(false)
- expect(inRange(b,u,63)).toBe(true)
+ expect(inRange(b,u,61)).toBe(true)
  expect(inRange(b,{...u,role:'line'},59)).toBe(false)
  const moved=act(b,u.id,56)
- expect(inRange(moved,moved.squads.find(x=>x.id===u.id)!,63)).toBe(false)
+ expect(inRange(moved,moved.squads.find(x=>x.id===u.id)!,61)).toBe(false)
 })
 it('plays legal paths around walls and occupied squares',()=>{
  const b=demo().battle!,beats:Beat[]=[]
@@ -174,7 +174,7 @@ it('blocks the whole artillery square even on hills and across diagonals',()=>{
    const u={...b.squads[0],role:'battery' as const,pos:60,enemy}
    for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++)expect(inRange(b,u,60+x+y*11)).toBe(Math.abs(x)===3||Math.abs(y)===3)
    expect(inRange(b,u,60+4+3*11)).toBe(true)
-   expect(inRange(b,u,60+5+4*11)).toBe(true)
+   expect(inRange(b,u,60+5+3*11)).toBe(false)
    expect(inRange(b,u,60+5+5*11)).toBe(false)
  }
 })
@@ -211,22 +211,22 @@ it('spends multiple AP on a single legal path with an obstacle detour',()=>{
  expect(beats[0].path).toHaveLength(5)
  expect(beats[0].path).not.toContain(34)
  u.role='rider';u.ap=3
- expect(moveCosts(b,u).get(40)).toBe(3)
- expect(act(b,u.id,40).squads[0].ap).toBe(0)
+ expect(moveCosts(b,u).get(37)).toBe(3)
+ expect(act(b,u.id,37).squads[0].ap).toBe(0)
 })
 it('extends ranged attacks on hills but preserves melee and minimum range',()=>{
  const b=demo().battle!,u=b.squads[0]
  b.walls=[];b.hills=[44];u.pos=44
- expect(inRange(b,u,50)).toBe(true)
- expect(inRange(b,{...u,role:'battery'},53)).toBe(true)
+ expect(inRange(b,u,49)).toBe(true)
+ expect(inRange(b,{...u,role:'battery'},51)).toBe(true)
  expect(inRange(b,{...u,role:'battery'},46)).toBe(false)
  expect(inRange(b,{...u,role:'rider'},46)).toBe(false)
  b.hills=[]
- expect(inRange(b,u,50)).toBe(false)
+ expect(inRange(b,u,49)).toBe(false)
 })
 it('charges a full extra AP for entering a trough and animates cheaper detours',()=>{
  const b=demo().battle!,u=b.squads[0],beats:Beat[]=[]
- b.walls=[];b.troughs=[46];u.pos=45
+ b.walls=[];b.troughs=[46];u.pos=45;u.specialty='Scout'
  expect(moveCosts(b,u).get(46)).toBe(2)
  expect(act(b,u.id,46).squads[0].ap).toBe(0)
  expect(act(b,u.id,47,beats).squads[0].ap).toBe(0)
@@ -243,7 +243,7 @@ it('limits artillery at close range and reduces long shots on both sides',()=>{
    expect(inRange(b,u,47)).toBe(true)
    expect(inRange(b,u,48)).toBe(true)
    expect(damage(b,u,v)).toBe(5)
-   expect(damage(b,u,{...v,pos:51})).toBe(4)
+   expect(damage(b,u,{...v,pos:50})).toBe(4)
  }
 })
 it('keeps every layout connected with open deployment lanes',()=>{
@@ -315,11 +315,11 @@ it('lets demo players customize six squads against larger opposing forces',()=>{
    expect(b.squads.filter(u=>u.enemy)).toEqual(s.battle!.squads.filter(u=>u.enemy))
  }
 })
-it('allows one adjacent cavalry strike after a full 12-tile move',()=>{
+it('allows one adjacent cavalry strike after a full 6-tile move',()=>{
  const b=demo().battle!,r=b.squads.find(u=>!u.enemy&&u.role==='rider')!
  const [v,w]=b.squads.filter(u=>u.enemy)
  b.squads=[r,v,w];b.walls=[];b.troughs=[];b.cover=[]
- r.pos=0;v.pos=43;w.pos=53
+ r.pos=36;v.pos=43;w.pos=53
  const moved=act(b,r.id,42),spent=moved.squads[0]
  expect(spent).toMatchObject({pos:42,ap:0})
  expect(canAct(moved,spent)).toBe(true)
@@ -330,7 +330,7 @@ it('allows one adjacent cavalry strike after a full 12-tile move',()=>{
    expect(hit.squads.find(x=>x.id===enemy.id)?.hp).toBe(enemy.hp-6)
    expect(hit.squads[0]).toMatchObject({attacked:true,ap:1})
    expect(canAct(hit,hit.squads[0])).toBe(true)
-   expect(act(hit,r.id,38).squads[0]).toMatchObject({attacked:true,ap:0,pos:38})
+   expect(act(hit,r.id,40).squads[0]).toMatchObject({attacked:true,ap:0,pos:40})
    expect(act(hit,r.id,enemy===v?w.pos:v.pos)).toBe(hit)
  }
  expect(inRange(moved,{...spent,role:'line'},43)).toBe(false)
@@ -411,4 +411,36 @@ it('enforces practice budgets and resizes both companies without changing defend
  }
  const campaign=exercise(initialState(42))
  expect(chooseDemoRoster(campaign,['line'])).toBe(campaign)
+})
+
+it('leaves room to maneuver from forward deployment on standard practice maps',()=>{
+ const state=initialState(42)
+ for(let seed=0;seed<50;seed++){
+   const s=chooseDemoRoster(exercise(state,false,seed,true),['line','rider','battery','sapper'])
+   const b=startCombat(formation(s.battle!,'Wedge'))
+   const enemies=b.squads.filter(u=>u.enemy)
+   for(const u of b.squads.filter(u=>!u.enemy)){
+     const options=moveCosts(b,u)
+     options.set(u.pos,0)
+     for(const [pos,cost] of options){
+       expect(enemies.some(v=>inRange(b,{...u,pos,ap:u.ap-cost},v.pos))).toBe(false)
+     }
+   }
+ }
+})
+
+it('keeps each role within its open-ground movement and firing limits on either team',()=>{
+ const b=demo().battle!
+ b.walls=[];b.troughs=[];b.hills=[]
+ for(const enemy of [false,true]){
+   for(const [role,ap,move,fire] of [['line',2,4,4],['sapper',2,4,3],['battery',2,2,6],['rider',3,6,1]] as const){
+     const u={...b.squads[0],role,ap,enemy,pos:55}
+     b.squads=[u]
+     const options=moveCosts(b,u)
+     expect(options.get(55+move)).toBe(ap)
+     expect(options.has(56+move)).toBe(false)
+     expect(inRange(b,u,55+fire)).toBe(true)
+     expect(inRange(b,u,56+fire)).toBe(false)
+   }
+ }
 })

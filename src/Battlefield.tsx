@@ -134,7 +134,7 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[])=>void}){
  <div className="choices">{kinds.map(k=><button key={k} disabled={left<squadCosts[k]} onClick={()=>setOrder([...order,k])}>
  <span><Miniature kind={k}/></span><strong>{roles[k].name}</strong>
  <b>{squadCosts[k]} resources</b>
- <small>{maxHP[k]} HP · {roles[k].ap} AP · Range {roles[k].min}–{roles[k].max}</small>
+ <small>{maxHP[k]} HP · {roles[k].ap} AP · Move {roles[k].move}/AP · Range {roles[k].min}–{roles[k].max}</small>
  {k==='line'?'Ranged volleys':k==='rider'?'×1.5 damage vs all units':k==='sapper'?'Armor and sandbags':'5×5 blind spot · 2 AP to fire'}
  </button>)}</div>
  <h2>Your company</h2>

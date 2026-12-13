@@ -111,10 +111,10 @@ export function reach(b:Battle,origin:number,limit:number,movement=true){
 }
 export type Role='line'|'rider'|'battery'|'sapper'
 export const roles={
- line:{power:4,name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles.'},
- rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Strike once, even after moving at full range. Gain 1 movement AP immediately after paying the strike cost. ×1.5 damage against all units.'},
- sapper:{power:3,name:'Sappers',symbol:'S',min:1,max:6,ap:2,move:2,tip:'Armor absorbs 1 damage per hit. Firing ends activation. Builds checkpoints on the world map.'},
- battery:{power:5,name:'Arc artillery',symbol:'A',min:3,max:8,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
+ line:{power:4,name:'Laser musketeers',symbol:'M',min:1,max:4,ap:2,move:2,tip:'A volley ends your turn. Less damage at 4+ tiles.'},
+ rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:2,tip:'Strike once, even after moving at full range. Gain 1 movement AP immediately after paying the strike cost. ×1.5 damage against all units.'},
+ sapper:{power:3,name:'Sappers',symbol:'S',min:1,max:3,ap:2,move:2,tip:'Armor absorbs 1 damage per hit. Firing ends activation. Builds checkpoints on the world map.'},
+ battery:{power:5,name:'Arc artillery',symbol:'A',min:3,max:6,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Needs 2 AP. −1 damage at 6+ tiles.'}
 }
 export function role(u:Squad){return u.role??'line'}
 const callsigns=['Kestrel','Hearth','Falcon','Forge','Ember','Rook','Copper','Storm']
@@ -161,7 +161,7 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const kind=role(u),d=range(u.pos,v.pos)
  const base=Math.ceil(roles[kind].power*(u.enemy?1:b.bonus))
  const multiplier=kind==='rider'?1.5:1
- const drop=((kind==='line'||kind==='sapper')&&d>=roles[kind].max)||(kind==='battery'&&d>=7)?1:0
+ const drop=Number(kind!=='rider'&&d>=roles[kind].max)
  const armor=Number(role(v)==='sapper')+Number(v.specialty==='Sentinel')
  const veteran=Number(isVeteran(u))
  const standard=Number(!u.enemy&&b.squads.some(a=>xpOf(a)>=200&&a.id!==u.id&&range(a.pos,u.pos)===1))
@@ -284,7 +284,7 @@ export function nextRound(b:Battle,beats?:Beat[]){
        const dist=range(pos,v.pos)
        const retreatBonus=hit&&role(u)==='rider'?40:0
        const score=retreatBonus+(hit?100+damage(n,probe,v)*10:0)+(coverLevel(n,pos)*(hit?2:0.4))
-         -(battery?Math.abs(6-dist):hit?-dist:dist)+(pos===u.pos?0.25:0)
+         -(battery?Math.abs(roles.battery.max-1-dist):hit?-dist:dist)+(pos===u.pos?0.25:0)
        if(score>best){best=score;move=pos;target=hit?v:undefined}
      }
    }
