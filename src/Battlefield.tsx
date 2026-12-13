@@ -88,10 +88,10 @@ function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
 function UnitHealth({hp,max}:{hp:number,max:number}){
  return <span className="unit-health" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>
    <span>{hp}</span>
-   <svg viewBox={max<=10?"0 0 39 24":"0 0 60 24"} aria-hidden="true">
+   <svg viewBox={max<=10?"0 0 44 24":"0 0 68 24"} aria-hidden="true">
      {Array.from({length:max},(_,i)=>{
-       const group=Math.floor(i/5)*21,stroke=i%5,x=group+3+4*stroke
-       return <path key={i} className={i<hp?'lit':''} d={stroke===4?`M${group+1} 18l16 -12`:`M${x} 3v18`}/>
+       const x=2+4*i+4*Math.floor(i/5)
+       return <path key={i} className={i<hp?'lit':''} d={`M${x} 3v18`}/>
      })}
    </svg>
  </span>
