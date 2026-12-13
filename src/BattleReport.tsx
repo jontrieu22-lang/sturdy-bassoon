@@ -1,3 +1,4 @@
+import {RankBadge} from './RankBadge'
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
@@ -62,7 +63,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
      const draft=decisions[u.id],specialty=draft?.specialty
      return <article key={u.id}>
       <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name}</b><strong>+{earned} XP</strong></div>
-      <div className="xp-line"><span>{current.xp>=50?'★ ':''}{current.name}</span><span>{xp} XP total</span></div>
+      <div className="xp-line"><span><RankBadge name={current.name}/>{current.name}</span><span>{xp} XP total</span></div>
       {!!earned&&<p>{Object.entries(gains).map(([key,value])=>key+' +'+value).join(' · ')}</p>}
       {ranks.filter(r=>r.xp>previous.xp&&r.xp<=xp).map(r=><div className="rank-up" key={r.name}>{r.name} · {r.reward}</div>)}
       {nameDue&&<div className="ceremony">

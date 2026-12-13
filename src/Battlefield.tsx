@@ -1,3 +1,4 @@
+import {RankBadge} from './RankBadge'
 import {Piece} from './Piece'
 import {CombatGuide,MoveMarks,FieldTour,type TourStep} from './CombatGuide'
 import {canPlace,place,formation,formations,startCombat} from './deployment'
@@ -7,7 +8,7 @@ import {practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,s
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useLayoutEffect,useRef,useState} from 'react'
-import {Shield,ShieldHalf,Mountain,Waves,Flag,Star,Shuffle,ChevronRight} from 'lucide-react'
+import {Shield,ShieldHalf,Mountain,Waves,Flag,Shuffle,ChevronRight} from 'lucide-react'
 import {columns,maxRange,type Squad,maxHP,artilleryDeadZone,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,unitsLeft,unitMax,result,type Battle} from './battle'
 import {BattleReport} from './BattleReport'
 import {rank,nextReward,perks,xpOf,total,specialties} from './experience'
@@ -80,7 +81,7 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
 function Experience({unit}:{unit:Squad}){
  const xp=xpOf(unit),earned=total(unit.gains??{}),next=nextReward(unit)
  return <div className="xp-readout">
-   <div className="xp-line"><b>{isVeteran(unit)&&'★ '}{rank(xp).name}</b><span>{xp+earned} XP{earned>0&&' (+'+earned+')'}</span></div>
+   <div className="xp-line"><b><RankBadge name={rank(xp).name}/>{rank(xp).name}</b><span>{xp+earned} XP{earned>0&&' (+'+earned+')'}</span></div>
    {next&&<><progress aria-label={'Progress to '+next.name} max={next.xp} value={Math.min(next.xp,xp+earned)}/>
      {xp+earned>=next.xp?'Promotion after battle':Math.max(0,next.xp-xp-earned)+' XP to '+next.name}</>}
    {unit.specialty&&<div>{unit.specialty} · {specialties[unit.specialty]}</div>}
@@ -338,7 +339,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(xpOf(u)>=200?'legend ':'')+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
     <Miniature kind={role(u)} enemy={u.enemy}/>
-    {promotion&&<Star className="veteran-star" aria-hidden="true"/>}
+    {promotion&&<RankBadge name={promotion}/>}
     {xpOf(u)>=200&&<Flag className="legend-standard" aria-label="Legendary standard"/>}
     <UnitHealth hp={u.hp} max={unitMax(u)}/>
     {u.holding&&<em>Hold</em>}</span>}
@@ -377,7 +378,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  </div>
  {!deploying&&!beat&&<div className="board-help">Hover or tap the selected unit for orders · <span className="mouse-help">Hover to preview movement</span><span className="touch-help">Tap a tile to preview, then tap again to move</span></div>}
  <div className="prediction" aria-live="polite">{building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:active&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-forecast(b,active,preview).loss}</b> {forecast(b,active,preview).detail}</>:active?<b>{active.ap} AP left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
- <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span>{b.squads.some(isVeteran)&&<span><Star className="veteran-star" aria-hidden="true"/>Veteran or higher</span>}<span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
+ <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span>{b.squads.some(isVeteran)&&<span><RankBadge name="Veteran"/>Veteran <RankBadge name="Elite"/>Elite <RankBadge name="Legendary"/>Legendary</span>}<span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
  </div>
  <aside aria-label="Unit orders">
  {!beat&&!outcome&&<>
