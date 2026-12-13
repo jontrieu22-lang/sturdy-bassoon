@@ -1,3 +1,4 @@
+import {output} from './development'
 import {civiliansAt,changePopulation,replacements} from './manpower'
 import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
@@ -6,7 +7,7 @@ import {conquerCapital,breakPact,commander,expenses,forceAt,healCost,promote,roa
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import {replacementFood,effectiveness,kinds,companyUnits,companyRoster,recordLosses,healAmount} from './roster'
-import {maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
+import {civicPlans,maintenance,protectedByCheckpoint,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
 export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],supply?:number,casualties?:import("./battle").Role[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
@@ -18,6 +19,7 @@ export function ledger(s:State){
  const income={
    'Population taxes':assessment(s).gold,
    'Capital revenue':8,
+   'District commerce':output(s.city,civicPlans,Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
    'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
    'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'&&v.level?localEconomy(v).gold:0),0),

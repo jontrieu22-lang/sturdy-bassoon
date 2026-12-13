@@ -1,3 +1,4 @@
+import {workOrder} from './development'
 import {signal,skyline,resolveRelic,relics,isRelic} from './legacy'
 import {CityProduction} from './CityProduction'
 import {companyHealth} from './armyStatus'
@@ -34,7 +35,7 @@ import { createRoot } from 'react-dom/client';
 import { Factory, Cpu, Users, Zap, Box, Droplets, Flag, X, Plus, Check, Save, RotateCcw, BookOpen, Shield, Pickaxe, Radio, Crosshair, Home, Compass, Minus, Eye, EyeOff, Navigation } from 'lucide-react';
 import { WorldMap, type MapCommand } from './Map';
 import { CouncilPanel } from './CouncilPanel';
-import { pioneerMoves, startBuilding, workshopReady, checkpointBuilder, maintenance, protectedByCheckpoint, facility, facilities, restart, restartReason, district, civicPlans, built, priorities, initialState, world, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
+import { pioneerMoves, workshopReady, checkpointBuilder, maintenance, protectedByCheckpoint, facility, facilities, restart, restartReason, district, civicPlans, built, priorities, initialState, world, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
@@ -113,7 +114,8 @@ function App(){
  const suggestion=world(s).find(v=>seen.has(v.id)&&v.resource&&!influence(s,v)&&!blocked(s,'outpost',v.id))
  const d=district(s),c=s.city,active=c.active
  const turns=(i:number)=>{
-   const remaining=civicPlans[i][1]-c.progress[i]
+   const {total,done}=workOrder(c,civicPlans,i)
+   const remaining=total-done
    const boosted=Math.min(s.campaign.machinery,Math.ceil(remaining/d.production))
    return boosted+Math.ceil(Math.max(0,remaining-boosted*d.production)/d.normalProduction)
  }
@@ -146,7 +148,7 @@ function App(){
  const end=()=>{
    const next=endTurn(s)
    commit(next)
-   if(next.campaign.result)open('Realm')
+   if(next.campaign.result||panel==='Town'&&next.realm.villages[id]?.status!=='Claimed')open('Realm')
    const summary=next.councilReports[0].entries.filter((_,i)=>reporting.includes(councilRoles[i])).map(entry=>entry.split('. ')[0])
    tell([next.log[0],...summary].join(' · '))
  }
@@ -322,22 +324,18 @@ function App(){
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} title={i===3?researchStatus:undefined} onClick={()=>{if(i===0)city();else if(i===1){choose(s.scout.tile,0);focus('scout')}else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[skyline(s)],'Pioneer · '+s.scout.moves,'Armies','Research'][i]}{i===2&&s.mobilization.queue.length>0&&<em className="auto-count">{s.mobilization.queue.length} queued</em>}{i===3&&(discovery||available>0)&&<em className="auto-count">{discovery?Math.floor(100*discovery.progress/discovery.total)+'%':available}</em>}</button>)}</nav>
  <button className="turn" onClick={()=>s.campaign.result?open('Realm'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
- <strong>{idle?'Choose production →':active>=0?civicPlans[active][0]+' · '+turns(active)+(turns(active)===1?' turn':' turns'):'Manage Ironhaven'}</strong>
+ <strong>{idle?'Build in town →':active>=0?civicPlans[active][0]+(built(s,active)?' upgrade':'')+' · '+turns(active)+(turns(active)===1?' turn':' turns'):'Manage Ironhaven'}</strong>
  {idle?'Ironhaven has idle builders':active>=0&&s.turn<6?'Send the Pioneer and company out':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
  {pending&&a&&confirmEncounter(pending,a)}
  {panel&&panel!=='Sector'&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
  {panel==='Treasury'&&<Treasury s={s} commit={commit}/>}
  {panel==='Realm'&&<><CampaignPanel council={()=>open('Council')} s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start a new world</button>}</>}
- {panel==='Town'&&village&&<TownPanel s={s} id={id} commit={commit}/>}
+ {panel==='Town'&&village&&<TownPanel end={end} s={s} id={id} commit={commit}/>}
  {panel==='Ironhaven'&&<><div className="capital-summary"><Castle size={18}/>{stages[skyline(s)]} · {s.civilians} villagers · {s.troops} troops</div>
  <div className="council-tabs">{['City','Army Assembler','Economy'].map(k=><button className={tab===k?'active':''} key={k} onClick={()=>show(k)}>{k}</button>)}</div>
  {tab==='City'?<div className="civic">
- <CityProduction s={s} turns={turns} start={i=>{
-   const next=startBuilding(s,i)
-   if(next===s)return
-   commit(next);close();tell(civicPlans[i][0]+' started. End your turn to advance construction.')
- }}/>
+ <CityProduction s={s} commit={commit} end={end}/>
  <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold} <progress value={c.growth} max={d.threshold}/>{growthRate(s,rate.supplies)>0?Math.max(1,Math.ceil((d.threshold-c.growth)/growthRate(s,rate.supplies)))+' turns to +90 villagers':'More food needed'}</span>
  <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':civicPlans[active][0]}</span>
  <span>Worked tiles<strong>{d.worked.length} / {d.workers}</strong>One per 90 villagers</span></div>

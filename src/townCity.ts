@@ -1,3 +1,4 @@
+import {advanceBuilding,townPlots,output,reservePlot,emptyDevelopment} from './development'
 import {adjusted} from './tax'
 import {hasTechnology} from './research'
 import type {Village} from './realm'
@@ -11,7 +12,7 @@ export const townBuildings=[
 ] as const
 export const focuses=['Balanced','Growth','Construction','Discovery'] as const
 export function newTown(){
- return {population:60,growth:0,focus:0,active:-1,progress:townBuildings.map(()=>0)}
+ return {development:emptyDevelopment(),population:60,growth:0,focus:0,active:-1,progress:townBuildings.map(()=>0)}
 }
 export type TownCity=ReturnType<typeof newTown>
 
@@ -19,20 +20,21 @@ export function localEconomy(v:Village,index=1){
  const c=v.city??newTown(),level=v.level??0
  const done=(i:number)=>c.progress[i]>=townBuildings[i][1]
  const workers=Math.floor(c.population/60)
+ const extra=output(c,townBuildings,workers)
  const boost=v.road?1.25:1
- const food=(12+8*level+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost
+ const food=(extra.food+12+8*level+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost
  const net=food-(level?workers*4:0)
  const growthFood=level?Math.ceil(Math.max(0,net)/2):0
  return {
    food,exports:net-growthFood,growthFood,
-   materials:(8*level+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
-   gold:done(3)?10:0,
-   knowledge:(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
-   production:adjusted(2+workers+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
+   extra,materials:(extra.materials+8*level+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
+   gold:extra.gold+(done(3)?10:0),
+   knowledge:extra.knowledge+(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
+   production:adjusted(2+workers-extra.staff.length+extra.production+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
    threshold:120+workers*60
  }
 }
-export function manageTown(s:State,id:string,action:'focus'|'active',index:number){
+export function manageTown(s:State,id:string,action:'focus'|'active',index:number,plot?:number){
  const v=s.realm.villages[id]
  if(s.battle||v?.status!=='Claimed'||!v.level||!Number.isInteger(index))return s
  if(action==='focus'&&index>0&&!hasTechnology(s,'civil-service'))return s
@@ -40,6 +42,7 @@ export function manageTown(s:State,id:string,action:'focus'|'active',index:numbe
  if(action==='focus'?!focuses[index]:!townBuildings[index]||city.progress[index]>=townBuildings[index][1])return s
  const n=structuredClone(s),town=n.realm.villages[id]
  town.city??=newTown()
+ if(action==='active'&&(city.active===index||!reservePlot(town.city,townPlots,index,plot)))return s
  town.city[action]=index
  return n
 }
@@ -52,12 +55,6 @@ export function advanceTown(v:Village,messages:string[],blocked=false,index=1){
    c.population+=60
    messages.push(v.name+' grew by 60 residents.')
  }
- const i=c.active
- if(i<0)return
- const [name,cost]=townBuildings[i]
- c.progress[i]=Math.min(cost,c.progress[i]+d.production)
- if(c.progress[i]===cost){
-   c.active=-1
-   messages.push(v.name+' completed its '+name+'.')
- }
+ const finished=advanceBuilding(c,townBuildings,d.production)
+ if(finished)messages.push(v.name+' completed its '+finished+'.')
 }

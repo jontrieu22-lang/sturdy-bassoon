@@ -1,3 +1,4 @@
+import {advanceBuilding,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
 import {localRecruitRate} from './manpower'
 import {deposit,loadRival} from './rivalIndustry'
 import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
@@ -9,7 +10,7 @@ import {deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,c
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {factions,campaign,checkResult,campaignTurn,transport,connected,forceAt,type Campaign} from './campaign'
-import {localEconomy,advanceTown} from './townCity'
+import {localEconomy,advanceTown,townBuildings} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
 import {recoverTroops,refreshMarch,populate,realm,goldRate,type Realm} from './realm'
@@ -171,7 +172,7 @@ export function income(s: State): Stock {
   rate.supplies+=city.food+(built(s,0)?20:0)-city.workers*10-Math.max(0,city.workers-2)*8
   if(restored(s,'Glass Meridian'))rate.data+=10
   rate.data+=city.labs*15+city.knowledge+(built(s,2)?12:0)
-  rate.materials+=built(s,1)?10:0
+  rate.materials+=(built(s,1)?10:0)+city.extra.materials
   return rate;
 }
 // Divide surplus once. A deficit comes entirely out of stores.
@@ -258,10 +259,10 @@ export function endTurn(s: State): State {
     messages.push('Ironhaven grew by 90 villagers. Another crew can work the land.')
   }
   if(i>=0){
-    c.progress[i]=Math.min(civicPlans[i][1],c.progress[i]+d.production)
-    if(built(n,i)){
-      messages.push(civicPlans[i][0]+' complete.');c.active=-1
-      remember(n,{tile:CAPITAL,title:civicPlans[i][0]+' completed',detail:'Ironhaven · '+civicPlans[i][2]})
+    const finished=advanceBuilding(c,civicPlans,d.production)
+    if(finished){
+      messages.push(finished+' complete.')
+      remember(n,{tile:CAPITAL,title:finished+' completed',detail:'Ironhaven · '+civicPlans[i][2]})
     }
   }
   for(const v of Object.values(n.realm.villages)){
@@ -409,6 +410,8 @@ export function deserialize(raw: string): State {
   validateCouncil(s);
   if((s.version as number)===2){migrateResearch(s);s.version=3;}
   validateResearch(s);
+  validateDevelopment(c,civicPlans,capitalPlots)
+  for(const v of Object.values(s.realm.villages))if(v.city)validateDevelopment(v.city,townBuildings,townPlots)
   validateMobilization(s)
   seedLegacy(s)
   const history=s.legacy!
@@ -618,11 +621,12 @@ export function availableBuildings(s:State):number[]{
 export function civicCost(s:State,index:number){
   return s.city.funded.includes(index)||s.city.progress[index]>0?0:[0,0,140,200,180,0,135][index]
 }
-export function startBuilding(s:State,index:number){
+export function startBuilding(s:State,index:number,plot?:number){
   if(s.battle||s.campaign.result||s.city.active===index||!availableBuildings(s).includes(index))return s
   const materials=civicCost(s,index)
   if(materials>s.stock.materials)return s
   const n=structuredClone(s)
+  if(!reservePlot(n.city,capitalPlots,index,plot))return s
   if(materials){n.city.funded.push(index);n.stock.materials-=materials}
   n.city.active=index
   return n
@@ -630,7 +634,7 @@ export function startBuilding(s:State,index:number){
 export const workshopReady=(s:State)=>built(s,1)||s.factory>1
 export const priorities=['Growth','Construction','Discovery'] as const
 function cityState(){
-  return {planVersion:3,funded:[] as number[],land:{} as Record<string,Cultivation>,online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
+  return {development:emptyDevelopment(),planVersion:3,funded:[] as number[],land:{} as Record<string,Cultivation>,online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
 }
 export function built(s:State,i:number){
   return s.city.progress[i]>=civicPlans[i][1]
@@ -647,16 +651,17 @@ export function district(s:State){
   })
   plots.sort((a,b)=>b.score-a.score||distance(home,a.t)-distance(home,b.t))
   const workers=Math.floor(s.civilians/90)
-  const worked=plots.slice(0,workers)
+  const extra=output(s.city,civicPlans,workers)
+  const worked=plots.slice(0,workers-extra.staff.length)
   const online=s.city.online.filter(id=>influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation)
   const labs=online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
   const foundries=online.length-labs
-  const base=4+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const base=4+extra.production+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const normalProduction=adjusted(base,'production',s.tax.index)
   const production=s.campaign.machinery?adjusted(base+5,'production',s.tax.index):normalProduction
-  const food=worked.reduce((v,p)=>v+p.food,0)
-  const knowledge=worked.reduce((v,p)=>v+p.knowledge,0)
-  return {labs,foundries,workers,worked,production,normalProduction,food,knowledge,threshold:120+workers*60}
+  const food=extra.food+worked.reduce((v,p)=>v+p.food,0)
+  const knowledge=extra.knowledge+worked.reduce((v,p)=>v+p.knowledge,0)
+  return {extra,labs,foundries,workers,worked,production,normalProduction,food,knowledge,threshold:120+workers*60}
 }
 
 export const facilities={

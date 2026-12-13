@@ -1,0 +1,63 @@
+.modal.village-modal:has(.town-builder){width:min(1040px,100%);background:linear-gradient(135deg,#202e28,#15221f);padding:18px 24px;max-height:95dvh}
+.modal:has(.town-builder)>small{display:none}
+.modal:has(.town-builder) h2{margin:0 0 5px;color:#f4d398}
+.modal:has(.town-builder) .capital-summary{margin:3px 0 8px}
+.modal:has(.town-builder) .council-tabs{margin:5px 0}
+.town-builder{container-type:inline-size;display:grid;grid-template-columns:1.75fr 1fr;grid-template-rows:auto auto 1fr auto;gap:0 18px;background:#101c1b;border:1px solid #816642;padding:12px;border-radius:6px;margin-top:10px}
+.town-top,.plot-title,.town-status,.crew-control{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.town-top{grid-column:1;grid-row:1;padding-bottom:8px;color:#d2d8bd;font-size:14px}
+.town-view{position:relative;grid-row:2/4;grid-column:1;aspect-ratio:820/428;align-self:center;isolation:isolate;overflow:hidden;background:#887b4d;border-radius:4px;box-shadow:0 0 0 1px #aa8d58}
+.town-valley{width:100%;display:block}
+.town-view:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 20px #40201088;pointer-events:none}
+.town-smoke{animation:chimney 3.9s infinite ease-out}
+@keyframes chimney{from{transform:translate(0,0);opacity:.85}to{transform:translate(18px,-30px) scale(1.15);opacity:0}}
+@media(prefers-reduced-motion:reduce){.town-smoke{display:none}}
+.modal .town-view button.parcel{display:block;position:absolute;transform:translate(-50%,-50%);width:23.4%;height:22%;padding:0;margin:0;border:0;background:none;border-radius:50%;overflow:visible;box-shadow:none;min-width:0}
+.town-view .parcel svg{position:absolute;width:100%;height:auto;bottom:0;left:0;overflow:visible;pointer-events:none}
+.parcel .lot-face{stroke:#fff0b2;fill:#382d2480;stroke-width:2;stroke-dasharray:6 4}
+.parcel[aria-pressed=true] .lot-face,.parcel:hover .lot-face,.parcel:focus-visible .lot-face{fill:#f8be51a8;stroke:#fff7be;stroke-width:4;stroke-dasharray:none;filter:drop-shadow(0 0 4px #ffbb33)}
+.parcel span{position:absolute;bottom:-6%;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 5px;border:1px solid #9d8451;background:#102322ed;color:#ffeabe;font:600 clamp(11px,1.5cqw,14px) Barlow,sans-serif;letter-spacing:0;text-transform:none;z-index:1}
+.parcel[aria-pressed=true] span,.parcel.constructing span{background:#ffe1a3;color:#201a13}
+.town-status{grid-column:1;grid-row:4;margin-top:9px;color:#ffdf9d;font-size:15px}
+.modal .town-builder .town-status button{margin:0;padding:8px 10px}
+.modal .town-status button:first-child{background:none;border:none;padding-left:0;text-align:left;flex:1}
+.modal .town-status button:last-child{flex-shrink:0;background:#e3bd75;color:#172621;font-weight:700}
+.town-builder progress{display:block;width:100%;height:7px;accent-color:#dbab52;margin-top:5px}
+.plot-title{grid-column:2;grid-row:1;flex-wrap:wrap;padding-bottom:8px;gap:4px}
+.plot-title b{font:20px Georgia;color:#fbd790}
+.plot-title span,.town-builder small{font:14px/1.35 Barlow,sans-serif;letter-spacing:0;text-transform:none;color:#cbcbac}
+.plot-options,.town-inspector,.town-builder>p{grid-column:2;grid-row:2/5;display:flex;flex-direction:column;gap:7px}
+.modal .plot-options button,.town-inspector>div{display:flex;flex-direction:column;text-align:left;gap:4px;margin:0;padding:10px 12px;background:#21352f;border:1px solid #846d46;border-radius:4px;color:#e4e4ce;font:15px/1.25 Barlow,sans-serif;text-transform:none;letter-spacing:0}
+.modal .plot-options button:enabled:hover,.modal .plot-options button:focus-visible{background:#344f43;border-color:#efc97f}
+.plot-options b,.town-inspector b{font-size:17px;color:#ffda93;display:flex;align-items:center;gap:8px}
+.plot-options strong{color:#c0dfc0;font-size:14px}
+.modal .town-inspector button{margin:4px 0;padding:8px}
+.modal .crew-control button{min-width:40px;font-size:20px}
+.town-builder>small{grid-column:1/-1;margin-top:8px}
+@media(max-width:850px){
+ .modal.village-modal:has(.town-builder){padding:14px 11px}
+ .town-builder{display:flex;flex-direction:column;padding:7px;gap:7px}
+ .town-view{width:100%}
+ .town-top,.plot-title{padding:0;font-size:13px}
+ .town-status{margin:0;font-size:14px}
+ .plot-title{border-top:1px solid #8a734b88;padding-top:7px}
+ .plot-title b{font-size:17px}
+ .plot-title span{font-size:13px}
+ .modal .plot-options button{display:grid;grid-template-columns:1fr auto;padding:8px;gap:3px}
+ .plot-options span:not(.cost-preview),.plot-options small{grid-column:1/-1}
+ .plot-options strong{grid-row:1;grid-column:2;align-self:center}
+ .town-view .parcel span{font-size:10px;padding:1px 2px}
+ .plot-options b{font-size:15px;gap:4px}
+ .plot-options strong{font-size:12px}
+}
+@media(max-width:410px){.modal .plot-options button{display:flex}.town-top{font-size:12px}.modal:has(.town-builder) .council-tabs button{margin:0;padding:7px 5px}}
+.town-toolbar{display:flex;justify-content:space-between;align-items:center;color:#e8c788;font-size:14px}
+.modal .town-toolbar button{padding:6px 12px;margin:0}
+.town-builder.town-wide{display:flex;flex-direction:column}
+.town-wide .town-view{width:100%}
+.modal .town-wide .town-status button:last-child{margin-left:auto}
+.little-train{offset-path:path('M480 445Q840 325 741 213L681 89');offset-distance:46%;animation:run-rail 18s -7s linear infinite}
+@keyframes run-rail{from{offset-distance:0%}to{offset-distance:112%}}
+@media(prefers-reduced-motion:reduce){.little-train{animation:none}}
+@media(min-width:851px){.town-builder .town-view{width:100%}}
+@media(max-width:410px){.modal .plot-options button{display:grid;grid-template-columns:1fr auto}.plot-options b{font-size:14px}.plot-options strong{font-size:12px}.plot-options span{font-size:13px}}

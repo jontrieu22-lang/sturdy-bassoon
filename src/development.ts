@@ -1,0 +1,100 @@
+// Plots are local to a settlement. Plan indices remain stable across old saves.
+type Improvement={plot:number,level:number,work?:number}
+export type Development={lots:Record<number,Improvement>,staff:number[]}
+export type Site={development?:Development,progress:number[],active:number}
+export type Plan=readonly [string,number,string]
+export const emptyDevelopment=():Development=>({lots:{},staff:[]})
+export const capitalPlots=[0,1,2,3,4,5,6]
+export const townPlots=[0,2,5,6]
+export const upgradeCosts=[{gold:35,materials:100,production:36},{gold:75,materials:240,production:64}]
+export const districts=[
+ {name:'North bank',bonus:'food',amount:4},
+ {name:'High street',bonus:'gold',amount:1},
+ {name:'Railhead',bonus:'materials',amount:4},
+ {name:'Orchard',bonus:'food',amount:4},
+ {name:'Signal hill',bonus:'knowledge',amount:3},
+ {name:'Quayside',bonus:'gold',amount:1},
+ {name:'Coal yard',bonus:'materials',amount:4}
+] as const
+export const bonusNames=['food','materials','production','knowledge','gold','training'] as const
+type Yield=Record<typeof bonusNames[number],number>
+const rates:Record<string,Partial<Yield>>={
+ Granary:{food:16},Workshop:{materials:12,production:2},Archive:{knowledge:8},
+ 'Survey office':{knowledge:5,production:2},Exchange:{gold:4},'Trading Post':{gold:3},
+ Barracks:{training:1}
+}
+export function bonusText(name:string){
+ return Object.entries(rates[name]).map(([k,n])=>'+'+n+' '+k).join(' · ')
+}
+export function levelAt(c:Site,plans:readonly Plan[],i:number){
+ return c.progress[i]>=plans[i][1]?c.development?.lots[i]?.level||1:0
+}
+export function plotLayout(c:Site,plots:number[]){
+ const layout=plots.map(()=>-1)
+ for(const [key,lot] of Object.entries(c.development?.lots??{}))layout[plots.indexOf(lot.plot)]=Number(key)
+ // Include buildings commissioned by older versions, including paused construction.
+ c.progress.forEach((n,i)=>{
+   if((n>0||c.active===i)&&!layout.includes(i))layout[layout.indexOf(-1)]=i
+ })
+ return layout
+}
+export function reservePlot(c:Site,plots:number[],i:number,plot?:number){
+ const layout=plotLayout(c,plots)
+ if(layout.includes(i))return plot===undefined||plots[layout.indexOf(i)]===plot
+ const slot=plot===undefined?layout.indexOf(-1):plots.indexOf(plot)
+ if(layout[slot]!==-1)return false
+ const dev=c.development??=emptyDevelopment()
+ dev.lots[i]={plot:plots[slot],level:0}
+ return true
+}
+export function output(c:Site,plans:readonly Plan[],workers:number){
+ const extra:Yield={food:0,materials:0,production:0,knowledge:0,gold:0,training:0}
+ const staff=c.development?.staff.slice(0,workers)??[]
+ for(const [key,lot] of Object.entries(c.development?.lots??{})){
+   const i=Number(key),level=levelAt(c,plans,i)
+   if(!level)continue
+   const assigned=staff.filter(j=>j===i).length
+   const rate=rates[plans[i][0]]
+   for(const k of bonusNames)extra[k]+=(rate[k]??0)*(level-1+assigned)
+   const district=districts[lot.plot]
+   if(assigned)extra[district.bonus]+=district.amount
+ }
+ return {...extra,staff}
+}
+export function workOrder(c:Site,plans:readonly Plan[],i:number){
+ const level=levelAt(c,plans,i)
+ const cost=upgradeCosts[level-1]
+ const work=c.development?.lots[i]?.work
+ return {level,total:level?cost?.production??0:plans[i][1],done:level?work??0:c.progress[i],paid:work!==undefined}
+}
+export function advanceBuilding(c:Site,plans:readonly Plan[],production:number){
+ const i=c.active
+ if(i<0)return
+ const {level,total,done}=workOrder(c,plans,i)
+ const work=Math.min(total,done+production)
+ if(level){
+   const lot=c.development!.lots[i]
+   if(work<total)lot.work=work
+   else {lot.level++;delete lot.work}
+ }else{
+   c.progress[i]=work
+   if(work===total&&c.development?.lots[i])c.development.lots[i].level=1
+ }
+ if(work!==total)return
+ c.active=-1
+ return plans[i][0]+(level?' level '+(level+1):'')
+}
+export function validateDevelopment(c:Site,plans:readonly Plan[],plots:number[]){
+ const dev=c.development??=emptyDevelopment()
+ if(!dev.lots||typeof dev.lots!=='object'||Array.isArray(dev.lots)||!Array.isArray(dev.staff))throw Error('Invalid town layout')
+ const used=new Set<number>()
+ for(const [key,lot] of Object.entries(dev.lots)){
+   const i=Number(key)
+   if(!Number.isInteger(i)||String(i)!==key||!plans[i]||!lot||!plots.includes(lot.plot)||used.has(lot.plot)||
+      !Number.isInteger(lot.level)||lot.level<0||lot.level>3||!!lot.level!==(c.progress[i]>=plans[i][1])||
+      (lot.work!==undefined&&(!upgradeCosts[lot.level-1]||!Number.isInteger(lot.work)||lot.work<0||lot.work>=upgradeCosts[lot.level-1].production)))throw Error('Invalid building')
+   used.add(lot.plot)
+ }
+ if(dev.staff.some(i=>!Number.isInteger(i)||!dev.lots[i]||dev.staff.filter(j=>j===i).length>dev.lots[i].level))throw Error('Invalid staffing')
+ if(c.active>=0&&(!plans[c.active]||levelAt(c,plans,c.active)&&dev.lots[c.active]?.work===undefined))throw Error('Invalid construction')
+}

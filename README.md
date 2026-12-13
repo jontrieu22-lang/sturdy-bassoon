@@ -70,6 +70,15 @@ Peaceful annexation costs 80 gold after protection. Townships require 90 gold, 6
 
 Read the [100-world economy results](docs/economy-playtest.md) for strategy comparisons.
 
+## Building a town
+
+Open **City** in Ironhaven or **Manage** in a claimed township. Select a highlighted plot and pick a building. Each town advances one project per turn alongside the other towns. Switching sites preserves the earlier work and any materials already spent. Select a scaffold to resume construction. The **End turn** button advances the entire world.
+
+- Ironhaven has seven plots. Start with a Granary, Workshop or Trading Post. Townships have four plots and their own building choices. Each building can be placed once per settlement.
+- Use **View town** to hide the markers. Homes, roads and the central hall change as the settlement develops. A Granary adds fields, a Workshop brings a railway, and a Trading Post or Exchange opens market stalls. The local railway is decorative. Build roads between settlements separately.
+- Select a completed building to raise it to level II for 35 gold, 100 materials and 36 production. Level III costs 75 gold, 240 materials and 64 production. Each level adds output and opens another optional crew slot.
+- One crew per 90 capital residents or 60 town residents is available. Assigning a crew moves it from working the land in Ironhaven or from local construction in a township. The first crew activates the location bonus. Release workers to return them to their previous jobs. Assignments beyond available population pause until residents return.
+
 ## From industry to expansion
 
 Open **Armies** to choose units and a training center. Orders commit gold, materials, food and people immediately. Ironhaven draws from reserves first. An industrial town draws from its own population. The preview shows the effect on income and work crews once all queued companies deploy. Cancel an incomplete order to return its resources and people, losing training progress.
@@ -88,7 +97,7 @@ Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Co
 - **Explore.** Select a beacon or open Frontier. Any company or the Pioneer can claim a gold cache or visit a contact. Only the Pioneer can investigate a blue anomaly. The chosen unit spends one move on the site. The Pioneer starts with two moves per turn. Reach a nearby anomaly on turn one and search it on turn two. Your company can claim the other site on turn one. The Survey office increases Pioneer movement to three.
 - **Expand.** Select the company badge and move to a highlighted tile. Its Sappers can build a checkpoint within three hexes of a connected settlement. A checkpoint near a foundry lets you restart it for 80 gold and 150 materials once construction finishes.
 - **Deal with a village.** Trade, negotiate protection, or march next door to fight. A roaming Automata patrol can contest a nearby materials deposit during turns 2–4. Defeating it yields 90 materials and 25 gold. A neutral village requesting protection also opens trade for free. Early rival scouts can be intercepted before they locate Ironhaven.
-- **Develop.** Choose one building in Ironhaven. A Granary grows the population and unlocks Barracks. A Workshop boosts materials and production, unlocking the Archive and then the Survey office. A Trading Post earns five gold per turn and unlocks the Exchange. The first building usually takes three or four turns at the default citizen priority. Switching projects preserves progress. Research runs independently of construction.
+- **Develop.** Select a plot in Ironhaven and choose a building. A Granary grows the population and unlocks Barracks. A Workshop boosts materials and production, unlocking the Archive and then the Survey office. A Trading Post earns five gold per turn and unlocks the Exchange. The first building usually takes three or four turns at the default citizen priority. Switching projects preserves progress. Research runs independently of construction.
 
 City upgrades appear under **Economy** when relevant. Finish a Workshop to upgrade industry, discover Agriculture to improve farmland, or research Steam Power to build a Market. Generators appear when there is too little spare power for another upgrade or extractor. Find extraction refinements under **Research** after building an extractor.
 
