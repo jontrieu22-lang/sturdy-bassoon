@@ -131,3 +131,5 @@
 .hex-mark.find{background:#583c16;border-color:#ffd670;color:#fff2bc;max-width:8em}
 .front-grid button{padding:12px;text-align:left;line-height:1.4}
 .front-grid button b{color:#ffdb8a}
+.board .hex-mark.scout{pointer-events:auto;cursor:pointer;border-color:#ffb494;color:#fff7dd;padding:3px 6px}
+.board .hex-mark.scout:is(:hover,:focus-visible){outline:2px solid #ffd774}

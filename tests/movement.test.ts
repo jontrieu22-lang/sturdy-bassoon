@@ -60,3 +60,40 @@ it('scales daily AP and saves fractional progress for huge companies',()=>{
    expect(destinations(s,1).get('27,25')).toBe('2 moves')
  }
 })
+
+import {interceptScout,scoutApproach} from '../src/movement'
+import {resolveBattle} from '../src/battle'
+
+function scoutState(tile:string){
+ const s=initialState(42)
+ s.campaign.forces.push({tile,owner:'5,7',count:5,kind:'Scout',id:s.campaign.serial++,goal:CAPITAL})
+ return s
+}
+it('previews a scout intercept, spends movement plus one attack and prevents a report on victory',()=>{
+ const s=scoutState('27,25')
+ expect(destinations(s,1).get('27,25')).toBe('Encounter')
+ expect(s.realm.armies[0].spent).toBe(0)
+ const battle=interceptScout(s,1,'27,25')
+ expect(battle.realm.armies[0]).toMatchObject({tile:'26,25',spent:2})
+ expect(battle.battle!.squads.filter(u=>u.enemy)).toMatchObject([{role:'line',hp:5}])
+ battle.battle!.squads=battle.battle!.squads.filter(u=>!u.enemy)
+ const after=endTurn(resolveBattle(battle))
+ expect(after.campaign.forces.some(f=>f.id===1)).toBe(false)
+ expect(after.campaign.rivals[0].located).toBe(false)
+ expect(endTurn(s).campaign.rivals[0].located).toBe(true)
+})
+it('requires a visible scout and enough movement for the whole intercept',()=>{
+ const s=scoutState('27,25')
+ s.realm.armies[0].spent=3
+ expect(destinations(s,1).has('27,25')).toBe(false)
+ expect(interceptScout(s,1,'27,25')).toBe(s)
+ const hidden=scoutState('29,25')
+ hidden.explored.push('29,25')
+ expect(scoutApproach(hidden,hidden.realm.armies[0],'29,25')).toBeUndefined()
+ expect(interceptScout(hidden,1,'29,25')).toBe(hidden)
+ const adjacent=scoutState('26,25')
+ adjacent.realm.armies[0].spent=3
+ const retreat=resolveBattle(interceptScout(adjacent,1,'26,25'),'Retreat')
+ expect(retreat.realm.armies[0]).toMatchObject({spent:4,tile:CAPITAL})
+ expect(retreat.campaign.forces[0].count).toBe(5)
+})

@@ -96,7 +96,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }
        const site=facility(t),online=s.city.online.includes(t.id)
        const hostile=visibleForce(s,t.id)
-       if(hostile){
+       if(hostile&&hostile.kind!=='Scout'){
          add('beam',x,y+.49,z,.07,.98,.07,0x2b2220)
          add('beam',x+.2,y+.88,z,.46,.31,.08,hostile.kind==='Core'?0x931edf:0xe43418)
          add('beam',x+.2,y+.88,z+.05,.1,.1,.04,0xffe4a3)
@@ -109,7 +109,20 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          add('beam',px+.15,y+.95,z+.22,.34,.23,.045,0x176459)
          add('beam',px,y+.66,z+.22,.35,.12,.32,0xe8b454)
        }
-       if(settlement&&!s.outposts.includes(t.id)){
+       if(hostile?.kind==='Scout'){
+         // Scarlet greatcoat, brass goggles, and a crested cap.
+         for(const side of [-1,1]){
+           add('beam',x+side*.083,y+.13,z,.105,.26,.14,0x23232b)
+           add('beam',x+side*.19,y+.35,z,.09,.25,.13,0x912620)
+         }
+         add('beam',x,y+.34,z,.31,.34,.23,0xba271d)
+         add('beam',x,y+.31,z,.33,.053,.25,0x302321)
+         add('rock',x,y+.61,z,.17,.18,.16,0x302224)
+         add('beam',x,y+.63,z+.145,.3,.075,.05,0xffc746)
+         add('beam',x,y+.77,z,.4,.18,.34,0x901d21)
+         add('beam',x,y+.69,z+.08,.39,.052,.33,0x171c21)
+         add('rock',x+.135,y+.92,z,.066,.15,.066,0xffc841)
+       }else if(settlement&&!s.outposts.includes(t.id)){
          for(let i=0;i<(t.id===CAPITAL?3+s.factory+Number(s.realm.market):village?2+(village.level??0):3);i++){
            const a=x+.49*Math.cos(i*2.4),b=z+.46*Math.sin(i*2.4),h=.28+i%3*.09
            add('beam',a,y+h/2,b,.34,h,.32,0xe8c68a,.24)
@@ -215,14 +228,18 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }
        const marks=markers(s,t)
        function badge(kind:string,offset:number){
-         const node=document.createElement('span')
+         const node=document.createElement(kind==='scout'?'button':'span')
          node.className='hex-mark '+kind
          host.append(node)
          labels.push({node,at:new T.Vector3(x,.33,z+offset)})
          return node
        }
        if(marks.base){
-         const node=badge(marks.important?'landmark':'deposit',.51)
+         const node=badge(hostile?.kind==='Scout'?'scout':marks.important?'landmark':'deposit',.51)
+         if(hostile?.kind==='Scout'){
+           node.setAttribute('aria-label','Inspect enemy scout at '+t.id)
+           node.onclick=()=>latest.current.onSelect(t.id)
+         }
          node.textContent=marks.base
          if(s.campaign.sites[t.id])node.classList.add('find')
          if(hostile)node.style.background='#832a22'
@@ -247,7 +264,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
 
      const cost=latest.current.targets.get(t.id)
      if(cost){
-       const attack=cost.startsWith('Capture')
+       const attack=cost==='Encounter'||cost.startsWith('Capture')
        add('rim',x,y+.048,z,.92,1,.92,attack?0xff692b:0x65ffea)
        const node=document.createElement('span')
        node.className='move-cost'+(attack?' attack':'')

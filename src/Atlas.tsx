@@ -127,7 +127,12 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
           }else if(!site&&t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
           if(s.realm.villages[t.id]||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2+(s.realm.villages[t.id]?.level??0);for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}
-          if(visibleForce(s,t.id)){g.fillStyle(0xc03220);g.fillTriangle(x-6,y-24,x+16,y-17,x-6,y-10);g.lineStyle(3,0x392924);g.lineBetween(x-6,y-24,x-6,y+6)}
+          const hostile=visibleForce(s,t.id)
+          if(hostile?.kind==='Scout'){
+            g.fillStyle(0x302224);g.fillCircle(x,y-10,9);g.fillRect(x-7,y,14,10)
+            g.fillStyle(0xb62720);g.fillRect(x-9,y-4,18,10);g.fillRect(x-10,y-22,20,8)
+            g.fillStyle(0xffc746);g.fillRect(x-7,y-12,14,3);g.fillCircle(x+7,y-24,3)
+          }else if(hostile){g.fillStyle(0xc03220);g.fillTriangle(x-6,y-24,x+16,y-17,x-6,y-10);g.lineStyle(3,0x392924);g.lineBetween(x-6,y-24,x-6,y+6)}
           const marks=markers(s,t)
           if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
           if(marks.units){
@@ -149,7 +154,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
         }
         const cost=latest.current.targets.get(t.id)
         if(cost){
-          const attack=cost.startsWith('Capture')
+          const attack=cost==='Encounter'||cost.startsWith('Capture')
           g.lineStyle(3,attack?0xd03915:0x057e72);g.strokePoints(polygon(x,y,R-3),true)
           text(x,y,cost==='Encounter'?'⚔':attack?'−10':cost.split(' ')[0],true)
         }

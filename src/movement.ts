@@ -1,7 +1,8 @@
 import {hasTechnology} from './research'
 import {visibleForce} from './campaign'
-import {groundRoutes,moveScout,tileById,type State} from './game'
-import {march,speed} from './realm'
+import {beginBattle} from './battle'
+import {distance,groundRoutes,moveScout,tileById,type State} from './game'
+import {march,speed,type Army} from './realm'
 import {occupants} from './markers'
 
 export type Controls={targets:Map<string,string>;onToken:(id:string,pioneer:boolean)=>void}
@@ -39,6 +40,29 @@ export function armyRoutes(s:State,unit:number){
  return routes
 }
 
+// A scout intercept ends on a neighboring hex and reserves one move for combat.
+export function scoutApproach(s:State,a:Army,target:string,routes?:ReturnType<typeof armyRoutes>){
+ const scout=tileById(target,s),left=speed(s,a)-a.spent
+ if(s.battle||s.campaign.result||!scout||left<1||a.count<1||visibleForce(s,target)?.kind!=='Scout')return
+ if(distance(tileById(a.tile,s)!,scout)===1)return {tile:a.tile,cost:1}
+ if(left<2)return
+ let best:{tile:string,cost:number}|undefined
+ for(const [tile,route] of routes??armyRoutes(s,a.id)){
+   const cost=route.cost+1
+   if(cost<=left&&(!best||cost<best.cost)&&distance(tileById(tile,s)!,scout)===1)best={tile,cost}
+ }
+ return best
+}
+
+export function interceptScout(s:State,unit:number,target:string){
+ const a=s.realm.armies.find(v=>v.id===unit)
+ const plan=a&&scoutApproach(s,a,target)
+ if(!a||!plan)return s
+ const moved=plan.tile===a.tile?s:moveUnit(s,unit,plan.tile)
+ const next=beginBattle(moved,target,unit)
+ return next.battle?next:s
+}
+
 export function destinations(s:State,unit:number){
  const options=new Map<string,string>()
  if(unit===0){
@@ -46,7 +70,11 @@ export function destinations(s:State,unit:number){
  }else{
    const a=s.realm.armies.find(v=>v.id===unit)
    if(!a||a.spent>=speed(s,a))return options
-   for(const [id,{cost}] of armyRoutes(s,unit))options.set(id,cost===1?'1 move':cost+' moves')
+   const routes=armyRoutes(s,unit)
+   for(const [id,{cost}] of routes)options.set(id,cost===1?'1 move':cost+' moves')
+   for(const f of s.campaign.forces){
+     if(f.kind==='Scout'&&scoutApproach(s,a,f.tile,routes))options.set(f.tile,'Encounter')
+   }
    const {q,r}=tileById(a.tile,s)!
    for(const [dx,dy] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]){
      const id=(q+dx)+','+(r+dy),t=tileById(id,s)

@@ -1,7 +1,7 @@
 import {reserveStart} from './reserves'
 import {learn} from './researchFixtures'
 import {it,expect} from 'vitest'
-import {assemble,quote} from '../src/assembly'
+import {assemble,quote,canRecruit,kinds} from '../src/assembly'
 import {CAPITAL,serialize,deserialize} from '../src/game'
 import {beginBattle,exercise,resolveBattle} from '../src/battle'
 import {reserve} from '../src/realm'
@@ -44,4 +44,14 @@ it('quotes and charges materials for mixed mechanized squads only',()=>{
  expect(n.stock.materials).toBe(0)
  expect(n.realm.gold).toBe(20)
  expect(assemble(n,{line:1,rider:0,battery:0}).realm.gold).toBe(5)
+})
+
+it('offers only unlocked squads in the assembler',()=>{
+ const s=reserveStart(42)
+ const options=()=>kinds.filter(k=>canRecruit(s,k))
+ expect(options()).toEqual(['line','sapper'])
+ learn(s,'cavalry')
+ expect(options()).toEqual(['line','rider','sapper'])
+ learn(s,'artillery')
+ expect(options()).toEqual(kinds)
 })

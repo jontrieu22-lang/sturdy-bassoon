@@ -7,6 +7,11 @@ import {prices,kinds,materialCosts} from './roster'
 export {prices,kinds,materialCosts}
 export type Order=Record<Role,number>
 type OrderInput=Omit<Order,'sapper'>&{sapper?:number}
+const requiredTech:Partial<Record<Role,string>>={rider:'cavalry',battery:'artillery'}
+export function canRecruit(s:State,kind:Role){
+ const tech=requiredTech[kind]
+ return !tech||hasTechnology(s,tech)
+}
 export const squadPrice=(s:State,k:Role)=>built(s,6)?prices[k]*4/5:prices[k]
 export function quote(s:State,input:OrderInput){
  const order={sapper:0,...input}
@@ -15,8 +20,8 @@ export function quote(s:State,input:OrderInput){
  const materials=kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
  const recruits=Math.max(0,count-reserve(s))
  const error=kinds.some(k=>!Number.isSafeInteger(order[k])||order[k]<0)||!count?'Choose a squad':
-   order.rider&&!hasTechnology(s,'cavalry')?'Research Mechanical Cavalry to recruit Iron Couriers':
-   order.battery&&!hasTechnology(s,'artillery')?'Research Field Artillery to recruit Arc artillery':
+   order.rider&&!canRecruit(s,'rider')?'Research Mechanical Cavalry to recruit Iron Couriers':
+   order.battery&&!canRecruit(s,'battery')?'Research Field Artillery to recruit Arc artillery':
    cost>s.realm.gold?'Need '+(cost-s.realm.gold)+' more gold':
    materials>s.stock.materials?"Need "+(materials-s.stock.materials)+" more materials":
    recruits>s.civilians?'Need '+(recruits-s.civilians)+' more civilians':''

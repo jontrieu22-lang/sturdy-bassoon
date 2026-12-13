@@ -19,7 +19,7 @@ import {councilRoles,leaders} from './game'
 import {confront,attackReason,outcomes} from './realm'
 import {distance,rivalLand} from './game'
 import {landscape,harvest,cultivate} from './game'
-import {destinations,moveUnit,tokenUnit} from './movement'
+import {destinations,moveUnit,tokenUnit,scoutApproach,interceptScout} from './movement'
 import {occupants} from './markers'
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -82,6 +82,12 @@ function App(){
  const village=known?r.villages[id]:undefined
  const enemy=known&&t.rival&&t.name&&!r.cities.includes(id)
  const contact=visibleForce(s,id)
+ const scout=contact?.kind==='Scout'
+ const scoutOwner=scout?s.campaign.rivals.find(x=>x.home===contact.owner):undefined
+ const intercepts=scout?r.armies.flatMap(company=>{
+   const plan=scoutApproach(s,company,id)
+   return plan?[{company,...plan}]:[]
+ }).sort((a,b)=>Number(b.company.id===army)-Number(a.company.id===army)||a.cost-b.cost):[]
  const nearby=village||enemy||contact?r.armies.filter(u=>distance(tileById(u.tile,s)!,t)===1):[]
  const attacker=nearby.find(u=>u.id===army)??nearby.find(u=>!attackReason(s,id,u))??nearby[0]
  const suggestion=world(s).find(v=>seen.has(v.id)&&v.resource&&!influence(s,v)&&!blocked(s,'outpost',v.id))
@@ -126,6 +132,7 @@ function App(){
    close();select(key);pick(unit);aim(unit)
  }
  function clickTile(key:string){
+   if(visibleForce(s,key)?.kind==='Scout'){visit(key);return}
    if(moving!==null){
      if(targets.has(key)){
        if(targets.get(key)==='Encounter'){visit(key);return}
@@ -147,7 +154,19 @@ function App(){
    else visit(key)
  }
  if(s.battle)return <Battlefield demo={demo} state={s} commit={n=>{commit(n);if(!n.battle){close();select(s.battle!.target);focus('selection');tell(n.log[0])}}}/>
- const engage=<div className="relic">
+ const engage=scout?<div className="relic">
+   {distance(t,tileById(CAPITAL,s)!)<=3&&scoutOwner&&!scoutOwner.located&&!scoutOwner.pact&&
+     <p>Intercept before ending the turn to keep Ironhaven hidden.</p>}
+   {!!scoutOwner?.pact&&<p>Attacking breaks your truce.</p>}
+   {intercepts.map(({company,cost})=><button key={company.id} className="crop" onClick={()=>{
+     const next=interceptScout(s,company.id,id)
+     if(next===s){tell('No clear route to the scout.');return}
+     commit(next);pick(company.id);close()
+   }}>Attack scout · Company {company.id}
+   <small>{company.count} troops · {cost>1?(cost-1)+' to march + ':''}1 to attack</small></button>)}
+   {!intercepts.length&&<><p>No company can reach this scout and spend one more move to attack.</p>
+     <button onClick={()=>open('Armies')}>Manage armies</button></>}
+ </div>:<div className="relic">
  <p>{advantage(!!(t.rival&&t.name&&!s.realm.cities.includes(id)),!!contact)}</p>
  {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {u.count} troops</option>)}</select>}
  {attacker?<><p>Company {attacker.id} · {Math.ceil(attacker.count/5)} squads · {attacker.count} troops against {contact?.count??village?.defense??60}</p>
@@ -275,10 +294,10 @@ function App(){
  {!!u.casualties?.length&&<p>{u.casualties.length} casualties · {canRecover(s,u)?'Heal one random troop at turn end':'Rest in a friendly city or claimed village to heal one troop per turn'}</p>}
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+u.roster!.filter(role=>role===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
- <p>{u.walker?'Walker chassis · +60% strength, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · +35% strength, slower movement':'Light equipment'} · Refits require a friendly settlement and consume the turn.</p>
- <button disabled={!!u.spent||!canRecover(s,u)||!hasTechnology(s,'ironsides')} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor'}</button>
- <button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||!hasTechnology(s,'walkers')||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials</button>
- <button disabled={!!u.spent||!canRecover(s,u)||!hasTechnology(s,'modular')||!u.casualties?.length||s.stock.materials<30} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Repair two casualties · 30 materials</button>
+ <p>{u.walker?'Walker chassis · +60% strength, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · +35% strength, slower movement':'Light equipment'}{(hasTechnology(s,'ironsides')||hasTechnology(s,'modular'))&&' · Refits require a friendly settlement and consume the turn.'}</p>
+ {hasTechnology(s,'ironsides')&&<button disabled={!!u.spent||!canRecover(s,u)} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor'}</button>}
+ {hasTechnology(s,'walkers')&&<button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials</button>}
+ {hasTechnology(s,'modular')&&<button disabled={!!u.spent||!canRecover(s,u)||!u.casualties?.length||s.stock.materials<30} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Repair two casualties · 30 materials</button>}
  <button disabled={!hasTechnology(s,'militia')||u.count<2} onClick={()=>commit(splitCompany(s,u.id))}>{hasTechnology(s,'militia')?'Split':'Split · needs Organized Militia'}</button>
  <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Marshal assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign Marshal · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}
