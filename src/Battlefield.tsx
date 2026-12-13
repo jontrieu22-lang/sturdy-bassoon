@@ -6,7 +6,7 @@ import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useState} from 'react'
 import {ShieldHalf,Mountain,Waves,Flag,Users,ChevronRight} from 'lucide-react'
-import {columns,maxRange,type Squad,attackPercent,arrows,facing,forecast,inRange,role,roles,stride,turnTo,type Facing,type Role,act,cells,nextRound,moveCosts,remaining,resolveBattle,result,type Battle} from './battle'
+import {columns,maxRange,type Squad,attackPercent,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,remaining,resolveBattle,result,type Battle} from './battle'
 import {outcomes} from './realm'
 import type {State} from './game'
 import './battle.css'
@@ -32,8 +32,8 @@ function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
    transform:flip?'scaleX(-1)':undefined
  }}/>
 }
-export function Miniature({kind,enemy=false,face}:{kind:Role,enemy?:boolean,face?:Facing}){
- return <Piece name={enemy?`red${kind}`:kind} flip={enemy?face==='E':face==='W'}/>
+export function Miniature({kind,enemy=false}:{kind:Role,enemy?:boolean}){
+ return <Piece name={enemy?`red${kind}`:kind}/>
 }
 
 function Muster({b,onReady}:{b:Battle,onReady:(order:Role[])=>void}){
@@ -108,7 +108,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
-    <Miniature kind={role(u)} enemy={u.enemy} face={facing(u)}/><b className="number">{roles[role(u)].symbol}{u.id}</b><i className={'bearing '+facing(u)}>{arrows[facing(u)]}</i><span className="pips">{Array.from({length:u.hp},(_,j)=><i key={j}/>)}</span>
+    <Miniature kind={role(u)} enemy={u.enemy}/><b className="number">{roles[role(u)].symbol}{u.id}</b><span className="pips">{Array.from({length:u.hp},(_,j)=><i key={j}/>)}</span>
     {!u.enemy&&<em>{'•'.repeat(u.ap)||(canAct(b,u)?'⚡':'–')}</em>}</span>}
     {beat&&beat.loss>0&&actor&&role(actor)!=='rider'&&i===beat.path[0]&&<span className="pulse"/>}
     {beat&&beat.loss>0&&i===beat.path[1]&&<strong className="hit-loss" key={beat.actor}>−{beat.loss}</strong>}
@@ -137,13 +137,11 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {active&&spec&&<>
  <div className="stats">Move {stride(b,active)}/AP · Range {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)}<br/>{active.xp?.slice(0,active.hp).every(x=>x>=2)?'Veteran · ':''}{active.hp}/5 troops · {attackPercent(active.hp)}% attack power{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
  <p>{!active.ap?'Charge ready · Click an adjacent enemy to strike at 0 AP.':active.attacked?'Strike spent. Use remaining AP to reposition.':role(active)==='battery'&&active.ap<2?'Artillery moved. Fire available next round.':spec.tip}</p>
- <div className="facing">Face {(Object.keys(arrows) as Facing[]).map(f=><button key={f} disabled={!active.ap} aria-pressed={f===facing(active)} aria-label={'Face '+f} onClick={()=>update(turnTo(b,active.id,f))}>{arrows[f]}</button>)}</div>
  </>}
  <p>{active?'Numbers show AP cost. Click a tile to move or a marked enemy to attack.':'End the round to let the defenders act.'}</p>
  <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} disabled={!canAct(b,u)} onClick={()=>pick(u.id)}>{roles[role(u)].symbol}{u.id} · {u.hp}/5 <span>{!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  <div className="research-tactics">{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilities[key].description} disabled={!!outcome||b.usedResearchAbilities?.includes(key)||(key==='siegecraft'&&!b.walls.length)} onClick={()=>update(researchAbility(b,key))}>{researchAbilities[key].name} · once per battle</button>})}</div>
  <button className="advance" disabled={!!outcome} onClick={()=>{pick(0);animate()}}>End round <ChevronRight size={18}/></button>
- <p>Front · normal damage<br/>Flank · +1 &nbsp; Rear · +2<br/>Shields reduce damage by 1. Facing is free while a squad has AP.</p>
  </>}
  {!deploying&&<><small>FIELD REPORT</small>
  {b.log.slice(0,3).map((l,i)=><div className="dispatch" key={i}>{l}</div>)}</>}

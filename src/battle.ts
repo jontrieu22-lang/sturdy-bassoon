@@ -7,7 +7,7 @@ import {rotation,squadSize,companyRoster,recordLosses} from './roster'
 export {rotation,squadSize}
 import {battlefield,columns,cells} from './battleMap'
 export {columns,cells}
-export type Squad={xp?:number[],role?:Role,face?:Facing,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
+export type Squad={xp?:number[],role?:Role,attacked?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  researchAbilities?:string[];usedResearchAbilities?:string[];
  deploying?:boolean,layout?:string,fortified?:boolean,force?:number,waitingXP?:number[],
@@ -40,7 +40,7 @@ function deploy(b:Battle,enemy:boolean){
    }
    const index=b.squads.filter(u=>u.enemy===enemy).length
    const kind=next??rotation[index%rotation.length]
-   b.squads.push({xp:enemy?undefined:b.waitingXP?.splice(0,hp),id:b.serial++,pos,enemy,hp,role:kind,face:enemy?'W':'E',ap:roles[kind].ap})
+   b.squads.push({xp:enemy?undefined:b.waitingXP?.splice(0,hp),id:b.serial++,pos,enemy,hp,role:kind,ap:roles[kind].ap})
    b[pool]-=hp
  }
 }
@@ -92,25 +92,13 @@ export function reach(b:Battle,origin:number,limit:number,movement=true){
  return paths(b,origin,limit,movement).seen
 }
 export type Role='line'|'rider'|'battery'
-export type Facing='N'|'E'|'S'|'W'
 export const roles={
- line:{name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles. Set facing to guard your front.'},
- rider:{name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Strike once, even after moving at full range. Costs 1 AP if available. Extra damage against musketeers from the side or rear.'},
+ line:{name:'Laser musketeers',symbol:'M',min:1,max:5,ap:2,move:3,tip:'A volley ends your turn. Less damage at 5 tiles.'},
+ rider:{name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:4,tip:'Strike once, even after moving at full range. Costs 1 AP if available. +1 base damage against musketeers.'},
  battery:{name:'Arc artillery',symbol:'A',min:4,max:8,ap:2,move:1,tip:'Fires over ruins. Needs 2 AP. −1 damage at 7+ tiles.'}
 }
-export const arrows:Record<Facing,string>={N:'↑',E:'→',S:'↓',W:'←'}
 export function role(u:Squad){return u.role??'line'}
-export function facing(u:Squad){return u.face??(u.enemy?'W':'E')}
 export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move-(u.enemy?0:3-b.stride))}
-function direction(p:number,q:number):Facing{
- const x=q%columns-p%columns,y=Math.floor(q/columns)-Math.floor(p/columns)
- return Math.abs(x)>=Math.abs(y)?x>0?'E':'W':y>0?'S':'N'
-}
-export function aspect(u:Squad,v:Squad){
- const dx=u.pos%columns-v.pos%columns,dy=Math.floor(u.pos/columns)-Math.floor(v.pos/columns)
- const dot={N:-dy,S:dy,E:dx,W:-dx}[facing(v)]
- return Math.abs(dot)*2<=range(u.pos,v.pos)?'Flank':dot>0?'Front':'Rear'
-}
 function clear(b:Battle,p:number,q:number){
  const dx=q%columns-p%columns,dy=Math.floor(q/columns)-Math.floor(p/columns)
  const steps=Math.max(Math.abs(dx),Math.abs(dy))
@@ -135,26 +123,19 @@ export function attackPercent(hp:number){
  return hp<=0?0:20+80*Math.min(hp,squadSize)/squadSize
 }
 export function forecast(b:Battle,u:Squad,v:Squad){
- const kind=role(u),angle=aspect(u,v),d=range(u.pos,v.pos)
+ const kind=role(u),d=range(u.pos,v.pos)
  const base=Math.ceil((kind==='battery'?3:kind==='rider'?2:3)*(u.enemy?1:b.bonus))
- const flank=kind==='battery'?0:angle==='Rear'?2:angle==='Flank'?1:0
- const charge=kind==='rider'&&role(v)==='line'&&flank?1:0
+ const charge=kind==='rider'&&role(v)==='line'?1:0
  const drop=(kind==='line'&&d>=5)||(kind==='battery'&&d>=7)?1:0
  const cover=Number(b.cover.includes(v.pos))
  const fort=Number((b.fortified??b.city)&&v.enemy&&v.pos%columns>=7)
  const percent=attackPercent(u.hp)
- const power=Math.round((base+flank+charge)*percent/100)
+ const power=Math.round((base+charge)*percent/100)
  const loss=percent?Math.min(v.hp,Math.max(1,power-drop-cover-fort)):0
- const detail=[d+' tiles',kind==='battery'?'Arc':angle,base+' base',flank&&'+'+flank+' angle',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
+ const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',charge&&'+1 cavalry',percent+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
  return {loss,detail}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
-export function turnTo(b:Battle,id:number,face:Facing){
- const n=structuredClone(b),u=n.squads.find(x=>x.id===id)
- if(!u||u.enemy||!u.ap||result(b))return b
- u.face=face
- return n
-}
 export type Beat={before:Battle,actor:number,path:number[],loss:number}
 export function route(b:Battle,from:number,to:number){
  const {previous}=paths(b,from,Infinity)
@@ -165,7 +146,6 @@ export function route(b:Battle,from:number,to:number){
 }
 function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
  const loss=damage(b,u,v)
- u.face=direction(u.pos,v.pos)
  beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,v.pos],loss})
  u.ap=role(u)==='rider'?Math.max(0,u.ap-1):0
  u.attacked=true
@@ -180,7 +160,6 @@ export function moveCosts(b:Battle,u:Squad){
  return costs
 }
 function walk(b:Battle,u:Squad,p:number,beats?:Beat[],cost=1){
- u.face=direction(u.pos,p)
  beats?.push({before:structuredClone(b),actor:u.id,path:route(b,u.pos,p),loss:0})
  u.pos=p
  u.ap-=cost

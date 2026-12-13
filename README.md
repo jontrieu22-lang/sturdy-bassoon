@@ -6,7 +6,7 @@ A browser-playable, turn-based city-state strategy prototype set in an industria
 
 Canonical source: https://github.com/jontrieu22-lang/sturdy-bassoon
 
-Public playtest: https://ashfall-iron-frontier.mrcatto12.chatgpt.site
+Public playtest: https://steel-and-alloy-combat.vercel.app
 
 The public Sites deployment is published separately; pushing to this repository does not automatically deploy it.
 
@@ -92,21 +92,21 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 ## Squad battles
 
-Open [a practice battle](https://ashfall-iron-frontier.mrcatto12.chatgpt.site/?battle=1) to try four five-person squads without touching your autosave. Reload to restart.
+Open [a practice battle](https://steel-and-alloy-combat.vercel.app/?battle=1) to choose six five-person squads without touching your autosave. Reload to restart.
 
 In a campaign, deploy a squad or the entire garrison from Armies. Move next to a neutral village or rival capital, select it and choose **Command battle**. Starting costs one campaign move. Auto-resolution is also available if the company meets the strength requirement.
 
-On the 9×8 board, select a blue squad and click a highlighted square to move. Each move costs one action point. Gold outlines mark attack range. Facing arrows show the front of each squad. The red number previews casualties. Shields reduce damage by one, with a minimum of one. End the round to let defenders act. Up to eight squads per side can deploy at once. Reserves enter between rounds as spaces open.
+On the 11×11 board, select a blue squad and click a highlighted square to move. Highlighted tiles show the total action point cost. Gold outlines mark attack range. The red number previews casualties. Shields reduce damage by one, with a minimum of one. End the round to let defenders act. Up to eight squads per side can deploy at once. Reserves enter between rounds as spaces open.
 
 A victory lets you decide a village’s fate or capture a city. Retreat keeps surviving troops but resets the opposition. Campaign losses persist.
 
 | Squad | AP | Reach | Special rule |
 | --- | --- | --- | --- |
 | Laser musketeers | 2 | 1–5 | A volley ends activation. At maximum range, damage drops by one. Ruins block the beam. |
-| Iron Couriers | 3 | 1 | Mounted mechanical cavalry can move after a strike. One strike per round, with an extra point against musketeers from the flank or rear. |
-| Arc artillery | 2 | 3–8 | Ignores ruins and facing. Requires both points to fire. |
+| Iron Couriers | 3 | 1 | Mounted mechanical cavalry can move after a strike. One strike per round even at zero AP, with +1 base damage against musketeers. |
+| Arc artillery | 2 | 4–8 | Ignores ruins. Requires both points to fire. |
 
-The starting formation is two musket squads, a cavalry squad and an artillery squad. Front hits use base damage, flank hits add one and rear hits add two. Facing is free while a squad has AP. Moving and attacking update the facing arrow.
+Damage depends on squad strength, unit matchup, range and terrain. Attacks from every side deal equal damage under the same conditions.
 
 
 ## Research MVP

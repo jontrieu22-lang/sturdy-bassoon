@@ -1,7 +1,7 @@
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {canAct,chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,turnTo,aspect,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {canAct,chooseDemoRoster,moveCosts,attackPercent,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
@@ -81,27 +81,38 @@ it('stages reinforcements for a large city encounter and captures it once',()=>{
 })
 it('supports a cavalry move, single strike and withdrawal',()=>{
  const b=demo().battle!,c=b.squads.find(u=>u.role==='rider'&&!u.enemy)!,v=b.squads.find(u=>u.enemy)!
- b.walls=[];b.cover=[];b.troughs=[];b.squads=[c,v];c.pos=33;v.pos=37;v.face='N'
+ b.walls=[];b.cover=[];b.troughs=[];b.squads=[c,v];c.pos=33;v.pos=37
  const moved=act(b,c.id,36)
  const hit=act(moved,c.id,37)
  expect(hit.squads[0].ap).toBe(1)
- expect(hit.squads[1].hp).toBe(1)
+ expect(hit.squads[1].hp).toBe(2)
  expect(act(hit,c.id,37)).toBe(hit)
  const back=act(hit,c.id,33)
  expect(back.squads[0].pos).toBe(33)
  expect(back.squads[0].ap).toBe(0)
 })
-it('distinguishes facing, cover and distant volleys',()=>{
+it('uses the same damage from every side for both teams',()=>{
+ const b=demo().battle!
+ b.cover=[];b.walls=[];b.bonus=1
+ for(const enemy of [false,true]){
+   const v={...b.squads[0],pos:60,enemy,role:'line' as const}
+   for(const kind of ['line','rider','battery'] as const){
+     const distance=kind==='rider'?1:4
+     for(const step of [-11,-1,1,11]){
+       const u={...v,enemy:!enemy,role:kind,pos:60+distance*step}
+       expect(damage(b,u,v)).toBe(3)
+       expect(damage(b,u,{...v,role:'battery'})).toBe(kind==='rider'?2:3)
+     }
+   }
+ }
+})
+it('applies cover and distant volley penalties together',()=>{
  const b=demo().battle!,u=b.squads[0],v=b.squads.find(x=>x.enemy)!
  u.pos=33;v.pos=38;b.walls=[];b.cover=[]
  expect(inRange(b,u,v.pos)).toBe(true)
- expect(aspect(u,v)).toBe('Front')
  expect(damage(b,u,v)).toBe(2)
- v.face='N';expect(damage(b,u,v)).toBe(3)
- v.face='E';expect(damage(b,u,v)).toBe(4)
- b.cover=[v.pos];expect(damage(b,u,v)).toBe(3)
- expect(act(b,u.id,v.pos).squads.find(x=>x.id===v.id)?.hp).toBe(2)
- expect(turnTo(b,u.id,'S').squads[0].face).toBe('S')
+ b.cover=[v.pos];expect(damage(b,u,v)).toBe(1)
+ expect(act(b,u.id,v.pos).squads.find(x=>x.id===v.id)?.hp).toBe(4)
  v.pos=39;expect(inRange(b,u,v.pos)).toBe(false)
 })
 it('arc artillery ignores walls but cannot fire close or after moving',()=>{
@@ -153,19 +164,18 @@ it('opens Ironbridge with eight distinct playable starting positions',()=>{
    expect(reach(b,u.pos,1).size).toBeGreaterThan(0)
  }
 })
-it('scales both sides including charge and angle bonuses before cover',()=>{
+it('scales both sides including the cavalry matchup bonus before cover',()=>{
  const b=demo().battle!
  b.bonus=1;b.cover=[];b.walls=[]
  expect(attackPercent(2.5)).toBe(60)
  for(const enemy of [false,true]){
    const u=b.squads.find(x=>x.enemy===enemy)!
    const v=b.squads.find(x=>x.enemy!==enemy)!
-   u.pos=33;v.role='line';v.face='W'
+   u.pos=33;v.role='line'
    for(const kind of ['line','rider','battery'] as const){
      u.role=kind;v.pos=kind==='rider'?34:37
-     v.face=kind==='rider'?'E':'W'
      const hits=[1,2,3,4,5].map(hp=>damage(b,{...u,hp},v))
-     expect(hits).toEqual({line:[1,2,2,3,3],rider:[2,3,3,4,5],battery:[1,2,2,3,3]}[kind])
+     expect(hits).toEqual({line:[1,2,2,3,3],rider:[1,2,2,3,3],battery:[1,2,2,3,3]}[kind])
    }
  }
 })
