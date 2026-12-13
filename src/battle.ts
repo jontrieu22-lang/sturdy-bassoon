@@ -208,7 +208,9 @@ function clear(b:Battle,p:number,q:number){
  return true
 }
 export function maxRange(b:Battle,u:Squad){
- return roles[role(u)].max+Number(role(u)!=='rider'&&b.hills.includes(u.pos))
+ const kind=role(u)
+ const extended=kind!=='rider'&&(b.hills.includes(u.pos)||legendOf(u)==='Eagle Eye')
+ return roles[kind].max+Number(extended)
 }
 export function artilleryDeadZone(origin:number,pos:number){
  const dx=Math.abs(origin%columns-pos%columns)
@@ -239,7 +241,7 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const rawLoss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
  const lastStand=rawLoss>=v.hp&&!v.standUsed&&legendOf(v)==='Last Stand'
  const loss=lastStand?v.hp-1:rawLoss
- const detail=[lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
+ const detail=[lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(legendOf(u)==='Eagle Eye'?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
  return {loss,lastStand,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}

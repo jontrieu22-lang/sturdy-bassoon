@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {act,grantMove,inRange,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
+import {act,grantMove,inRange,maxRange,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
 import {graduate,nextReward,serviceRecord,xpOf} from '../src/experience'
 import {canPlace,place,startCombat} from '../src/deployment'
 import {deserialize,initialState,serialize} from '../src/game'
@@ -202,4 +202,33 @@ it.each([1,2])('Last Stand survives a lethal hit at %i HP only once',hp=>{
  const survivor=after.squads.find(u=>u.id===second.id)!
  expect(survivor).toMatchObject({hp:1,standUsed:true})
  expect(forecast(after,enemy,survivor).loss).toBe(1)
+})
+it.each([['line',4],['sapper',3],['battery',6]] as const)('extends %s range by one without stacking or bypassing targeting rules',(role,base)=>{
+ const {b,first,enemy}=arena()
+ first.role=role;first.xp=[200];first.ap=2
+ enemy.pos=first.pos+base+1
+ expect(inRange(b,first,enemy.pos)).toBe(false)
+ first.legend='Eagle Eye'
+ expect(inRange(b,first,enemy.pos)).toBe(true)
+ expect(forecast(b,first,enemy).drop).toBe(1)
+ b.hills=[first.pos]
+ expect(maxRange(b,first)).toBe(base+1)
+ expect(inRange(b,first,enemy.pos+1)).toBe(false)
+ if(role==='battery'){
+   expect(inRange(b,first,first.pos+24)).toBe(false)
+   expect(inRange(b,{...first,ap:1},enemy.pos)).toBe(false)
+ }else{
+   b.walls=[first.pos+2]
+   expect(inRange(b,first,enemy.pos)).toBe(false)
+ }
+})
+it('only allows ranged Legends to choose Eagle Eye',()=>{
+ const {b,first}=arena()
+ first.xp=[200];first.nickname='Owls';first.perks=['Courier'];first.specialty='Scout'
+ const picks={[first.id]:{legend:'Eagle Eye' as const}}
+ first.role='rider'
+ expect(graduate(b,false,picks)).toBeUndefined()
+ expect(maxRange(b,{...first,legend:'Eagle Eye'})).toBe(1)
+ first.role='line'
+ expect(graduate(b,false,picks)?.[0].legend).toBe('Eagle Eye')
 })

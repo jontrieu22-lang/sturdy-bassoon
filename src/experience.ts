@@ -20,6 +20,7 @@ export const perks={
 } as const
 export type Perk=keyof typeof perks
 export const legendaryPerks={
+ 'Eagle Eye':'+1 maximum attack range. Does not stack with high ground. Normal distance penalties still apply.',
  'Standard Bearer':'Adjacent allies deal +1 damage. Multiple standards do not stack.',
  'Field Commander':'Once per battle, give an adjacent ally 1 movement AP for this round.',
  'Inspiring Presence':'Allies within 2 tiles at battle end earn 25% extra XP, rounded. Does not stack.',
@@ -27,6 +28,7 @@ export const legendaryPerks={
  'Last Stand':'Survive the first lethal hit of each tactical battle with 1 HP.'
 } as const
 export type Legend=keyof typeof legendaryPerks
+export const excludedLegends=(u:Squad):Legend[]=>u.role==='rider'?['Eagle Eye']:[]
 // Legacy saves retain their aura until their next promotion report.
 export const legendOf=(u:Squad)=>xpOf(u)>=200?(u.legend??'Standard Bearer'):undefined
 export type Honors={legend?:Legend,regiment?:number,nickname?:string,specialty?:keyof typeof specialties,perks?:Perk[]}
@@ -71,7 +73,7 @@ export function graduate(b:Battle,captured:boolean,decisions:Decisions){
    const specialty=choiceDue?decisions[u.id]?.specialty:u.specialty
    if((nameDue&&!nickname)||(choiceDue&&(!specialty||!Object.hasOwn(specialties,specialty))))return
    const legend=legendDue?decisions[u.id]?.legend:u.legend
-   if(legendDue&&(!legend||!Object.hasOwn(legendaryPerks,legend)))return
+   if(legendDue&&(!legend||!Object.hasOwn(legendaryPerks,legend)||excludedLegends(u).includes(legend)))return
    const learned=[...(u.perks??[])]
    for(const level of perkDue){
      const pick=decisions[u.id]?.picks?.[level]

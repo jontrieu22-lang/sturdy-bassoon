@@ -20,7 +20,7 @@ import './battle.css'
 function terrain(b:Battle,i:number,u?:Squad){
  if(coverLevel(b,i)===2)return 'Full cover · −2 damage'
  if(b.cover.includes(i))return 'Half cover · −1 damage'
- if(b.hills.includes(i))return u&&role(u)==='rider'?'Hill · melee unchanged':'Hill · +1 ranged reach'
+ if(b.hills.includes(i))return u&&role(u)==='rider'?'Hill · melee unchanged':u&&legendOf(u)==='Eagle Eye'?'Hill · range already extended by Eagle Eye':'Hill · +1 ranged reach'
  if(b.troughs.includes(i))return u?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough · +1 AP to enter'
  return ''
 }
@@ -342,7 +342,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
      }}}>
     {sampleArtillery&&spot&&<span className="sample-zone">{i===artilleryOrigin&&<Miniature kind="battery"/>}</span>}
     {(hill||trough)&&<span className={hill?'rise':'hollow'}/>}
-    {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?(full?'1':'½'):hill?(role(u)==='rider'?'':'+1'):u.perks?.includes('Pathfinder')?'':'+1'}</b>}</span>}
+    {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?(full?'1':'½'):hill?(role(u)==='rider'||legendOf(u)==='Eagle Eye'?'':'+1'):u.perks?.includes('Pathfinder')?'':'+1'}</b>}</span>}
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(xpOf(u)>=200?'legend ':'')+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>

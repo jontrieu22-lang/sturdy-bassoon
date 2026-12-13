@@ -3,7 +3,7 @@ import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
 import {continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Squad} from './battle'
-import {graduate,ranks,serviceRecord,specialties,perks,legendaryPerks,type Decisions} from './experience'
+import {graduate,ranks,serviceRecord,specialties,perks,legendaryPerks,excludedLegends,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
 
@@ -88,7 +88,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
       </div>}
       {choiceDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Specialization" options={specialties}
         selected={specialty} choose={value=>change(u.id,{specialty:value})}/>}
-      {legendDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Legendary perk" options={legendaryPerks}
+      {legendDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Legendary perk" options={legendaryPerks} excluded={excludedLegends(u)}
         selected={draft?.legend} choose={value=>change(u.id,{legend:value})}/>}
       {perkDue.map(level=><PromotionChoice key={level} name={draft?.nickname||squadName(u)} label={level+' XP perk'} options={perks}
         selected={draft?.picks?.[level]} excluded={[...(u.perks??[]),...Object.values(draft?.picks??{})]}
