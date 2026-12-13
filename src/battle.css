@@ -52,6 +52,8 @@
 .battle .square:enabled:hover,.battle .square:focus-visible{background:#fdf3ae5c;outline:2px solid #fff7c9;outline-offset:-2px}
 .battle .square.chosen{background:#ffcb5a32;outline:3px solid #ffdc7d;outline-offset:-2px;z-index:1;box-shadow:inset 0 0 12px #ffda4d99}
 .piece{display:block;position:absolute;inset:0;background-image:url('./art/regiments.webp');background-repeat:no-repeat;pointer-events:none;filter:drop-shadow(2px 4px 2px #1c100cbf)}
+.piece.sapper{background-image:url('./art/sappers.webp');background-size:200% 96%;background-position:left center}
+.piece.red-sapper{background-position:right center}
 .barrier>.piece{inset:3% 4% 6%}
 .barricade{position:absolute;inset:5% 7% 13%}
 .barricade.occupied{inset:38% 0 3% 36%}
@@ -104,7 +106,7 @@
 .muster h1{font-size:clamp(26px,4vw,40px);margin-top:10px}
 .muster h2{margin-top:22px}
 .muster .slots,.muster .choices{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.muster .choices{grid-template-columns:repeat(3,1fr)}
+.muster .choices{grid-template-columns:repeat(4,1fr)}
 .muster .slots button,.muster .choices button{display:grid;justify-items:center;align-content:start;gap:6px;padding:8px 3px;min-width:0}
 .muster button span{display:block;position:relative;width:min(100%,68px);aspect-ratio:1}
 .muster .slots button[aria-pressed=true]{border-color:#ffd380;background:#29534b;box-shadow:inset 0 0 0 1px #ffd380}

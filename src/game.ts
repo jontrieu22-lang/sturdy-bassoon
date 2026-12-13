@@ -1,6 +1,6 @@
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,researchQuote,startDiscovery,technology,type Research} from './research'
-import {campaign,campaignTurn,connected,forceAt,type Campaign} from './campaign'
+import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
@@ -132,6 +132,9 @@ export function income(s: State): Stock {
   rate.materials+=built(s,1)?10:0
   return rate;
 }
+export function checkpointBuilder(s:State,id:string){
+ return s.scout.tile===id||s.realm.armies.some(a=>a.tile===id&&a.roster?.includes('sapper'))
+}
 export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRole): string | null {
   const { cost } = quote(s, kind, actor);
   if (s.jobs.length >= (hasTechnology(s,'mass-production')?5:4)) return 'All project crews are occupied.';
@@ -151,7 +154,7 @@ export function blocked(s: State, kind: JobKind, id?: string, actor?: CouncilRol
     if (t.terrain === 'ridge' || t.terrain === 'water') return 'This terrain cannot support construction.';
     if (s.jobs.some(j => j.tile === id)) return 'Construction is already underway here.';
     if (kind === 'outpost') {
-      if(id!==s.scout.tile)return 'Move the Pioneer here to establish a checkpoint.';
+      if(!checkpointBuilder(s,t.id))return 'Move the Pioneer or a company with Sappers here to establish a checkpoint.';
       if (id === CAPITAL || s.realm.cities.includes(id!) || s.outposts.includes(id!)) return 'This sector already has a settlement.';
       if (![CAPITAL, ...s.realm.cities, ...s.outposts].some(home => distance(tileById(home,s)!, t) <= (hasTechnology(s,'frontier-charter')?5:home===CAPITAL&&built(s,3)?4:3))) return 'Connect to a city or completed checkpoint within 3 hexes.';
       if(goldRate(s)<maintenance*(1+s.jobs.filter(j=>j.kind==='outpost').length))return 'Increase gold income to cover checkpoint upkeep.';
@@ -256,6 +259,8 @@ export function deserialize(raw: string): State {
     s.battle.hills=[];s.battle.troughs=[]
   }
   s.campaign??=campaign()
+  // Old victory screens no longer lock a surviving world.
+  checkResult(s)
   s.tax??=initialTax()
   const {index,unlock,carry}=s.tax
   if(!Number.isInteger(index)||!policies[index]||!Number.isSafeInteger(unlock)||unlock<1||unlock>s.turn+5||!Number.isInteger(carry)||carry<0||carry>=100)throw Error('Invalid tax policy')

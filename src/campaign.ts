@@ -1,4 +1,3 @@
-import {hasTechnology} from './research'
 import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,type Army} from './realm'
 import {companyRoster,recordLosses,materialCosts} from './roster'
@@ -19,7 +18,6 @@ export function campaign(){
 export type Campaign=ReturnType<typeof campaign>
 const hex=(s:State,id:string)=>tileById(id,s)!
 const dist=(s:State,a:string,b:string)=>distance(hex(s,a),hex(s,b))
-export const nations=(s:State)=>factions.filter(f=>!s.realm.cities.includes(f.home))
 export const ownerName=(home:string)=>factions.find(f=>f.home===home)?.name??'Wilds'
 export function forceAt(s:State,id:string){return s.campaign.forces.find(f=>f.tile===id)}
 export function connected(s:State,id:string){
@@ -109,21 +107,8 @@ export function exploreSite(s:State,id:string){
  n.log=[site+' · '+report,...n.log].slice(0,30)
  return n
 }
-export function objectives(s:State){
- const towns=Object.entries(s.realm.villages).filter(([,v])=>v.status==='Claimed'&&v.level)
- const linked=towns.filter(([id])=>connected(s,id)).length
- const labs=s.city.online.filter(id=>facility(hex(s,id))==='Laboratory').length
- const foundries=s.city.online.length-labs
- return [
-  ['Domination',s.realm.cities.length+' / 3 rival capitals',!nations(s).length],
-  ['Industrial',linked+' / 3 linked towns · '+foundries+' / 2 foundries · workshop '+s.factory+'/4',linked>=3&&foundries>=2&&s.factory>=4],
-  ['Restoration',towns.length+' / 5 towns · '+s.civilians+' / 900 civilians',towns.length>=5&&s.civilians>=900],
-  ['Technological',labs+' / 3 labs · AI '+(hasTechnology(s,'ai')?'recovered':'not recovered')+' · extraction '+s.tech+'/3',labs>=3&&hasTechnology(s,'ai')&&s.tech>=3],
-  ['Survival','Hold through turn 50 · '+s.campaign.cores+' / 3 machine cores defeated',s.turn>=50&&s.campaign.cores>=3]
- ] as const
-}
 export function checkResult(s:State){
- if(!s.campaign.result)s.campaign.result=s.campaign.fort<=0?'Defeat':objectives(s).find(o=>o[2])?.[0]??''
+ s.campaign.result=s.campaign.fort<=0?'Defeat':''
 }
 function neighbors(s:State,id:string){
  const {q,r}=hex(s,id)
@@ -253,17 +238,6 @@ function frontier(s:State,news:string[]){
    spawn(s,start.id,'Legion',f.size+(r.located?5:0),goal,r.home)
    r.gold-=100
  }
- if(s.turn>=38&&!c.awakened){
-   c.awakened=true
-   news.push('The old network woke. Three machine cores are marching on Ironhaven.')
-   const spawns=world(s).filter(t=>t.terrain!=='water'&&dist(s,t.id,CAPITAL)===8&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id))
-   for(let j=0;j<3;j++){
-     const t=spawns[Math.floor(j*spawns.length/3)]
-     spawn(s,t.id,'Core',28,CAPITAL)
-     s.explored.push(t.id)
-   }
-   s.explored=[...new Set(s.explored)]
- }
  for(const f of [...c.forces])if(c.forces.includes(f))operate(s,f,news)
  for(const r of c.rivals)if(r.pact)r.pact--
  for(const v of Object.values(s.realm.villages))if(v.protected)v.trust=(v.trust??0)+1
@@ -279,17 +253,19 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
      losses(s,a,hit)
    }else if(a.supply<=2)events.push('Company '+a.id+' has '+a.supply+' supply remaining.')
  }
- if(s.turn%6===0){
+ // Frontier signals vary with the world seed and pause while sites await exploration.
+ const signal=seededRandom(s.seed^Math.imul(s.turn,0x9e3779b1))
+ if(Object.keys(c.sites).length<5&&signal()<1/6){
    const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
    const rng=seededRandom(s.seed+s.turn)
    const t=candidates[Math.floor(rng()*candidates.length)]
    if(t){
-     const site=s.turn%12===0?'Vault colony':'Lost metropolis'
+     const site=signal()<.5?'Vault colony':'Lost metropolis'
      c.sites[t.id]=site
      if(!s.explored.includes(t.id))s.explored.push(t.id)
      events.push('Transmission · '+site+' at '+t.id+'. Send the Pioneer.')
-     if(s.turn%12===0)spawn(s,t.id,'Raiders',12,CAPITAL)
-     else if(s.turn>=18)spawn(s,t.id,'Automata',16,CAPITAL)
+     if(site==='Vault colony')spawn(s,t.id,'Raiders',12,CAPITAL)
+     else if(s.city.online.length||signal()<.25)spawn(s,t.id,'Automata',16,CAPITAL)
    }
  }
  if(s.turn%10===0){

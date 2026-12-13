@@ -30,8 +30,8 @@ function movePreview(u:Squad,cost:number){
 }
 
 function DamageBreakdown({battle,attacker,target}:{battle:Battle,attacker:Squad,target:Squad}){
- const {base,charge,percent,power,drop,cover,fort,loss}=forecast(battle,attacker,target)
- const adjusted=power-drop-cover-fort
+ const {base,charge,percent,power,drop,cover,fort,armor,loss}=forecast(battle,attacker,target)
+ const adjusted=power-drop-cover-fort-armor
  return <>
   <h2 id="attack-title">{roles[role(attacker)].name} {attacker.id} → {roles[role(target)].name} {target.id}</h2>
   <dl className="damage-rows">
@@ -39,6 +39,7 @@ function DamageBreakdown({battle,attacker,target}:{battle:Battle,attacker:Squad,
    {!!charge&&<div><dt>Cavalry vs {roles[role(target)].name}</dt><dd>+1</dd></div>}
    <div><dt>{attacker.hp}/5 troops · {percent}% strength</dt><dd>{base+charge} × {percent}% ≈ {power}</dd></div>
    {!!drop&&<div><dt>Long range</dt><dd>−1</dd></div>}
+   {!!armor&&<div><dt>Sapper armor</dt><dd>−1</dd></div>}
    {!!cover&&<div><dt>Half cover</dt><dd>−1</dd></div>}
    {!!fort&&<div><dt>City defense</dt><dd>−1</dd></div>}
    {adjusted<1&&<div><dt>Minimum damage</dt><dd>1</dd></div>}
@@ -64,6 +65,7 @@ function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
  }}/>
 }
 export function Miniature({kind,enemy=false}:{kind:Role,enemy?:boolean}){
+ if(kind==='sapper')return <span aria-hidden="true" className={'piece sapper'+(enemy?' red-sapper':'')}/>
  return <Piece name={enemy?`red${kind}`:kind}/>
 }
 
@@ -78,10 +80,10 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[])=>void}){
  <div className="slots">{order.map((k,i)=><button key={i} aria-label={'Squad '+(i+1)+' '+roles[k].name} aria-pressed={slot===i} onClick={()=>select(i)}><span><Miniature kind={k}/></span>{roles[k].symbol}{i+1}</button>)}</div>
  <h2>Assign squad {slot+1}</h2>
  <p>Pick a unit below to fill this slot and advance. Select any slot above to change it.</p>
- <div className="choices">{(['line','rider','battery'] as const).map(k=><button key={k} onClick={()=>{setOrder(order.map((v,i)=>i===slot?k:v));select((slot+1)%order.length)}}>
+ <div className="choices">{(['line','rider','battery','sapper'] as const).map(k=><button key={k} onClick={()=>{setOrder(order.map((v,i)=>i===slot?k:v));select((slot+1)%order.length)}}>
  <span><Miniature kind={k}/></span><strong>{roles[k].name}</strong>
  <small>{roles[k].ap} AP · Range {roles[k].min}–{roles[k].max}</small>
- {k==='line'?'Ranged volleys':k==='rider'?'Strike and reposition':'Long range · 2 AP to fire'}
+ {k==='line'?'Ranged volleys':k==='rider'?'Strike and reposition':k==='sapper'?'Armored · Move 2/AP':'Long range · 2 AP to fire'}
  </button>)}</div>
  <button className="advance" onClick={()=>onReady(order)}>Deploy company <ChevronRight size={18}/></button>
  </section></main>
@@ -204,7 +206,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
 
  <p><Users size={17}/> {remaining(b)} survivors · {original-remaining(b)} lost</p>
  {demo?<>{!outcome&&<button onClick={()=>confirm(false)}>Keep fighting</button>}<button onClick={()=>window.location.reload()}>New demo battle</button></>:outcome==='Victory'&&!b.city&&!b.force?(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>finish(k)}>{outcomes[k]}</button>):
- outcome?<button onClick={()=>finish()}>{outcome==='Victory'&&!b.force?'Take city':'Return to campaign'}</button>:<>
+ outcome?<button onClick={()=>finish()}>{outcome==='Victory'&&!b.force?'Take city':'Return to world'}</button>:<>
  <p>Your losses and the movement spent will stand. {b.force?'Enemy losses persist.':'The defenders will recover.'}</p>
  <button onClick={()=>confirm(false)}>Keep fighting</button><button onClick={()=>finish('Retreat')}>Withdraw</button></>}
  </section></div>}

@@ -7,7 +7,7 @@ import type {State} from './game'
 import {pace,reserve} from './realm'
 
 export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
- const [order,set]=useState<Order>({line:0,rider:0,battery:0})
+ const [order,set]=useState<Order>({line:0,rider:0,battery:0,sapper:0})
  const {count,cost,materials,recruits,error}=quote(s,order)
  const change=(k:Role,d:number)=>set({...order,[k]:order[k]+d})
  return <section className="assembler">
@@ -16,7 +16,7 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
  {kinds.map(k=><div className="squad-option" key={k}>
   <span><Miniature kind={k}/></span>
   <div><b>{roles[k].name}</b><small>{prices[k]} gold · {materialCosts[k]} materials · 5 troops</small>
-  <small>{k==='rider'&&!hasTechnology(s,'cavalry')?'Locked · Mechanical Cavalry':k==='battery'&&!hasTechnology(s,'artillery')?'Locked · Field Artillery':{line:'Ranged infantry',rider:'Mechanical cavalry',battery:'Long-range support'}[k]}</small></div>
+  <small>{k==='rider'&&!hasTechnology(s,'cavalry')?'Locked · Mechanical Cavalry':k==='battery'&&!hasTechnology(s,'artillery')?'Locked · Field Artillery':{line:'Ranged infantry',rider:'Mechanical cavalry',battery:'Long-range support',sapper:'Builds checkpoints · Range 6 · Move 2/AP · −1 damage taken'}[k]}</small></div>
   <button aria-label={'Remove '+roles[k].name} disabled={!order[k]} onClick={()=>change(k,-1)}>−</button>
   <strong>{order[k]}</strong>
   <button disabled={k==='rider'&&!hasTechnology(s,'cavalry')||k==='battery'&&!hasTechnology(s,'artillery')} title={k==='rider'?'Requires Mechanical Cavalry':k==='battery'?'Requires Field Artillery':''} aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>

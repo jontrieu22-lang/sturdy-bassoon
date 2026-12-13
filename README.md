@@ -30,7 +30,9 @@ Production files are emitted to `dist/` and can be served by any static host.
 
 ## Play the frontier update
 
-Every new campaign generates a seeded 50 × 50 hex map (2,500 tiles). The village starts at the center with 180 villagers, 20 militia, a basic workshop and a scouting airship. Nearby resources are guaranteed, while the rest of the world varies with the seed.
+Play is open-ended. You can continue past turn 50, complete research and conquer rival capitals without ending your world. Losing Ironhaven ends play. Find frontier reports, logistics and repairs under Menu → Realm. Select Knowledge or Research to choose a discovery.
+
+Every new world generates a seeded 50 × 50 hex map (2,500 tiles). The village starts at the center with 180 villagers, 20 militia, a basic workshop and a scouting airship. Nearby resources are guaranteed, while the rest of the world varies with the seed.
 
 1. Open **Manage village** or click the village on the map. The council window has Construction, Troops, and Research & Development tabs.
 2. Commission investments using shared reserves and four project crews. Train 25 villagers per recruitment project.
@@ -88,7 +90,7 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 1. Persistent formations, equipment and transport options, terrain-aware routes, and army splitting; the slowest formation limits strategic movement.
 2. Formation-scale turn-based combat with cover, action points, overwatch, retreats, and persistent casualties.
-3. Rival strategic AI, empire conquest, captured-city integration, and a complete short campaign.
+3. Rival strategic AI, empire conquest, captured-city integration, and open-ended play.
 
 ## Squad battles
 
@@ -104,6 +106,7 @@ A victory lets you decide a village’s fate or capture a city. Retreat keeps su
 | --- | --- | --- | --- |
 | Laser musketeers | 2 | 1–5 | A volley ends activation. At maximum range, damage drops by one. Ruins block the beam. |
 | Iron Couriers | 3 | 1 | Mounted mechanical cavalry can move after a strike. One strike per round even at zero AP, with +1 base damage against musketeers. |
+| Sappers | 2 | 1–6 | Move 2 tiles per AP and absorb 1 damage per hit. A company with a surviving Sapper can build a connected checkpoint on its tile. |
 | Arc artillery | 2 | 4–8 | Ignores ruins. Requires both points to fire. |
 
 Damage depends on squad strength, unit matchup, range and terrain. Attacks from every side deal equal damage under the same conditions.

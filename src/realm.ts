@@ -157,7 +157,7 @@ export function recoverTroops(s:State){
    a.roster=roster
    a.count++
    s.troops++
-   messages.push('Company '+a.id+' recovered 1 '+({line:'musketeer',rider:'cavalry rider',battery:'artillery troop'})[kind]+'.')
+   messages.push('Company '+a.id+' recovered 1 '+({line:'musketeer',rider:'cavalry rider',battery:'artillery troop',sapper:'sapper'})[kind]+'.')
    }
  }
  return messages
