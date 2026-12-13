@@ -46,7 +46,7 @@ it('rejects weak or distant companies',()=>{
 it('expands only undefeated empires and never grows villages',()=>{
  let s=initialState(42)
  const before=structuredClone(s.realm.villages)
- expect(Object.keys(before)).toHaveLength(18)
+ expect(Object.keys(before)).toHaveLength(36)
  s.realm.cities.push('5,7')
  for(let i=0;i<12;i++)s=endTurn(s)
  expect(Object.values(s.realm.frontier)).toHaveLength(6)

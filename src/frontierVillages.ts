@@ -1,0 +1,77 @@
+import {CAPITAL,distance,tileById,world,type State,type Tile} from './game'
+import {bearing,reachableLand} from './legacy'
+import {seededRandom} from './random'
+
+const names=['Latch','Coppergate','Selby','Shale','Mere','Ashwick','Linden','Crosswind','Cinderford',
+ 'Hazel','Eastmere','Duskport','Flint','Marsh End','Greywater','Hollow','Ferry Hill','Bellforge']
+
+// The original sites, expeditions and landmarks take precedence, including on
+// older maps. A village needs a walkable approach and room to go around it.
+export function settleFrontier(s:State){
+ if(s.frontierSettled)return
+ s.frontierSettled=true
+ const villages=s.realm.villages,home=tileById(CAPITAL,s)!
+ const unavailable=new Set([...s.explored,...Object.keys(s.campaign.camps),...s.outposts,...s.extractors,...s.jobs.map(j=>j.tile),
+   ...Object.keys(s.campaign.sites),...Object.keys(s.legacy?.sites??{}),...Object.keys(s.realm.frontier),
+   ...s.campaign.forces.flatMap(f=>[f.tile,f.goal]),...s.realm.armies.map(a=>a.tile)])
+ const land=reachableLand(s)
+ const placed=Object.keys(villages).map(id=>tileById(id,s)!)
+ const rng=seededRandom(s.seed^0x73ba4)
+ const axes=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
+ const candidates=world(s).filter(t=>land.has(t.id)&&!unavailable.has(t.id)&&t.terrain==='waste'&&!t.name&&!t.resource&&
+   distance(home,t)>=5&&distance(home,t)<=20&&
+   axes.filter(([q,r])=>land.has((t.q+q)+','+(t.r+r))).length>=5)
+   .map(tile=>({tile,order:rng()})).sort((a,b)=>a.order-b.order).map(c=>c.tile)
+ const open=(t:Tile)=>placed.every(p=>distance(t,p)>=4)
+ // Aim for six different directions around the opening and twelve further out.
+ const targets=[7,13,17].flatMap((radius,i)=>axes.map(([q,r],k)=>{
+   const [x,y]=axes[(k+1)%6],offset=i===1?6:0
+   return {q:home.q+q*(radius-offset)+x*offset,r:home.r+r*(radius-offset)+y*offset}
+ }))
+ for(const [i,target] of targets.entries()){
+   if(placed.length>=36)break
+   let best:Tile|undefined,nearest=Infinity
+   for(const t of candidates){
+     const d=distance(t,target)
+     if(d<nearest&&open(t)){best=t;nearest=d}
+   }
+   if(!best)break
+   placed.push(best)
+   villages[best.id]={name:names[i],status:'Neutral',defense:16+Math.floor(rng()*21)}
+ }
+ const camps=s.campaign.camps
+ for(const [i,[q,r]] of axes.entries()){
+   const radius=6+i
+   const target={q:home.q+radius*q,r:home.r+radius*r}
+   let best:Tile|undefined,nearest=Infinity
+   for(const t of candidates){
+     const d=distance(t,target)
+     if(d>=nearest||placed.some(p=>distance(t,p)<3)||
+        Object.keys(camps).some(id=>distance(t,tileById(id,s)!)<5))continue
+     best=t;nearest=d
+   }
+   if(!best)break
+   const tile=best.id
+   camps[tile]={camp:true,id:-1-i,tile,goal:tile,owner:'',count:i%2?20:15,kind:i%2?'Automata':'Raiders'}
+ }
+}
+
+// Only charted villages have a name and a map destination. Give the nearest
+// unexplored settlement a broad bearing from the player's closest settlement.
+export function expansionTargets(s:State){
+ const known=new Set(s.explored)
+ const bases=[CAPITAL,...s.realm.cities,...Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].status==='Claimed')]
+   .map(id=>tileById(id,s)!)
+ const found:{id:string,name:string,from:string,range:number,direction:string}[]=[]
+ let hint:{from:string,range:number,direction:string}|undefined
+ for(const [id,v] of Object.entries(s.realm.villages)){
+   if(v.status!=='Neutral')continue
+   const t=tileById(id,s)!
+   const origin=bases.reduce((a,b)=>distance(t,a)<=distance(t,b)?a:b)
+   const from=origin.name??s.realm.villages[origin.id].name
+   const range=distance(origin,t),direction=bearing(origin,t)
+   if(known.has(id))found.push({id,name:v.name,from,range,direction})
+   else if(!hint||range<hint.range)hint={from,range,direction}
+ }
+ return {found:found.sort((a,b)=>a.range-b.range),hint}
+}

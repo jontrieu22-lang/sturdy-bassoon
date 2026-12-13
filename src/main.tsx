@@ -1,5 +1,6 @@
 import {PioneerRoster,PioneerSwitch} from './PioneerRoster'
 import {managed,pioneer,pioneers,pioneerName,scouting} from './pioneers'
+import {expansionTargets} from './frontierVillages'
 import {workOrder} from './development'
 import {signal,skyline,resolveRelic,relics,isRelic} from './legacy'
 import {CityProduction} from './CityProduction'
@@ -16,7 +17,7 @@ import {hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
 import {fieldConditions,incomingAttack,autoDefend,forceStrength,initiative,contested,ransom,ransomPrice} from './campaign'
 import {PatrolNotice,CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from './CampaignPanel'
-import {visibleForce,exploreSite,ownerName,reorganize} from './campaign'
+import {campBounty,forceLabel,visibleForce,exploreSite,ownerName,reorganize} from './campaign'
 import {TownPanel} from './TownPanel'
 import {townNames} from './towns'
 import {VillageDevelopment} from './VillageDevelopment'
@@ -85,7 +86,9 @@ function App(){
    aim(null);set(n)
    if(n.seed===s.seed&&n.explored.length>s.explored.length){
      const found=n.explored.find(key=>isRelic(n.campaign.sites[key])&&!s.explored.includes(key))
-     if(found)tell(n.campaign.sites[found]+' discovered · Open Frontier to locate it')
+     const camp=Object.values(n.campaign.camps).find(f=>f.count&&n.explored.includes(f.tile)&&!s.explored.includes(f.tile))
+     if(camp)tell(forceLabel(camp)+' discovered · '+campBounty(camp)+' gold · Locate in Frontier')
+     else if(found)tell(n.campaign.sites[found]+' discovered · Open Frontier to locate it')
    }
    if(firstPlay)return
    try{localStorage.setItem(KEY,serialize(n))}catch{tell('Storage unavailable')}
@@ -154,6 +157,7 @@ function App(){
  const finds=s.explored.filter(key=>s.campaign.sites[key])
  const landmark=finds.find(key=>isRelic(s.campaign.sites[key]))
  const rumor=!finds.length&&signal(s)
+ const expansion=s.turn>5?expansionTargets(s):undefined
  const historic=s.legacy?.sites[id]
  const localPatrol=s.campaign.forces.find(f=>f.patrol)
  const request=localPatrol?.patrol?r.villages[localPatrol.patrol]:undefined
@@ -227,7 +231,7 @@ function App(){
  }
  function confirmEncounter(target:string,company:NonNullable<typeof a>){
    const force=visibleForce(s,target),v=r.villages[target],health=companyHealth(company)
-   const name=force?.kind??v?.name??tileById(target,s)?.name
+   const name=force?forceLabel(force):v?.name??tileById(target,s)?.name
    const owner=force?.owner??v?.patron??target
    const truce=s.campaign.rivals.some(f=>f.home===owner&&f.pact)
    const marchCost=force?.kind==='Scout'?(scoutApproach(s,company,target)?.cost??1)-1:0
@@ -243,6 +247,7 @@ function App(){
      {prepared.battle?<><p>{unitLabel(unitsLeft(prepared.battle,true))} defending{prepared.battle.fortified?' · Fortified':''}</p>
        <p>Manual combat · +1 AP in round 1{prepared.battle.fortified?' · Defenders take −1 damage in H–K':''}</p>
        <AutoResolvePreview state={prepared}/></>:<p>This target is out of reach.</p>}
+     {force?.camp&&<p>Clear the camp for {campBounty(force)} gold and stop future raids from this site. You cannot settle here.</p>}
      {!force&&v?.status==="Occupied"&&<p>Defeat the fortified garrison to restore {v.name} and its buildings.</p>}
      {truce&&<p>Attacking breaks your truce with {ownerName(owner)}.</p>}
      {(v?.trade||v?.protected||!!v?.trust)&&<p>Attacking ends village agreements and resets trust.</p>}
@@ -284,15 +289,19 @@ function App(){
  <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout'&&workers.length>1){open('Pioneers');return}if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
  {moving===null&&(s.campaign.fort<100||danger)&&<button className="war-status alert" onClick={()=>open('Realm')}>{occupied?occupied.name+' occupied · ':rivalPlans.length?'⚑ Rival claim · ':danger?'⚔ Hostiles in sight · ':''}Ironhaven {s.campaign.fort}%</button>}
- {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0||rumor)&&
-   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':landmark?'✧ '+s.campaign.sites[landmark]:rumor?'Signal · Search '+rumor.direction:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
+ {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0||rumor||expansion?.hint||!!expansion?.found.length)&&
+   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':expansion?.found.length?expansion.found.length+' neutral '+(expansion.found.length===1?'village':'villages'):expansion?.hint?'Village · Scout '+expansion.hint.direction:landmark?'✧ '+s.campaign.sites[landmark]:rumor?'Signal · Search '+rumor.direction:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rival</span></div>
  <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
- {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
+ {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={s.campaign.camps[key]?.count?'#ff482c':influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {[CAPITAL,id,...workers.map(({p})=>p.tile)].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===1?2:1} fill={i===0?'gold':i===1?'none':'white'} stroke={i===1?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
  {patrol&&<PatrolNotice council={()=>open('Council')} s={s} f={patrol} commit={commit} center={center}/>}
- {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>{engage}</section>}
+ {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {forceLabel(contact)}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>
+   {contact.camp&&<p>+{campBounty(contact)} gold for clearing this camp. Stops future raids from here. Cannot be settled.</p>}
+   {contact.origin&&<button onClick={()=>center(contact.origin!)}>Locate {s.campaign.camps[contact.origin]?.count?'camp':'ruins'} · {contact.origin}</button>}
+   {engage}</section>}
+ {known&&s.campaign.camps[id]?.count===0&&<p>Camp ruins · Cleared permanently. Cannot be settled.</p>}
  {known&&historic&&<section className="relic"><b>{historic.name}</b><p>{historic.restored?relics[historic.name].benefit:'Salvaged · '+relics[historic.name].salvage}</p></section>}
  {known&&s.campaign.sites[id]&&<SiteActions decide={(restore,unit)=>{
    const next=resolveRelic(s,id,restore,unit)

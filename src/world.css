@@ -353,3 +353,5 @@
 .training-art .pioneer-art{position:absolute;inset:0;width:65%;height:76%;margin:auto;filter:drop-shadow(1px 3px 2px #101817)}
 .board .formation .worker::before,.pioneer-art{content:"";display:inline-block;background:url('./pioneer.svg') center/contain no-repeat;pointer-events:none;width:21px;height:21px;vertical-align:middle}
 .board [data-detail=far] .formation .worker::before{width:15px;height:15px}
+.frontier-villages .front-grid{max-height:190px;overflow:auto;scrollbar-color:#947950 #0e1c1b}
+.frontier-villages p{color:#ecd39e}

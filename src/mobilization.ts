@@ -1,4 +1,4 @@
-import {output} from './development'
+import {ringStart,output} from './development'
 import {pioneerMoves,cityPlans,CAPITAL,built,facility,influence,tileById,type State} from './game'
 import {connected,forceAt,mergedCompany} from './campaign'
 import {remember} from './legacy'
@@ -61,13 +61,13 @@ export function capacityAt(s:State,site:string){
  const industrial=v?.level===2
  const linked=home||connected(s,site)
  const {iron,foundries}=industry(s)
- const workshop=v?.city&&(v.city.progress[1]>=townBuildings[1][1])
+ const workshops=[1,ringStart(townBuildings.length)+1].filter(i=>v?.city&&v.city.progress[i]>=townBuildings[1][1]).length
  const works=s.mobilization.works.includes(site)
  const sources={
    Base:home?2:1,
    Barracks:home?Number(built(s,6))+output(s.city,cityPlans,Math.floor(s.civilians/90)).training:0,
    Population:Number((home||industrial)&&civiliansAt(s,site)>=(home?360:180)),
-   Industry:Number(home?s.factory>=3:industrial&&workshop),
+   Industry:home?Number(s.factory>=3):industrial?workshops:0,
    Road:Number(industrial&&linked),
    'Military works':works&&linked&&iron?2:0,
    'Autonomous machinery':works&&linked&&iron&&hasTechnology(s,'autonomous')?2:0

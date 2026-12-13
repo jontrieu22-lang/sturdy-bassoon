@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {changeConstruction,develop,settlement} from '../src/construction'
-import {advanceConstruction,buildQueue,deckCost} from '../src/development'
+import {advanceConstruction,buildQueue,deckCost,ringStart,upperPlot,centerPlot} from '../src/development'
 import {CAPITAL,civicPlans,cityPlans,deserialize,endTurn,income,initialState,serialize,visibleTiles,type State} from '../src/game'
 import {localEconomy,newTown,townBuildings} from '../src/townCity'
 import {goldRate} from '../src/realm'
@@ -41,30 +41,46 @@ it('requires a full street, local residents and payment, then refunds only the c
  expect(cancelled.city.progress).toEqual(upgraded.city.progress)
  expect(buildQueue(cancelled.city)).toEqual([1])
 })
-it('keeps both floors active, allows three different choices and preserves the layout on reload',()=>{
- const {s}=full(),deck=civicPlans.length
+it('reserves the center for one industry and repeats street plans around it',()=>{
+ const {s}=full(),deck=civicPlans.length,start=ringStart(deck)
  let n=develop(s,CAPITAL,deck,'build')
  for(let i=0;i<12&&!settlement(n,CAPITAL).raised;i++)n=reload(endTurn(n,'auto'))
- expect(settlement(n,CAPITAL).plots).toHaveLength(10)
- const data=income(n).data,gold=goldRate(n)
+ expect(settlement(n,CAPITAL).plots).toHaveLength(15)
+ const data=income(n).data,gold=goldRate(n),materials=n.stock.materials
  expect(develop(n,CAPITAL,deck+3,'build',0)).toBe(n)
- n=develop(n,CAPITAL,deck+3,'build',8)
- expect(develop(n,CAPITAL,deck+3,'build',7)).toBe(n)
- expect(develop(n,CAPITAL,deck+4,'build',8)).toBe(n)
- n=develop(develop(n,CAPITAL,deck+4,'build',9),CAPITAL,deck+1,'build',7)
- expect(develop(n,CAPITAL,deck+2,'build',7)).toBe(n)
+ expect(develop(n,CAPITAL,start,'build',centerPlot)).toBe(n)
+ n=develop(n,CAPITAL,deck+3,'build',centerPlot)
+ expect(develop(n,CAPITAL,deck+4,'build',centerPlot)).toBe(n)
+ expect(develop(n,CAPITAL,deck+4,'build',upperPlot(0))).toBe(n)
+ n=reload(develop(n,CAPITAL,start+4,'build',upperPlot(6)))
+ expect(develop(n,CAPITAL,start+4,'build',upperPlot(0))).toBe(n)
+ expect(n.stock.materials).toBe(materials-180)
+ expect(changeConstruction(n,CAPITAL,start+4,'cancel').stock.materials).toBe(materials)
  advanceConstruction(n.city,cityPlans,200)
  n=reload(n)
  expect(income(n).data).toBe(data+10)
- expect(goldRate(n)).toBe(gold+6)
- expect(settlement(n,CAPITAL).layout).toEqual([0,1,2,3,4,5,6,8,10,11])
+ expect(goldRate(n)).toBe(gold+10)
+ expect(settlement(n,CAPITAL).layout).toEqual([0,1,2,3,4,5,6,10,-1,-1,-1,-1,-1,-1,start+4])
  n=develop(n,CAPITAL,deck+3,'upgrade')
  advanceConstruction(n.city,cityPlans,36)
  expect(income(reload(n)).data).toBe(data+20)
- n.city.development.lots[deck+3].plot=2
+ n.city.development.lots[deck+3].plot=upperPlot(1)
  expect(()=>reload(n)).toThrow()
 })
-it('builds independently in a township, pauses under occupation and activates a staffed gantry',()=>{
+it('preserves legacy center, queue, levels and staff on the new floor',()=>{
+ const {s}=full(),deck=civicPlans.length,start=ringStart(deck)
+ s.city.progress.push(48,36,23,44,0)
+ s.city.development={staff:[8],lots:{8:{plot:7,level:2},9:{plot:9,level:0},10:{plot:8,level:1}}}
+ s.city.active=9
+ const n=reload(s)
+ expect(n.city.development.lots[10].plot).toBe(centerPlot)
+ expect(n.city.development.lots[start]).toEqual({plot:upperPlot(0),level:2})
+ expect(n.city.development.staff).toEqual([start])
+ expect(n.city.active).toBe(start+1)
+ expect(n.city.progress[start+1]).toBe(Math.floor(civicPlans[1][1]/2))
+ expect(reload(n).city).toEqual(n.city)
+})
+it('builds independently in a township, pauses under occupation and activates a second staffed workshop',()=>{
  const {s,id}=full(),deck=townBuildings.length
  let n=develop(s,id,deck,'build')
  const town=n.realm.villages[id]
@@ -76,9 +92,10 @@ it('builds independently in a township, pauses under occupation and activates a 
  expect(settlement(n,id).raised).toBe(true)
  expect(settlement(n,CAPITAL).raised).toBe(false)
  const before=localEconomy(n.realm.villages[id]).materials
- n=develop(n,id,deck+2,'build',7)
+ expect(settlement(n,id).plots).toHaveLength(9)
+ n=develop(n,id,ringStart(deck)+1,'build',upperPlot(2))
  for(let i=0;i<10&&n.realm.villages[id].city!.active>=0;i++)n=reload(endTurn(n,'auto'))
- expect(localEconomy(n.realm.villages[id]).materials).toBe(before+12)
- n=reload(develop(n,id,deck+2,'assign'))
- expect(localEconomy(n.realm.villages[id]).materials).toBe(before+29)
+ expect(localEconomy(n.realm.villages[id]).materials).toBe(before+8)
+ n=reload(develop(n,id,ringStart(deck)+1,'assign'))
+ expect(localEconomy(n.realm.villages[id]).materials).toBe(before+24)
 })

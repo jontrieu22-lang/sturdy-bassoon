@@ -1,3 +1,4 @@
+import {battleForce,campBounty} from './campaign'
 import {RankBadge} from './RankBadge'
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
@@ -44,7 +45,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
    el.showModal()
    return ()=>el.close()
  },[])
- const patrol=state.campaign.forces.find(f=>f.id===b.force)?.patrol
+ const force=battleForce(state),patrol=force?.patrol
  const partner=patrol&&state.realm.villages[patrol]
  const liberation=outcome==='Victory'&&!b.force&&state.realm.villages[b.target]?.status==='Occupied'
  const village=!liberation&&outcome==='Victory'&&!b.practice&&!b.city&&!b.force
@@ -64,6 +65,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
    {enemyLost>0&&<><br/>Enemy lost {unitLabel(enemyLost)}</>}
    {outcome==='Repelled'&&' · Your survivors withdrew.'}</p>
   {b.defending&&<p>{outcome==='Victory'?'Attack repelled.':'The attackers broke through.'} Only field companies retain experience.</p>}
+  {force?.camp&&outcome==='Victory'&&<p>Camp cleared · +{campBounty(force)} gold. No more raids will start here. The ruins cannot be settled.</p>}
   {patrol&&outcome==='Victory'&&<p>Company {b.company} · +90 materials · +25 gold{partner&&partner.status==='Neutral'&&!partner.patron&&' · '+partner.name+' trade active (+4 gold/turn)'}</p>}
   {liberation&&<p>{b.name} is free. Production, trade and recruitment can resume.</p>}
   {village&&!choice?<><p>Choose the village’s fate to review promotions.{!b.autoResolved&&' Claiming it earns the unit that defeated the last defender 5 capture XP.'}</p>

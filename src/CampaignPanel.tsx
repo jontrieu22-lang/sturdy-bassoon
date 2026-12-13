@@ -1,3 +1,4 @@
+import {expansionTargets} from './frontierVillages'
 import {rivalOutput} from './rivalIndustry'
 import {Forecast} from './Forecast'
 import {signal,isRelic} from './legacy'
@@ -6,7 +7,7 @@ import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {deals,trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,factions,fieldNames,ownerName,reorganize,upkeepText,withdrawalPrice,negotiateWithdrawal,treaty,truce,visibleForce,connected} from './campaign'
+import {forceLabel,campBounty,deals,trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,factions,fieldNames,ownerName,reorganize,upkeepText,withdrawalPrice,negotiateWithdrawal,treaty,truce,visibleForce,connected} from './campaign'
 import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
@@ -26,10 +27,11 @@ export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:For
 export function CampaignPanel({s,commit,center,council}:{council:()=>void,center:(id:string)=>void}&Props){
  const [tab,setTab]=useState('Frontier')
  const c=s.campaign,e=expenses(s)
+ const camps=Object.values(c.camps).filter(f=>f.count&&s.explored.includes(f.tile))
  const contacts=c.forces.filter(f=>visibleForce(s,f.tile))
  const home=tileById(CAPITAL,s)!
  const nearby=s.turn<=5?s.explored.map(key=>tileById(key,s)!).filter(t=>distance(home,t)<=3):[]
- const village=nearby.find(t=>s.realm.villages[t.id]?.status==='Neutral')
+ const {found,hint:rumor}=expansionTargets(s)
  const foundry=nearby.find(t=>distance(home,t)===2&&facility(t)==='Foundry'&&!s.city.online.includes(t.id))
  const sites=s.explored.filter(key=>c.sites[key]).sort((a,b)=>Number(isRelic(c.sites[b]))-Number(isRelic(c.sites[a])))
  const hint=signal(s),events=s.legacy?.events??[]
@@ -43,6 +45,17 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
    <b>{v.name} under {ownerName(v.patron!)} occupation</b><small>Retake the town or negotiate a withdrawal →</small>
  </button>)}
  {contacts.filter(f=>f.patrol).map(f=><PatrolNotice council={council} key={f.id} s={s} f={f} center={center} commit={commit}/>)}
+ {camps.length>0&&<section><h3>Raider camps · {camps.length} charted</h3>
+ <div className="front-grid">{camps.map(f=><button key={f.id} onClick={()=>center(f.tile)}>
+   <b>{forceLabel(f)} · {f.tile} →</b><br/>{Math.ceil(f.count/squadSize)} guards · {campBounty(f)} gold
+ </button>)}</div><p>Clear a camp to stop its raids. Parties already on the march keep moving. Camps cannot be settled.</p></section>}
+ {(found.length>0||rumor)&&<section className="frontier-villages">
+   <h3>Neutral villages · {found.length} charted</h3>
+   {found.length>0&&<div className="front-grid">{found.map(v=><button key={v.id} onClick={()=>center(v.id)}>
+     <b>{v.name} · {v.id} →</b><br/>{v.range} hexes {v.direction} of {v.from}
+   </button>)}</div>}
+   {rumor&&<p>Scouts report another village {rumor.direction} of {rumor.from}, about {Math.max(1,rumor.range-1)}–{rumor.range+1} hexes away. Send a Pioneer to locate it.</p>}
+ </section>}
  {hint&&<aside className="signal-note"><small>INTERCEPTED SIGNAL · {hint.band} HEXES FROM IRONHAVEN</small>
    <strong>Search {hint.direction} with the Pioneer</strong><span>{hint.clue}</span></aside>}
  {sites.length>0&&<><h3>Expedition sites</h3>
@@ -50,10 +63,9 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
    <small>{isRelic(c.sites[key])?'✧ Landmark':siteKind(c.sites[key])} · {siteAccess(c.sites[key])}</small><br/>
    <b>{c.sites[key]} · {key}</b><br/>{siteDescription(c.sites[key])}<br/>View site →
  </button>)}</div></>}
- {(village||foundry)&&<><h3>Near Ironhaven</h3>
+ {foundry&&<><h3>Near Ironhaven</h3>
  <div className="front-grid">
    {foundry&&<button onClick={()=>center(foundry.id)}><b>Foundry · {foundry.id}</b><br/>Claim with a checkpoint and restart for +5 production and faster cavalry and artillery training.</button>}
-   {village&&<button onClick={()=>center(village.id)}><b>{s.realm.villages[village.id].name} · {village.id}</b><br/>Trade or approach with a company to raid, subjugate or claim.</button>}
  </div></>}
  {contacts.some(f=>!f.patrol)&&<><p>Select a scout to march and attack in one order. Other forces require an adjacent company. Reserve troops defend Ironhaven.</p>
  <div className="front-grid">{contacts.filter(f=>!f.patrol).map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind}{f.kind!=='Scout'&&' × '+Math.ceil(f.count/squadSize)}<br/>Locate {f.tile}</button>)}</div></>}

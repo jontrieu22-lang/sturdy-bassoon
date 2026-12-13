@@ -24,7 +24,7 @@ function link(s:State,id:string){
      const k=(q+x)+','+(r+y)
      if(!known.has(k)||queue.has(k))continue
      const t=tileById(k,s)!
-     if(t.terrain==='water'||(!hubs.has(k)&&(rivalLand(s,t)||s.realm.villages[k])))continue
+     if(t.terrain==='water'||s.campaign.camps[k]?.count||(!hubs.has(k)&&(rivalLand(s,t)||s.realm.villages[k])))continue
      queue.set(k,[...path,k])
    }
  }
