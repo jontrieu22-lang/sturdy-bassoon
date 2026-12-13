@@ -12,7 +12,7 @@ it('reports current and possible health of surviving units separately from casua
  const result=companyHealth(a)
  expect(result).toMatchObject({hp:20,max:35,wounded:2,veterans:0})
  expect(result.units.map(u=>[u.code,u.hp,u.max,u.rank])).toEqual([
-   ['M1',7,10,'Regular'],['M2',10,10,'Regular'],['S1',3,15,'Regular']
+   ['M1',7,10,'Recruit'],['M2',10,10,'Recruit'],['S1',3,15,'Recruit']
  ])
  expect(result.units.every(u=>!u.nickname)).toBe(true)
 })
@@ -20,15 +20,15 @@ it('reports current and possible health of surviving units separately from casua
 it('shows saved veteran names, ranks and damage after combat and reload',()=>{
  const s=exercise(initialState(42)),b=s.battle!
  const unit=b.squads.find(u=>!u.enemy&&u.role==='rider')!
- unit.hp-=2
- unit.xp=Array(5).fill(2)
+ unit.hp=13-2
+ unit.xp=Array(5).fill(50)
  s.battle=renameSquad(b,unit.id,'Brass Guard')
  const n=deserialize(serialize(resolveBattle(s,'Retreat')))
  const a=n.realm.armies[0],snapshot=serialize(n)
  const status=companyHealth(a)
  expect(status.veterans).toBe(1)
  expect(status.units.find(u=>u.kind==='rider')).toMatchObject({
-   nickname:'Brass Guard',code:'C1',rank:'Veteran',hp:10,max:12
+   nickname:'Brass Guard',code:'C1',rank:'Veteran',hp:11,max:13
  })
  expect(status.units.find(u=>u.kind==='battery')?.code).toBe('A1')
  expect(serialize(n)).toBe(snapshot)
@@ -37,14 +37,14 @@ it('shows saved veteran names, ranks and damage after combat and reload',()=>{
 it('keeps saved names with their role after a merge and labels unnamed veterans',()=>{
  const s=assemble(initialState(42),{line:1,rider:0,battery:0})
  const a=s.realm.armies[1]
- a.squadNames={line:['Foundry Guard']}
- for(let i=0;i<4;i++)promote(a)
+ a.honors=Array(5).fill({nickname:'Foundry Guard',specialty:'Scout'})
+ for(let i=0;i<10;i++)promote(a)
  const n=reorganize(s,2,1)
  const company=n.realm.armies[0]
- promote(company);promote(company)
+ for(let i=0;i<10;i++)promote(company)
  const {units,veterans}=companyHealth(company)
  expect(veterans).toBe(4)
  expect(units.map(u=>u.code)).toEqual(['M1','M2','S1','M3'])
- expect(units.at(-1)).toMatchObject({nickname:'Foundry Guard',rank:'Elite'})
+ expect(units.at(-1)).toMatchObject({nickname:'Foundry Guard',rank:'Elite',specialty:'Scout',xp:100})
  expect(units[0]).toMatchObject({rank:'Veteran',nickname:'Kestrel'})
 })

@@ -48,10 +48,10 @@ export const fieldNames=['Vale · Quartermaster','Soren · Vanguard','Iris · En
 export function commander(a:Army){return a.commander??(a.id-1)%3}
 export function capacity(a:Army){return commander(a)===0?10:7}
 export function veteran(a:Army){
- return (a.experience??[]).reduce((n,x)=>n+Math.min(2,Math.floor(x/2)),0)/Math.max(1,a.count)
+ return (a.experience??[]).reduce((n,x)=>n+Math.min(2,Math.floor(x/50)),0)/Math.max(1,a.count)
 }
 export function promote(a:Army){
- a.experience=Array.from({length:a.count},(_,i)=>Math.min(4,(a.experience?.[i]??0)+1))
+ a.experience=Array.from({length:a.count},(_,i)=>(a.experience?.[i]??0)+5)
 }
 export function mergedCompany(s:State,from:Army,to:Army):Army{
  const combined:Army={
@@ -62,6 +62,9 @@ export function mergedCompany(s:State,from:Army,to:Army):Army{
  }
  for(const key of ['experience','wounds'] as const){
    if(to[key]||from[key])combined[key]=[to,from].flatMap(a=>Array.from({length:a.count},(_,i)=>a[key]?.[i]??0))
+ }
+ if(to.honors||from.honors){
+   combined.honors=[to,from].flatMap(a=>Array.from({length:a.count},(_,i)=>a.honors?.[i]??null))
  }
  if(to.squadNames||from.squadNames){
    combined.squadNames={}
@@ -90,11 +93,14 @@ export function reorganize(s:State,from:number,to:number,kind?:Role){
  let count=1
  while(count<5&&source[start+count]===kind)count++
  const xp=a.experience??Array(a.count).fill(0),other=b.experience??Array(b.count).fill(0)
+ const honors=a.honors?.splice(start,count)
+ if(honors&&!b.honors)b.honors=Array(b.count).fill(null)
  const damage=a.wounds?.splice(start,count)
  if(damage&&!b.wounds)b.wounds=Array(b.count).fill(0)
  const batch=source.splice(start,count),scores=xp.splice(start,count)
  for(let i=0;i<count;i++){
    const at=dest.lastIndexOf(batch[i]),j=at<0?dest.length:at+1
+   b.honors?.splice(j,0,honors?.[i]??null)
    b.wounds?.splice(j,0,damage?.[i]??0)
    dest.splice(j,0,batch[i]);other.splice(j,0,scores[i])
  }

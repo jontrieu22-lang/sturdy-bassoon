@@ -30,7 +30,7 @@ it('allows field battles and removes only the defeated force',()=>{
  const won=resolveBattle(n)
  expect(won.campaign.forces).toHaveLength(0)
  expect(won.realm.cities).toHaveLength(0)
- expect(won.realm.armies[0].experience).toEqual(Array(20).fill(1))
+ expect(won.realm.armies[0].experience).toEqual(Array(20).fill(5))
  expect(visibleForce(s,'26,25')?.count).toBe(10)
 })
 it('holds a truce, then breaks it on attack',()=>{
@@ -44,10 +44,10 @@ it('holds a truce, then breaks it on attack',()=>{
 it('transfers veteran squads and merges without duplicating troops or movement',()=>{
  const s=assemble(army(),{line:1,battery:0,rider:0})
  const a=s.realm.armies[0]
- promote(a);promote(a)
+ for(let i=0;i<10;i++)promote(a)
  expect(strength(s,a)).toBeGreaterThan(20)
  const moved=reorganize(s,1,2,'rider')
- expect(moved.realm.armies[1].experience?.filter(x=>x===2)).toHaveLength(5)
+ expect(moved.realm.armies[1].experience?.filter(x=>x===50)).toHaveLength(5)
  const merged=reorganize(moved,1,2)
  expect(merged.realm.armies[0].count).toBe(25)
  expect(reserve(merged)).toBe(0)

@@ -41,6 +41,7 @@ export function reinforce(s:State,id:string,company:number,count:number){
  const roster=unit.roster??Array.from({length:a.count},(_,i)=>rotation[Math.floor(i/squadSize)%rotation.length])
  const at=roster.lastIndexOf(kind)
  unit.wounds?.splice(at<0?roster.length:at+1,0,...Array(count).fill(0))
+ unit.honors?.splice(at<0?roster.length:at+1,0,...Array(count).fill(null))
  unit.experience?.splice(at<0?roster.length:at+1,0,...Array(count).fill(0))
  roster.splice(at<0?roster.length:at+1,0,...Array<Role>(count).fill(kind))
  unit.roster=roster

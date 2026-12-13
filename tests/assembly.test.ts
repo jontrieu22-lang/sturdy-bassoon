@@ -64,8 +64,10 @@ it('offers only unlocked squads in the assembler',()=>{
 it('keeps units intact when splitting a mixed company',()=>{
  const s=learn(initialState(42),'militia')
  s.realm.armies[0].wounds=[...Array(10).fill(0),...Array(5).fill(3)]
+ s.realm.armies[0].honors=[...Array(10).fill(null),...Array(5).fill({nickname:'Masons',specialty:'Sentinel'})]
+ s.realm.armies[0].experience=[...Array(10).fill(0),...Array(5).fill(100)]
  const n=splitCompany(s,1)
  expect(n.realm.armies.map(a=>companyUnits(a).length)).toEqual([2,1])
- expect(companyUnits(n.realm.armies[1])[0]).toMatchObject({kind:'sapper',hp:12})
+ expect(companyUnits(n.realm.armies[1])[0]).toMatchObject({kind:'sapper',hp:13,xp:100,nickname:'Masons',specialty:'Sentinel'})
  expect(splitCompany(n,2)).toBe(n)
 })

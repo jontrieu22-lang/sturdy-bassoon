@@ -1,3 +1,4 @@
+import {score} from './experience'
 import type {Role} from './battle'
 export const prices={line:15,rider:25,battery:35,sapper:30}
 export const kinds=Object.keys(prices) as Role[]
@@ -7,7 +8,8 @@ import type {Army} from './realm'
 // One tactical unit still draws the same manpower from campaign reserves.
 export const squadSize=5
 export const maxHP:Record<Role,number>={line:10,rider:12,battery:8,sapper:15}
-export const healAmount=(kind:Role)=>Math.round(maxHP[kind]*0.2)
+export const healthCap=(kind:Role,xp=0)=>maxHP[kind]+Number(xp>=25)
+export const healAmount=(kind:Role,xp=0)=>Math.round(healthCap(kind,xp)*0.2)
 export function unitGroups(roster:Role[]){
  const groups:{kind:Role,start:number,size:number}[]=[]
  roster.forEach((kind,start)=>{
@@ -18,13 +20,17 @@ export function unitGroups(roster:Role[]){
  return groups
 }
 // Damage follows the underlying roster through transfers and regrouping.
-export function unitHP(kind:Role,wounds:number[]){
+export function unitHP(kind:Role,wounds:number[],xp=0){
  const damage=wounds.reduce((sum,n)=>sum+n,0)/Math.max(1,wounds.length)
- return Math.max(1,maxHP[kind]-Math.round(damage))
+ return Math.max(1,healthCap(kind,xp)-Math.round(damage))
 }
 export const unitLabel=(count:number)=>count+(count===1?' unit':' units')
 export function companyUnits(a:Army){
- return unitGroups(companyRoster(a)).map(g=>({...g,hp:unitHP(g.kind,a.wounds?.slice(g.start,g.start+g.size)??[])}))
+ return unitGroups(companyRoster(a)).map(g=>{
+   const end=g.start+g.size,xp=score(a.experience?.slice(g.start,end))
+   const honors=a.honors?.slice(g.start,end).find(Boolean)
+   return {...g,...honors,xp,max:healthCap(g.kind,xp),hp:unitHP(g.kind,a.wounds?.slice(g.start,end)??[],xp)}
+ })
 }
 export const rotation:Role[]=['line','line','rider','battery']
 export function companyRoster(a:Army){
@@ -39,6 +45,10 @@ export function recordLosses(a:Army,survivors:Role[]){
  if(a.wounds){
    const damage=new Map(kinds.map(k=>[k,a.wounds!.filter((_,i)=>original[i]===k)]))
    a.wounds=survivors.map(k=>damage.get(k)?.shift()??0)
+ }
+ if(a.honors){
+   const history=new Map(kinds.map(k=>[k,a.honors!.filter((_,i)=>original[i]===k)]))
+   a.honors=survivors.map(k=>history.get(k)?.shift()??null)
  }
  if(a.experience){
    const scores=new Map(kinds.map(k=>[k,a.experience!.filter((_,i)=>original[i]===k)]))

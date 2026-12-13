@@ -1,5 +1,5 @@
 import {seedExpeditions} from './expeditions'
-import {maxHP,squadSize} from './roster'
+import {maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
@@ -28,7 +28,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:0,supplies:8,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 4;
@@ -102,7 +102,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   populate(s);seedExpeditions(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
@@ -279,6 +279,32 @@ export function deserialize(raw: string): State {
     u.crew=u.hp
     u.hp=Math.max(1,Math.round(maxHP[u.role??'line']*u.crew/squadSize))
     if(u.xp)u.xp=u.xp.slice(0,u.crew)
+  }
+  if(!s.contributionXP){
+    // One old victory earned one level of progress, with Veteran at two wins.
+    const convert=(wins:number)=>wins*25
+    const honors=(roster:import('./battle').Role[],names:NonNullable<import('./battle').Battle['waitingNames']>)=>
+      unitGroups(roster).flatMap(({kind,size})=>{
+        const nickname=names[kind]?.shift()
+        return Array(size).fill(nickname?{nickname}:null)
+      })
+    for(const a of s.realm?.armies??[]){
+      if(a.experience)a.experience=a.experience.map(convert)
+      if(a.squadNames){
+        a.honors=honors(companyRoster(a),a.squadNames)
+        delete a.squadNames
+      }
+    }
+    if(s.battle?.waitingNames&&s.battle.waiting){
+      s.battle.waitingHonors=honors(s.battle.waiting,s.battle.waitingNames)
+      delete s.battle.waitingNames
+    }
+    if(s.battle?.waitingXP)s.battle.waitingXP=s.battle.waitingXP.map(convert)
+    for(const u of s.battle?.squads??[])if(u.xp){
+      u.xp=u.xp.map(convert)
+      if(u.xp.some(x=>x>=25))u.hp++
+    }
+    s.contributionXP=true
   }
   // Preserve the layout of pre-expansion battles inside the wider grid.
   if(s.battle&&!s.battle.hills){

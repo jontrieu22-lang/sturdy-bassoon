@@ -85,12 +85,12 @@ it('supports a cavalry move, single strike and withdrawal',()=>{
  b.walls=[];b.cover=[];b.troughs=[];b.squads=[c,v];c.pos=33;v.pos=37
  const moved=act(b,c.id,36)
  const hit=act(moved,c.id,37)
- expect(hit.squads[0].ap).toBe(1)
+ expect(hit.squads[0].ap).toBe(2)
  expect(hit.squads[1].hp).toBe(4)
  expect(act(hit,c.id,37)).toBe(hit)
  const back=act(hit,c.id,33)
  expect(back.squads[0].pos).toBe(33)
- expect(back.squads[0].ap).toBe(0)
+ expect(back.squads[0].ap).toBe(1)
 })
 it('uses the same damage from every side for both teams',()=>{
  const b=demo().battle!
@@ -328,8 +328,9 @@ it('allows one adjacent cavalry strike after a full 12-tile move',()=>{
  for(const enemy of [v,w]){
    const hit=act(moved,r.id,enemy.pos)
    expect(hit.squads.find(x=>x.id===enemy.id)?.hp).toBe(enemy.hp-6)
-   expect(hit.squads[0]).toMatchObject({attacked:true,ap:0})
-   expect(canAct(hit,hit.squads[0])).toBe(false)
+   expect(hit.squads[0]).toMatchObject({attacked:true,ap:1})
+   expect(canAct(hit,hit.squads[0])).toBe(true)
+   expect(act(hit,r.id,38).squads[0]).toMatchObject({attacked:true,ap:0,pos:38})
    expect(act(hit,r.id,enemy===v?w.pos:v.pos)).toBe(hit)
  }
  expect(inRange(moved,{...spent,role:'line'},43)).toBe(false)
@@ -371,15 +372,16 @@ it('spends one AP and the attack to build and later upgrade cover for either sid
  expect(deserialize(serialize({...state,battle:full})).battle).toEqual(full)
  expect(buildCover(nextRound(full),u.id,56).fullCover).toEqual([56])
 })
-it('keeps a surviving squad nickname across battles and grants veteran opening AP only once',()=>{
+it('keeps a surviving squad nickname across battles and grants veteran damage instead of extra AP',()=>{
  const state=demo(),b=state.battle!,u=b.squads[0]
- u.xp=Array(5).fill(2)
+ u.xp=Array(5).fill(50);u.hp=11
  const named=renameSquad(b,u.id,'  Riveters  ')
  const n=deserialize(serialize(resolveBattle({...state,battle:named},'Retreat')))
  n.realm.armies[0].spent=0
  const again=startCombat(beginBattle(n,b.target,b.company).battle!)
  const returned=again.squads.find(v=>v.nickname==='Riveters')!
- expect(returned).toMatchObject({role:'line',ap:3})
+ expect(returned).toMatchObject({role:'line',ap:2,hp:11})
+ expect(forecast(again,returned,again.squads.find(u=>u.enemy)!).veteran).toBe(1)
  expect(isVeteran(returned)).toBe(true)
  expect(nextRound(again).squads.find(v=>v.id===returned.id)?.ap).toBe(2)
 })
