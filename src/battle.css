@@ -242,3 +242,31 @@
  .map-picker p{font-size:13px;line-height:1.25}
  .district-controls select{font-size:16px}
 }
+
+.training-board{position:relative}
+.training-board[data-tour] .square:not([data-spot]){background-color:#06161496}
+.training-board[data-tour] .square:not([data-spot])>*{filter:brightness(.55)}
+.training-board[data-tour=unit] .square[data-spot]{outline:3px solid #ffdb75;box-shadow:0 0 18px 4px #ffd978;z-index:3}
+.training-board[data-tour=attack] .square.zone{outline:2px solid #ffda80;outline-offset:-2px}
+.training-board[data-tour=artillery] .square[data-spot]{box-shadow:inset 0 0 0 1px #ffbb8d;background-color:#732a1888}
+.sample-zone{position:absolute;inset:0;display:grid;place-items:center;background:repeating-linear-gradient(135deg,#43180899 0 4px,#ffd8b02b 4px 8px);color:#fff3bc;font:bold 20px Georgia;z-index:3;pointer-events:none}
+.field-tour,.field-manual{background:#112b27;color:#ffe6b5;border:1px solid #bc995b;padding:14px;border-radius:6px;margin:8px 0;box-shadow:0 6px 18px #08121170}
+.field-tour{position:relative;z-index:5;border-top:3px solid #efc577}
+.tour-deploy,.tour-unit{position:absolute;right:4%;top:50%;transform:translateY(-50%);width:min(300px,55%);margin:0}
+.tour-heading{display:flex;align-items:center;justify-content:space-between}
+.battle .tour-heading button{padding:4px 8px;font-size:13px}
+.battle .field-tour h2{font:22px Georgia;margin:4px 0}
+.battle .field-tour p{margin:6px 0 10px;line-height:1.32}
+.battle .field-tour .tour-hint{color:#9de9d7}
+.battle .field-tour .tour-next{background:#edc77e;color:#172920;font-weight:700;width:100%;justify-content:center}
+.battle .field-tour .tour-next:hover{background:#ffe4aa}
+.battle .field-manual .lesson-actions{flex-wrap:wrap}
+.battle .field-manual .range-example{flex-wrap:wrap}
+.battle .guide-open{margin-right:4px}
+@media(max-width:800px){
+ .battle .field-tour{padding:10px}
+ .battle .field-tour h2{font-size:18px}
+ .battle .field-tour p{font-size:14px}
+ .battle .field-tour small{font-size:10px;letter-spacing:1px}
+}
+.training-board[data-dock] .tour-unit{position:relative;inset:auto;transform:none;width:100%;margin:8px 0}

@@ -1,5 +1,5 @@
-import {artilleryDeadZone,columns,practiceBudget,squadCosts} from './battle'
-import {useEffect,useRef,useState} from 'react'
+import {artilleryDeadZone,columns,role,roles,squadName,type Squad,practiceBudget,squadCosts} from './battle'
+import {useState} from 'react'
 
 const lessons=[
  ['Build your company',`You have ${practiceBudget} resources. Recruit as many units as you can afford, or deploy with fewer.`,`Each unit costs ${squadCosts.line} for Laser musketeers, ${squadCosts.rider} for Iron Couriers, ${squadCosts.sapper} for Sappers or ${squadCosts.battery} for Arc artillery.`,'Preview a battlefield before recruiting. Use the shuffle button for a different district in standard practice. Select a unit to recruit it. Select a recruited unit to refund it. Choose Deploy company when ready. You command blue. Defeat all red units to win.'],
@@ -30,24 +30,16 @@ function RangeExample(){
  </div>
 }
 
-export function CombatGuide({start=0,campaign=false,intro=false,onDismiss}:{
- start?:number,campaign?:boolean,intro?:boolean,onDismiss?:()=>void
-}){
- const dialog=useRef<HTMLDialogElement>(null)
- const [step,setStep]=useState(start)
- const [quick,setQuick]=useState(intro)
- useEffect(()=>{if(intro)dialog.current?.showModal()},[intro])
+export function CombatGuide({start=0,campaign=false}:{start?:number,campaign?:boolean}){
+ const [step,go]=useState(start)
+ const [open,setOpen]=useState(false)
  const [title,first,second,tip]=lessons[step]
- const begin=campaign?1:0,end=quick?3:lessons.length-1
- const close=()=>dialog.current?.close()
- function go(index:number){
-   setStep(index)
-   if(dialog.current)dialog.current.scrollTop=0
- }
+ const begin=campaign?1:0,end=lessons.length-1
+ const close=()=>setOpen(false)
  return <>
-  <button className="guide-open" onClick={()=>{setQuick(false);go(start);dialog.current?.showModal()}}>Tutorial</button>
-  <dialog ref={dialog} className="combat-guide" aria-labelledby="lesson" onClose={()=>{if(intro)onDismiss?.()}}>
-   <small>{quick?'FIRST BATTLE':'COMBAT SCHOOL'} · {step-begin+1} / {end-begin+1}</small>
+  <button className="guide-open" aria-expanded={open} onClick={()=>{go(start);setOpen(!open)}}>Field manual</button>
+  {open&&<div className="field-manual">
+   <small>COMBAT SCHOOL · {step-begin+1} / {end-begin+1}</small>
    <div aria-live="polite"><h2 id="lesson">{title}</h2><p>{first}</p>
     {step===2&&<div className="move-examples">
       <b>Musketeer · 2 AP ready</b>
@@ -58,10 +50,38 @@ export function CombatGuide({start=0,campaign=false,intro=false,onDismiss}:{
     {step===3&&<RangeExample/>}
     <p>{second}</p><p className="lesson-tip">{campaign&&step===lessons.length-1?'The battle report shows XP and promotions. Confirm your choices to return to the campaign.':tip}</p>
    </div>
-   <div className="lesson-actions"><button onClick={close}>{quick?'Skip':'Close'}</button>
+   <div className="lesson-actions"><button onClick={close}>Close</button>
     <button disabled={step===begin} onClick={()=>go(step-1)}>Back</button>
     <button onClick={()=>step===end?close():go(step+1)}>{step===end?'Finish':'Next'}</button>
    </div>
-  </dialog>
+  </div>}
  </>
+}
+
+export type TourStep='deploy'|'unit'|'move'|'attack'|'artillery'
+
+export function FieldTour({step,unit,price,canFire,sample,skip,advance}:{
+ step:TourStep,unit:Squad,price?:number,canFire:boolean,sample:boolean,skip:()=>void,advance:()=>void
+}){
+ const kind=role(unit),spec=roles[kind]
+ const title={deploy:'Order your troops',unit:spec.name,move:'Read your moves',attack:'Find a target',artillery:'Mind the blind spot'}[step]
+ const button={deploy:'Confirm positions',unit:'Show moves',move:'Attack range',attack:'Artillery',artillery:'Finish'}[step]
+ return <section className={'field-tour tour-'+step} aria-label="Battle walkthrough">
+   <div className="tour-heading"><small>FIELD TRAINING · {['deploy','unit','move','attack','artillery'].indexOf(step)+1}/5</small>
+     {step!=='artillery'&&<button onClick={skip}>Skip</button>}
+   </div>
+   <div aria-live="polite">
+    <h2>{title}</h2>
+    {step==='deploy'&&<p>Select a blue unit, then an empty teal tile. Try a formation or keep your positions. Confirm to start the battle.</p>}
+    {step==='unit'&&<p>Hover over or tap the highlighted unit, <b>{squadName(unit)}</b>. The bars show its {unit.hp} HP. You have {unit.ap} action points (AP).</p>}
+    {step==='move'&&<>
+      <p><b>Each mark costs 1 AP.</b> ● keeps an attack available. ◇ means move only.</p>
+      <p>{kind==='rider'?'Cavalry can strike once even at 0 AP, then ride back.':kind==='battery'?'Artillery needs 2 AP to fire. Moving usually uses up your shot.':'With 2 AP, ● lets you move and shoot. ◇◇ spends both AP.'}</p>
+      <p className="tour-hint">{price===undefined?'Hover or tap once to preview. Click or tap again to move.':price+' AP move · '+(unit.ap-price)+' left · '+(canFire?'Can attack in range':'Move only')}</p>
+    </>}
+    {step==='attack'&&<p>Gold outlines show attack range. {canFire?'':'No target in reach yet. '}A red −3 means 3 HP lost. Select a marked enemy to preview, then Attack to confirm. Hold position ends one unit’s turn. End round lets the enemy act.</p>}
+    {step==='artillery'&&<p>{sample&&<b>Example only · A marks artillery. </b>}Artillery needs 2 AP to shoot. The striped 5×5 area is too close, even diagonally. Targets must be at least three rows or columns away, within six steps on flat ground. Moving normally means waiting a round to fire.</p>}
+   </div>
+   <button className="tour-next" onClick={advance}>{button} {'→'}</button>
+ </section>
 }
