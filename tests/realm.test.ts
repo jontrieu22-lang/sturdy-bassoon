@@ -2,9 +2,9 @@ import {it,expect} from 'vitest'
 import {initialState,deserialize,serialize,visibleTiles,endTurn} from '../src/game'
 import {march,study,reserve,goldRate} from '../src/realm'
 it('upgrades previous campaigns and pays for discoveries',()=>{
- const old=JSON.parse(serialize(initialState(12)));delete old.realm
+ const old=JSON.parse(serialize(initialState(12)));delete old.realm;old.stock.data=90
  const s=deserialize(JSON.stringify(old)),n=study(s,0)
- expect(n.realm.gold).toBe(110);expect(n.stock.data).toBe(50)
+ expect(n.realm.gold).toBe(120);expect(n.stock.data).toBe(50)
  expect(n.research.completed).not.toContain('agriculture')
  let done=n;while(done.research.active)done=endTurn(done)
  expect(done.research.completed).toContain('agriculture')

@@ -18,8 +18,13 @@ describe('village investments',()=>{
  it('charges once and applies production only after completion',()=>{const s=initialState(42),q=startJob(s,'factory');expect(q.stock.materials).toBe(140);expect(startJob(q,'factory')).toBe(q);const n=endTurn(endTurn(q));expect(n.factory).toBe(2);expect(n.stock.materials).toBe(250);expect(income(n).materials).toBe(75);});
  it('reserves villagers and refunds cancelled troop training',()=>{const s=initialState(42),q=startJob(s,'recruit');expect(q.civilians).toBe(155);expect(q.troops).toBe(20);expect(endTurn(endTurn(q)).troops).toBe(45);expect(cancelJob(q,q.jobs[0].id).stock).toEqual(s.stock);expect(cancelJob(q,q.jobs[0].id).civilians).toBe(180);});
  it('requires resources, spare power, population and crews',()=>{const s=initialState(42);s.stock.materials=0;expect(startJob(s,'factory')).toBe(s);s.stock.materials=5000;s.stock.supplies=5000;s.civilians=0;expect(blocked(s,'recruit')).toMatch(/villagers|civilians/);s.civilians=200;let q=s;for(let i=0;i<4;i++)q=startJob(q,'recruit');expect(blocked(q,'generator')).toMatch(/crews/);s.factory=4;expect(blocked(s,'extractor',localDeposit(s))).toMatch(/power/);});
- it('research increases resource yields',()=>{let s=initialState(42);s=endTurn(startJob(s,'extractor',localDeposit(s)));s=startJob(s,'research');s=endTurn(endTurn(endTurn(s)));expect(s.tech).toBe(1);expect(income(s).materials).toBe(90);});
- it('completes all opening investments using ordinary income',()=>{let s=initialState(42);s=startJob(s,'factory');s=startJob(s,'research');s=startJob(s,'recruit');s=endTurn(endTurn(endTurn(s)));s=startJob(moveScout(s,'27,25'),'outpost','27,25');s=endTurn(endTurn(s));s=endTurn(startJob(s,'extractor',localDeposit(s)));expect([s.factory,s.tech,s.troops,s.outposts.length,s.extractors.length]).toEqual([2,1,45,1,1]);});
+ it('research increases resource yields',()=>{let s=initialState(42);s.stock.data=80;s=endTurn(startJob(s,'extractor',localDeposit(s)));s=startJob(s,'research');s=endTurn(endTurn(endTurn(s)));expect(s.tech).toBe(1);expect(income(s).materials).toBe(90);});
+ it('completes all opening investments using ordinary income',()=>{
+  let s=startJob(initialState(42),'factory');s=startJob(s,'recruit');s=endTurn(endTurn(endTurn(s)));
+  s=startJob(moveScout(s,'27,25'),'outpost','27,25');s=endTurn(endTurn(s));s=endTurn(startJob(s,'extractor',localDeposit(s)));
+  expect([s.factory,s.troops,s.outposts.length,s.extractors.length]).toEqual([2,45,1,1]);
+  s=endTurn(s);s=startJob(s,'research');s=endTurn(endTurn(endTurn(s)));expect(s.tech).toBe(1);
+ });
 });
 describe('world persistence',()=>{
  it('restores the same map, discoveries, movement and work orders',()=>{let s=moveScout(initialState(90210),'28,25');s=startJob(s,'factory');const n=deserialize(serialize(s));expect(n).toEqual(s);expect(world(n)).toEqual(world(s));expect(endTurn(n)).toEqual(endTurn(s));});

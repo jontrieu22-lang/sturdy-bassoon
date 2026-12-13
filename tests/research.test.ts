@@ -1,7 +1,7 @@
 import {startCombat} from '../src/deployment'
 import {describe,it,expect} from 'vitest'
 import {initialState,endTurn,serialize,deserialize,startJob,blocked,income,power,setCouncilOrder,councilPlan,approveAdvice,world,facility,restart,groundRoutes,CAPITAL,distance,type State} from '../src/game'
-import {advanceResearch,technologies,disciplines,technology,eligible,drawResearch,researchContext,discoveryWeight,researchChoices,researchRate,startDiscovery,cancelDiscovery,hasTechnology,runOperation,refitCompany} from '../src/research'
+import {saveCard,releaseCard,advanceResearch,technologies,disciplines,technology,eligible,drawResearch,researchContext,discoveryWeight,researchChoices,researchRate,startDiscovery,cancelDiscovery,hasTechnology,runOperation,refitCompany} from '../src/research'
 import {assemble} from '../src/assembly'
 import {buildFarm,buildMarket,splitCompany,assignCommander,strength,march,recoverTroops} from '../src/realm'
 import {townQuote,buildTown} from '../src/towns'
@@ -19,19 +19,39 @@ describe('five-discipline research cycle',()=>{
   const reached=new Set<string>();for(let i=0;i<30;i++)for(const t of technologies)if(t.requires.every(id=>reached.has(id)))reached.add(t.id)
   expect(reached.size).toBe(30);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
  })
+ it('starts empty and earns knowledge independently of gold',()=>{
+  let s=initialState(42)
+  expect(s.stock.data).toBe(0)
+  expect(startDiscovery(s,'agriculture')).toBe(s)
+  for(let i=0;i<10&&s.stock.data<40;i++)s=endTurn(s)
+  s.realm.gold=0
+  expect(startDiscovery(s,'agriculture').research.active?.id).toBe('agriculture')
+ })
+ it('reserves one random choice across redraws for a single fee',()=>{
+  const s=rich(),id=s.research.offers[1],n=saveCard(s,id)
+  expect(n.realm.gold).toBe(s.realm.gold-10)
+  expect(saveCard(n,id)).toBe(n)
+  expect(saveCard(s,'agriculture')).toBe(s)
+  const next=deserialize(serialize(finish(startDiscovery(n,'agriculture'))))
+  expect(next.research.offers).toContain(id)
+  expect(startDiscovery(next,id,'scholar')).toBe(next)
+  expect(releaseCard(next).research.saved).toBeUndefined()
+  expect(releaseCard(next).realm.gold).toBe(next.realm.gold)
+  expect(finish(startDiscovery(next,id)).research.saved).toBeUndefined()
+ })
  it('charges once, takes multiple turns, and applies production only on later turns',()=>{
-  const s=initialState(42),n=startDiscovery(s,'agriculture')
-  expect(n.realm.gold).toBe(s.realm.gold-10);expect(n.stock.data).toBe(s.stock.data-40)
+  const s=rich(),n=startDiscovery(s,'agriculture')
+  expect(n.realm.gold).toBe(s.realm.gold);expect(n.stock.data).toBe(s.stock.data-40)
   expect(n.research.completed).toEqual([]);expect(startDiscovery(n,'agriculture')).toBe(n)
   const first=endTurn(n);expect(first.research.active?.progress).toBe(researchRate(n));expect(income(first).supplies).toBe(income(s).supplies)
   const completed=finish(first);expect(completed.research.completed).toContain('agriculture');const without=structuredClone(completed);without.research.completed=[];expect(income(completed).supplies-income(without).supplies).toBe(15)
   expect(deserialize(serialize(completed))).toEqual(completed)
  })
  it('saves offers, progress and random state; cancel cannot reroll',()=>{
-  const s=initialState(42),n=endTurn(startDiscovery(s,'agriculture')),copy=deserialize(serialize(n))
+  const s=rich(),n=endTurn(startDiscovery(s,'agriculture')),copy=deserialize(serialize(n))
   expect(copy).toEqual(n);expect(endTurn(copy)).toEqual(endTurn(n))
   const cancel=cancelDiscovery(n);expect(cancel.research.offers).toEqual(s.research.offers);expect(cancel.research.seed).toBe(s.research.seed)
-  expect(cancel.stock.data).toBe(n.stock.data+40);expect(cancel.realm.gold).toBe(n.realm.gold+10)
+  expect(cancel.stock.data).toBe(n.stock.data+40);expect(cancel.realm.gold).toBe(n.realm.gold)
   expect(cancelDiscovery(cancel)).toBe(cancel);expect(startDiscovery(s,'ai')).toBe(s)
   expect(startDiscovery(startJob(s,'research'),'agriculture').research.active).toBeUndefined()
   expect(blocked(startDiscovery(s,'agriculture'),'research')).toMatch(/underway/)
@@ -72,24 +92,25 @@ describe('five-discipline research cycle',()=>{
  },15000)
 })
 describe('research delegation and persistence',()=>{
- it('uses the Scholar perk and enforces gold and knowledge budgets',()=>{
+ it('uses the Scholar perk and enforces only knowledge budgets',()=>{
   let s=setCouncilOrder(initialState(42),'scholar',{mode:'advise',priority:'industry'})
+  s.stock.data=90;s.realm.gold=0
   expect(councilPlan(s,'scholar').researchId).toBe('agriculture')
   const approved=approveAdvice(s,'scholar');expect(approved.research.active?.delegated).toBe(true)
-  expect(researchRate(approved)).toBe(Math.floor(income(s).data*1.25));expect(approved.council.scholar.spent.gold).toBe(10)
+  expect(researchRate(approved)).toBe(Math.floor(income(s).data*1.25));expect(approved.council.scholar.spent.gold??0).toBe(0)
   expect(approveAdvice(approved,'scholar')).toBe(approved)
   expect(cancelDiscovery(approved).council.scholar.acted).toBe(true)
   s=setCouncilOrder(s,'scholar',{budget:{materials:100,supplies:100,data:39,gold:100}});expect(councilPlan(s,'scholar').status).toBe('held')
-  s=setCouncilOrder(s,'scholar',{budget:{materials:100,supplies:100,data:100,gold:9}});expect(councilPlan(s,'scholar').reason).toMatch(/Gold/)
+  s=setCouncilOrder(s,'scholar',{budget:{materials:100,supplies:100,data:100,gold:0}});expect(councilPlan(s,'scholar').status).toBe('ready')
  })
  it('migrates old unlocks and preserves maps, units and prepaid extraction jobs',()=>{
-  const old=JSON.parse(serialize(startJob(initialState(42),'research')));delete old.research;old.version=2;old.realm.levels=[5,5,5]
+  const old=JSON.parse(serialize(startJob(rich(),'research')));delete old.research;old.version=2;old.realm.levels=[5,5,5]
   const n=deserialize(JSON.stringify(old));expect(n.version).toBe(3);expect(n.jobs).toEqual(old.jobs);expect(n.stock).toEqual(old.stock);expect(n.explored).toEqual(old.explored)
   for(const id of ['ai','cavalry','artillery','townships','roads','civil-service'])expect(hasTechnology(n,id)).toBe(true)
   expect(deserialize(serialize(n))).toEqual(n)
  })
  it('rejects unknown IDs, impossible prerequisites, damaged offers and refund inflation',()=>{
-  const s=initialState(42)
+  const s=rich()
   for(const research of [null,{...s.research,completed:['ai']},{...s.research,offers:['agriculture','agriculture']},{...s.research,seed:-1},{...s.research,active:0}])expect(()=>deserialize(JSON.stringify({...s,research}))).toThrow()
   const n=startDiscovery(s,'agriculture');n.research.active!.cost.data=9999;expect(()=>deserialize(serialize(n))).toThrow()
  })

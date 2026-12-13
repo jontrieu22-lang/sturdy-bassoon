@@ -116,7 +116,9 @@ Damage depends on squad strength, unit matchup, range and terrain. Attacks from 
 
 The Research window now presents three persistent discovery choices across **Industry, Military, Civilization, Engineering, and Lost Technology**. Each discipline has six technologies. The [full catalog](docs/research-mvp.md) lists prerequisites, point costs, and playable unlocks.
 
-Commit knowledge and 10 gold to start one multi-turn project. Knowledge production determines progress; the cost is paid once, upfront. Completion redraws discoveries. The Scholar's priority, prior specialties, and reclaimed labs/foundries influence the next draw. Cancelling or reloading does not reroll. Agriculture remains available; Ironsides appears as an extra guaranteed choice on turn 10.
+New games begin with zero knowledge. Spend 10 gold once to keep one random card in the three available slots across redraws. The Scholar skips it until you release it without a refund or research it yourself.
+
+Spend knowledge alone to start one multi-turn project. Knowledge production determines progress; the cost is paid once, upfront. Completion redraws discoveries. The Scholar's priority, prior specialties, and reclaimed labs/foundries influence the next draw. Cancelling or reloading does not reroll. Agriculture remains available; Ironsides appears as an extra guaranteed choice on turn 10.
 
 New campaigns research cavalry/artillery recruitment, townships, roads, company armor/walker refits, and tactical abilities. Computing enables paid drone surveys; Autonomous Machinery adds 50% company strength; Recovered AI enables a once-per-battle command override. Strategic research operations appear below the discovery cards. Refits are in Armies and require a friendly settlement.
 

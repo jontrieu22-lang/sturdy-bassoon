@@ -82,7 +82,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 90 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 320, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   populate(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
@@ -102,7 +102,7 @@ export function moveScout(s: State, id: string): State {
 }
 export const titles: Record<JobKind, string> = { factory: 'Upgrade workshop', research: 'Research extraction', recruit: 'Train 25 troops', generator: 'Build generator', outpost: 'Build checkpoint', extractor: 'Build extractor' };
 export function quote(s: State, kind: JobKind, actor?: CouncilRole): { cost: Stock; turns: number } {
-  const amounts: Record<JobKind, [number, number, number, number]> = { factory: [180 + (s.factory - 1) * 90, 0, 0, 2], research: [60, 0, 80 + s.tech * 40, 3], recruit: [40, 60, 0, 2], generator: [160, 30, 0, 2], outpost: [140, 70, 0, 2], extractor: [90, 0, 0, 1] };
+  const amounts: Record<JobKind, [number, number, number, number]> = { factory: [180 + (s.factory - 1) * 90, 0, 0, 2], research: [0, 0, 80 + s.tech * 40, 3], recruit: [40, 60, 0, 2], generator: [160, 30, 0, 2], outpost: [140, 70, 0, 2], extractor: [90, 0, 0, 1] };
   let [materials, supplies, data, turns] = amounts[kind];
   const role = kind === 'recruit' ? 'marshal' : kind === 'research' ? 'scholar' : 'steward';
   if (actor === 'steward' && role === actor) materials = Math.ceil(materials * .9);
@@ -303,6 +303,7 @@ function validateCouncil(s: State) {
 function allowance(s: State, role: CouncilRole, cost: Stock): string | null {
   const c=s.council[role];
   for(const k of ['materials','supplies','data'] as Resource[]) {
+    if(!cost[k])continue
     if(c.spent[k]+cost[k]>c.budget[k]) return `${k} spending would exceed this turn's allowance.`;
     if(s.stock[k]-cost[k]<c.reserve[k]) return `Preserving at least ${c.reserve[k]} ${k}.`;
   }
@@ -374,7 +375,7 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
     let reason='No discoveries available.'
     for(const id of choices){
       const cost=researchQuote(s,id,role)
-      reason=researchBlocked(s,id,role)||allowance(s,role,cost)||((c.spent.gold??0)+cost.gold>(c.budget.gold??80)?'Gold spending exceeds allowance.':s.realm.gold-cost.gold<(c.reserve.gold??40)?'Preserving gold reserves.':'')
+      reason=researchBlocked(s,id,role)||allowance(s,role,cost)||''
       if(!reason)return {role,status:'ready',researchId:id,summary:'Research '+technology(id)!.name,reason:technology(id)!.unlock,cost}
     }
     return held('Research held',reason)
@@ -415,7 +416,7 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
 function enact(s: State, p: CouncilPlan): State {
   if(p.status!=='ready')return s;
   let n:State;
-  if(p.researchId){n=startDiscovery(s,p.researchId,p.role);if(n===s)return s;n.council[p.role].spent.gold=(n.council[p.role].spent.gold??0)+(p.cost.gold??0)}
+  if(p.researchId){n=startDiscovery(s,p.researchId,p.role);if(n===s)return s}
   else if(p.flight){n=moveScout(s,p.flight);if(n===s)return s;for(const k of ['materials','supplies','data'] as Resource[])n.stock[k]-=p.cost[k];}
   else if(p.civic!==undefined){n=structuredClone(s);n.city.active=p.civic}
   else if(p.market){n=structuredClone(s);n.realm.gold-=80;n.realm.market=true;n.council.steward.spent.gold=80}
