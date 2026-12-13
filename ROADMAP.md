@@ -2,7 +2,7 @@
 
 ## Current focus — open-ended strategy
 
-Use the first 20 turns as a playtest window. Players choose their own goals and can keep playing indefinitely while Ironhaven stands.
+Follow the [first 30 turns work plan](docs/first-30-turns.md) for the next playtests, combat handoff and acceptance criteria. Use turn 20 as a midgame checkpoint. Players choose their own goals and can keep playing indefinitely while Ironhaven stands.
 
 - Compare village growth, checkpoint expansion and early recruitment across different map seeds. Track when food, taxes or upkeep change the next decision.
 - Check whether nearby resources and randomized research offers give players reasons to change their opening plans.
