@@ -1,6 +1,7 @@
 import type {State, CouncilRole} from './game'
 import {facility,district, income, world, tileById, CAPITAL} from './game'
-import {companyRoster} from './roster'
+import {civiliansAt,changePopulation} from './manpower'
+import {companyRoster,replacementFood} from './roster'
 
 export const disciplines = {industry:'Industry',military:'Military',civilization:'Civilization',engineering:'Engineering',lost:'Lost Technology'} as const
 export type Discipline=keyof typeof disciplines
@@ -10,18 +11,18 @@ export const technologies:Technology[]=[
  t('agriculture','Agriculture','industry',[],40,['food','growth'],'Build farmland at Ironhaven; +15 food/turn.'),
  t('metallurgy','Metallurgy','industry',['agriculture'],80,['manufacturing','armor'],'Salvage materials from knowledge; +12 materials/turn.'),
  t('steam','Steam Power','industry',['metallurgy'],140,['energy','logistics'],'Build the Market; increase strategic march speed.'),
- t('mass-production','Mass Production','industry',['steam'],240,['manufacturing','logistics'],'Assign a fifth project crew; +25 materials/turn.'),
- t('modular','Modular Fabrication','industry',['metallurgy','field-medicine'],180,['manufacturing','armor'],'Repair two company casualties at a friendly settlement for 30 materials.'),
+ t('mass-production','Mass Production','industry',['steam'],240,['manufacturing','logistics'],'Add a fifth project crew, unlock military works and gain 25 materials/turn.'),
+ t('modular','Modular Fabrication','industry',['metallurgy','field-medicine'],180,['manufacturing','armor'],'Replace up to two casualties for 30 materials plus 1 civilian and 2 food each.'),
  t('automation','Industrial Automation','industry',['mass-production','computing'],480,['automation','manufacturing'],'Convert surplus materials into food; +30 gold/turn.'),
  t('militia','Organized Militia','military',[],40,['infantry','command'],'Split existing companies into independent formations.'),
  t('professional','Professional Armies','military',['militia'],80,['infantry','command'],'Assign a veteran Marshal to a company (+20% strength).'),
  t('artillery','Field Artillery','military',['militia','metallurgy'],140,['artillery','manufacturing'],'Recruit Arc artillery units with indirect fire.'),
  t('combined-arms','Combined Arms','military',['professional','cavalry'],200,['command','mobility'],'Rally: restore 1 AP to friendly units, once per battle.'),
  t('siegecraft','Siegecraft','military',['artillery'],260,['artillery','engineering'],'Breach: remove one battlefield wall, once per battle.'),
- t('field-medicine','Field Medicine','military',['militia'],100,['infantry','growth'],'Recover two casualties per company per turn in friendly settlements.'),
+ t('field-medicine','Field Medicine','military',['militia'],100,['infantry','growth'],'Replace one extra casualty per friendly settlement each turn.'),
  t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Develop claimed villages into townships.'),
  t('roads','Road Networks','civilization',['townships'],90,['logistics','mobility'],'Connect settlements by road for +25% local output.'),
- t('commerce','Commerce','civilization',['roads','steam'],180,['logistics','trade'],'Develop industrial towns and sell 40 materials for 25 gold.'),
+ t('commerce','Commerce','civilization',['roads','steam'],180,['logistics','trade'],'Open industrial town recruitment centers and sell 40 materials for 25 gold.'),
  t('civil-service','Civil Service','civilization',['townships','mathematics'],120,['growth','knowledge'],'Assign specialized Growth, Construction or Discovery focuses to towns.'),
  t('frontier-charter','Frontier Charters','civilization',['roads'],180,['exploration','logistics'],'Build checkpoints within five hexes of an established settlement.'),
  t('relief','Relief Logistics','civilization',['civil-service','agriculture'],240,['growth','food'],'Sponsor 20 new residents for 80 food, once per turn.'),
@@ -181,7 +182,18 @@ export function refitCompany(s:State,id:number,mode:'light'|'heavy'|'walker'|'re
  if(!a||s.campaign.result||s.battle||a.spent||!([CAPITAL,...s.realm.cities].includes(a.tile)||s.realm.villages[a.tile]?.status==='Claimed'))return s
  if(mode==='heavy'&&!hasTechnology(s,'ironsides')||mode==='walker'&&(!hasTechnology(s,'walkers')||s.stock.materials<100||a.walker)||mode==='repair'&&(!hasTechnology(s,'modular')||s.stock.materials<30||!a.casualties?.length))return s
  const n=structuredClone(s),unit=n.realm.armies.find(a=>a.id===id)!
- if(mode==='repair'){const restored=unit.casualties!.splice(0,2);unit.experience?.push(...restored.map(()=>0));unit.roster=[...companyRoster(unit),...restored];unit.count+=restored.length;n.troops+=restored.length;n.stock.materials-=30}
+ if(mode==='repair'){
+   const count=Math.min(2,unit.casualties!.length)
+   if(civiliansAt(s,a.tile)<count||s.stock.supplies<replacementFood*count)return s
+   changePopulation(n,a.tile,-count)
+   n.stock.supplies-=replacementFood*count
+   const restored=unit.casualties!.splice(0,count)
+   unit.experience?.push(...restored.map(()=>0))
+   unit.wounds?.push(...restored.map(()=>0))
+   unit.honors?.push(...restored.map(()=>null))
+   unit.roster=[...companyRoster(unit),...restored]
+   unit.count+=count;n.troops+=count;n.stock.materials-=30
+ }
  else {unit.heavy=mode!=='light';unit.walker=mode==='walker';if(mode==='walker')n.stock.materials-=100}
  unit.spent=99 // Refit consumes this turn; normal march refresh restores movement.
  return n
@@ -201,5 +213,5 @@ export function localOpportunity(s:State,id:string){
    if(lab)return 'Restart the lab at '+lab+' once controlled · 60 gold, +15 knowledge per turn.'
  }
  if(id==='cavalry'&&s.campaign.forces.some(f=>f.patrol))return 'Recruit fast Couriers at Ironhaven to pursue the roaming patrol.'
- if(id==='field-medicine'&&s.realm.armies.some(a=>a.casualties?.length))return 'Bring depleted companies home to restore two casualties per turn.'
+ if(id==='field-medicine'&&s.realm.armies.some(a=>a.casualties?.length))return 'Bring depleted companies home to replace casualties faster.'
 }

@@ -1,9 +1,11 @@
+import {initialRival,rivalTurn} from './rivalIndustry'
+import {hasTechnology} from './research'
 import {consumeGoal,trucePrice} from './economy'
 import {remember,isRelic,recordVeterans} from './legacy'
 import {collectFind,isAnomaly} from './expeditions'
-import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
+import {CAPITAL,built,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
-import {companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
+import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import type {Role} from './battle'
@@ -16,7 +18,7 @@ export const factions=[
 ]
 export type Force={occupation?:number,blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export function campaign(){
- return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>({home:f.home,gold:40,located:false,pact:0})),
+ return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>initialRival(f.home)),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
 }
 export type Campaign=ReturnType<typeof campaign>
@@ -38,8 +40,30 @@ export function connected(s:State,id:string){
  return true
 }
 export function supplied(s:State,id:string){
- if(influence(s,hex(s,id)))return true
- return Object.entries(s.realm.villages).some(([key,v])=>v.road&&connected(s,key)&&v.road.some(p=>dist(s,p,id)<=1))
+ if(Object.entries(s.realm.villages).some(([key,v])=>v.road&&connected(s,key)&&v.road.some(p=>dist(s,p,id)<=1)))return true
+ if(!influence(s,hex(s,id)))return false
+ if(dist(s,CAPITAL,id)<=(built(s,3)?2:1)||s.realm.cities.some(city=>dist(s,city,id)<=1)||
+    Object.entries(s.realm.villages).some(([key,v])=>v.status==='Claimed'&&dist(s,key,id)<=(v.level??0)))return true
+ // Flood from cities so an isolated group of posts cannot supply itself.
+ const network=new Set([CAPITAL,...s.realm.cities])
+ for(const home of network){
+   const reach=hasTechnology(s,'frontier-charter')?5:home===CAPITAL&&built(s,3)?4:3
+   for(const post of s.outposts){
+     if(network.has(post)||forceAt(s,post)?.occupation||dist(s,home,post)>reach)continue
+     if(dist(s,post,id)<=1)return true
+     network.add(post)
+   }
+ }
+ return false
+}
+export function transport(s:State,a:Army){
+ const drain=supplied(s,a.tile)?0:rivalLand(s,hex(s,a.tile))?2:1
+ const materials=companyUnits(a).length*drain
+ return {drain,materials,food:2*materials}
+}
+export function supplyText(s:State,a:Army){
+ const {drain,materials,food}=transport(s,a)
+ return drain?'−'+drain+' supply · −'+materials+' materials · −'+food+' food / turn':'Supplied · no transport cost'
 }
 export function expenses(s:State){
  const villages=Object.values(s.realm.villages),towns=villages.filter(v=>v.status==='Claimed')
@@ -185,6 +209,8 @@ export function ransom(s:State,id:string){
  if(s.campaign.result||s.battle||v?.status!=='Occupied'||!v.patron||s.realm.gold<price)return s
  const n=structuredClone(s)
  n.realm.gold-=price
+ const rival=n.campaign.rivals.find(x=>x.home===v.patron)
+ if(rival)rival.gold+=price
  liberate(n,id,'Paid '+price+' gold to '+ownerName(v.patron)+' for the withdrawal of its garrison.')
  return n
 }
@@ -197,7 +223,9 @@ export function truce(s:State,home:string){
  if(n.legacy)n.legacy.treaties[home]=(n.legacy.treaties[home]??0)+1
  remember(n,{tile:CAPITAL,title:'Truce with '+ownerName(home),detail:price+' gold for eight turns of peace.',rival:home})
  consumeGoal(n,'truce')
- n.realm.gold-=price;n.campaign.rivals.find(v=>v.home===home)!.pact=8
+ n.realm.gold-=price
+ const rival=n.campaign.rivals.find(v=>v.home===home)!
+ rival.pact=8;rival.gold+=price
  return n
 }
 // Unit zero is the Pioneer, as in movement orders. Only the chosen unit pays.
@@ -449,6 +477,18 @@ export function contested(s:State){
    !s.campaign.rivals.find(r=>r.home===f.owner)?.pact&&
    (f.goal!==CAPITAL||visibleForce(s,f.tile)||dist(s,f.tile,CAPITAL)<=6))
 }
+export const withdrawalPrice=(f:Force)=>35+5*Math.ceil(f.count/squadSize)
+export function negotiateWithdrawal(s:State,id:number){
+ const f=contested(s).find(u=>u.id===id)
+ if(!f||s.battle||s.campaign.result||s.realm.gold<withdrawalPrice(f))return s
+ const n=structuredClone(s),r=n.campaign.rivals.find(x=>x.home===f.owner)
+ if(!r)return s
+ const price=withdrawalPrice(f)
+ n.realm.gold-=price;r.gold+=price
+ removeForce(n,id)
+ remember(n,{tile:f.goal,title:ownerName(f.owner)+' withdrew a legion',detail:price+' gold paid. Other armies remain active.',rival:f.owner})
+ return n
+}
 export function objectiveName(s:State,id:string){
  return s.realm.villages[id]?.name??hex(s,id).name??(s.outposts.includes(id)?'Checkpoint':facility(hex(s,id))??(s.extractors.includes(id)?'Extractor':'Road'))+' '+id
 }
@@ -457,12 +497,12 @@ function frontier(s:State,news:string[]){
  for(const [i,r] of c.rivals.entries()){
    const f=factions[i]
    if(s.realm.cities.includes(r.home))continue
-   r.gold+=f.income+Object.values(s.realm.villages).filter(v=>v.patron===r.home).length*3
+   const trained=rivalTurn(s,i,f,news)
    if(r.pact)continue
    const start=neighbors(s,r.home).find(t=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&!s.realm.villages[t.id])
    if(!start)continue
    if(s.turn===3+i)spawn(s,start.id,'Scout',1,CAPITAL,r.home)
-   if(s.turn<13||r.gold<100||c.forces.filter(u=>u.owner===r.home&&u.kind==='Legion').length>=2)continue
+   if(!trained||forceAt(s,start.id))continue
    const villages=Object.keys(s.realm.villages).filter(k=>{
      const v=s.realm.villages[k]
      return !v.patron&&(v.status==='Claimed'||v.protected||v.status==='Neutral')
@@ -470,8 +510,9 @@ function frontier(s:State,news:string[]){
    const preferred=objective(s,r.home,r.located,villages)
    const goal=c.forces.some(u=>u.owner===r.home&&u.goal===preferred&&u.kind==='Legion')&&r.located?CAPITAL:preferred
    if(goal!==CAPITAL&&s.explored.includes(goal))news.push(f.name+' is contesting '+objectiveName(s,goal)+'. Reinforce or negotiate a truce.')
-   spawn(s,start.id,'Legion',f.size+(r.located?5:0),goal,r.home)
-   r.gold-=100
+   const units=trained.map(role=>({role,hp:maxHP[role],crew:squadSize}))
+   c.forces.push({id:c.serial++,tile:start.id,kind:'Legion',count:units.length*squadSize,goal,owner:r.home,units})
+   delete r.training
  }
  for(const f of [...c.forces])if(c.forces.includes(f))operate(s,f,news)
  for(const r of c.rivals)if(r.pact)r.pact--
@@ -480,13 +521,13 @@ function frontier(s:State,news:string[]){
    if(v.protected&&!blockaded(s,id))v.trust=(v.trust??0)+1
  }
 }
-export function campaignTurn(s:State,news:string[],unpaid=false){
+export function campaignTurn(s:State,news:string[],unpaid=false,shortage=false){
  const events:string[]=[],c=s.campaign
  const links=Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].road)
  const before=new Set(links.filter(id=>connected(s,id)))
  for(const a of [...s.realm.armies]){
-   const hostile=rivalLand(s,hex(s,a.tile))
-   a.supply=supplied(s,a.tile)&&s.stock.supplies>0?capacity(a):Math.max(0,(a.supply??capacity(a))-(hostile?2:1))
+   const {drain}=transport(s,a)
+   a.supply=!drain&&s.stock.supplies>0?capacity(a):Math.max(0,(a.supply??capacity(a))-(drain||1)-Number(!!drain&&shortage))
    if(!a.supply||unpaid){
      const hit=Math.ceil(a.count*.08)
      events.push('Company '+a.id+' lost '+hit+(!a.supply?' to attrition.':' to unpaid wages.'))
@@ -548,7 +589,7 @@ export function repair(s:State){
  return n
 }
 export const specialties=['Breadbasket','Manufacturing','Research','Rail junction','Garrison'] as const
-export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold while linked','−1 gold per recruit, +1 recruit and +1 casualty recovery per company']
+export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold while linked','−1 gold per recruit, +1 recruit and +1 casualty recovery per settlement']
 export function roadImpact(s:State,id:string){
  const v=s.realm.villages[id]
  if(!v?.road)return ''

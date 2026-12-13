@@ -1,9 +1,9 @@
+import {deployed} from './reserves'
 import {expect,it} from 'vitest'
 import {companyHealth} from '../src/armyStatus'
 import {exercise,resolveBattle,renameSquad} from '../src/battle'
 import {initialState,serialize,deserialize} from '../src/game'
 import {promote,reorganize} from '../src/campaign'
-import {assemble} from '../src/assembly'
 
 it('reports current and possible health of surviving units separately from casualties',()=>{
  const a=initialState(42).realm.armies[0]
@@ -35,7 +35,7 @@ it('shows saved veteran names, ranks and damage after combat and reload',()=>{
 })
 
 it('keeps saved names with their role after a merge and labels unnamed veterans',()=>{
- const s=assemble(initialState(42),{line:1,rider:0,battery:0})
+ const s=deployed(initialState(42),{line:1,rider:0,battery:0})
  const a=s.realm.armies[1]
  a.honors=Array(5).fill({nickname:'Foundry Guard',specialty:'Scout'})
  for(let i=0;i<10;i++)promote(a)

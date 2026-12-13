@@ -1,3 +1,4 @@
+import {deployed} from './reserves'
 import {reserveStart} from './reserves'
 import {startCombat} from '../src/deployment'
 import {learn} from './researchFixtures'
@@ -13,7 +14,7 @@ import {destinations} from '../src/movement'
 function army(){
  const s=learn(reserveStart(42),'cavalry','artillery','roads')
  s.realm.gold=140;s.stock.materials=600
- const n=assemble(s,{line:2,rider:1,battery:1})
+ const n=deployed(s,{line:2,rider:1,battery:1})
  n.realm.gold=500
  return n
 }
@@ -44,7 +45,7 @@ it('holds a truce, then breaks it on attack',()=>{
  expect(beginBattle(n,'26,25',1).campaign.rivals[0].pact).toBe(0)
 })
 it('transfers veteran squads and merges without duplicating troops or movement',()=>{
- const s=assemble(army(),{line:1,battery:0,rider:0})
+ const s=deployed(army(),{line:1,battery:0,rider:0})
  const a=s.realm.armies[0]
  for(let i=0;i<10;i++)promote(a)
  expect(strength(s,a)).toBeGreaterThan(20)
@@ -60,7 +61,7 @@ it('transfers veteran squads and merges without duplicating troops or movement',
  expect(speed(afterMove,afterMove.realm.armies[0])).toBe(3)
 })
 it('merges only companies on the same tile, retaining their roster, equipment and history',()=>{
- const s=assemble(army(),{line:1,battery:0,rider:0})
+ const s=deployed(army(),{line:1,battery:0,rider:0})
  const [a,b]=s.realm.armies
  a.tile='26,25'
  expect(reorganize(s,1,2)).toBe(s)
@@ -82,7 +83,7 @@ it('merges only companies on the same tile, retaining their roster, equipment an
  expect(s.realm.armies).toHaveLength(2)
 })
 it('applies the new march rate immediately and never grants banked moves on a merge',()=>{
- const s=assemble(army(),{line:1,battery:0,rider:0})
+ const s=deployed(army(),{line:1,battery:0,rider:0})
  for(const a of s.realm.armies){a.count=60;a.roster=Array(60).fill('line')}
  const n=reorganize(s,1,2),a=n.realm.armies[0]
  expect(speed(n,a)).toBe(0)

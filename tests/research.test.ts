@@ -1,3 +1,4 @@
+import {deployed} from './reserves'
 import {reserveStart} from './reserves'
 import {startCombat} from '../src/deployment'
 import {describe,it,expect} from 'vitest'
@@ -129,7 +130,7 @@ describe('technology unlocks change playable capabilities',()=>{
  it('gates recruitment, farms, markets, splitting and commanders in simulation rules',()=>{
   let s=rich();expect(assemble(s,{line:0,rider:1,battery:0})).toBe(s);expect(assemble(s,{line:0,rider:0,battery:1})).toBe(s)
   expect(buildFarm(s)).toBe(s);expect(buildMarket(s)).toBe(s)
-  learn(s,'cavalry','artillery','steam','professional');s=assemble(s,{line:1,rider:1,battery:1})
+  learn(s,'cavalry','artillery','steam','professional');s=deployed(s,{line:1,rider:1,battery:1})
   expect(s.realm.armies[0].roster).toEqual([...Array(5).fill('line'),...Array(5).fill('rider'),...Array(5).fill('battery')])
   expect(buildFarm(s).realm.farm).toBe(1);expect(buildMarket(s).realm.market).toBe(true)
   expect(splitCompany(s,1).realm.armies).toHaveLength(2);expect(assignCommander(s,1).realm.armies[0].leader).toBe(true)
@@ -141,7 +142,7 @@ describe('technology unlocks change playable capabilities',()=>{
   let crews=rich();for(let i=0;i<4;i++)crews=startJob(crews,'recruit');expect(startJob(crews,'recruit')).toBe(crews);learn(crews,'mass-production');expect(startJob(crews,'recruit').jobs).toHaveLength(5)
  })
  it('supports armor and walker refits with costs, movement and battle effects',()=>{
-  let s=assemble(rich(),{line:4,rider:0,battery:0});expect(refitCompany(s,1,'heavy')).toBe(s)
+  let s=deployed(rich(),{line:4,rider:0,battery:0});expect(refitCompany(s,1,'heavy')).toBe(s)
   learn(s,'ironsides');const light=strength(s,s.realm.armies[0]);s=refitCompany(s,1,'heavy');expect(strength(s,s.realm.armies[0])).toBeGreaterThan(light);expect(s.realm.armies[0].spent).toBe(99)
   s=endTurn(s);learn(s,'walkers');const before=s.stock.materials;s=refitCompany(s,1,'walker');expect(s.stock.materials).toBe(before-100);expect(s.realm.armies[0].walker).toBe(true)
   expect(refitCompany(s,1,'walker')).toBe(s);expect(deserialize(serialize(s))).toEqual(s)

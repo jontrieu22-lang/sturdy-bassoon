@@ -1,0 +1,149 @@
+import {CAPITAL,built,facility,influence,tileById,type State} from './game'
+import {connected,forceAt,mergedCompany} from './campaign'
+import {remember} from './legacy'
+import {civiliansAt,changePopulation} from './manpower'
+import {townBuildings} from './townCity'
+import {prices,materialCosts,enlistFood,kinds,squadSize} from './roster'
+import {hasTechnology} from './research'
+import type {Role} from './battle'
+import type {Price} from './economy'
+
+export type Batch={
+ id:number
+ site:string
+ units:Role[]
+ trained:number
+ partial:number
+ recruits:number
+ paid:Price
+ reinforce?:number
+}
+export type Mobilization={queue:Batch[],works:string[]}
+export const newMobilization=():Mobilization=>({queue:[],works:[]})
+export function centers(s:State){
+ return [CAPITAL,...Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].level===2&&s.realm.villages[id].status==='Claimed')]
+}
+export function siteName(s:State,id:string){return s.realm.villages[id]?.name??'Ironhaven'}
+export function workingSite(s:State,id:string){
+ return influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation
+}
+export function industry(s:State){
+ const iron=s.extractors.filter(id=>tileById(id,s)?.resource==='materials'&&workingSite(s,id)).length
+ const foundries=s.city.online.filter(id=>facility(tileById(id,s)!)==='Foundry'&&workingSite(s,id)).length
+ return {iron,foundries}
+}
+export const worksCost={gold:140,materials:420,supplies:0}
+export function worksReason(s:State,id:string){
+ if(!centers(s).includes(id))return 'Requires a controlled production center'
+ if(s.mobilization.works.includes(id))return 'Already built'
+ if(!hasTechnology(s,'mass-production'))return 'Research Mass Production'
+ if(id!==CAPITAL&&!connected(s,id))return 'Connect this town by road'
+ if(!industry(s).iron)return 'Operate a materials extractor'
+ if(s.realm.gold<worksCost.gold||s.stock.materials<worksCost.materials)return 'Insufficient funds'
+}
+export function buildWorks(s:State,id:string){
+ if(s.battle||s.campaign.result||worksReason(s,id))return s
+ const n=structuredClone(s)
+ n.realm.gold-=worksCost.gold;n.stock.materials-=worksCost.materials
+ n.mobilization.works.push(id)
+ remember(n,{tile:id,title:siteName(n,id)+' opened a military works',detail:'Two extra training points with a working materials extractor and supply link.'})
+ return n
+}
+export function capacityAt(s:State,site:string){
+ const v=s.realm.villages[site],home=site===CAPITAL
+ const held=home||v?.level===2&&v.status==='Claimed'
+ const linked=home||connected(s,site)
+ const {iron,foundries}=industry(s)
+ const workshop=v?.city&&(v.city.progress[1]>=townBuildings[1][1])
+ const works=s.mobilization.works.includes(site)
+ const sources={
+   Base:home?2:1,
+   Barracks:Number(home&&built(s,6)),
+   Population:Number(civiliansAt(s,site)>=(home?360:180)),
+   Industry:Number(home?s.factory>=3:workshop),
+   Road:Number(!home&&linked),
+   'Military works':works&&linked&&iron?2:0
+ }
+ const points=held?Object.values(sources).reduce((a,b)=>a+b,0):0
+ return {points,sources,linked,works,iron,fast:linked&&foundries>0}
+}
+export const trainingCost=(kind:Role,fast:boolean)=>!fast&&(kind==='rider'||kind==='battery')?2:1
+export function workLeft(b:Batch,fast:boolean){
+ return b.units.slice(b.trained).reduce((n,k)=>n+trainingCost(k,fast),0)-b.partial
+}
+export function schedule(s:State,site:string){
+ const {points,fast}=capacityAt(s,site)
+ let work=0
+ return s.mobilization.queue.filter(b=>b.site===site).map(b=>{
+   work+=workLeft(b,fast)
+   return {batch:b,turns:points?Math.max(1,Math.ceil(work/points)):Infinity}
+ })
+}
+export function cancelBatch(s:State,id:number){
+ const b=s.mobilization.queue.find(b=>b.id===id)
+ if(!b||s.battle||s.campaign.result)return s
+ const n=structuredClone(s)
+ n.mobilization.queue=n.mobilization.queue.filter(x=>x.id!==id)
+ n.realm.gold+=b.paid.gold;n.stock.materials+=b.paid.materials;n.stock.supplies+=b.paid.supplies
+ changePopulation(n,b.site,b.recruits)
+ n.troops+=b.units.length*squadSize-b.recruits
+ n.log=['Company '+id+' cancelled · People and costs returned. Training progress lost.',...n.log].slice(0,30)
+ return n
+}
+function deploy(s:State,b:Batch){
+ const roster=b.units.flatMap(k=>Array<Role>(squadSize).fill(k))
+ const a={id:b.id,tile:b.site,count:roster.length,roster,spent:0,heavy:false,leader:false}
+ s.troops+=roster.length
+ const target=s.realm.armies.findIndex(u=>u.id===b.reinforce&&u.tile===b.site&&u.count+a.count<=40)
+ if(target>=0){
+   s.realm.armies[target]=mergedCompany(s,a,s.realm.armies[target])
+   return 'Company '+b.reinforce+' reinforced in '+siteName(s,b.site)
+ }
+ s.realm.armies.push(a)
+ return 'Company '+a.id+' ready in '+siteName(s,b.site)
+}
+// Forecast at full deployment, after all outstanding commitments. Never advance the live clock.
+export function projectedDeployment(s:State){
+ const n=structuredClone(s)
+ for(const b of n.mobilization.queue)if(capacityAt(n,b.site).points)deploy(n,b)
+ n.mobilization.queue=[]
+ return n
+}
+export function train(s:State,news:string[]){
+ for(const site of new Set(s.mobilization.queue.map(b=>b.site))){
+   const {points,fast}=capacityAt(s,site)
+   if(!points)continue
+   let left=points
+   for(const b of s.mobilization.queue){
+     if(b.site!==site)continue
+     while(b.trained<b.units.length){
+       const need=trainingCost(b.units[b.trained],fast)-b.partial
+       if(need>left){b.partial+=left;left=0;break}
+       left-=need;b.trained++;b.partial=0
+     }
+     if(b.trained===b.units.length)news.push(deploy(s,b))
+     if(!left)break
+   }
+ }
+ s.mobilization.queue=s.mobilization.queue.filter(b=>b.trained<b.units.length)
+}
+export function validateMobilization(s:State){
+ s.mobilization??=newMobilization()
+ const {works,queue}=s.mobilization
+ const site=(id:string)=>id===CAPITAL||s.realm.villages[id]?.level===2
+ const positive=(v:number)=>Number.isSafeInteger(v)&&v>=0
+ const ids=new Set(s.realm.armies.map(a=>a.id))
+ if(!Array.isArray(works)||works.some(id=>!site(id))||new Set(works).size!==works.length||!Array.isArray(queue))throw Error('Invalid training centers')
+ for(const b of queue){
+   if(!b||!site(b.site)||!positive(b.id)||!b.id||b.id>=s.realm.serial||ids.has(b.id)||
+     !Array.isArray(b.units)||!b.units.every(k=>kinds.includes(k))||!positive(b.trained)||b.trained>=b.units.length||
+     ![0,1].includes(b.partial)||!positive(b.recruits)||b.recruits>b.units.length*squadSize||
+     (b.site!==CAPITAL&&b.recruits!==b.units.length*squadSize)||!b.paid||
+     ![b.paid.gold,b.paid.materials,b.paid.supplies].every(positive))throw Error('Invalid training order')
+   const total=b.units.reduce((sum,k)=>sum+prices[k],0)
+   if(![total,total*4/5].includes(b.paid.gold)||b.paid.materials!==b.units.reduce((sum,k)=>sum+materialCosts[k],0)||
+     b.paid.supplies!==b.units.length*enlistFood||b.partial>=trainingCost(b.units[b.trained],false)||
+     (b.reinforce!==undefined&&(!positive(b.reinforce)||!b.reinforce||b.reinforce>=b.id)))throw Error('Invalid order costs or progress')
+   ids.add(b.id)
+ }
+}

@@ -34,7 +34,7 @@ The sandbox has no deadline. Try [a fresh world](https://sturdy-bassoon-git-dev-
 
 - Open **Frontier** when Hearth signals trouble. A patrol threatens local trade. You have three turns to intervene before the blockade pauses trade, recruitment and trust. Win in battle for salvage, pay 55 gold to secure trade immediately, or come back later. The blockade is reversible.
 - Check **Treasury** for the next collection after council orders. The first three capital buildings cost production alone. Later projects require materials upfront. Switching back to a funded project is free. The first three field units consume one food each, additional units consume three each.
-- Inspect a village to see potential specialties before annexation. Breadbasket, Manufacturing, Research and Rail junction boost different yields. Garrison increases recruit recovery and restores an extra casualty to each company in town. Roads supply troops and boost output while connected.
+- Inspect a village to see potential specialties before annexation. Breadbasket, Manufacturing, Research and Rail junction boost different yields. Garrison increases recruit recovery and restores one extra casualty per turn across all companies in town. Roads supply troops and boost output while connected.
 - Open **Frontier** for rival targets. Redridge favors checkpoints, Brasswatch trade routes, and Cinderhold industry. A legion occupying a site can disrupt it for three turns. Intercept it or negotiate a truce to restore access earlier.
 
 ## Landmarks and the Chronicle
@@ -64,11 +64,20 @@ A new game starts with 100 gold, 240 materials, 240 food and zero knowledge. Bef
 | Arc Artillery | 50 | 140 | 10 | 5 |
 | Sappers | 35 | 80 | 10 | 3 |
 
-Heavy companies pay double wages. Each field unit beyond five across all companies consumes 5 extra materials per turn. Restoring a lost crew member takes two food and a fifth of the unit's materials. In older saves, check the Marshal's caps before delegating recruitment.
+Heavy companies pay double wages. Each field unit beyond five across all companies consumes 5 extra materials per turn. Restoring a lost crew member takes one civilian, two food and a fifth of the unit's materials. In older saves, check the Marshal's caps before delegating recruitment.
 
 Peaceful annexation costs 80 gold after protection. Townships require 90 gold, 600 materials and 180 food. Industrial towns require another 180 gold, 1,000 materials and 300 food. Roads increase food and materials by 25% and give research towns 3 extra knowledge. Garrison towns save one gold per local recruit.
 
 Read the [100-world economy results](docs/economy-playtest.md) for strategy comparisons.
+
+## From industry to expansion
+
+Open **Armies** to choose units and a training center. Orders commit gold, materials, food and people immediately. Ironhaven draws from reserves first. An industrial town draws from its own population. The preview shows the effect on income and work crews once all queued companies deploy. Cancel an incomplete order to return its resources and people, losing training progress.
+
+- **Training** starts at two points per turn in Ironhaven. Try three Musketeer units to see two train on the first turn and the company deploy on the second. Cavalry and artillery need two points each until a working foundry brings the cost down to one. The Barracks, a level 3 workshop and 360 residents each add a point.
+- **Industrial towns** each run a separate queue with one base point, plus one each for a local Workshop, 180 residents and a working road. Occupation pauses orders until liberation. After Mass Production, open the training details in Armies to build military works for 140 gold and 420 materials. They add two points while connected to a working materials extractor.
+- **Supply** comes from settlements, connected checkpoints and roads. In the wild each company spends one supply per turn plus one material and two food per unit. Hostile territory doubles these costs. Shortages drain an extra supply in the field. Larger settlements, Garrisons and Field Medicine increase the number of replacements available each turn.
+- **Frontier** shows each rival's war economy. They pay to raise and maintain legions. Holding an enemy frontier deposit cuts its output until you leave or agree to a truce. You can pay a single threatening legion to withdraw. The payment goes to the rival, who can spend it on another army.
 
 ## Play the frontier update
 

@@ -1,6 +1,6 @@
+import {deployed} from './reserves'
 import {reserveStart} from './reserves'
 import {it,expect} from 'vitest'
-import {assemble} from '../src/assembly'
 import {blocked,endTurn,influence,initialState,deserialize,serialize,startJob,tileById} from '../src/game'
 import {moveUnit} from '../src/movement'
 import {chooseDemoRoster,damage,exercise,inRange,stride} from '../src/battle'
@@ -9,7 +9,7 @@ import {recordLosses} from '../src/roster'
 it('lets a mixed company establish a connected checkpoint without moving the Pioneer',()=>{
  const s=reserveStart(42)
  s.stock.materials=260
- const a=assemble(s,{line:1,rider:0,battery:0,sapper:1})
+ const a=deployed(s,{line:1,rider:0,battery:0,sapper:1})
  expect(a.realm.gold).toBe(s.realm.gold-60)
  expect(a.stock.materials).toBe(s.stock.materials-140)
  const id='27,25',n=moveUnit(a,1,id)

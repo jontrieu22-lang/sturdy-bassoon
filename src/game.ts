@@ -1,3 +1,6 @@
+import {localRecruitRate} from './manpower'
+import {deposit,loadRival} from './rivalIndustry'
+import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
 import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
 import {seedExpeditions} from './expeditions'
@@ -5,7 +8,7 @@ import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
 import {deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
-import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
+import {factions,campaign,checkResult,campaignTurn,transport,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
@@ -31,7 +34,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: { tile: string; moves: number }; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
@@ -112,7 +115,7 @@ export function visibleTiles(s: State): Set<string> {
 }
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+  const s: State = { mobilization:newMobilization(), contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   populate(s);seedExpeditions(s);seedLegacy(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string): string | null {
@@ -155,6 +158,11 @@ export function income(s: State): Stock {
   }
   const fieldUnits=deployedUnits(s.realm.armies)
   rate.materials-=equipmentUpkeep(fieldUnits)
+  for(const a of s.realm.armies){
+    const cost=transport(s,a)
+    rate.materials-=cost.materials
+    rate.supplies-=cost.food
+  }
   rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
   rate.supplies+=s.realm.farm*15+(learned('agriculture')?15:0)+(learned('chemistry')?15:0)
   rate.materials+=(learned('metallurgy')?12:0)+(learned('mass-production')?25:0)
@@ -237,9 +245,10 @@ export function endTurn(s: State): State {
   const balance=n.realm.gold+goldRate(n),unpaid=balance<0
   n.realm.gold=Math.max(0,balance)
   n.tax.carry=assessment(n).carry
+  train(n,messages)
   messages.push(...recoverTroops(n))
   n.realm.armies.forEach(a=>refreshMarch(n,a));
-  for(const v of Object.values(n.realm.villages))if((v.status==="Claimed"||v.trade)&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1)+Number(v.specialization===4))
+  for(const v of Object.values(n.realm.villages))if((v.status==="Claimed"||v.trade)&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+localRecruitRate(v))
   const d=district(n),c=n.city,i=c.active
   c.growth+=growthRate(n,rate.supplies)
   rate.supplies=storedFood(rate.supplies)
@@ -272,6 +281,7 @@ export function endTurn(s: State): State {
   if(n.campaign.machinery)n.campaign.machinery--
   if(n.campaign.caravan)n.campaign.caravan--
   n.turn++; n.scout.moves = pioneerMoves(n);
+  const shortage=n.stock.materials+rate.materials<0||n.stock.supplies+rate.supplies<0
   for (const key of Object.keys(rate) as Resource[]) n.stock[key] = Math.max(0, n.stock[key] + rate[key]);
   if (n.stock.supplies === 0 && rate.supplies < 0) messages.push('Supply shortage: recruitment is constrained until reserves recover.');
   for (const job of n.jobs) {
@@ -288,7 +298,7 @@ export function endTurn(s: State): State {
   n.jobs = n.jobs.filter(j => j.remaining > 0);
   advanceResearch(n,messages);
   if(n.turn===10&&!hasTechnology(n,'ironsides'))messages.push('Ironsides is now available as a guaranteed research choice.');
-  campaignTurn(n,messages,unpaid)
+  campaignTurn(n,messages,unpaid,shortage)
   for(const id of n.explored)if(!s.explored.includes(id)&&isRelic(n.campaign.sites[id]))messages.push(n.campaign.sites[id]+' discovered at '+id+'.')
   n.log = [`Turn ${n.turn}: ${messages.join(' ') || 'Production collected. The frontier holds.'}`, ...n.log].slice(0, 30);
   if((n.turn-1)%4===0)expandRivals(n)
@@ -342,6 +352,8 @@ export function deserialize(raw: string): State {
     s.battle.hills=[];s.battle.troughs=[]
   }
   s.campaign??=campaign()
+  if(s.campaign.rivals.length!==factions.length)throw Error('Invalid rival list')
+  s.campaign.rivals=s.campaign.rivals.map((r,i)=>loadRival(r,factions[i].home))
   // Old scouts stored a five-person crew. Keep any damage from a prior intercept.
   for(const f of s.campaign.forces){
     if(f.kind!=='Scout')continue
@@ -397,6 +409,7 @@ export function deserialize(raw: string): State {
   validateCouncil(s);
   if((s.version as number)===2){migrateResearch(s);s.version=3;}
   validateResearch(s);
+  validateMobilization(s)
   seedLegacy(s)
   const history=s.legacy!
   if(!Array.isArray(history.events)||!history.events.every(e=>e&&integer(e.turn,1)&&typeof e.title==='string'&&typeof e.detail==='string'&&typeof e.tile==='string'&&tileById(e.tile,s))||
@@ -589,7 +602,7 @@ export const civicPlans = [
   ['Survey office', 72, 'Two rings of territory and +1 Pioneer move per turn'],
   ['Exchange', 80, '+10 gold each turn'],
   ['Trading Post', 20, '+5 gold each turn'],
-  ['Barracks', 54, '20% less gold for units in the Army Assembler'],
+  ['Barracks', 54, '+1 training point in Ironhaven and 20% off unit gold costs'],
 ] as const
 // Keep the saved plan indices stable. Each line offers just its next building.
 export const buildingPaths=[[0,6],[1,2,3],[5,4]]
@@ -648,7 +661,7 @@ export function district(s:State){
 
 export const facilities={
   Laboratory:{cost:plans.lab.gold,materials:plans.lab.materials,benefit:'+15 knowledge per turn'},
-  Foundry:{cost:plans.foundry.gold,materials:plans.foundry.materials,benefit:'+5 city production per turn'}
+  Foundry:{cost:plans.foundry.gold,materials:plans.foundry.materials,benefit:'+5 city production and faster cavalry and artillery training'}
 }
 export function facility(t:Tile){
   if(t.terrain!=='ruins')return
@@ -731,7 +744,7 @@ function expandRivals(s:State){
        options.add(t)
      }
    }
-   const tile=[...options].sort((a,b)=>distance(a,home)-distance(b,home)||Number(!!b.resource)-Number(!!a.resource))[0]
+   const tile=[...options].sort((a,b)=>Number(!!deposit(b))-Number(!!deposit(a))||distance(a,home)-distance(b,home))[0]
    if(tile)s.realm.frontier[tile.id]=home.id
  }
 }

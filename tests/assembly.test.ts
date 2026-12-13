@@ -1,3 +1,4 @@
+import {train} from '../src/mobilization'
 import {reserveStart} from './reserves'
 import {learn} from './researchFixtures'
 import {it,expect} from 'vitest'
@@ -16,6 +17,8 @@ it('buys the quoted company at home and deploys the chosen roles after loading',
  const n=deserialize(serialize(assemble(s,order)))
  expect(n.realm.gold).toBe(30)
  expect(reserve(n)).toBe(0)
+ expect(n.realm.armies).toHaveLength(0)
+ for(let i=0;i<4;i++)train(n,[])
  expect(markers(n,tileById(CAPITAL,n)!).troops).toBe(20)
  const demo=exercise(s)
  n.realm.armies[0].tile=demo.realm.armies[0].tile
@@ -35,7 +38,8 @@ it('only converts missing reserves and blocks invalid purchases',()=>{
  s.realm.gold=125;s.stock.materials=300
  const n=assemble(s,order)
  expect(n.civilians).toBe(s.civilians-5)
- expect(n.troops).toBe(25)
+ expect(n.troops).toBe(0)
+ expect(n.mobilization.queue[0].recruits).toBe(5)
  expect(assemble(n,order)).toBe(n)
  for(const line of [0,-1,1.5,10])expect(assemble(s,{...order,line})).toBe(s)
  s.civilians=4

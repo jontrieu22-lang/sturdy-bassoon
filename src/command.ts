@@ -2,7 +2,7 @@ import {recordVeterans,remember} from './legacy'
 import {CAPITAL,distance,tileById,type State,type CouncilPlan} from './game'
 import {assemble,quote} from './assembly'
 import {armyRoutes,moveUnit} from './movement'
-import {forceStrength,visibleForce,patrolReward,removeForce,promote,reorganize,type Force} from './campaign'
+import {forceStrength,visibleForce,patrolReward,removeForce,promote,type Force} from './campaign'
 import {canRecover,goldRate,speed,strength,type Army} from './realm'
 import {companyRoster,recordLosses} from './roster'
 
@@ -52,17 +52,17 @@ export function commandPlan(s:State):CouncilPlan{
    if(route)return ready({company,destination:route},'Return via '+route,'Regroup at Ironhaven.')
    return held(label+' holding','No known route home in range.')
  }
+ if(s.mobilization.queue.some(b=>b.reinforce===a.id))return held(label+' awaiting reinforcements','Training at Ironhaven.')
  if(a.count+5>40)return held(label+' guarding Ironhaven','Reinforcement limit reached.')
  const q=quote(s,reinforcement)
  if(q.error||s.civilians-q.recruits<90||goldRate(s)<3)return held('Reinforcements held',q.error||'Keep a work crew and positive income.')
- return ready({company,recruit:true},'Reinforce at Ironhaven','Add one Musketeer unit, up to 40 troops. Uses '+q.recruits+' civilians.',q.cost,q.materials,q.supplies)
+ return ready({company,recruit:true},'Reinforce at Ironhaven','Queue one Musketeer unit, up to 40 troops. Uses '+q.recruits+' civilians.',q.cost,q.materials,q.supplies)
 }
 function casualties(f:Force){return f.kind==='Scout'?0:Math.ceil(forceStrength(f)*.15)}
 // Called only with the fresh validated order from councilPlan.
 export function executeCommand(s:State,order:Order){
  if(order.recruit){
-   const n=assemble(s,reinforcement)
-   return n===s?s:reorganize(n,s.realm.serial,order.company)
+   return assemble(s,reinforcement,CAPITAL,order.company)
  }
  const n=moveUnit(s,order.company,order.destination)
  if(order.contact===undefined)return n

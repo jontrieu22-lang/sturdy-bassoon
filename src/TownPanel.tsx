@@ -1,3 +1,4 @@
+import {Assembler} from './Assembler'
 import {Forecast} from './Forecast'
 import {adjusted} from './tax'
 import {hasTechnology} from './research'
@@ -16,9 +17,9 @@ export function TownPanel({s,id,commit}:{s:State,id:string,commit:(n:State)=>voi
  <div className="panorama"><div className="sun"/><div className="skyline">{Array.from({length:4+(v.level??1)+c.progress.filter((p,i)=>p===townBuildings[i][1]).length},(_,i)=><i key={i} style={{height:24+i*29%64+'%'}}/>)}</div>
  <strong>{townNames[v.level!]} · {c.population} residents · {linked?'Connected by road':v.road?'Road disrupted':'No road'}</strong></div>
  {v.road&&<p>{roadImpact(s,id)}</p>}
- <div className="council-tabs">{['City','Development & recruits','Economy'].map(name=><button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
+ <div className="council-tabs">{['City','Development & recruits','Economy',...(v.level===2?['Armies']:[])].map(name=><button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
  <div className="civic">
- {tab==='City'?<>
+ {tab==='Armies'?<Assembler s={s} commit={commit} local={id}/>:tab==='City'?<>
  <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold}<progress value={c.growth} max={d.threshold}/>{growth?Math.ceil((d.threshold-c.growth)/growth)+' turns to +60 residents':'More food needed'}</span>
  <span>Production<strong>{d.production} / turn</strong>{c.active<0?'Idle':townBuildings[c.active][0]}</span>
  <span>Influence<strong>{v.level} hex radius</strong>{linked?'+25% food and materials':'Build a road for +25%'}</span></div>

@@ -1,3 +1,4 @@
+import {deployed} from './reserves'
 import {expect,it} from 'vitest'
 import {initialState,serialize,deserialize,endTurn,groundRoutes,moveScout,blocked,distance,tileById,CAPITAL,district,built,world,facility} from '../src/game'
 import {goldRate,reserve,speed} from '../src/realm'
@@ -45,7 +46,7 @@ it('lets the company claim one site immediately and the Pioneer investigate on t
 })
 
 it('lets ordinary companies collect unguarded caches once, charging only the selected company',()=>{
- const s=assemble(initialState(42),{line:1,rider:0,battery:0})
+ const s=deployed(initialState(42),{line:1,rider:0,battery:0})
  s.campaign.sites[CAPITAL]='Abandoned convoy'
  expect(exploreSite(s,CAPITAL,99)).toBe(s)
  const a=s.realm.armies[1]

@@ -1,3 +1,4 @@
+import {localRecruitRate} from './manpower'
 import {Forecast} from './Forecast'
 import {priceText} from './economy'
 import {companyUnits,unitLabel,enlistFood,wages} from './roster'
@@ -30,7 +31,7 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
    return <button key={work} className="crop" disabled={s.realm.gold<q.gold||s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {priceText(q)}<small>{work==='grow'&&!v.level?'Unlock city management · ':''}{q.benefit}</small><Forecast s={s} next={buildTown(s,id,work)} full/></button>
  })}
  </>}
- <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':(available>=squadSize?'Unit ready':available+' recruits available')+' · +' +((v.yard?2:1)+Number(v.specialization===4))+' per turn'}</small></b></div>
+ <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':(available>=squadSize?'Unit ready':available+' recruits available')+' · +' +localRecruitRate(v)+' per turn'}</small></b></div>
  {(v.status==='Claimed'||v.trade)&&<>
  <p>Train one unit · {maxHP[kind]} HP · {price*squadSize} gold · {materials*squadSize} materials · {enlistFood} food · {wages[kind]} gold/turn<br/>{v.status==='Claimed'?squadSize+' civilians from '+(v.level?v.name:'Ironhaven'):'Hired locally · no civilian cost'}<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>
  {!companies.length&&<p>Move a company {v.trade?'beside':'onto'} this village to reinforce it.</p>}

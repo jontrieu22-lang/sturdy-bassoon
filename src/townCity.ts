@@ -5,7 +5,7 @@ import type {State} from './game'
 
 export const townBuildings=[
  ['Granary',24,'+12 food per turn'],
- ['Workshop',32,'+8 materials and +3 production per turn'],
+ ['Workshop',32,'+8 materials, +3 production and +1 training in industrial towns'],
  ['Archive',36,'+8 knowledge per turn'],
  ['Exchange',44,'+10 gold per turn']
 ] as const

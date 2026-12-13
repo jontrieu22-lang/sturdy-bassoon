@@ -1,3 +1,4 @@
+import {deployed} from './reserves'
 import {it,expect} from 'vitest'
 import {initialState,deserialize,serialize,endTurn} from '../src/game'
 import {blockaded,expenses,guardCost,hireGuard,treaty,threatened} from '../src/campaign'
@@ -6,7 +7,6 @@ import {factions,objective,specialize,truce,connected,forceStrength,contested} f
 import {localOpportunity} from '../src/research'
 import {recoverTroops,strength,goldRate} from '../src/realm'
 import {newTown} from '../src/townCity'
-import {assemble} from '../src/assembly'
 import {learn} from './researchFixtures'
 import {buildTown} from '../src/towns'
 
@@ -77,15 +77,17 @@ it('enforces gold cap, reserve, skip and exact reinforcement costs',()=>{
  c.skip=false
  const preview=councilPreview(s).state
  expect(preview.realm.armies).toHaveLength(1)
- expect(preview.realm.armies[0].count).toBe(20)
+ expect(preview.realm.armies[0].count).toBe(15)
+ expect(preview.mobilization.queue[0].reinforce).toBe(1)
  expect(preview.realm.gold).toBe(75)
  const next=endTurn(s)
+ expect(next.realm.armies[0].count).toBe(20)
  expect(next.realm.gold).toBe(75+goldRate(preview))
  expect(next.stock.supplies).toBe(s.stock.supplies-10+storedFood(income(preview).supplies))
  expect(deserialize(serialize(next))).toEqual(next)
 })
 it('matches the recruitment forecast to the ledger and discounts strategic wounds once',()=>{
- const s=assemble(initialState(42),{line:3,rider:0,battery:0})
+ const s=deployed(initialState(42),{line:3,rider:0,battery:0})
  const a=s.realm.armies[1]
  a.wounds=Array(15).fill(5)
  expect(strength(s,a)).toBeLessThan(strength(s,a,true))

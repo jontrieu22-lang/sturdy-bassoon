@@ -1,3 +1,4 @@
+import {civiliansAt,changePopulation,replacements} from './manpower'
 import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
@@ -164,6 +165,7 @@ export function canRecover(s:State,a:Army){
 }
 export function recoverTroops(s:State){
  const messages:string[]=[]
+ const filled=new Map<string,number>()
  for(const a of s.realm.armies){
    if(a.wounds?.some(Boolean)&&canRecover(s,a)){
      const roster=companyRoster(a)
@@ -172,12 +174,15 @@ export function recoverTroops(s:State){
    }
    if(!a.count||!a.casualties?.length||!canRecover(s,a))continue
    const roll=seededRandom(s.seed^Math.imul(s.turn,7919)^Math.imul(a.id,104729))
-   const slots=1+Number(hasTechnology(s,'field-medicine'))+Number(s.realm.villages[a.tile]?.specialization===4)
+   const slots=replacements(s,a.tile)-(filled.get(a.tile)??0)
    for(let i=0;i<slots&&a.casualties?.length;i++){
    const index=Math.floor(roll()*a.casualties.length)
    const cost=healCost(a.casualties[index])
    if(s.stock.materials<cost){messages.push('Company '+a.id+' needs '+cost+' materials for repairs.');continue}
    if(s.stock.supplies<replacementFood){messages.push('Company '+a.id+' needs food for replacements.');break}
+   if(!civiliansAt(s,a.tile)){messages.push('No civilians available for replacements.');break}
+   changePopulation(s,a.tile,-1)
+   filled.set(a.tile,(filled.get(a.tile)??0)+1)
    s.stock.supplies-=replacementFood
    s.stock.materials-=cost
    const [kind]=a.casualties.splice(index,1)

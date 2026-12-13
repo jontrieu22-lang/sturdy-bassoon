@@ -47,7 +47,7 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const supplies=road?0:Math.ceil(price.supplies*(!delegated&&s.personalFocus==="steward"?.95:1))
  const current=v.road&&!connected(s,id)?{...v,road:undefined}:v
  const before=yields(current),after=yields(road?{...v,road}:{...current,level:level+1})
- const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +3 gold/turn':' · +4 gold upkeep/turn')
+ const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(level&&!road?' · Independent training queue':'')+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +3 gold/turn':' · +4 gold upkeep/turn')
  return {title,benefit,gold,materials,supplies,road}
 }
 export function buildTown(s:State,id:string,work:TownWork,delegated=false){

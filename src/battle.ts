@@ -1,3 +1,4 @@
+import {legionRoles} from './rivalIndustry'
 import {recordVeterans,remember} from './legacy'
 import {hasTechnology} from './research'
 import {liberate,conquerCapital,factions,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
@@ -72,12 +73,9 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
    researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a,true)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
  // Rival legions keep their faction composition until a retreat records actual survivors.
  if(contact?.kind==='Legion'&&!b.enemyUnits){
-   const formations:Role[][]=[['line','rider','sapper','rider'],['line','line','rider','battery'],['sapper','line','battery','sapper']]
-   const order=formations[factions.findIndex(f=>f.home===contact.owner)]
-   if(order)b.enemyUnits=Array.from({length:Math.ceil(defense/squadSize)},(_,i)=>{
-     const role=order[i%order.length]
-     return {role,hp:maxHP[role],crew:Math.min(squadSize,defense-i*squadSize)}
-   })
+   b.enemyUnits=legionRoles(factions.findIndex(f=>f.home===contact.owner),defense).map((role,i)=>({
+     role,hp:maxHP[role],crew:Math.min(squadSize,defense-i*squadSize)
+   }))
  }
  deploy(b,false);deploy(b,true)
  if(contact?.kind==='Scout'){

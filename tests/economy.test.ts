@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest'
+import {projectedDeployment} from '../src/mobilization'
 import {assemble,quote} from '../src/assembly'
 import {initialState,startJob,cancelJob,councilPreview,serialize,deserialize,civicPlans,income,storedFood,moveScout,endTurn} from '../src/game'
 import {buildTown} from '../src/towns'
@@ -14,7 +15,7 @@ const line={line:1,rider:0,battery:0}
 it('projects a concrete township delay, a lost truce and the revised wage bill',()=>{
  const s=initialState(42)
  s.saving='township'
- const next=assemble(s,line),preview=forecast(s,next)
+ const next=assemble(s,line),preview=forecast(s,projectedDeployment(next))
  expect(turnsToSave(s,plans.township)).toBe(12)
  expect(turnsToSave(next,plans.township)).toBe(14)
  expect(preview.warnings).toEqual(['Township delayed about 2 turns','Below 80 gold for a truce'])
@@ -34,7 +35,7 @@ it('charges by role and gates recruitment on rations, including a mixed company'
  expect(assemble(s,order)).toBe(s)
  s.stock.supplies++
  const n=assemble(s,order)
- expect(companyWages(n.realm.armies[1])).toBe(14)
+ expect(companyWages(projectedDeployment(n).realm.armies[1])).toBe(14)
  expect(n.stock.materials+n.stock.supplies+n.realm.gold).toBe(0)
 })
 

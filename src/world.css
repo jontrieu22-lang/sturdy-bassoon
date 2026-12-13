@@ -280,3 +280,14 @@
 .savings-plan small{display:block;margin-top:7px;color:#c4d3c9}
 .cost-preview{display:grid;gap:4px;font-size:14px;line-height:1.3;white-space:normal;margin:7px 0;color:#d8e9dd;text-align:left}
 .cost-preview strong{display:block;padding:5px 9px;border-left:2px solid #f2bf69;background:#49351c;color:#ffdb9d;font:600 14px/1.3 Barlow,sans-serif}
+
+.training-heading{scroll-margin-top:14px}
+.training-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #94795080;padding:9px 0}
+.training-row small,.rival-industry small,.line button small{display:block;font-size:13px;line-height:1.4;margin-top:3px}
+.training-row small{color:#d1d8bd}
+.modal .training-row button{flex:0 0 auto;width:auto;font-size:13px;margin:0}
+.training-info,.training-site{display:block;margin:9px 0}
+.training-info summary,.rival-industry summary{cursor:pointer;color:#e8bc72;line-height:1.6}
+.training-site select{font:inherit;background:#14221d;color:#f4ce83;border:1px solid #947950;padding:5px;max-width:100%}
+.rival-industry{font-size:14px}
+@media(max-width:500px){.training-row{flex-wrap:wrap;gap:4px}}

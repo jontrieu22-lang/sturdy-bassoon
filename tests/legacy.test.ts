@@ -1,8 +1,9 @@
+import {deployed} from './reserves'
 import {expect,it} from 'vitest'
 import {initialState,councilPreview,CAPITAL,world,tileById,distance,visibleTiles,serialize,deserialize,civicPlans,groundRoutes,income,district,endTurn} from '../src/game'
 import {campaignTurn,conquerCapital,exploreSite,factions,ransom,ransomPrice,truce,trucePrice,connected} from '../src/campaign'
 import {resolveRelic,signal,skyline,isRelic,relics} from '../src/legacy'
-import {assemble,quote} from '../src/assembly'
+import {quote} from '../src/assembly'
 import {companyUnits} from '../src/roster'
 import {markers} from '../src/markers'
 import {beginBattle,resolveBattle} from '../src/battle'
@@ -107,7 +108,7 @@ it('scales truce costs independently for each rival',()=>{
 })
 it('applies the deployment threshold across purchases and advances the skyline',()=>{
  const s=initialState(42),order={line:3,rider:0,battery:0}
- const n=assemble(s,order)
+ const n=deployed(s,order)
  expect(quote(s,order).materials).toBe(180)
  expect(quote(n,{...order,line:1}).materials).toBe(60)
  expect(income(s).materials-income(n).materials).toBe(5)
@@ -151,13 +152,14 @@ it('remembers a veteran lost in a tactical defeat after reload',()=>{
 })
 
 it('lets a default Marshal reinforce past five but preserves lower player caps',()=>{
- const s=assemble(initialState(42),{line:2,rider:0,battery:0})
+ const s=deployed(initialState(42),{line:2,rider:0,battery:0})
  s.realm.gold=120;s.city.progress[5]=civicPlans[5][1]
  Object.assign(s.council.marshal,{mode:'automate',priority:'defend',company:1})
  const n=councilPreview(s).state
  expect(n.council.marshal.spent.materials).toBe(60)
  expect(n.stock.materials).toBe(s.stock.materials-60)
- expect(n.realm.armies[0].count).toBe(20)
+ expect(n.realm.armies[0].count).toBe(15)
+ expect(n.mobilization.queue[0].reinforce).toBe(1)
  s.council.marshal.budget.materials=0
  const held=councilPreview(deserialize(serialize(s))).state
  expect(held.realm.armies).toEqual(s.realm.armies)

@@ -4,7 +4,7 @@ import {useState} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,ChevronUp} from 'lucide-react'
 import {Miniature} from './Battlefield'
 import {roles} from './battle'
-import {capacity} from './campaign'
+import {capacity,supplyText} from './campaign'
 import {canRecover,mobility,pace,strength,type Army} from './realm'
 import {unitLabel} from './roster'
 import type {State} from './game'
@@ -52,6 +52,7 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
        <span>{unitLabel(units.length)}</span><span>{strength(s,a)} strength</span>
        <span className={supply<=2?'low-supply':''}>{supply}/{capacity(a)} supply</span>
      </div>
+     <small className="recent-deed">{supplyText(s,a)}</small>
      {last&&<small className="recent-deed">Turn {last.turn} · {last.title}</small>}
      <div key={a.id} className="preview-body" tabIndex={0} aria-label="Unit health and experience">
        {units.map(unit=>{

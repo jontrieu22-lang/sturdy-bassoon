@@ -1,3 +1,4 @@
+import {rivalOutput} from './rivalIndustry'
 import {Forecast} from './Forecast'
 import {signal,isRelic} from './legacy'
 import {ExperienceBar} from './ExperienceBar'
@@ -5,7 +6,7 @@ import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {deals,trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
+import {deals,trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplyText,withdrawalPrice,negotiateWithdrawal,treaty,truce,visibleForce,connected} from './campaign'
 import {companyWages,deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
@@ -51,24 +52,33 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  </button>)}</div></>}
  {(village||foundry)&&<><h3>Near Ironhaven</h3>
  <div className="front-grid">
-   {foundry&&<button onClick={()=>center(foundry.id)}><b>Foundry · {foundry.id}</b><br/>Claim with a checkpoint and restart for +5 production per turn.</button>}
+   {foundry&&<button onClick={()=>center(foundry.id)}><b>Foundry · {foundry.id}</b><br/>Claim with a checkpoint and restart for +5 production and faster cavalry and artillery training.</button>}
    {village&&<button onClick={()=>center(village.id)}><b>{s.realm.villages[village.id].name} · {village.id}</b><br/>Trade or approach with a company to raid, subjugate or claim.</button>}
  </div></>}
  {contacts.some(f=>!f.patrol)&&<><p>Select a scout to march and attack in one order. Other forces require an adjacent company. Reserve troops defend Ironhaven.</p>
  <div className="front-grid">{contacts.filter(f=>!f.patrol).map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind}{f.kind!=='Scout'&&' × '+Math.ceil(f.count/squadSize)}<br/>Locate {f.tile}</button>)}</div></>}
  <h3>Rival empires</h3>
- {contested(s).map(f=><button className="crop" key={f.id} onClick={()=>center(f.goal)}>{ownerName(f.owner)} · {f.occupation?'Occupying':'Targeting'} {objectiveName(s,f.goal)}<small>{f.occupation?f.occupation+' turns of disruption':'Reinforce, intercept or negotiate a truce below.'}</small></button>)}
+ {contested(s).map(f=><div key={f.id} className="line">
+ <button className="crop" onClick={()=>center(f.goal)}>{ownerName(f.owner)} · {f.occupation?'Occupying':'Targeting'} {objectiveName(s,f.goal)}<small>{f.occupation?f.occupation+' turns of disruption':'Reinforce or intercept'}</small></button>
+ <button disabled={s.realm.gold<withdrawalPrice(f)} onClick={()=>commit(negotiateWithdrawal(s,f.id))}>Pay to withdraw · {withdrawalPrice(f)} gold<small>Only this legion. Funds their next army.</small><Forecast s={s} next={negotiateWithdrawal(s,f.id)}/></button>
+ </div>)}
  {factions.map((f,i)=>{
  const r=c.rivals[i],price=trucePrice(s,r.home),last=events.find(e=>e.rival===r.home)
- return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}{last&&<small className="rival-memory">Turn {last.turn} · {last.title}</small>}</span>
+ const out=rivalOutput(s,r,f.income)
+ return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}{!s.realm.cities.includes(r.home)&&<>
+ <small className="rival-memory">{r.training?(r.pact?'Training paused':'Training')+' · '+Math.min(out.required,r.training.completed)+'/'+out.required+' points':'No legion in training'}{out.blocked>0&&' · '+out.blocked+' sites disrupted'}</small>
+ <details className="rival-industry"><summary>War economy</summary>
+ <small>{r.gold} gold · {r.materials} materials · {r.food} food · {r.population} residents<br/>
+ Net per turn · {out.gold} gold · {out.materials} materials · {out.food} food · {out.points} training points</small></details>
+ </>}{last&&<small className="rival-memory">Turn {last.turn} · {last.title}</small>}</span>
  {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<price} onClick={()=>commit(truce(s,f.home))}>Truce · {price} gold<Forecast s={s} next={truce(s,f.home)}/></button>}</div>})}
- <p>Truces pause invasions for eight turns and lift temporary disruptions. Occupied towns need a separate withdrawal. Each repeat truce costs 40 more gold. Attacking breaks the pact.</p>
+ <p>Station a company on a rival frontier deposit to stop its output. Truces pay the rival, restore deposits and pause invasions and training for eight turns. Occupied towns need a separate withdrawal. Each repeat truce costs 40 more gold. Attacking breaks the pact.</p>
  </>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
- <p>Start a turn on a working road for +1 AP. Home territory and nearby roads refill supplies. The wilds cost 1 supply per turn, hostile territory costs 2. Empty supply or unpaid wages cause attrition.</p>
+ <p>Start a turn on a working road for +1 AP. Settlements, connected checkpoints and nearby working roads refill supplies when food is available. In the wild, each company spends 1 supply plus 1 material and 2 food per unit each turn. Hostile territory doubles those costs. A shortfall drains 1 extra supply in the field. Empty supply or unpaid wages cause attrition.</p>
  <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A rail junction adds 12 more. Township specialties depend on nearby terrain.</p>
  {Object.entries(s.realm.villages).filter(([,v])=>v.road||v.trade).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {v.trade?blockaded(s,id)?'Blockaded':'Trade partner':roadImpact(s,id)}</button>)}
- {s.realm.armies.map(a=><div key={a.id} className="line">Company {a.id} · {a.supply??capacity(a)}/{capacity(a)} supply <button onClick={()=>center(a.tile)}>Locate</button></div>)}
+ {s.realm.armies.map(a=><div key={a.id} className="line"><span>Company {a.id} · {a.supply??capacity(a)}/{capacity(a)} supply<br/>{supplyText(s,a)}</span> <button onClick={()=>center(a.tile)}>Locate</button></div>)}
  </>:tab==='Chronicle'?<section className="chronicle">
  <h3>Ironhaven · World {s.seed}</h3>
  {!events.length&&<p>Build your first civic project, restore a landmark or bring a company home from battle to start your history.</p>}
@@ -119,7 +129,7 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
  return <div className="company-tools">
  <p>{fieldNames[commander(a)]} · {['+3 supply capacity','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
- <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {companyWages(a)} gold/turn</p>
+ <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplyText(s,a)} · {companyWages(a)} gold/turn</p>
  {battles.length>0&&<details><summary>Service history · {battles.length}</summary>{battles.map((e,i)=><p key={i}>Turn {e.turn} · {e.title}<br/>{e.detail}</p>)}</details>}
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
  <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>

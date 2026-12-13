@@ -20,7 +20,8 @@ it('shows an encounter before combat and applies each reward only once',()=>{
  const claimed=confront(s,id,1,'Claimed')
  expect(influence(claimed,v)).toBe(true)
  expect(world(s).filter(t=>influence(claimed,t)&&!influence(s,t))).toEqual([v])
- expect(income(claimed).supplies-income(s).supplies).toBe(12)
+ // The company also stops paying for transport on its new home tile.
+ expect(income(claimed).supplies-income(s).supplies).toBe(12+8)
  expect(claimed.realm.cities).toHaveLength(0)
  const subject=confront(s,id,1,'Subjugated')
  expect(goldRate(subject)-goldRate(s)).toBe(6)
