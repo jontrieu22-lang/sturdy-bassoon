@@ -1,6 +1,6 @@
 import {companyUnits,unitLabel} from './roster'
 import {hasTechnology} from './research'
-import {connected,blockaded} from './campaign'
+import {specialties,specialtyBenefits,siteRequirement,roadImpact,connected,blockaded} from './campaign'
 import {townQuote,buildTown,yields} from './towns'
 import {distance,tileById,type State} from './game'
 import {roles,squadSize,maxHP} from './battle'
@@ -14,6 +14,11 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
  if(blockaded(s,id))return <p>Local recruitment suspended by blockade.</p>
  if(v.status!=='Claimed'&&v.status!=='Neutral')return null
  return <section className="local-training">
+ {!v.level&&<details><summary>Township potential · {v.name}</summary>
+ <p>Develop a township, then spend 120 materials to choose one specialty.</p>
+ {specialties.map((name,k)=><p key={name}><b>{name}</b> · {specialtyBenefits[k]} per turn<br/>{siteRequirement(s,id,k)||'Local requirements met'}</p>)}
+ </details>}
+ {v.road&&<p>{roadImpact(s,id)}</p>}
  {v.status==='Claimed'&&<>
  <p>+{output.food} food · +{output.materials} materials / turn<br/>{disrupted?'Road blocked':v.road?'Road connected · +25% included':'No road'} · Radius {v.level??0}</p>
  {manage&&!!v.level?<button className="crop" onClick={manage}>Manage {v.name} →<small>Local production, growth and buildings</small></button>:(['grow','road'] as const).map(work=>{
@@ -23,7 +28,7 @@ export function VillageTraining({s,id,commit,manage}:{manage?:()=>void;s:State,i
    return <button key={work} className="crop" disabled={s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {q.materials} materials{q.supplies>0&&' · '+q.supplies+' food'}<small>{work==='grow'&&!v.level?'Unlock city management · ':''}{q.benefit}</small></button>
  })}
  </>}
- <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':(available>=squadSize?'Unit ready':available+' recruits available')+' · +'+(v.yard?2:1)+' per turn'}</small></b></div>
+ <div><span><Miniature kind={kind}/></span><b>{roles[kind].name}<small>{v.status==='Neutral'&&!v.trade?'Claim to unlock training':(available>=squadSize?'Unit ready':available+' recruits available')+' · +' +((v.yard?2:1)+Number(v.specialization===4))+' per turn'}</small></b></div>
  {(v.status==='Claimed'||v.trade)&&<>
  <p>Train one unit · {maxHP[kind]} HP · {price*squadSize} gold · {materials*squadSize} materials<br/>{v.status==='Claimed'?squadSize+' civilians from '+(v.level?v.name:'Ironhaven'):'Hired locally · no civilian cost'}<br/>Available · {s.realm.gold} gold · {s.stock.materials} materials</p>
  {!companies.length&&<p>Move a company {v.trade?'beside':'onto'} this village to reinforce it.</p>}

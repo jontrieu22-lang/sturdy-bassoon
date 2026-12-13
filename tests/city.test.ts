@@ -16,7 +16,7 @@ it('retains paused production and extends borders after surveying',()=>{
  const saved=s.city.progress[0]
  s.city.active=3
  expect(influence(s,tileById('27,25',s)!)).toBe(false)
- for(let i=0;i<10&&!built(s,3);i++)s=endTurn(s)
+ for(let i=0;i<civicPlans[3][1]&&!built(s,3);i++)s=endTurn(s)
  expect(influence(s,tileById('27,25',s)!)).toBe(true)
  expect(s.city.progress[0]).toBe(saved)
  expect(s.city.active).toBe(-1)

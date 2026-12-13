@@ -3,7 +3,7 @@ import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
+import {contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
 import {squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
@@ -46,6 +46,7 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
  {contacts.some(f=>!f.patrol)&&<><p>Select a scout to march and attack in one order. Other forces require an adjacent company. Reserve troops defend Ironhaven.</p>
  <div className="front-grid">{contacts.filter(f=>!f.patrol).map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind}{f.kind!=='Scout'&&' × '+Math.ceil(f.count/squadSize)}<br/>Locate {f.tile}</button>)}</div></>}
  <h3>Rival empires</h3>
+ {contested(s).map(f=><button className="crop" key={f.id} onClick={()=>center(f.goal)}>{ownerName(f.owner)} · {f.occupation?'Occupying':'Targeting'} {objectiveName(s,f.goal)}<small>{f.occupation?f.occupation+' turns of disruption':'Reinforce, intercept or negotiate a truce below.'}</small></button>)}
  {factions.map((f,i)=>{
  const r=c.rivals[i]
  return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}</span>
@@ -55,7 +56,7 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
  <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
  <p>Start a turn on a working road for +1 AP. Home territory and nearby roads refill supplies. The wilds cost 1 supply per turn, hostile territory costs 2. Empty supply or unpaid wages cause attrition.</p>
  <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A rail junction adds 12 more. Township specialties depend on nearby terrain.</p>
- {Object.entries(s.realm.villages).filter(([,v])=>v.road||v.trade).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {v.trade?'Trade partner':connected(s,id)?'Connected':'Route disrupted'}</button>)}
+ {Object.entries(s.realm.villages).filter(([,v])=>v.road||v.trade).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {v.trade?blockaded(s,id)?'Blockaded':'Trade partner':roadImpact(s,id)}</button>)}
  {s.realm.armies.map(a=><div key={a.id} className="line">Company {a.id} · {a.supply??capacity(a)}/{capacity(a)} supply <button onClick={()=>center(a.tile)}>Locate</button></div>)}
  </>:c.reports.length?c.reports.map((line,i)=><p key={i}>{line}</p>):<p>No dispatches yet.</p>}
  </section>

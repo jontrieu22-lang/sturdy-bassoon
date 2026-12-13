@@ -1,5 +1,5 @@
 import {hasTechnology} from './research'
-import {breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
+import {factions,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
@@ -69,6 +69,15 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  const b:Battle={deploying:true,waitingHonors:a.honors?.slice(),waitingWounds:a.wounds?.slice(),enemyUnits:structuredClone(contact?.units),waitingNames:structuredClone(a.squadNames),force:contact?.id,waitingXP:a.experience?.slice()??Array(a.count).fill(0),waiting:companyRoster(a).slice(),target,company,name:contact?.kind??(city?t.name!:v.name),city,defense,serial:1,round:1,squads:[],reserve:a.count,reinforcements:defense,
    fortified,...battlefield(terrainSeed??(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+t.q*17+t.r*31+s.turn),fortified),
    researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],stride:a.heavy&&!a.walker?2:3,bonus:strength(s,a,true)/a.count,log:['Your turn. Select a blue unit, then a highlighted square.']}
+ // Rival legions keep their faction composition until a retreat records actual survivors.
+ if(contact?.kind==='Legion'&&!b.enemyUnits){
+   const formations:Role[][]=[['line','rider','sapper','rider'],['line','line','rider','battery'],['sapper','line','battery','sapper']]
+   const order=formations[factions.findIndex(f=>f.home===contact.owner)]
+   if(order)b.enemyUnits=Array.from({length:Math.ceil(defense/squadSize)},(_,i)=>{
+     const role=order[i%order.length]
+     return {role,hp:maxHP[role],crew:Math.min(squadSize,defense-i*squadSize)}
+   })
+ }
  deploy(b,false);deploy(b,true)
  if(contact?.kind==='Scout'){
    const scout=b.squads.find(u=>u.enemy)!

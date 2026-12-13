@@ -135,7 +135,7 @@ const powerShortage='More power needed. Build a generator in Ironhaven → Econo
 export const power = (s: State) => ({ reserved:s.jobs.reduce((n,j)=>n+(j.kind==='factory'?15:j.kind==='extractor'?5:0),0), used: 20 + s.factory * 15 + s.extractors.length * 5, capacity: s.generators * 80 + (hasTechnology(s,'electricity')?40:0) });
 export function income(s: State): Stock {
   const rate: Stock = { materials: 35 + s.factory * 20, supplies: 65 - Math.ceil(s.troops / 10), data: 12 };
-  for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && t.resource) rate[t.resource] += 25 + s.tech * 10; }
+  for (const id of s.extractors) { const t = tileById(id,s)!; if (influence(s, t) && !forceAt(s,id)?.occupation && t.resource) rate[t.resource] += 25 + s.tech * 10; }
   const learned=(id:string)=>hasTechnology(s,id)
   for(const v of Object.values(s.realm.villages))if(v.status==='Claimed'){
     const output=localEconomy(v.road&&!connected(s,v.road[0])?{...v,road:undefined}:v)
@@ -221,7 +221,7 @@ export function endTurn(s: State): State {
   n.tax.carry=assessment(n).carry
   messages.push(...recoverTroops(n))
   n.realm.armies.forEach(a=>refreshMarch(n,a));
-  for(const v of Object.values(n.realm.villages))if((v.status==="Claimed"||v.trade)&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1))
+  for(const v of Object.values(n.realm.villages))if((v.status==="Claimed"||v.trade)&&v.recruits!==undefined)v.recruits=Math.min(5,v.recruits+(v.yard?2:1)+Number(v.specialization===4))
   const d=district(n),c=n.city,i=c.active
   c.growth=Math.max(0,c.growth+adjusted(rate.supplies,'growth',n.tax.index))
   if(c.growth>=d.threshold){
@@ -583,8 +583,9 @@ export function district(s:State){
   plots.sort((a,b)=>b.score-a.score||distance(home,a.t)-distance(home,b.t))
   const workers=Math.floor(s.civilians/90)
   const worked=plots.slice(0,workers)
-  const labs=s.city.online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
-  const foundries=s.city.online.length-labs
+  const online=s.city.online.filter(id=>!forceAt(s,id)?.occupation)
+  const labs=online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
+  const foundries=online.length-labs
   const base=4+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const normalProduction=adjusted(base,'production',s.tax.index)
   const production=s.campaign.machinery?adjusted(base+5,'production',s.tax.index):normalProduction
@@ -635,7 +636,7 @@ export function groundRoutes(s:State){
 
 export const maintenance=4
 export function protectedByCheckpoint(s:State,id:string){
-  return s.outposts.some(home=>distance(tileById(home,s)!,tileById(id,s)!)<=1)
+  return s.outposts.some(home=>!forceAt(s,home)?.occupation&&distance(tileById(home,s)!,tileById(id,s)!)<=1)
 }
 
 export type Cultivation='farm'|'graze'

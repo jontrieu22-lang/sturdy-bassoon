@@ -164,7 +164,8 @@ export function recoverTroops(s:State){
    }
    if(!a.count||!a.casualties?.length||!canRecover(s,a))continue
    const roll=seededRandom(s.seed^Math.imul(s.turn,7919)^Math.imul(a.id,104729))
-   for(let i=0;i<(hasTechnology(s,'field-medicine')?2:1)&&a.casualties?.length;i++){
+   const slots=1+Number(hasTechnology(s,'field-medicine'))+Number(s.realm.villages[a.tile]?.specialization===4)
+   for(let i=0;i<slots&&a.casualties?.length;i++){
    const index=Math.floor(roll()*a.casualties.length)
    const cost=healCost(a.casualties[index])
    if(s.stock.materials<cost){messages.push('Company '+a.id+' needs '+cost+' materials for repairs.');continue}

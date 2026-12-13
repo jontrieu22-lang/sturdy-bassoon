@@ -2,6 +2,7 @@ import {collectFind,isAnomaly} from './expeditions'
 import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
 import {companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
+import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import type {Role} from './battle'
 import {roads} from './towns'
@@ -11,7 +12,7 @@ export const factions=[
  {home:'43,12',name:'Brasswatch',style:'Mercantile',income:10,size:22},
  {home:'37,43',name:'Cinderhold',style:'Industrial',income:8,size:36}
 ]
-export type Force={blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Force={occupation?:number,blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export function campaign(){
  return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>({home:f.home,gold:40,located:false,pact:0})),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
@@ -158,6 +159,7 @@ export function truce(s:State,home:string){
  const r=s.campaign.rivals.find(v=>v.home===home)
  if(!r||r.pact||s.realm.gold<80||s.realm.cities.includes(home))return s
  const n=structuredClone(s)
+ n.campaign.forces=n.campaign.forces.filter(f=>!(f.owner===home&&f.occupation))
  n.realm.gold-=80;n.campaign.rivals.find(v=>v.home===home)!.pact=8
  return n
 }
@@ -251,7 +253,7 @@ function battle(s:State,f:Force,id:string,news:string[]){
    }else if(local||s.realm.cities.includes(id)){
      s.realm.gold=Math.max(0,s.realm.gold-35)
      s.stock.materials=Math.max(0,s.stock.materials-70)
-     if(local){delete local.road;local.trade=false;local.protected=false;local.trust=0}
+     if(local){local.trade=false;local.protected=false;local.trust=0}
      f.goal=CAPITAL
      news.push(name+' pillaged. Lost up to 35 gold and 70 materials.')
    }else news.push('Company attacked at '+id+'.')
@@ -338,7 +340,19 @@ function operate(s:State,f:Force,news:string[]){
      f.goal=CAPITAL
      return
    }
-   if(f.goal!==CAPITAL&&!v&&!s.realm.cities.includes(f.goal)){f.goal=CAPITAL;return}
+   if(f.goal!==CAPITAL&&!v&&!s.realm.cities.includes(f.goal)){
+     const asset=s.outposts.includes(f.goal)||s.city.online.includes(f.goal)||s.extractors.includes(f.goal)||roads(s).some(p=>p.includes(f.goal))
+     if(asset&&(!forceAt(s,f.goal)||f.tile===f.goal)){
+       if(!f.occupation){
+         f.tile=f.goal;f.occupation=3
+         news.push(ownerName(f.owner)+' occupied '+objectiveName(s,f.goal)+' for 3 turns. Defeat the legion to reopen it.')
+         return
+       }
+       if(--f.occupation>0)return
+       news.push(objectiveName(s,f.goal)+' reopened.')
+     }
+     f.goal=CAPITAL;return
+   }
    battle(s,f,f.goal,news);return
  }
  for(let i=0;i<(f.kind==='Scout'||f.kind==='Legion'?2:1);i++){
@@ -347,6 +361,33 @@ function operate(s:State,f:Force,news:string[]){
    f.tile=next
    if(dist(s,next,f.goal)<=1||s.realm.armies.some(a=>dist(s,a.tile,next)<=1))break
  }
+}
+// Rival plans reveal contested destinations, never an unseen legion location.
+export function objective(s:State,home:string,located:boolean,villages:string[]){
+ const nearest=(ids:string[])=>ids.slice().sort((a,b)=>dist(s,a,home)-dist(s,b,home))[0]
+ const interests=villages.filter(id=>{
+   const v=s.realm.villages[id]
+   return v.trade||v.protected||v.status==='Claimed'
+ })
+ if(home===factions[0].home&&s.outposts.length)return nearest(s.outposts)
+ if(home===factions[1].home){
+   const route=roads(s).flat().filter(id=>id!==CAPITAL&&!s.realm.villages[id]&&!s.realm.cities.includes(id))
+   return nearest(route)??nearest(interests)??villages[0]??CAPITAL
+ }
+ if(home===factions[2].home){
+   const site=nearest(s.city.online)??nearest(s.extractors)
+   if(site)return site
+   if(interests.length)return nearest(interests)
+ }
+ return located?CAPITAL:villages[0]??CAPITAL
+}
+export function contested(s:State){
+ return s.campaign.forces.filter(f=>f.kind==='Legion'&&f.owner&&s.explored.includes(f.goal)&&
+   !s.campaign.rivals.find(r=>r.home===f.owner)?.pact&&
+   (f.goal!==CAPITAL||visibleForce(s,f.tile)||dist(s,f.tile,CAPITAL)<=6))
+}
+export function objectiveName(s:State,id:string){
+ return s.realm.villages[id]?.name??hex(s,id).name??(s.outposts.includes(id)?'Checkpoint':facility(hex(s,id))??(s.extractors.includes(id)?'Extractor':'Road'))+' '+id
 }
 function frontier(s:State,news:string[]){
  const c=s.campaign
@@ -367,8 +408,9 @@ function frontier(s:State,news:string[]){
      const v=s.realm.villages[k]
      return !v.patron&&(v.status==='Claimed'||v.protected||v.status==='Neutral')
    }).sort((a,b)=>dist(s,r.home,a)-dist(s,r.home,b))
-   const settlement=villages.find(id=>s.realm.villages[id].status==='Claimed')
-   const goal=i===2&&settlement?settlement:r.located&&i!==1?CAPITAL:villages[0]??CAPITAL
+   const preferred=objective(s,r.home,r.located,villages)
+   const goal=c.forces.some(u=>u.owner===r.home&&u.goal===preferred&&u.kind==='Legion')&&r.located?CAPITAL:preferred
+   if(goal!==CAPITAL&&s.explored.includes(goal))news.push(f.name+' is contesting '+objectiveName(s,goal)+'. Reinforce or negotiate a truce.')
    spawn(s,start.id,'Legion',f.size+(r.located?5:0),goal,r.home)
    r.gold-=100
  }
@@ -381,6 +423,8 @@ function frontier(s:State,news:string[]){
 }
 export function campaignTurn(s:State,news:string[],unpaid=false){
  const events:string[]=[],c=s.campaign
+ const links=Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].road)
+ const before=new Set(links.filter(id=>connected(s,id)))
  for(const a of [...s.realm.armies]){
    const hostile=rivalLand(s,hex(s,a.tile))
    a.supply=supplied(s,a.tile)&&s.stock.supplies>0?capacity(a):Math.max(0,(a.supply??capacity(a))-(hostile?2:1))
@@ -406,11 +450,14 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
    }
  }
  if(s.turn%10===0){
-   const factory=s.city.online.find(id=>facility(hex(s,id))==='Foundry')
+   const factory=s.city.online.find(id=>!forceAt(s,id)?.occupation&&facility(hex(s,id))==='Foundry')
    if(factory){s.stock.materials+=90;events.push('Autonomous foundry cycle · +90 materials.')}
  }
  frontier(s,events)
  localFrontier(s,events)
+ for(const id of links)if(before.has(id)!==connected(s,id))events.push(s.realm.villages[id].name+' · '+roadImpact(s,id))
+ for(const f of contested(s))if(f.goal===CAPITAL&&dist(s,f.tile,CAPITAL)<=6&&dist(s,f.tile,CAPITAL)>3)
+   events.push(ownerName(f.owner)+' approaching Ironhaven. Reinforce or seek a truce.')
  const seen=visibleTiles(s)
  for(const f of c.forces){
    if(f.kind==='Core'&&!s.explored.includes(f.tile))s.explored.push(f.tile)
@@ -441,15 +488,27 @@ export function repair(s:State){
  n.campaign.fort=Math.min(100,n.campaign.fort+20)
  return n
 }
-export const specialties=['Breadbasket','Manufacturing','Research','Rail junction'] as const
+export const specialties=['Breadbasket','Manufacturing','Research','Rail junction','Garrison'] as const
+export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge','+12 gold while linked','+1 recruit and +1 casualty recovery per company']
+export function roadImpact(s:State,id:string){
+ const v=s.realm.villages[id]
+ if(!v?.road)return ''
+ const linked=localEconomy(v),base=localEconomy({...v,road:undefined})
+ return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+(v.specialization===3?15:3)+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials and road supply.'
+}
+export function siteRequirement(s:State,id:string,k:number){
+ const adjacent=neighbors(s,id).filter(t=>s.explored.includes(t.id))
+ if(k===0&&!adjacent.some(t=>t.resource==='supplies'))return 'Survey adjacent fertile land'
+ if(k===1&&!adjacent.some(t=>t.resource==='materials'||facility(t)==='Foundry'))return 'Survey an adjacent deposit or foundry'
+ if(k===2&&!adjacent.some(t=>facility(t)==='Laboratory'||t.resource==='data'))return 'Survey adjacent knowledge or a lab'
+ if(k===3&&!connected(s,id))return 'Needs a connected road'
+ return ''
+}
 export function specialReason(s:State,id:string,k:number){
  const v=s.realm.villages[id]
  if(!v?.level||v.status!=='Claimed'||v.specialization!==undefined||!specialties[k])return 'Requires an uncommitted township'
- const adjacent=neighbors(s,id)
- if(k===0&&!adjacent.some(t=>t.resource==='supplies'))return 'Needs adjacent fertile land'
- if(k===1&&!adjacent.some(t=>t.resource==='materials'||facility(t)==='Foundry'))return 'Needs an adjacent deposit or foundry'
- if(k===2&&!adjacent.some(t=>facility(t)==='Laboratory'||t.resource==='data'))return 'Needs adjacent knowledge or a lab'
- if(k===3&&!connected(s,id))return 'Needs a connected road'
+ const site=siteRequirement(s,id,k)
+ if(site)return site
  return s.stock.materials<120?'Needs 120 materials':''
 }
 export function specialize(s:State,id:string,k:number){

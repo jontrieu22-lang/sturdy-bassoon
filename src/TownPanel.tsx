@@ -1,6 +1,6 @@
 import {adjusted} from './tax'
 import {hasTechnology} from './research'
-import {connected,specialties,specialReason,specialize} from './campaign'
+import {specialtyBenefits,roadImpact,connected,specialties,specialReason,specialize} from './campaign'
 import {useState} from 'react'
 import type {State} from './game'
 import {townNames} from './towns'
@@ -13,6 +13,7 @@ export function TownPanel({s,id,commit}:{s:State,id:string,commit:(n:State)=>voi
  return <>
  <div className="panorama"><div className="sun"/><div className="skyline">{Array.from({length:4+(v.level??1)+c.progress.filter((p,i)=>p===townBuildings[i][1]).length},(_,i)=><i key={i} style={{height:24+i*29%64+'%'}}/>)}</div>
  <strong>{townNames[v.level!]} · {c.population} residents · {linked?'Connected by road':v.road?'Road disrupted':'No road'}</strong></div>
+ {v.road&&<p>{roadImpact(s,id)}</p>}
  <div className="council-tabs">{['City','Development & recruits','Economy'].map(name=><button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
  <div className="civic">
  {tab==='City'?<>
@@ -20,6 +21,7 @@ export function TownPanel({s,id,commit}:{s:State,id:string,commit:(n:State)=>voi
  <span>Production<strong>{d.production} / turn</strong>{c.active<0?'Idle':townBuildings[c.active][0]}</span>
  <span>Influence<strong>{v.level} hex radius</strong>{linked?'+25% food and materials':'Build a road for +25%'}</span></div>
  <h3>Citizen priority</h3>
+ {v.road&&<p>{roadImpact(s,id)}</p>}
  <div className="council-tabs">{focuses.map((name,i)=><button key={name} disabled={i>0&&!hasTechnology(s,'civil-service')} title="Specialized focuses require Civil Service" className={c.focus===i?'active':''} aria-pressed={c.focus===i} onClick={()=>commit(manageTown(s,id,'focus',i))}>{name}</button>)}</div>
  <small>{["Balanced · +1 production and +1 knowledge","Growth · +8 food","Construction · +3 production","Discovery · +4 knowledge"][c.focus]}</small>
  <p>+{d.food} food · +{d.materials} materials · +{d.gold} gold · +{d.knowledge} knowledge per turn</p>
@@ -33,9 +35,10 @@ export function TownPanel({s,id,commit}:{s:State,id:string,commit:(n:State)=>voi
  {Object.entries({Food:d.food,Materials:d.materials,Gold:d.gold,Knowledge:d.knowledge}).map(([name,value])=><div className="line" key={name}>{name}<b>+{value}</b></div>)}
  <p>Income joins the shared treasury. Local food also drives growth. Every 60 residents add 1 production per turn here.</p>
  </>:<section className="relic"><h3>Specialization · {specialties[v.specialization??-1]??'Choose once'}</h3>
+ {v.specialization!==undefined&&<p>{specialtyBenefits[v.specialization]} / turn</p>}
  {v.specialization===undefined&&specialties.map((name,k)=>{
  const reason=specialReason(s,id,k)
- return <button className="crop" key={name} disabled={!!reason} onClick={()=>commit(specialize(s,id,k))}>{name} · 120 materials<small>{['+20 food','+16 materials','+12 knowledge','+12 gold while connected'][k]} / turn {reason}</small></button>
+ return <button className="crop" key={name} disabled={!!reason} onClick={()=>commit(specialize(s,id,k))}>{name} · 120 materials<small>{specialtyBenefits[k]} / turn {reason}</small></button>
  })}
  <VillageTraining s={s} id={id} commit={commit}/></section>}
  </div></>
