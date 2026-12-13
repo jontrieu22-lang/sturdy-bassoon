@@ -1,5 +1,5 @@
 import {hasTechnology} from './research'
-import {connected} from './campaign'
+import {connected,forceAt} from './campaign'
 import {localEconomy,newTown} from './townCity'
 import {CAPITAL,tileById,visibleTiles,rivalLand,type State} from './game'
 import type {Village} from './realm'
@@ -35,14 +35,15 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  if(work==='road'?!hasTechnology(s,'roads'):!hasTechnology(s,level?'commerce':'townships'))return
  if(work==='road'?v.road:level>=2)return
  const road=work==='road'?link(s,id):undefined
- if(work==='road'&&!road)return
+ if(work==='road'&&(!road||road.some(tile=>forceAt(s,tile))))return
  const end=road?.at(-1)
  const title=end?'Road to '+(s.realm.villages[end]?.name??tileById(end,s)?.name??'Ironhaven'):'Develop into '+townNames[level+1]
  const base=road?20*(road.length-1):level?800:600
  const materials=Math.ceil(base*(delegated?.9:s.personalFocus==='steward'?.95:1))
  const supplies=road?0:Math.ceil((level?240:180)*(!delegated&&s.personalFocus==="steward"?.95:1))
- const before=yields(v),after=yields(road?{...v,road}:{...v,level:level+1})
- const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'
+ const current=v.road&&!connected(s,id)?{...v,road:undefined}:v
+ const before=yields(current),after=yields(road?{...v,road}:{...current,level:level+1})
+ const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road?' · +3 gold/turn':' · +4 gold upkeep/turn')
  return {title,benefit,materials,supplies,road}
 }
 export function buildTown(s:State,id:string,work:TownWork,delegated=false){

@@ -68,6 +68,7 @@ function App(){
  const targets=React.useMemo(()=>moving===null?new Map<string,string>():destinations(s,moving),[s,moving])
  useEffect(()=>{
    if(panel)aim(null)
+   if(panel==='Realm'||panel==='Council')tell('')
    const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape')aim(null)}
    window.addEventListener('keydown',cancel)
    return()=>window.removeEventListener('keydown',cancel)
@@ -123,11 +124,12 @@ function App(){
  const request=localPatrol?.patrol?r.villages[localPatrol.patrol]:undefined
  const wantsHelp=request?.status==='Neutral'&&!request.patron&&localPatrol?.blockadeTurn
  const enabled=councilRoles.filter(role=>s.council[role].mode==='automate')
+ const reporting=councilRoles.filter(role=>s.council[role].mode!=='off')
  const end=()=>{
    const next=endTurn(s)
    commit(next)
    if(next.campaign.result)open('Realm')
-   const summary=next.councilReports[0].entries.filter((_,i)=>enabled.includes(councilRoles[i])).map(entry=>entry.split('. ')[0])
+   const summary=next.councilReports[0].entries.filter((_,i)=>reporting.includes(councilRoles[i])).map(entry=>entry.split('. ')[0])
    tell([next.log[0],...summary].join(' · '))
  }
  const close=()=>open('')
@@ -221,13 +223,13 @@ function App(){
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
  {moving===null&&(s.campaign.fort<100||danger)&&<button className="war-status alert" onClick={()=>open('Realm')}>{rivalPlans.length?'⚑ Rival claim · ':danger?'⚔ Hostiles in sight · ':''}Ironhaven {s.campaign.fort}%</button>}
  {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0)&&
-   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+' turns':' · Blockaded'):'Contested materials':'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
+   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rival</span></div>
  <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {[CAPITAL,s.scout.tile,id].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===2?2:1} fill={['gold','white','none'][i]} stroke={i===2?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
- {patrol&&<PatrolNotice s={s} f={patrol} commit={commit} center={center}/>}
+ {patrol&&<PatrolNotice council={()=>open('Council')} s={s} f={patrol} commit={commit} center={center}/>}
  {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>{engage}</section>}
  {known&&s.campaign.sites[id]&&<SiteActions s={s} id={id} preferred={army}
    locate={()=>{choose(s.scout.tile,0);focus('scout')}}
@@ -295,7 +297,7 @@ function App(){
  {pending&&a&&confirmEncounter(pending,a)}
  {panel&&panel!=='Sector'&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
  {panel==='Treasury'&&<Treasury s={s} commit={commit}/>}
- {panel==='Realm'&&<><CampaignPanel s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start a new world</button>}</>}
+ {panel==='Realm'&&<><CampaignPanel council={()=>open('Council')} s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start a new world</button>}</>}
  {panel==='Town'&&village&&<TownPanel s={s} id={id} commit={commit}/>}
  {panel==='Ironhaven'&&<><div className="capital-summary"><Castle size={18}/>{stages[stage(s)]} · {s.civilians} villagers · {s.troops} troops</div>
  <div className="council-tabs">{['City','Army Assembler','Economy'].map(k=><button className={tab===k?'active':''} key={k} onClick={()=>show(k)}>{k}</button>)}</div>

@@ -1,7 +1,7 @@
 import {CAPITAL,distance,tileById,type State,type CouncilPlan} from './game'
 import {assemble,quote} from './assembly'
 import {armyRoutes,moveUnit} from './movement'
-import {visibleForce,patrolReward,removeForce,promote,reorganize,type Force} from './campaign'
+import {forceStrength,visibleForce,patrolReward,removeForce,promote,reorganize,type Force} from './campaign'
 import {canRecover,goldRate,speed,strength,type Army} from './realm'
 import {companyRoster,recordLosses} from './roster'
 
@@ -15,7 +15,7 @@ function threats(s:State,a:Army){
  return s.campaign.forces.filter(f=>
    !s.campaign.rivals.find(r=>r.home===f.owner)?.pact&&
    visibleForce(s,f.tile)&&(nearby(f)<=4||distanceTo(s,CAPITAL,f.tile)<=3)
- ).sort((x,y)=>Number(!!x.patrol)-Number(!!y.patrol)||nearby(x)-nearby(y))
+ ).sort((x,y)=>Number(x.kind==='Scout')-Number(y.kind==='Scout')||nearby(x)-nearby(y))
 }
 export function commandPlan(s:State):CouncilPlan{
  const c=s.council.marshal,a=s.realm.armies.find(unit=>unit.id===c.company)
@@ -33,7 +33,7 @@ export function commandPlan(s:State):CouncilPlan{
  if(target){
    const name=target.kind+' at '+target.tile
    if(!c.autoCombat)return held('Review '+name,'Automatic combat is off. Intervene manually or enable low-risk intercepts.')
-   if(strength(s,a)<Math.ceil(target.count*1.4)||a.count<=Math.ceil(target.count*.15))
+   if(strength(s,a)<Math.ceil(forceStrength(target)*1.4)||a.count<=Math.ceil(target.count*.15))
      return held('High risk · '+name,'Take manual control. Interception requires a 40% strength advantage.')
    const positions=[{tile:a.tile,cost:0},...Array.from(routes,([tile,r])=>({tile,cost:r.cost}))]
    const approach=positions.filter(p=>distanceTo(s,p.tile,target.tile)===1&&p.cost<speed(s,a)).sort((x,y)=>x.cost-y.cost)[0]
@@ -51,12 +51,12 @@ export function commandPlan(s:State):CouncilPlan{
    if(route)return ready({company,destination:route},'Return via '+route,'Regroup at Ironhaven.')
    return held(label+' holding','No known route home in range.')
  }
- if(a.count>=40)return held(label+' guarding Ironhaven','Eight units at full strength.')
+ if(a.count+5>40)return held(label+' guarding Ironhaven','Reinforcement limit reached.')
  const q=quote(s,reinforcement)
  if(q.error||s.civilians-q.recruits<90||goldRate(s)<2)return held('Reinforcements held',q.error||'Keep a work crew and positive income.')
  return ready({company,recruit:true},'Reinforce at Ironhaven','Add one Musketeer unit, up to 40 troops. Uses '+q.recruits+' civilians.',q.cost)
 }
-function casualties(f:Force){return f.kind==='Scout'?0:Math.ceil(f.count*.15)}
+function casualties(f:Force){return f.kind==='Scout'?0:Math.ceil(forceStrength(f)*.15)}
 // Called only with the fresh validated order from councilPlan.
 export function executeCommand(s:State,order:Order){
  if(order.recruit){

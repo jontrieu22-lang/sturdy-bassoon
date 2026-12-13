@@ -1,17 +1,24 @@
 import {tradeCaravan} from './expeditions'
-import type {State} from './game'
-import {ledger} from './realm'
+import {councilPreview,income as production,type State} from './game'
+import {goldRate,ledger} from './realm'
 import {assessment,changePolicy,policies} from './tax'
 
 const signed=(n:number)=>n>0?'+'+n:String(n)
 export function Treasury({s,commit}:{s:State,commit:(n:State)=>void}){
  const {income,costs,net}=ledger(s),{population,towns}=assessment(s)
+ const projected=councilPreview(s).state
+ const rates=production(projected)
  const locked=s.turn<s.tax.unlock
  function rows(values:Record<string,number>,sign:number){
    return Object.entries(values).map(([name,value])=><div key={name}>{name}<b>{signed(sign*value)}</b></div>)
  }
  return <section className="treasury">
   <div className="balance"><strong>{s.realm.gold} gold</strong><b>{signed(net)} per turn</b></div>
+  <details><summary>Next collection after council orders</summary>
+    <p>{projected.realm.gold-s.realm.gold} gold from orders · {signed(goldRate(projected))} net income</p>
+    <p>{Math.max(0,projected.realm.gold+goldRate(projected))} gold · {Math.max(0,projected.stock.supplies+rates.supplies)} food · {Math.max(0,projected.stock.materials+rates.materials)} materials</p>
+    <small>Before repairs, discoveries, raids or other world events.</small>
+  </details>
   {s.campaign.caravan>0&&<section className="relic">
     <b>Merchant caravan · {s.campaign.caravan} turns left</b>
     <p>One trade each turn · {s.stock.supplies} food available</p>

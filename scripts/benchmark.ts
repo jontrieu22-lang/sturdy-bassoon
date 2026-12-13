@@ -1,7 +1,7 @@
 // Deterministic action policies. Run via npm run benchmark > results.log or vite-node directly for JSON.
 import {execFileSync} from 'node:child_process'
 import {initialState,endTurn,availableBuildings,startBuilding,setCouncilOrder,councilRoles,world,influence,facility,restart,startJob,built,income,CAPITAL} from '../src/game'
-import {contested,hireGuard,threatened,treaty,visibleForce,exploreSite,connected} from '../src/campaign'
+import {truce,contested,hireGuard,threatened,treaty,visibleForce,exploreSite,connected} from '../src/campaign'
 import {buildTown} from '../src/towns'
 import {moveUnit} from '../src/movement'
 import {isAnomaly} from '../src/expeditions'
@@ -13,7 +13,7 @@ import {battles} from './skirmishes'
 
 const build=execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim()
 const seeds=Array.from({length: Number(process.env.WORLDS || 30)},(_,i)=>Math.imul(0x9e3779b1,i+1)>>>0)
-const styles=['idle','auto','builder','trader','military','defender']
+const styles=['idle','auto','builder','trader','military','defender','diplomat']
 function simulate(seed:number,style:string){
  let s=initialState(seed)
  const village=Object.keys(s.realm.villages)[0]
@@ -23,7 +23,7 @@ function simulate(seed:number,style:string){
  let firstDamage=0,firstRival=0,firstContest=0,fights=0,secured=0
  if(style==='auto'||style==='defender')for(const role of councilRoles)s=setCouncilOrder(s,role,{mode:'automate'})
  if(style==='defender')Object.assign(s.council.marshal,{priority:'defend',company:1,autoCombat:true})
- if(style==='trader')s=setCouncilOrder(s,'marshal',{mode:'automate'})
+ if(style==='trader'||style==='diplomat')s=setCouncilOrder(s,'marshal',{mode:'automate'})
  for(let t=1;t<=50;t++){
    if(contested(s).length)firstContest ||= t
    if(s.campaign.fort<100)firstDamage ||= t
@@ -36,7 +36,7 @@ function simulate(seed:number,style:string){
        veterans:s.realm.armies.flatMap(companyUnits).filter(u=>u.xp>=50).length})
    }
    if(s.campaign.result||t===50)break
-   if(['builder','military','trader'].includes(style)){
+   if(['builder','military','trader','diplomat'].includes(style)){
      if(t===1){
        s=exploreSite(moveUnit(s,1,shared),shared,1)
        s=moveUnit(s,0,anomaly)
@@ -44,7 +44,7 @@ function simulate(seed:number,style:string){
      }
      if(t===2)s=exploreSite(s,anomaly)
      if(s.city.active===-1){
-       const order=style==='military'?[0,6,5,1,2,3,4]:style==='trader'?[5,4,1,2,3,0,6]:[1,2,5,4,3,0,6]
+       const order=style==='military'?[0,6,5,1,2,3,4]:(style==='trader'||style==='diplomat')?[5,4,1,2,3,0,6]:[1,2,5,4,3,0,6]
        const act=order.find(i=>availableBuildings(s).includes(i))
        if(act!==undefined)s=startBuilding(s,act)
      }
@@ -53,7 +53,8 @@ function simulate(seed:number,style:string){
        const id=(style==='military'?['militia','cavalry','artillery']:['roads','townships','commerce','mathematics','steam','agriculture']).find(k=>choices.includes(k))??choices[0]
        if(id)s=startDiscovery(s,id)
      }
-     if(style==='trader'&&threatened(s,village))s=hireGuard(s,village)
+     if((style==='trader'||style==='diplomat')&&threatened(s,village))s=hireGuard(s,village)
+     if(style==='diplomat')for(const force of contested(s))s=truce(s,force.owner)
      if(style!=='military'){
        for(const k of ['trade','protect','annex'] as const)s=treaty(s,village,k)
        for(const k of ['road','grow'] as const)s=buildTown(s,village,k)
@@ -65,7 +66,8 @@ function simulate(seed:number,style:string){
    const patrol=threatened(s,village)
    s=endTurn(s)
    if(patrol&&s.campaign.forces.every(f=>f.id!==patrol.id)&&s.realm.villages[village].trade)secured++
-   if(/held against|breached|Company attacked|pillaged|intercepted/i.test(s.log[0]))fights++
+   fights+=(s.log[0].match(/held against|breached|Company attacked|pillaged/gi)??[]).length
+   if(s.councilReports[0].entries.some(e=>e.includes('Executed')&&e.includes('Intercept ')))fights++
  }
  return {seed,style,turns,actions,secured,firstContest,firstDamage,firstRival,lost:s.campaign.result?s.turn:0}
 }

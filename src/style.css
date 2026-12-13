@@ -52,6 +52,6 @@
 .research-tabs button{flex:1;padding:10px}
 .research-tabs button[aria-pressed=true]{border-color:#c4aa6d;color:#e2c98c;background:#b69d531c;box-shadow:inset 0 -2px #c4aa6d}
 .discovery-card .local-use {border-left:2px solid #d1a556;padding-left:.65rem;color:#e7ca89}
-.patrol-notice {border-left:3px solid #d7a65b;padding:12px;background:#342d22}
+.relic.patrol-notice {border-left:3px solid #d7a65b;padding:12px;background:#342d22}
 .patrol-notice .crop {display:block;width:100%;text-align:left;margin-top:6px}
 .patrol-notice small {display:block;margin-top:4px}

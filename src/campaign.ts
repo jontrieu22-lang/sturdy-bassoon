@@ -1,7 +1,7 @@
 import {collectFind,isAnomaly} from './expeditions'
 import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
-import {companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
+import {effectiveness,maxHP,companyRoster,companyUnits,kinds,recordLosses,materialCosts} from './roster'
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import type {Role} from './battle'
@@ -225,6 +225,12 @@ export function removeForce(s:State,id:number){
  if(f?.kind==='Core')s.campaign.cores++
  s.campaign.forces=s.campaign.forces.filter(x=>x.id!==id)
 }
+// Persisted tactical survivors contribute in proportion to their wounds.
+export function forceStrength(f:Force){
+ if(!f.units?.length)return f.count
+ const crew=f.units.reduce((n,u)=>n+u.crew,0)
+ return f.count*f.units.reduce((n,u)=>n+u.crew*effectiveness(u.hp,maxHP[u.role]),0)/Math.max(1,crew)
+}
 function battle(s:State,f:Force,id:string,news:string[]){
  const defenders=s.realm.armies.filter(u=>u.tile===id)
  const capital=id===CAPITAL,local=s.realm.villages[id]
@@ -233,8 +239,8 @@ function battle(s:State,f:Force,id:string,news:string[]){
  const fortified=capital||s.realm.cities.includes(id)||!!local?.level
  const defense=(base+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1))*(fortified?1.15:1)
  const name=hex(s,id).name??local?.name??id
- const win=defense>=f.count*(!fortified&&!local?1.15:1)
- let harm=Math.ceil(f.count*(win?.18:.55))
+ const win=defense>=forceStrength(f)*(!fortified&&!local?1.15:1)
+ let harm=Math.ceil(forceStrength(f)*(win?.18:.55))
  for(const a of defenders){
    const hit=Math.min(harm,a.count)
    if(hit)losses(s,a,hit)
@@ -247,6 +253,14 @@ function battle(s:State,f:Force,id:string,news:string[]){
    news.push(name+' held against '+f.kind+'.')
  }else{
    f.count=Math.max(1,f.count-Math.ceil(defense*.45))
+   if(f.units){
+     let remaining=f.count
+     f.units=f.units.flatMap(u=>{
+       const crew=Math.min(remaining,u.crew)
+       remaining-=crew
+       return crew?[{...u,crew}]:[]
+     })
+   }
    if(capital){
      s.campaign.fort=Math.max(0,s.campaign.fort-Math.max(12,f.count))
      news.push('Ironhaven breached! Integrity '+s.campaign.fort+'/100.')

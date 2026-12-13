@@ -2,24 +2,25 @@ import {ExperienceBar} from './ExperienceBar'
 import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
-import {setCouncilOrder,CAPITAL,distance,facility,tileById,type State} from './game'
+import {CAPITAL,distance,facility,tileById,type State} from './game'
 import {contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
 import {squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
 
 type Props={s:State;commit:(s:State)=>void}
-export function PatrolNotice({s,f,commit,center}:{f:Force,center:(id:string)=>void}&Props){
+export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:Force,center:(id:string)=>void}&Props){
  const id=f.patrol!,v=s.realm.villages[id],active=threatened(s,id),blocked=blockaded(s,id)
+ const remaining=(f.blockadeTurn??s.turn)-s.turn
  return <section className="relic patrol-notice">
-   <b>{active?v.name+(blocked?' · Blockaded':' · '+(f.blockadeTurn!-s.turn)+' turns to blockade'):'Contested materials'}</b>
-   {active&&<p>{blocked?'Trade and recruitment are suspended.':'Do nothing and the patrol will block trade (+4 gold/turn), trust and recruitment.'} Clear it at any time to secure trade.</p>}
+   <b>{active?v.name+(blocked?' · Blockaded':' · ' +remaining+(remaining===1?' turn':' turns')+' to blockade'):'Contested materials'}</b>
+   {active&&<p>{blocked?'Trade and recruitment are suspended.':'The patrol threatens trade worth 4 gold per turn. A blockade also stops recruitment and trust growth.'} Clear it at any time to secure trade.</p>}
    <button className="crop" onClick={()=>center(f.tile)}>Locate patrol · {f.tile}<small>Move a company alongside and win for 90 materials and 25 gold{active?' plus trade':''}.</small></button>
-   {active&&<button className="crop" onClick={()=>commit(setCouncilOrder(s,'marshal',{priority:'defend',mode:'advise'}))}>Request Marshal advice<small>Assign a company in Council. No automatic spending or combat.</small></button>}
-   {active&&<button className="crop" disabled={s.realm.gold<guardCost} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.</small></button>}
+   {active&&<button className="crop" onClick={council}>Open Marshal orders<small>Choose Defend and reinforce, then assign a company. Automatic battles require opt-in.</small></button>}
+   {active&&<button className="crop" disabled={s.realm.gold<guardCost||!!s.campaign.result} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.{s.realm.gold<guardCost&&' Need '+(guardCost-s.realm.gold)+' more gold.'}</small></button>}
  </section>
 }
-export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props){
+export function CampaignPanel({s,commit,center,council}:{council:()=>void,center:(id:string)=>void}&Props){
  const [tab,setTab]=useState('Frontier')
  const c=s.campaign,e=expenses(s)
  const contacts=c.forces.filter(f=>visibleForce(s,f.tile))
@@ -33,7 +34,7 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
  <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials</button>}</div>
  <div className="council-tabs">{['Frontier','Logistics','Reports'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
- {contacts.filter(f=>f.patrol).map(f=><PatrolNotice key={f.id} s={s} f={f} center={center} commit={commit}/>)}
+ {contacts.filter(f=>f.patrol).map(f=><PatrolNotice council={council} key={f.id} s={s} f={f} center={center} commit={commit}/>)}
  {sites.length>0&&<><h3>Expedition sites</h3>
  <div className="front-grid">{sites.map(key=><button key={key} onClick={()=>center(key)}>
    <small>{siteKind(c.sites[key])} · {siteAccess(c.sites[key])}</small><br/>
@@ -52,7 +53,7 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
  const r=c.rivals[i]
  return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}</span>
  {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<80} onClick={()=>commit(truce(s,f.home))}>Truce · 80 gold</button>}</div>})}
- <p>Truces pause invasions for eight turns. Attacking breaks the pact.</p>
+ <p>Truces pause invasions for eight turns and release occupied sites. Attacking breaks the pact.</p>
  </>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} field wages · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
  <p>Start a turn on a working road for +1 AP. Home territory and nearby roads refill supplies. The wilds cost 1 supply per turn, hostile territory costs 2. Empty supply or unpaid wages cause attrition.</p>
@@ -69,7 +70,7 @@ export function Diplomacy({s,id,commit}:Props&{id:string}){
  return <section>
  {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn and paid recruitment from adjacent companies</small></button>:
  !v.protected?<button className="crop" disabled={g<45} onClick={()=>commit(treaty(s,id,'protect'))}>Offer protection · 45 gold<small>Defend this trading partner for three turns to unlock annexation.</small></button>:
- <button className="crop" disabled={g<110||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · 110 gold<small>Trust {Math.min(3,v.trust??0)}/3 · Replaces trade with village income</small></button>}
+ <button className="crop" disabled={g<110||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · 110 gold<small>Trust {Math.min(3,v.trust??0)}/3 · +12 food, −2 administration and −4 trade gold per turn, plus empire size costs</small></button>}
  <p>{v.trade?'Attacking ends trade. ':''}A second raid sends survivors to a rival for protection.</p>
  </section>
 }

@@ -1,6 +1,14 @@
 import {it,expect} from 'vitest'
 import {initialState,deserialize,serialize,endTurn} from '../src/game'
 import {blockaded,expenses,guardCost,hireGuard,treaty,threatened} from '../src/campaign'
+import {setCouncilOrder,councilPlan,approveAdvice,councilPreview,CAPITAL,world,facility,income} from '../src/game'
+import {factions,objective,specialize,truce,connected,forceStrength,contested} from '../src/campaign'
+import {recoverTroops,strength,goldRate} from '../src/realm'
+import {newTown} from '../src/townCity'
+import {assemble} from '../src/assembly'
+import {learn} from './researchFixtures'
+import {buildTown} from '../src/towns'
+
 function opening(){
  let s=initialState(42)
  const id=Object.keys(s.realm.villages)[0]
@@ -33,4 +41,84 @@ it('prevents an ordinary purchase from bypassing the blockade and retires obsole
  cut.realm.villages[id].status='Claimed'
  expect(threatened(cut,id)).toBeUndefined()
  expect(hireGuard(cut,id)).toBe(cut)
+})
+
+
+it('keeps manual command, separate combat consent, and a review threshold for the Marshal',()=>{
+ const {s,id}=opening()
+ let n=setCouncilOrder(s,'marshal',{mode:'advise',priority:'defend'})
+ expect(councilPlan(n,'marshal').status).toBe('held')
+ n=setCouncilOrder(n,'marshal',{company:1})
+ expect(approveAdvice(n,'marshal')).toBe(n)
+ n=setCouncilOrder(n,'marshal',{autoCombat:true})
+ const attack=approveAdvice(n,'marshal')
+ expect(attack.realm.villages[id].trade).toBe(true)
+ expect(attack.stock.materials).toBe(s.stock.materials+90)
+ expect(attack.realm.gold).toBe(s.realm.gold+25)
+ expect(attack.realm.armies[0].experience?.[0]).toBe(5)
+ expect(approveAdvice(attack,'marshal')).toBe(attack)
+ n.realm.armies[0].spent++
+ expect(approveAdvice(n,'marshal')).toBe(n)
+ n.realm.armies[0].spent=0
+ threatened(n,id)!.count=30
+ expect(councilPlan(n,'marshal').summary).toMatch(/High risk/)
+ expect(approveAdvice(n,'marshal')).toBe(n)
+})
+it('enforces gold cap, reserve, skip and exact reinforcement costs',()=>{
+ const s=setCouncilOrder(initialState(42),'marshal',{mode:'automate',priority:'recover',company:1})
+ const c=s.council.marshal
+ c.budget.gold=14
+ expect(councilPreview(s).state).toEqual(s)
+ c.budget.gold=15;c.reserve.gold=106
+ expect(councilPreview(s).state).toEqual(s)
+ c.reserve.gold=105;c.skip=true
+ expect(councilPreview(s).state).toEqual(s)
+ c.skip=false
+ const preview=councilPreview(s).state
+ expect(preview.realm.armies).toHaveLength(1)
+ expect(preview.realm.armies[0].count).toBe(20)
+ expect(preview.realm.gold).toBe(105)
+ const next=endTurn(s)
+ expect(next.realm.gold).toBe(105+goldRate(preview))
+ expect(next.stock.supplies).toBe(s.stock.supplies+income(preview).supplies)
+ expect(deserialize(serialize(next))).toEqual(next)
+})
+it('matches the recruitment forecast to the ledger and discounts strategic wounds once',()=>{
+ const s=assemble(initialState(42),{line:3,rider:0,battery:0})
+ const a=s.realm.armies[1]
+ a.wounds=Array(15).fill(5)
+ expect(strength(s,a)).toBeLessThan(strength(s,a,true))
+ expect(forceStrength({tile:'26,25',goal:CAPITAL,kind:'Legion',owner:'',id:123,count:5,units:[{crew:5,role:'line',hp:5}]})).toBeCloseTo(3)
+ const n=endTurn(s)
+ expect(n.stock.supplies-s.stock.supplies).toBe(income(s).supplies)
+ expect(n.realm.gold-s.realm.gold).toBe(goldRate(s))
+})
+it('adds a fifth specialization with local recruitment limits and one more replacement',()=>{
+ const s=initialState(42),id=Object.keys(s.realm.villages)[0]
+ Object.assign(s.realm.villages[id],{status:'Claimed',level:1,city:newTown(),recruits:0})
+ const n=specialize(s,id,4),a=n.realm.armies[0]
+ expect(n.realm.villages[id].specialization).toBe(4)
+ a.tile=id;a.casualties=['line','line','line']
+ recoverTroops(n)
+ expect(a.count).toBe(17)
+ expect(a.casualties).toHaveLength(1)
+ expect(endTurn(n).realm.villages[id].recruits).toBe(2)
+ expect(specialize(n,id,0)).toBe(n)
+})
+it('targets distinct interests and lifts a road occupation after a truce',()=>{
+ const s=learn(initialState(42),'roads'),id=Object.keys(s.realm.villages)[0]
+ s.realm.villages[id].status='Claimed'
+ const n=buildTown(s,id,'road')
+ n.outposts.push('25,26')
+ n.city.online.push(world(n).find(t=>facility(t)==='Laboratory'&&n.explored.includes(t.id))!.id)
+ const goals=factions.map(f=>objective(n,f.home,true,[id]))
+ expect(goals[0]).toBe('25,26')
+ expect(n.realm.villages[id].road).toContain(goals[1])
+ expect(goals[2]).toBe(n.city.online[0])
+ n.campaign.forces.push({kind:'Legion',count:20,id:99,owner:factions[1].home,tile:goals[1],goal:goals[1],occupation:2})
+ expect(connected(n,id)).toBe(false)
+ expect(contested(n)).toHaveLength(1)
+ const linked=truce(n,factions[1].home)
+ expect(connected(linked,id)).toBe(true)
+ expect(contested(linked)).toEqual([])
 })
