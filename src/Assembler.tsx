@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react'
-import {Plus,X,Pickaxe} from 'lucide-react'
+import {Plus,X} from 'lucide-react'
 import {Miniature} from './Battlefield'
 import {roles,maxHP,type Role} from './battle'
 import {enqueuePioneer,pioneerReason,enqueueUnit,singleUnit,canRecruit,kinds,quote} from './assembly'
@@ -35,7 +35,7 @@ export function TrainingQueue({s,commit,local}:Props){
            <div className="queue-order"><small>{index+1} · {eta(turns)}</small>
              <button aria-label={'Cancel and refund '+label+' at position '+(index+1)} title="Cancel and refund" onClick={()=>commit(cancelBatch(s,b.id))}><X size={16}/></button>
            </div>
-           <span className="training-art">{kind==='pioneer'?<Pickaxe className="pioneer-art"/>:<Miniature kind={kind}/>}</span>
+           <span className="training-art">{kind==='pioneer'?<span className="pioneer-art" aria-hidden="true"/>:<Miniature kind={kind}/>}</span>
            <strong>{label}</strong>
            <span className="unit-xp"><progress aria-label={label+' training'} value={done} max={total}/></span>
            <small>{done}/{total} points{b.reinforce?' · Co. '+b.reinforce:''}</small>
@@ -97,7 +97,7 @@ export function Assembler({s,commit,local}:Props){
    </button>
  })}
  <button aria-label="Train Pioneer" disabled={!!cannotTrain} onClick={()=>enqueue('pioneer')}>
-   <span className="training-art"><Pickaxe className="pioneer-art"/><Plus size={18}/></span>
+   <span className="training-art"><span className="pioneer-art" aria-hidden="true"/><Plus size={18}/></span>
    <strong>Pioneer</strong>
    <small>Explore and build checkpoints</small>
    <b>{pioneerTraining} points · {eta(Math.ceil((work+pioneerTraining)/points))}</b>

@@ -341,7 +341,7 @@ function App(){
  {r.cities.includes(id)&&<p>Captured capital · +20 gold per turn · Friendly resupply and recovery</p>}
  {id===CAPITAL&&<button onClick={city}>Manage Ironhaven · {reserve(s)} in reserve</button>}
  {stack.count>0&&<section className="roster"><strong>Select a formation</strong>
- {stack.workers.map(({unit,p})=><button key={unit} data-unit={unit} data-tile={id} aria-pressed={army===unit} onClick={()=>choose(id,unit)}>⚒ {pioneerName(s,unit)}{managed(s,unit)&&' · Auto'} <span>{p.moves}/{pioneerMoves(s)} moves</span></button>)}
+ {stack.workers.map(({unit,p})=><button key={unit} data-unit={unit} data-tile={id} aria-pressed={army===unit} onClick={()=>choose(id,unit)}><b><span className="pioneer-art" aria-hidden="true"/> {pioneerName(s,unit)}</b>{managed(s,unit)&&' · Auto'} <span>{p.moves}/{pioneerMoves(s)} moves</span></button>)}
  {stack.troops>0&&<small>⚔ {stack.companies.length} {stack.companies.length===1?'company':'companies'} · {unitLabel(stack.unitCount)}</small>}
  {stack.companies.map(u=><FormationButton key={u.id} s={s} a={u} selected={u.id===army} choose={()=>choose(id,u.id)}/>)}
  </section>}

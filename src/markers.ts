@@ -30,6 +30,6 @@ export function markers(s:State,t:Tile){
     village?.status==='Claimed'?{name:village.name,panel:village.level?'Town':'Sector'}:
     t.name&&s.realm.cities.includes(t.id)?{name:t.name,panel:'Sector'}:undefined
   const army=companies.length?(companies.some(a=>a.experience?.some(x=>x>=50))?'★':'⚔')+companies.length:''
-  const units=[pioneer?'⚒':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')
+  const units=[pioneer?'Pioneer':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')
   return {settlement,workers,automated:workers.some(({unit})=>managed(s,unit)),companyCount:companies.length,armored:companies.some(a=>a.heavy||a.walker),base,units,army,pioneer,troops,unitCount,important:!!(historic||force||signal||village||site||post||t.name||job)}
 }

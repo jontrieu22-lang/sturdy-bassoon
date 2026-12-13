@@ -66,7 +66,7 @@
 .board .formation{max-width:none;overflow:visible}
 .board .formation button,.board button.settlement{display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:manipulation;cursor:pointer;min-height:26px;min-width:27px;font:700 max(11px,var(--mark-size))/1 Barlow,sans-serif;padding:0;margin:0}
 .board .formation button{border:0;color:inherit;background:transparent;gap:4px;padding-left:5px;border-radius:3px}
-.board .formation button.worker{background:#ffd27c;color:#173833;font-size:16px;padding:0}
+.board .formation button.worker{background:#ffd27c;color:#173833;font-size:16px;gap:2px;padding:0 3px}
 .board .formation .troops{padding:6px;background:#233c39;color:white}
 .board button.settlement:not([hidden]){display:inline-flex;gap:5px;padding:3px 7px 3px 5px;max-width:none;background:linear-gradient(#23443e,#112d28);color:#fff3d2;border:1px solid #f1cd83;box-shadow:0 2px 4px #24160888}
 .board button.settlement[hidden]{display:none}
@@ -334,4 +334,6 @@
 .pioneer-switch::before{content:'';display:inline-block;width:8px;height:8px;background:currentColor;opacity:.6;border-radius:50%;margin-right:6px}
 .modal .pioneer-switch[aria-checked=true],.move-hint .pioneer-switch[aria-checked=true]{border-color:#93deb5;background:#205344;color:#b5f5cb}
 .board .formation .worker.managed{box-shadow:inset 0 -4px #40bf91}
-.training-art svg.pioneer-art{position:absolute;inset:0;width:65%;height:65%;margin:auto;color:#ffc573;filter:drop-shadow(1px 3px 2px #101817)}
+.training-art .pioneer-art{position:absolute;inset:0;width:65%;height:76%;margin:auto;filter:drop-shadow(1px 3px 2px #101817)}
+.board .formation .worker::before,.pioneer-art{content:"";display:inline-block;background:url('./pioneer.svg') center/contain no-repeat;pointer-events:none;width:21px;height:21px;vertical-align:middle}
+.board [data-detail=far] .formation .worker::before{width:15px;height:15px}

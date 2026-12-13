@@ -35,7 +35,7 @@ export function formationBadge(id:string,marks:Marks,select:Controls['onToken'])
    worker.dataset.tile=id
    worker.dataset.unit=count>1?'pioneers':String(marks.workers[0].unit)
    worker.className='worker'
-   worker.textContent='⚒'+(count>1?count:'')
+   if(count>1)worker.textContent=String(count)
    if(marks.automated)worker.classList.add('managed')
    node.append(worker)
  }
