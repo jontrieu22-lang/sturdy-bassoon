@@ -4,12 +4,12 @@ import {incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,f
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
 
-import {earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
+import {legendOf,earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
 import {numberRecruits,regimentLabel,effectiveness,healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,companyUnits,unitLabel} from './roster'
 export {rotation,squadSize,maxHP}
-import {battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
-export {columns,cells}
-export type Squad=Honors & {source?:number,gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
+import {range,battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
+export {range,columns,cells}
+export type Squad=Honors & {commandUsed?:boolean,commandMove?:boolean,standUsed?:boolean,source?:number,gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  // Company ids are positive. Zero denotes capital reserves and −1 local militia.
  autoResolved?:boolean,defending?:boolean,waitingSources?:number[],initialUnits?:number,initialEnemies?:number,
@@ -25,7 +25,7 @@ export type Battle={
  squads:Squad[],reserve:number,reinforcements:number,defense:number,
  hills:number[],troughs:number[],walls:number[],cover:number[],stride:number,bonus:number,log:string[]
 }
-export const range=(a:number,b:number)=>Math.abs(a%columns-b%columns)+Math.abs(Math.floor(a/columns)-Math.floor(b/columns))
+
 const positions=Array.from({length:cells},(_,i)=>i)
 export function unitsLeft(b:Battle,enemy=false){
  const reserves=enemy?(b.enemyUnits?.length??Math.ceil(b.reinforcements/squadSize)):b.waiting?unitGroups(b.waiting,b.waitingSources).length:Math.ceil(b.reserve/squadSize)
@@ -221,7 +221,7 @@ export function inRange(b:Battle,u:Squad,pos:number){
 }
 export function canAct(b:Battle,u:Squad){
  if(u.holding)return false
- return u.ap>0||(role(u)==='rider'&&!u.attacked&&b.squads.some(v=>v.enemy!==u.enemy&&inRange(b,u,v.pos)))
+ return movementAP(u)>0||(role(u)==='rider'&&!u.attacked&&b.squads.some(v=>v.enemy!==u.enemy&&inRange(b,u,v.pos)))
 }
 export function forecast(b:Battle,u:Squad,v:Squad){
  const kind=role(u),d=range(u.pos,v.pos)
@@ -231,17 +231,19 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const drop=Number(kind!=='rider'&&d>=roles[kind].max&&!(!u.enemy&&kind==='line'&&doctrine(b,'laser-2')))
  const armor=armorValue(b,v)
  const veteran=Number(isVeteran(u))
- const standard=Number(!u.enemy&&b.squads.some(a=>xpOf(a)>=200&&a.id!==u.id&&range(a.pos,u.pos)===1))
+ const standard=Number(!u.enemy&&b.squads.some(a=>legendOf(a)==='Standard Bearer'&&a.id!==u.id&&range(a.pos,u.pos)===1))
  const cover=coverLevel(b,v.pos)
  const fort=Number(v.enemy!==!!b.defending&&fortifiedCell(b,v.pos))
  const condition=effectiveness(u.hp,unitMax(u))
  const power=Math.round(base*multiplier*condition)+veteran+standard+counter
- const loss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
- const detail=[d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
- return {loss,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
+ const rawLoss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
+ const lastStand=rawLoss>=v.hp&&!v.standUsed&&legendOf(v)==='Last Stand'
+ const loss=lastStand?v.hp-1:rawLoss
+ const detail=[lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',b.hills.includes(u.pos)&&kind!=='rider'&&'+1 range',veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
+ return {loss,lastStand,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
-export type Beat={before:Battle,actor:number,path:number[],loss:number}
+export type Beat={before:Battle,actor:number,path:number[],loss:number,lastStand?:boolean}
 export function route(b:Battle,from:number,to:number){
  const {previous}=paths(b,from,Infinity)
  if(!previous.has(to)||b.squads.some(u=>u.pos===to))return []
@@ -250,8 +252,8 @@ export function route(b:Battle,from:number,to:number){
  return path
 }
 function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
- const {loss,power,drop,armor,fort,cover}=forecast(b,u,v)
- beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,v.pos],loss})
+ const {loss,lastStand,power,drop,armor,fort,cover}=forecast(b,u,v)
+ beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,v.pos],loss,lastStand})
  // Pay the strike cost, then grant a movement point even after a full charge.
  u.ap=role(u)==='rider'?Math.max(0,u.ap-1)+1:0
  u.attacked=true
@@ -270,21 +272,34 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
      if(builder&&at(i)>at(i+1))earn(builder,'Protection')
    }
  }
+ if(lastStand)v.standUsed=true
  v.hp-=loss
- b.log=[squadName(u)+' hit '+squadName(v)+' for '+loss+(v.hp?'.':' · unit lost.'),...b.log].slice(0,8)
+ b.log=[squadName(u)+' hit '+squadName(v)+' for '+loss+(lastStand?' · Last Stand!':v.hp?'.':' · unit lost.'),...b.log].slice(0,8)
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
+}
+export const movementAP=(u:Squad)=>u.ap+Number(!!u.commandMove)
+export const apAfterMove=(u:Squad,cost:number)=>u.ap-Math.max(0,cost-Number(!!u.commandMove))
+export function commandTargets(b:Battle,leader:Squad){
+ if(b.deploying||result(b)||leader.commandUsed||leader.holding||legendOf(leader)!=='Field Commander')return []
+ return b.squads.filter(u=>!u.enemy&&!u.holding&&!u.commandMove&&range(leader.pos,u.pos)===1)
+}
+export function grantMove(b:Battle,id:number,target:number):Battle{
+ const leader=b.squads.find(u=>u.id===id)
+ if(!leader||!commandTargets(b,leader).some(u=>u.id===target))return b
+ return {...b,squads:b.squads.map(u=>u.id===id?{...u,commandUsed:true}:u.id===target?{...u,commandMove:true}:u)}
 }
 export function moveCosts(b:Battle,u:Squad){
  if(u.holding)return new Map<number,number>()
  const step=stride(b,u)
- const costs=reach(b,u.pos,step*u.ap)
+ const costs=reach(b,u.pos,step*movementAP(u))
  for(const [pos,d] of costs)costs.set(pos,Math.ceil(d/step))
  return costs
 }
 function walk(b:Battle,u:Squad,p:number,beats?:Beat[],cost=1){
  beats?.push({before:structuredClone(b),actor:u.id,path:route(b,u.pos,p),loss:0})
  u.pos=p
- u.ap-=cost
+ u.ap=apAfterMove(u,cost)
+ delete u.commandMove
 }
 export function act(b:Battle,id:number,pos:number,beats?:Beat[]){
  if(b.deploying)return b
@@ -383,7 +398,7 @@ export function nextRound(b:Battle,beats?:Beat[]){
  }
  deploy(n,false);deploy(n,true)
  n.round++
- for(const u of n.squads){u.ap=roles[role(u)].ap;u.attacked=false;delete u.holding;delete u.built}
+ for(const u of n.squads){u.ap=roles[role(u)].ap;u.attacked=false;delete u.commandMove;delete u.holding;delete u.built}
  n.log=[(b.defending?'Attackers':'Defenders')+' acted · '+unitLabel(before-unitsLeft(n))+' lost.',...n.log].slice(0,8)
  return n
 }
@@ -402,7 +417,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  if(!survivors)return s
  const members=survivors.flatMap(u=>{
    const original=b.squads.find(x=>x.id===u.id)!
-   const honors:Honors|null=u.regiment||u.nickname||u.specialty?{regiment:u.regiment,nickname:u.nickname,specialty:u.specialty,perks:u.perks}:null
+   const honors:Honors|null=u.regiment||u.nickname||u.specialty?{regiment:u.regiment,nickname:u.nickname,specialty:u.specialty,perks:u.perks,legend:u.legend}:null
    return Array.from({length:u.crew??squadSize},()=>({source:u.source,kind:role(u),wound:unitMax(original)-u.hp,xp:xpOf(u),honors}))
  })
  members.push(...waiting.map((kind,i)=>({source:b.waitingSources?.[i],kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0,honors:b.waitingHonors?.[i]??null})))
@@ -593,8 +608,8 @@ export function continuePractice(s:State,decisions:Decisions,seed:number){
  let index=0
  for(const unit of next.battle!.squads){
    if(unit.enemy)continue
-   const {xp,nickname,specialty,perks,regiment,id}=survivors[index++]
-   Object.assign(unit,{xp,nickname,specialty,perks,regiment:regiment??id})
+   const {xp,nickname,specialty,perks,legend,regiment,id}=survivors[index++]
+   Object.assign(unit,{xp,nickname,specialty,perks,legend,regiment:regiment??id})
    unit.hp=unitMax(unit)
  }
  return next

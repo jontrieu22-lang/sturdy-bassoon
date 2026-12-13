@@ -17,9 +17,9 @@ export function usePlayback(){
    const dy=(p:number)=>Math.floor(p/columns)-Math.floor(from/columns)
    const shift=(p:number)=>'translate('+dx(p)*100+'%,'+dy(p)*100+'%)'
    const animations:Animation[]=[]
-   const duration=reduced?180:beat.loss?640:(beat.path.length-1)*(kind==='rider'?165:kind==='battery'?290:230)
+   const duration=reduced?180:beat.loss||beat.lastStand?640:(beat.path.length-1)*(kind==='rider'?165:kind==='battery'?290:230)
    if(counter.animate&&!reduced){
-     if(!beat.loss){
+     if(!beat.loss&&!beat.lastStand){
        // The moving counter stays attached to the origin until this beat finishes.
        const frames=beat.path.map((p,i)=>({
          transform:shift(p),offset:i/(beat.path.length-1),
@@ -43,6 +43,6 @@ export function usePlayback(){
    const timer=window.setTimeout(()=>setQueue(q=>q.slice(1)),duration+45)
    return ()=>{clearTimeout(timer);animations.forEach(a=>a.cancel())}
  },[beat,actor])
- const caption=actor?squadName(actor)+(beat.loss?' · Attack':' · Moving'):''
+ const caption=actor?squadName(actor)+(beat.lastStand?' · Last Stand':beat.loss?' · Attack':' · Moving'):''
  return {beat,actor,board,caption,play:setQueue,skip:()=>setQueue([])}
 }

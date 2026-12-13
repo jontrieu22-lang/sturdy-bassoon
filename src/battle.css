@@ -281,3 +281,8 @@
 .artillery-pin span.below{bottom:auto;top:calc(100% + 7px)}
 .artillery-pin:after{content:'';position:absolute;left:50%;transform:translateX(-50%);bottom:100%;border:6px solid transparent;border-top-color:#ffdc7d;height:0;margin-bottom:-5px}
 .artillery-pin:has(.below):after{top:100%;bottom:auto;transform:translate(-50%,-5px) rotate(180deg)}
+.legend-info{color:#ffda87}
+.command-orders{display:grid;gap:5px;margin:8px 0}
+.battle .command-orders button{border-color:#e8bb67;color:#ffe0a1}
+.legend-option{width:100%;text-align:left;line-height:1.3;font-size:14px}
+.legend-option b{display:block;color:#ffda87;font:18px Georgia;margin-bottom:4px}

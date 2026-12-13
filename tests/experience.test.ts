@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {act,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
+import {act,grantMove,inRange,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
 import {graduate,nextReward,serviceRecord,xpOf} from '../src/experience'
 import {canPlace,place,startCombat} from '../src/deployment'
 import {deserialize,initialState,serialize} from '../src/game'
@@ -62,7 +62,7 @@ it('carries promotions into fresh practice maps and resets action and contributi
  a.xp=[23];a.gains={Hit:2};a.attacked=true
  c.xp=[99];c.nickname='Masons';c.gains={Construction:2}
  d.xp=[198];d.nickname='Rooks';d.specialty='Sentinel';d.gains={Hit:2}
- const next=continuePractice(state,{[c.id]:{specialty:'Scout'},[d.id]:{picks:{150:'Courier'}}},43).battle!
+ const next=continuePractice(state,{[c.id]:{specialty:'Scout'},[d.id]:{legend:'Standard Bearer',picks:{150:'Courier'}}},43).battle!
  const [line,sapper,rider]=next.squads
  expect(unitMax(line)).toBe(11)
  expect(line.hp).toBe(11)
@@ -95,13 +95,13 @@ it('offers missed perks to existing Elites, caps choices and keeps them through 
  expect(serviceRecord(b,first).perkDue).toEqual([150,250,350])
  expect(graduate(b,false,{[first.id]:{picks:{150:'Courier'}}})).toBeUndefined()
  expect(graduate(b,false,{[first.id]:{picks:{...picks,350:'Courier'}}})).toBeUndefined()
- const decisions={[first.id]:{picks,specialty:'Scout' as const}}
+ const decisions={[first.id]:{legend:'Master Tactician' as const,picks,specialty:'Scout' as const}}
  const unit=graduate(b,false,decisions)![0]
  expect(nextReward(unit)).toBeUndefined()
  expect(unitMax(unit)).toBe(11)
  expect(forecast(b,enemy,unit).armor).toBe(1)
  const saved=deserialize(serialize(resolveBattle(state,'Retreat',decisions)))
- expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({specialty:'Sentinel',perks:Object.values(picks)})
+ expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({specialty:'Sentinel',legend:'Master Tactician',perks:Object.values(picks)})
 })
 it('allows Courier transit but never occupation, with Pathfinder waiving only the trough cost',()=>{
  const {b,first,second,enemy}=arena()
@@ -140,4 +140,66 @@ it('grants Mentor XP once on victory to allies below Elite and shows the next re
  expect(serviceRecord(b,second).earned).toBe(8)
  second.xp=[100]
  expect(serviceRecord(b,second).earned).toBe(5)
+})
+it('requires exactly one Legendary choice at 200, independent of the Elite perks',()=>{
+ const {b,first,second,enemy}=arena()
+ Object.assign(first,{xp:[198],gains:{Hit:2},nickname:'Old Guard',specialty:'Scout',perks:['Courier']})
+ expect(graduate(b,false,{})).toBeUndefined()
+ expect(graduate(b,false,{[first.id]:{legend:'Courier' as never}})).toBeUndefined()
+ expect(forecast(b,second,enemy).standard).toBe(0)
+ const unit=graduate(b,false,{[first.id]:{legend:'Last Stand'}})![0]
+ b.squads[0]=unit
+ expect(forecast(b,second,enemy).standard).toBe(0)
+ expect(graduate(b,false,{[unit.id]:{legend:'Standard Bearer'}})![0].legend).toBe('Last Stand')
+ delete unit.legend
+ expect(forecast(b,second,enemy).standard).toBe(1)
+ expect(serviceRecord(b,unit).legendDue).toBe(true)
+})
+it('grants movement only once, without restoring attacks or spending normal AP first',()=>{
+ const {b,first,second,enemy}=arena()
+ first.xp=[200];first.legend='Field Commander'
+ second.ap=0;second.attacked=true
+ expect(grantMove(b,first.id,enemy.id)).toBe(b)
+ const given=grantMove(b,first.id,second.id)
+ expect(given.squads[1].commandMove).toBe(true)
+ expect(inRange(given,given.squads[1],enemy.pos)).toBe(false)
+ const moved=act(given,second.id,45)
+ expect(moved.squads[1]).toMatchObject({pos:45,ap:0,attacked:true})
+ expect(moveCosts(moved,moved.squads[1]).size).toBe(0)
+ expect(grantMove(moved,first.id,second.id)).toBe(moved)
+ second.ap=1;second.attacked=false
+ expect(act(grantMove(b,first.id,second.id),second.id,45).squads[1].ap).toBe(1)
+})
+it('awards one rounded Inspiration bonus at distance two, even near two leaders',()=>{
+ const {b,first,second}=arena()
+ first.xp=[200];first.legend='Inspiring Presence';first.pos=54
+ second.pos=52;second.gains={Hit:8}
+ b.squads.push({...first,id:999,pos:51})
+ expect(serviceRecord(b,second).earned).toBe(10)
+ second.pos=55
+ expect(serviceRecord(b,second).earned).toBe(8)
+})
+it('uses one forward slot per tactician for other allies only',()=>{
+ const {b,first,second,enemy}=arena()
+ b.deploying=true;enemy.pos=65
+ first.xp=[200];first.legend='Master Tactician'
+ const third={...second,id:999,pos:67}
+ b.squads.push(third)
+ expect(canPlace(b,59,first)).toBe(false)
+ expect(canPlace(b,60,second)).toBe(false)
+ const moved=place(b,second.id,59)
+ expect(moved.squads[1].pos).toBe(59)
+ expect(canPlace(moved,70,third)).toBe(false)
+ expect(canPlace(place(moved,second.id,56),70,third)).toBe(true)
+})
+it.each([1,2])('Last Stand survives a lethal hit at %i HP only once',hp=>{
+ const {b,first,second,enemy}=arena()
+ b.squads=[first,second,enemy]
+ first.pos=0;second.hp=hp;second.xp=[200];second.legend='Last Stand'
+ enemy.role='rider';enemy.ap=0
+ expect(forecast(b,enemy,second).loss).toBe(hp-1)
+ const after=nextRound(b)
+ const survivor=after.squads.find(u=>u.id===second.id)!
+ expect(survivor).toMatchObject({hp:1,standUsed:true})
+ expect(forecast(after,enemy,survivor).loss).toBe(1)
 })

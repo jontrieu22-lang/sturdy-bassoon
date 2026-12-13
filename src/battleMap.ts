@@ -1,5 +1,6 @@
 import {seededRandom} from './random'
 export const columns=11,cells=columns*11
+export const range=(a:number,b:number)=>Math.abs(a%columns-b%columns)+Math.abs(Math.floor(a/columns)-Math.floor(b/columns))
 // Each row describes the interior between the two deployment lanes.
 // # wall, + cover, ^ height, ~ trough. Leave continuous routes along both flanks.
 const layouts={
