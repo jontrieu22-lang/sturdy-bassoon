@@ -19,13 +19,22 @@ describe('five-discipline research cycle',()=>{
   const reached=new Set<string>();for(let i=0;i<30;i++)for(const t of technologies)if(t.requires.every(id=>reached.has(id)))reached.add(t.id)
   expect(reached.size).toBe(30);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
  })
- it('starts empty and earns knowledge independently of gold',()=>{
-  let s=initialState(42)
-  expect(s.stock.data).toBe(0)
-  expect(startDiscovery(s,'agriculture')).toBe(s)
-  for(let i=0;i<10&&s.stock.data<40;i++)s=endTurn(s)
+ it('starts any offered card at zero and finishes Agriculture on the fourth turn end',()=>{
+  const s=initialState(42)
   s.realm.gold=0
-  expect(startDiscovery(s,'agriculture').research.active?.id).toBe('agriculture')
+  expect(s.stock.data).toBe(0)
+  for(const id of s.research.offers)expect(startDiscovery(s,id).research.active?.id).toBe(id)
+  let n=startDiscovery(s,'agriculture')
+  for(let i=1;i<=3;i++){
+   n=endTurn(n)
+   expect(n.research.active?.progress).toBe(i*12)
+  }
+  expect(endTurn(n).research.completed).toContain('agriculture')
+ })
+ it('retains cancellation refunds for prepaid saves',()=>{
+  const n=startDiscovery(initialState(42),'agriculture')
+  n.research.active!.cost.data=40
+  expect(cancelDiscovery(deserialize(serialize(n))).stock.data).toBe(40)
  })
  it('reserves one random choice across redraws for a single fee',()=>{
   const s=rich(),id=s.research.offers[1],n=saveCard(s,id)
@@ -39,9 +48,9 @@ describe('five-discipline research cycle',()=>{
   expect(releaseCard(next).realm.gold).toBe(next.realm.gold)
   expect(finish(startDiscovery(next,id)).research.saved).toBeUndefined()
  })
- it('charges once, takes multiple turns, and applies production only on later turns',()=>{
+ it('starts for free, takes multiple turns, and applies production only on later turns',()=>{
   const s=rich(),n=startDiscovery(s,'agriculture')
-  expect(n.realm.gold).toBe(s.realm.gold);expect(n.stock.data).toBe(s.stock.data-40)
+  expect(n.realm.gold).toBe(s.realm.gold);expect(n.stock.data).toBe(s.stock.data)
   expect(n.research.completed).toEqual([]);expect(startDiscovery(n,'agriculture')).toBe(n)
   const first=endTurn(n);expect(first.research.active?.progress).toBe(researchRate(n));expect(income(first).supplies).toBe(income(s).supplies)
   const completed=finish(first);expect(completed.research.completed).toContain('agriculture');const without=structuredClone(completed);without.research.completed=[];expect(income(completed).supplies-income(without).supplies).toBe(15)
@@ -51,7 +60,7 @@ describe('five-discipline research cycle',()=>{
   const s=rich(),n=endTurn(startDiscovery(s,'agriculture')),copy=deserialize(serialize(n))
   expect(copy).toEqual(n);expect(endTurn(copy)).toEqual(endTurn(n))
   const cancel=cancelDiscovery(n);expect(cancel.research.offers).toEqual(s.research.offers);expect(cancel.research.seed).toBe(s.research.seed)
-  expect(cancel.stock.data).toBe(n.stock.data+40);expect(cancel.realm.gold).toBe(n.realm.gold)
+  expect(cancel.stock.data).toBe(n.stock.data);expect(cancel.realm.gold).toBe(n.realm.gold)
   expect(cancelDiscovery(cancel)).toBe(cancel);expect(startDiscovery(s,'ai')).toBe(s)
   expect(startDiscovery(startJob(s,'research'),'agriculture').research.active).toBeUndefined()
   expect(blocked(startDiscovery(s,'agriculture'),'research')).toMatch(/underway/)
@@ -92,15 +101,15 @@ describe('five-discipline research cycle',()=>{
  },15000)
 })
 describe('research delegation and persistence',()=>{
- it('uses the Scholar perk and enforces only knowledge budgets',()=>{
+ it('uses the Scholar perk and can start without a spending budget',()=>{
   let s=setCouncilOrder(initialState(42),'scholar',{mode:'advise',priority:'industry'})
-  s.stock.data=90;s.realm.gold=0
+  s.stock.data=0;s.realm.gold=0
   expect(councilPlan(s,'scholar').researchId).toBe('agriculture')
   const approved=approveAdvice(s,'scholar');expect(approved.research.active?.delegated).toBe(true)
   expect(researchRate(approved)).toBe(Math.floor(income(s).data*1.25));expect(approved.council.scholar.spent.gold??0).toBe(0)
   expect(approveAdvice(approved,'scholar')).toBe(approved)
   expect(cancelDiscovery(approved).council.scholar.acted).toBe(true)
-  s=setCouncilOrder(s,'scholar',{budget:{materials:100,supplies:100,data:39,gold:100}});expect(councilPlan(s,'scholar').status).toBe('held')
+  s=setCouncilOrder(s,'scholar',{budget:{materials:100,supplies:100,data:0,gold:0}});expect(councilPlan(s,'scholar').status).toBe('ready')
   s=setCouncilOrder(s,'scholar',{budget:{materials:100,supplies:100,data:100,gold:0}});expect(councilPlan(s,'scholar').status).toBe('ready')
  })
  it('migrates old unlocks and preserves maps, units and prepaid extraction jobs',()=>{

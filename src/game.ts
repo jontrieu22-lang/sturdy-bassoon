@@ -1,5 +1,5 @@
 import {initialTax,assessment,adjusted,policies} from './tax'
-import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,researchQuote,startDiscovery,technology,type Research} from './research'
+import {initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
@@ -374,8 +374,8 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
     const choices=researchChoices(s).sort((a,b)=>Number(technology(b)!.discipline===c.priority)-Number(technology(a)!.discipline===c.priority))
     let reason='No discoveries available.'
     for(const id of choices){
-      const cost=researchQuote(s,id,role)
-      reason=researchBlocked(s,id,role)||allowance(s,role,cost)||''
+      const cost=emptyStock()
+      reason=researchBlocked(s,id,role)||''
       if(!reason)return {role,status:'ready',researchId:id,summary:'Research '+technology(id)!.name,reason:technology(id)!.unlock,cost}
     }
     return held('Research held',reason)

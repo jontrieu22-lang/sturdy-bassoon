@@ -91,7 +91,7 @@ function App(){
  const header=[['Gold',r.gold,goldRate(s),Coins],['Food',s.stock.supplies,rate.supplies,Wheat],['Materials',s.stock.materials,rate.materials,Box],['Knowledge',s.stock.data,rate.data,Book]] as const
  const discovery=s.research.active
  const available=researchChoices(s).filter(key=>!researchBlocked(s,key)).length
- const researchStatus=discovery?technology(discovery.id)!.name+' · '+Math.ceil((discovery.total-discovery.progress)/researchRate(s))+' turns remaining':available+' affordable discoveries'
+ const researchStatus=discovery?technology(discovery.id)!.name+' · '+Math.ceil((discovery.total-discovery.progress)/researchRate(s))+' turns remaining':available+' available discoveries'
  const danger=s.campaign.forces.some(f=>visibleForce(s,f.tile))
  const enabled=councilRoles.filter(role=>s.council[role].mode==='automate')
  const end=()=>{

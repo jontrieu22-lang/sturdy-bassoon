@@ -6,9 +6,9 @@
 
 - Choose from three eligible discoveries, drawn without replacement. Every prerequisite must be complete. Skipped technologies stay in the pool.
 - New games begin with zero knowledge. Spend 10 gold once to keep one random card in the three available slots across redraws. The Scholar skips it until you release it without a refund or research it yourself.
-- Commit only the listed knowledge upfront. One research team advances the project each turn at current knowledge production. This is invested knowledge plus research time, not a second knowledge charge each turn.
+- Start one offered discovery for free. Each turn adds current knowledge production to progress. Stored knowledge remains available for operations and extraction refinements.
 - Completion activates the unlock and draws new choices. New income bonuses begin contributing on the following turn.
-- Cancellation refunds committed knowledge, loses progress, and keeps the same choices and random seed. Reloading cannot reroll discoveries.
+- Cancellation loses progress and keeps the same choices and random seed. Reloading cannot reroll discoveries.
 - Discovery work and extraction refinements share the research team. Construction crews can continue working independently.
 - Agriculture remains offered until researched. Ironsides becomes a fourth, protected choice on turn 10 and remains until completed. It neither replaces a random card nor interrupts active research.
 
@@ -16,7 +16,7 @@
 
 Every eligible discovery has positive base weight. Add +2 per prior breakthrough sharing a specialty (capped at +12), +6 for a specialty shared with the latest breakthrough, and +8 for a direct follow-up. The Scholar's selected discipline adds +12. Reclaimed labs add +3 each to Lost Technology; foundries add +3 each to Industry and Engineering (facility bonus capped at +12). These are relative weights, not probabilities.
 
-Priorities shape the next draw even with the Scholar Off. Advise proposes an affordable discovery; Automate commissions one before income, respecting knowledge caps and reserves. Delegated research advances 25% faster. Extraction priority explicitly uses the older refinement track; Conserve spends nothing. Changing priorities or restarting facilities does not reroll the current choices.
+Priorities shape the next draw even with the Scholar Off. Advise proposes an available discovery; Automate commissions one before income, with knowledge caps and reserves applying only to extraction. Delegated research advances 25% faster. Extraction priority explicitly uses the older refinement track; Conserve spends nothing. Changing priorities or restarting facilities does not reroll the current choices.
 
 ## Technology catalog
 

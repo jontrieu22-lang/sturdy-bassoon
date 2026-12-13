@@ -68,7 +68,9 @@ export function drawResearch(r:Research,context:{labs:number;foundries:number;pr
 export function initialResearch(s:State,completed:string[]=[]):Research{return drawResearch({completed,offers:[],seed:(s.seed^0x52455345)>>>0,cycles:0,operationTurn:0},researchContext(s))}
 export const researchChoices=(s:State)=>[...s.research.offers,...technologies.filter(t=>t.guaranteedTurn&&s.turn>=t.guaranteedTurn&&!hasTechnology(s,t.id)).map(t=>t.id)]
 export const researchRate=(s:State,delegated=s.research.active?.delegated??false)=>Math.max(1,Math.floor(income(s).data*(delegated?1.25:1)))
-export function researchQuote(s:State,id:string,actor?:CouncilRole){const t=technology(id)!;return {materials:0,supplies:0,data:Math.ceil(t.points*(!actor&&s.personalFocus==='scholar'?.95:1)),gold:0}}
+export function researchTarget(s:State,id:string,actor?:CouncilRole){
+ return Math.ceil(technology(id)!.points*(!actor&&s.personalFocus==='scholar'?.95:1))
+}
 export const saveCardCost=10
 export function saveCard(s:State,id:string):State{
  if(s.battle||s.campaign.result||s.research.saved||s.research.active?.id===id||
@@ -89,16 +91,13 @@ export function researchBlocked(s:State,id:string,actor?:CouncilRole){
  if(s.battle)return 'Finish the battle first.'
  if(!technology(id)||!researchChoices(s).includes(id))return 'Choose an offered discovery.'
  if(s.research.active||s.jobs.some(j=>j.kind==='research'))return 'Research is already underway.'
- const cost=researchQuote(s,id,actor)
- if(s.stock.data<cost.data)return `Requires ${cost.data} knowledge to commit to this project.`
  if(actor&&id===s.research.saved)return 'Saved for manual research.'
  return null
 }
 export function startDiscovery(s:State,id:string,actor?:CouncilRole):State{
  if(researchBlocked(s,id,actor))return s
- const n=structuredClone(s),cost=researchQuote(s,id,actor)
- n.stock.data-=cost.data
- n.research.active={id,progress:0,total:technology(id)!.points,cost,delegated:actor==='scholar'}
+ const n=structuredClone(s),cost={materials:0,supplies:0,data:0,gold:0}
+ n.research.active={id,progress:0,total:researchTarget(s,id,actor),cost,delegated:actor==='scholar'}
  if(!actor)n.focusLocked=true
  n.log=[`${technology(id)!.name} research commissioned.`,...n.log].slice(0,30);return n
 }
@@ -106,7 +105,7 @@ export function cancelDiscovery(s:State):State{
  if(!s.research.active||s.battle)return s
  const n=structuredClone(s),a=n.research.active!
  n.stock.data+=a.cost.data;n.realm.gold+=a.cost.gold;delete n.research.active
- n.log=[`${technology(a.id)!.name} cancelled; committed resources refunded.`,...n.log].slice(0,30);return n
+ n.log=[`${technology(a.id)!.name} cancelled. Progress discarded.`,...n.log].slice(0,30);return n
 }
 export function advanceResearch(s:State,messages:string[]){
  const a=s.research.active;if(!a)return
@@ -130,9 +129,17 @@ export function validateResearch(s:State){
  const ids=(a:unknown):a is string[]=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(id=>typeof id==='string'&&technology(id))
  if(!r||!ids(r.completed)||!ids(r.offers)||!int(r.seed)||r.seed>4294967295||!int(r.cycles)||!int(r.operationTurn)||r.operationTurn>s.turn||!r.completed.every(id=>technology(id)!.requires.every(req=>r.completed.includes(req)))||r.offers.length!==Math.min(3,eligible(r).length)||!r.offers.every(id=>eligible(r).some(t=>t.id===id)))throw Error('Invalid research catalog or offers.')
  if(r.saved!==undefined&&(!r.offers.includes(r.saved)||r.saved==='agriculture'))throw Error('Invalid saved discovery.')
- // Older saves include a prepaid 10 gold fee that cancellation still refunds.
+ // Prepaid saves retain their original target and cancellation refund.
  const a=r.active
- if(a!==undefined&&(!a||typeof a!=='object'||!researchChoices(s).includes(a.id)||!int(a.progress)||a.total!==technology(a.id)!.points||a.progress>=a.total||typeof a.delegated!=='boolean'||!a.cost||!['materials','supplies','data','gold'].every(k=>int(a.cost[k as keyof typeof a.cost]))||a.cost.materials!==0||a.cost.supplies!==0||![0,10].includes(a.cost.gold)||![a.total,Math.ceil(a.total*.95)].includes(a.cost.data)||(a.delegated&&a.cost.data!==a.total)||s.jobs.some(j=>j.kind==='research')))throw Error('Invalid active research.')
+ const points=a&&technology(a.id)?.points
+ if(a&&points){
+  const focused=Math.ceil(points*.95)
+  const prepaid=a.cost?.data
+  if(prepaid===0){
+   if(a.cost.gold!==0||a.total!==points&&(a.delegated||a.total!==focused))throw Error('Invalid research target.')
+  }else if(a.total!==points||prepaid!==points&&(a.delegated||prepaid!==focused))throw Error('Invalid prepaid research.')
+ }
+ if(a!==undefined&&(!a||typeof a!=='object'||!researchChoices(s).includes(a.id)||!int(a.progress)||a.progress>=a.total||typeof a.delegated!=='boolean'||!a.cost||!['materials','supplies','data','gold'].every(k=>int(a.cost[k as keyof typeof a.cost]))||a.cost.materials!==0||a.cost.supplies!==0||![0,10].includes(a.cost.gold)||s.jobs.some(j=>j.kind==='research')))throw Error('Invalid active research.')
 }
 export const operations={
  salvage:{tech:'metallurgy',name:'Reclaim alloy',cost:{data:20},benefit:'Gain 40 materials.'},
