@@ -121,6 +121,14 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }else if(s.outposts.includes(t.id)&&!site){
          add('beam',x+.15,y+.21,z,.53,.42,.48,0xbc8656)
          add('roof',x+.15,y+.52,z,.49,.27,.49,0x236056)
+       }else if(s.campaign.sites[t.id]){
+         // A brass signal mast and two salvage crates stand above the grass.
+         add('beam',x,y+.48,z,.07,.96,.07,0x453322)
+         add('beam',x,y+.95,z,.22,.22,.22,0xffcf4c,Math.PI/4)
+         for(const i of [-1,1]){
+           add('beam',x+.25*i,y+.15,z+.08*i,.4,.3,.36,0x5c4329)
+           add('beam',x+.25*i,y+.29,z+.08*i,.09,.05,.38,0xe5b45a)
+         }
        }else if(t.terrain==='ridge'){
          for(let i=0;i<3;i++){
            const a=x+(i-1)*.4,b=z+i%2*.26-.13,h=i===1?1.15+n:.78+n*.44
@@ -215,7 +223,9 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }
        if(marks.base){
          const node=badge(marks.important?'landmark':'deposit',.51)
-         node.textContent=marks.base;if(hostile)node.style.background='#832a22'
+         node.textContent=marks.base
+         if(s.campaign.sites[t.id])node.classList.add('find')
+         if(hostile)node.style.background='#832a22'
          node.style.opacity=live?'1':'.72'
        }
        if(marks.units){

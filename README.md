@@ -32,24 +32,23 @@ Production files are emitted to `dist/` and can be served by any static host.
 
 Play is open-ended. You can continue past turn 50, complete research and conquer rival capitals without ending your world. Losing Ironhaven ends play. Find frontier reports, logistics and repairs under Menu → Realm. Select Knowledge or Research to choose a discovery.
 
-Every new world generates a seeded 50 × 50 hex map (2,500 tiles). The village starts at the center with 180 villagers, 20 militia, a basic workshop and a scouting airship. Nearby resources are guaranteed, while the rest of the world varies with the seed.
+Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Ten Laser Musketeers and five Sappers form Company 1, with five more troops in reserve. The company costs three gold and three food per turn in field upkeep. Choose any combination of these opening moves.
 
-1. Open **Manage village** or click the village on the map. The council window has Construction, Troops, and Research & Development tabs.
-2. Commission investments using shared reserves and four project crews. Train 25 villagers per recruitment project.
-3. Drag the world to pan; scroll or use the buttons to zoom. Use Home, Airship, or the coordinate fields to navigate without dragging.
-4. Select a destination within the outlined flight range and choose **Scout selected sector**, or use the six directional controls. The airship flies up to four hexes per turn over any terrain and reveals two hexes around its entire route.
-5. Unknown tiles conceal terrain, deposits, and rivals. Previously explored tiles remain charted but dim outside current sight. The village reveals a radius of three; outposts reveal two.
-6. Construct extractors on visible, controlled resource deposits. Build outposts within three hexes of a completed settlement to extend influence. Outposts never become cities.
-7. End turns to collect income, progress projects and restore airship range. Completed projects start producing on the following turn.
+- **Explore.** Select one of the two gold expedition beacons or open Frontier. Send the Pioneer and spend one move to search. Each starting site is reachable and searchable on turn one. Further sites appear through exploration.
+- **Expand.** Select the company badge and move to a highlighted tile. Its Sappers can build a checkpoint within three hexes of a connected settlement. A checkpoint near a foundry lets you restart it for 80 gold once construction finishes.
+- **Deal with a village.** Trade, negotiate protection, or march next door to fight. A roaming Automata patrol can contest a nearby materials deposit during turns 2–4. Defeating it yields 90 materials and 25 gold. A neutral village requesting protection also opens trade for free. Early rival scouts can be intercepted before they locate Ironhaven.
+- **Develop.** The Granary, Workshop, Archive, Trading Post and Barracks cost 12, 14, 16, 18 and 18 production respectively. The Trading Post earns eight gold per turn. Barracks cut the Army Assembler gold price by 20%. Research runs independently of construction.
 
-Costs are charged immediately. Troop training reserves villagers and adds supply upkeep on completion. Cancelling a project refunds costs and reserved villagers. Power is capacity; pending projects reserve their operating requirements.
+Expeditions can rescue 45 civilians, recover 70 materials and 20 gold, deploy five Musketeers, or bank 18 research points. Recovered machinery adds five base production for three turns. A merchant caravan buys 40 food for 20 gold once per turn in the Treasury for three turns, including the turn it arrives.
+
+Older saves retain their terrain and existing armies. Construction progress scales to the revised costs. Open `/?fresh=1` to try the new opening without replacing a save.
 
 ## Council and delegation
 
 Open **Council & delegation** beside Manage village. Every leader starts **Off**. **Advise** proposes a project without spending; **Approve current advice** executes it immediately. **Automate** carries out one eligible order at turn end. You can skip a leader for one turn or switch them off at any time.
 
-- **Mara Voss, Marshal:** explores nearby or toward a chosen direction using the airship's remaining movement. Pathfinder reduces delegated flight cost from 8 to 4 supplies. Known rival territory is avoided; unseen terrain/resources are not used to choose routes. Manual flying remains free.
-- **Ivo Calder, Steward:** prioritizes balanced development, materials, supplies, or power. Salvage Engineer saves 10% of materials on delegated construction. Only visible, controlled deposits are eligible. The Steward does not recruit troops or found outposts.
+- **Mara Voss, Marshal:** explores nearby or toward a chosen direction using the Pioneer's remaining movement. Pathfinder reduces delegated scouting cost from 8 to 4 supplies. Known rival territory is avoided; unseen terrain/resources are not used to choose routes. Manual scouting remains free.
+- **Ivo Calder, Steward:** prioritizes balanced development, towns, materials, food or gold. Salvage Engineer saves 10% of materials on delegated construction. Only visible, controlled deposits are eligible. The Steward does not recruit troops or found outposts.
 - **Dr. Elara Quill, Scholar:** prioritizes discoveries in one of five disciplines, balances exploration, improves extraction, or conserves knowledge. Priorities bias future discoveries. Archive Specialist advances delegated breakthroughs 25% faster and reduces extraction refinements by one turn.
 
 Set separate material, supply, and data spending caps and reserves for each leader. Orders resolve in **Steward → Scholar → Marshal** order **before production income**, using the same validation and forecast as the displayed plan. Each leader can act once per turn, including approved advice. Cancelling a commissioned project refunds resources but does not restore that council action or allowance during the same turn. Reports retain the most recent eight turns and explain executions, advice, and blocked orders.
@@ -60,15 +59,9 @@ Existing world saves automatically gain the council with all positions Off; thei
 
 ## Saves and new worlds
 
-The world seed, explored hexes, airship position and remaining movement, economy, and work orders autosave under `ashfall-save-v2`. Reloading preserves the same world. **New random world** asks before replacing the current campaign. Version 1 prototype saves remain under their original key and are not silently overwritten; they cannot be loaded into the new map rules.
+The world seed, explored hexes, Pioneer position and remaining movement, economy, and work orders autosave under `ashfall-save-v2`. Reloading preserves the same world. **New random world** asks before replacing the current campaign. Version 1 prototype saves remain under their original key and are not silently overwritten; they cannot be loaded into the new map rules.
 
-## Current scope
-
-Implemented: seeded world generation, fog of war, airship reconnaissance, pan/zoom, coordinate navigation, village council, investments, research, recruitment, outposts and influence, extraction, power, work orders, event updates and local saves.
-
-Rival enclaves are static and hidden until discovered. Field armies, army customization, tactical battles, rival AI, conquest and victory/defeat are still future milestones. Additional cities will come from conquest, not outpost upgrades.
-
-All artwork is procedural Canvas/CSS. Fonts are bundled locally. There is no backend, account, analytics, or external font service.
+Fonts are bundled locally. There is no backend, account, analytics, or external font service.
 
 ## Architecture
 
@@ -84,7 +77,7 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 ## Validation
 
-`npm test` covers 2,500-tile generation, seeded reproducibility, viable openings across 50 seeds, visibility and remembered terrain, flight limits and reset, hidden construction rejection, outpost sight, investment accounting, recruitment, refunds, power, the opening loop, and exact world/save restoration. `npm run build` performs strict TypeScript checking and a production build. Phaser emits the expected engine bundle-size advisory.
+`npm test` covers 2,500-tile generation, seeded reproducibility, viable openings across 50 seeds, visibility and remembered terrain, movement limits and reset, hidden construction rejection, outpost sight, investment accounting, recruitment, refunds, power, the opening loop, and exact world/save restoration. `npm run build` performs strict TypeScript checking and a production build. Phaser emits the expected engine bundle-size advisory.
 
 ## Next milestones
 
@@ -96,7 +89,7 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 Open [a practice battle](https://steel-and-alloy-combat.vercel.app/?battle=1) to choose six five-person squads without touching your autosave. Reload to restart.
 
-In a campaign, deploy a squad or the entire garrison from Armies. Move next to a neutral village or rival capital, select it and choose **Command battle**. Starting costs one campaign move. Auto-resolution is also available if the company meets the strength requirement.
+Start with Company 1 or deploy more squads from Armies. Move next to a neutral village or rival capital, select it and choose **Command battle**. Starting costs one campaign move. Auto-resolution is also available if the company meets the strength requirement.
 
 On the 11×11 board, select a blue squad and click a highlighted square to move. Highlighted tiles show the total action point cost. Gold outlines mark attack range. The red number previews casualties. Shields reduce damage by one, with a minimum of one. End the round to let defenders act. Up to eight squads per side can deploy at once. Reserves enter between rounds as spaces open.
 

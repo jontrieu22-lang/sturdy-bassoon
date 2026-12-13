@@ -1,3 +1,4 @@
+import {collectFind} from './expeditions'
 import {CAPITAL,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,type Army} from './realm'
 import {companyRoster,recordLosses,materialCosts} from './roster'
@@ -10,9 +11,9 @@ export const factions=[
  {home:'43,12',name:'Brasswatch',style:'Mercantile',income:10,size:22},
  {home:'37,43',name:'Cinderhold',style:'Industrial',income:8,size:36}
 ]
-export type Force={id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Force={patrol?:string,id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export function campaign(){
- return {repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>({home:f.home,gold:40,located:false,pact:0})),
+ return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],rivals:factions.map(f=>({home:f.home,gold:40,located:false,pact:0})),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
 }
 export type Campaign=ReturnType<typeof campaign>
@@ -95,15 +96,17 @@ export function truce(s:State,home:string){
  return n
 }
 export function exploreSite(s:State,id:string){
- if(!s.campaign.sites[id]||s.scout.tile!==id||!s.scout.moves||s.battle)return s
+ if(s.campaign.result||forceAt(s,id)||!s.campaign.sites[id]||s.scout.tile!==id||!s.scout.moves||s.battle)return s
  const n=structuredClone(s),site=n.campaign.sites[id]
  delete n.campaign.sites[id];n.scout.moves--
  const roll=seededRandom(s.seed+hex(s,id).q+hex(s,id).r*50)()
- let report=''
- if(site==='Vault colony'){n.civilians+=60;report='60 settlers joined Ironhaven'}
- else if(roll<.2){n.scout.moves=0;report='Collapsed tunnels ended the expedition'}
- else if(roll<.6){n.stock.materials+=180;report='Recovered 180 materials'}
- else {n.stock.data+=90;n.realm.gold+=60;report='Recovered 90 knowledge and 60 gold'}
+ let report=collectFind(n,id,site)
+ if(!report) {
+   if(site==='Vault colony'){n.civilians+=60;report='60 settlers joined Ironhaven'}
+   else if(roll<.2){n.scout.moves=0;report='Collapsed tunnels ended the expedition'}
+   else if(roll<.6){n.stock.materials+=180;report='Recovered 180 materials'}
+   else {n.stock.data+=90;n.realm.gold+=60;report='Recovered 90 knowledge and 60 gold'}
+ }
  n.log=[site+' · '+report,...n.log].slice(0,30)
  return n
 }
@@ -177,7 +180,61 @@ function battle(s:State,f:Force,id:string,news:string[]){
    }else news.push('Company attacked at '+id+'.')
  }
 }
+// Local patrols contest a vein. They never pursue the capital or force combat.
+function localFrontier(s:State,news:string[]){
+ if(!s.frontierMap||s.turn>6)return
+ const rng=seededRandom(s.seed^0x92ac47)
+ const arrival=2+Math.floor(rng()*3)
+ const scoutTurn=3+Math.floor(rng()*4)
+ const home=hex(s,CAPITAL)
+ const open=(t:Tile)=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&s.scout.tile!==t.id&&
+   !s.realm.villages[t.id]&&!s.outposts.includes(t.id)&&!s.jobs.some(j=>j.tile===t.id)&&!s.campaign.sites[t.id]
+ if(s.turn===arrival){
+   const village=Object.keys(s.realm.villages)[0]
+   if(!village)return
+   const vein=world(s).filter(t=>distance(t,home)===3&&t.resource==='materials'&&t.terrain==='waste'&&open(t)&&!s.extractors.includes(t.id))
+     .sort((a,b)=>dist(s,a.id,village)-dist(s,b.id,village))[0]
+   if(!vein)return
+   const v=s.realm.villages[village]
+   s.campaign.forces.push({id:s.campaign.serial++,tile:vein.id,goal:vein.id,owner:'',kind:'Automata',count:10,patrol:village})
+   news.push(v.status==='Neutral'&&!v.trade&&!v.patron?v.name+' asks for protection. Clear the Automata at '+vein.id+' to open free trade.':'Automata guard the materials at '+vein.id+'. Defeat them for salvage.')
+ }
+ if(s.turn===scoutTurn&&rng()<.5){
+   const rival=s.campaign.rivals[Math.floor(rng()*s.campaign.rivals.length)]
+   if(!rival||rival.pact||s.realm.cities.includes(rival.home))return
+   const tile=world(s).find(t=>distance(t,home)===4&&t.terrain==='waste'&&open(t)&&neighbors(s,t.id).some(x=>distance(x,home)===3))
+   if(tile){
+     spawn(s,tile.id,'Scout',5,CAPITAL,rival.home)
+     news.push(ownerName(rival.home)+' scouts approaching Ironhaven.')
+   }
+ }
+}
+
+export function patrolReward(s:State,f:Force){
+ if(!f.patrol)return ''
+ const v=s.realm.villages[f.patrol]
+ s.stock.materials+=90
+ s.realm.gold+=25
+ let report=' · +90 materials and +25 gold'
+ if(v?.status==='Neutral'&&!v.patron&&!v.trade){
+   v.trade=true
+   report+=' · '+v.name+' opened trade (+4 gold/turn)'
+ }
+ return report
+}
+
 function operate(s:State,f:Force,news:string[]){
+ if(f.patrol){
+   if(s.realm.armies.some(a=>dist(s,a.tile,f.tile)<=1))return
+   const options=neighbors(s,f.goal).filter(t=>dist(s,t.id,CAPITAL)===3&&!s.realm.villages[t.id]&&
+     !s.campaign.sites[t.id]&&!forceAt(s,t.id)&&t.id!==s.scout.tile&&!s.outposts.includes(t.id)&&
+     !s.realm.armies.some(a=>a.tile===t.id)&&!s.jobs.some(j=>j.tile===t.id))
+   if(f.tile===f.goal){
+     if(options.length)f.tile=options[s.turn%options.length].id
+   }
+   else if(!forceAt(s,f.goal)&&s.scout.tile!==f.goal&&!s.realm.armies.some(a=>a.tile===f.goal))f.tile=f.goal
+   return
+ }
  const rival=s.campaign.rivals.find(r=>r.home===f.owner)
  if(rival?.pact){
    const core=s.campaign.forces.find(u=>u.kind==='Core'&&dist(s,u.tile,f.tile)<=1)
@@ -255,7 +312,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  }
  // Frontier signals vary with the world seed and pause while sites await exploration.
  const signal=seededRandom(s.seed^Math.imul(s.turn,0x9e3779b1))
- if(Object.keys(c.sites).length<5&&signal()<1/6){
+ if(Object.values(c.sites).filter(site=>site==='Vault colony'||site==='Lost metropolis').length<5&&signal()<1/6){
    const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.realm.villages[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
    const rng=seededRandom(s.seed+s.turn)
    const t=candidates[Math.floor(rng()*candidates.length)]
@@ -273,10 +330,11 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
    if(factory){s.stock.materials+=90;events.push('Autonomous foundry cycle · +90 materials.')}
  }
  frontier(s,events)
+ localFrontier(s,events)
  const seen=visibleTiles(s)
  for(const f of c.forces){
    if(f.kind==='Core'&&!s.explored.includes(f.tile))s.explored.push(f.tile)
-   if(seen.has(f.tile)&&dist(s,f.tile,f.goal)<=2)events.push(f.kind+' at '+f.tile+' approaching '+(s.realm.villages[f.goal]?.name??'Ironhaven')+'.')
+   if(!f.patrol&&seen.has(f.tile)&&dist(s,f.tile,f.goal)<=2)events.push(f.kind+' at '+f.tile+' approaching '+(s.realm.villages[f.goal]?.name??'Ironhaven')+'.')
  }
  checkResult(s)
  c.reports=[...events.map(e=>'T'+s.turn+' · '+e),...c.reports].slice(0,24)

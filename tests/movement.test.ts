@@ -1,10 +1,11 @@
+import {reserveStart} from './reserves'
 import {speed} from "../src/realm"
 import {expect,it,vi} from 'vitest'
 import {CAPITAL,initialState,tileById,endTurn,serialize,deserialize} from '../src/game'
 import {destinations,moveUnit,tokenUnit} from '../src/movement'
 
 it('separates companies on the same hex and enforces their movement budgets',()=>{
- const s=initialState(42)
+ const s=reserveStart(42)
  for(const id of [1,2])s.realm.armies.push({tile:CAPITAL,id,spent:0,count:10,leader:false,heavy:true})
  expect(tokenUnit(s,CAPITAL,false)).toBeUndefined()
  expect(tokenUnit(s,CAPITAL,true)).toBe(0)
@@ -30,7 +31,7 @@ it('selecting the Pioneer only previews costs until the destination is chosen',(
  expect(destinations(n,unit).has('24,25')).toBe(false)
 })
 it('moves directly over multiple hexes with the displayed cost and respects obstacles',()=>{
- const s=initialState(42)
+ const s=reserveStart(42)
  s.realm.armies.push({tile:CAPITAL,id:1,spent:0,count:20,leader:false,heavy:true})
  expect(destinations(s,1).get('27,25')).toBe('2 moves')
  const n=moveUnit(s,1,'27,25')
@@ -42,7 +43,7 @@ it('moves directly over multiple hexes with the displayed cost and respects obst
 })
 it('scales daily AP and saves fractional progress for huge companies',()=>{
  for(const [count,period] of [[101,2],[151,3]]){
-   let s=initialState(42)
+   let s=reserveStart(42)
    s.troops=count
    const a={tile:CAPITAL,id:1,spent:0,count,leader:false,heavy:false}
    s.realm.armies.push(a)

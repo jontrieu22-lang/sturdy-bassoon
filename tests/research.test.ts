@@ -1,3 +1,4 @@
+import {reserveStart} from './reserves'
 import {startCombat} from '../src/deployment'
 import {describe,it,expect} from 'vitest'
 import {initialState,endTurn,serialize,deserialize,startJob,blocked,income,power,setCouncilOrder,councilPlan,approveAdvice,world,facility,restart,groundRoutes,CAPITAL,distance,type State} from '../src/game'
@@ -8,7 +9,7 @@ import {townQuote,buildTown} from '../src/towns'
 import {armyRoutes} from '../src/movement'
 import {exercise,beginBattle,researchAbility,roles,role} from '../src/battle'
 import {learn} from './researchFixtures'
-function rich(seed=42){const s=initialState(seed);s.stock={materials:100000,supplies:100000,data:100000};s.realm.gold=100000;return s}
+function rich(seed=42){const s=reserveStart(seed);s.stock={materials:100000,supplies:100000,data:100000};s.realm.gold=100000;return s}
 function finish(s:State){for(let i=0;s.research.active&&i<1000;i++)s=endTurn(s);return s}
 function offer(s:State,id:string){s.research.offers=[id,...eligible(s.research).map(t=>t.id).filter(x=>x!==id)].slice(0,3);return s}
 

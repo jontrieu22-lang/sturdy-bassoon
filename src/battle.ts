@@ -1,5 +1,5 @@
 import {hasTechnology} from './research'
-import {breakPact,removeForce,visibleForce,commander} from './campaign'
+import {breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
 import {distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {speed,strength,outcomes,settleVillage} from './realm'
 
@@ -248,10 +248,11 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
  a.experience=members.map(x=>Math.min(4,x.xp))
  n.troops-=lost
  if(!a.count)n.realm.armies=n.realm.armies.filter(u=>u.id!==a.id)
+ let salvage=''
  if(b.force){
    const f=n.campaign.forces.find(x=>x.id===b.force)
    if(f)f.count=remaining(b,true)
-   if(outcome==='Victory')removeForce(n,b.force)
+   if(outcome==='Victory'&&f){salvage=patrolReward(n,f);removeForce(n,b.force)}
  }
  if(outcome==='Victory'){
    if(b.city){
@@ -263,7 +264,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat'){
    if(b.city||choice==='Claimed')a.tile=b.target
  }
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
- n.log=[b.name+' · '+(outcome||'Retreat')+' · '+lost+' troops lost',...n.log].slice(0,30)
+ n.log=[b.name+' · '+(outcome||'Retreat')+' · '+lost+' troops lost'+salvage,...n.log].slice(0,30)
  delete n.battle
  return n
 }
@@ -273,6 +274,7 @@ export function exercise(s:State,ironbridge=false,terrainSeed=s.seed,demo=false)
  const home=tileById(CAPITAL,s)!
  const hex=world(s).find(t=>distance(t,v)===1&&distance(t,home)===2)!
  const n=structuredClone(s)
+ n.realm.armies=[];n.realm.serial=1
  if(demo){
    n.troops=30
    n.realm.villages[target].defense=ironbridge?40:35

@@ -1,5 +1,6 @@
+import {siteDescription} from './expeditions'
 import {useState} from 'react'
-import {CAPITAL,distance,tileById,type State} from './game'
+import {CAPITAL,distance,facility,tileById,type State} from './game'
 import {repair,capacity,commander,expenses,factions,fieldNames,ownerName,reorganize,supplied,treaty,truce,visibleForce,connected} from './campaign'
 import {kinds,companyRoster} from './roster'
 import {roles} from './battle'
@@ -10,15 +11,34 @@ export function CampaignPanel({s,commit,center}:{center:(id:string)=>void}&Props
  const [tab,setTab]=useState('Frontier')
  const c=s.campaign,e=expenses(s)
  const contacts=c.forces.filter(f=>visibleForce(s,f.tile))
+ const home=tileById(CAPITAL,s)!
+ const nearby=s.turn<=5?s.explored.map(key=>tileById(key,s)!).filter(t=>distance(home,t)<=3):[]
+ const village=nearby.find(t=>s.realm.villages[t.id]?.status==='Neutral')
+ const foundry=nearby.find(t=>distance(home,t)===2&&facility(t)==='Foundry'&&!s.city.online.includes(t.id))
+ const sites=s.explored.filter(key=>c.sites[key])
  return <section className="campaign">
  <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?'Ironhaven fell':'Capital integrity · '+c.fort+'/100'}</h3>
  <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials</button>}</div>
  <div className="council-tabs">{['Frontier','Logistics','Reports'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
- <p>Intercept a marked force from an adjacent tile. At turn end, companies defend their tile automatically. Reserve troops defend Ironhaven. Ironhaven falls at zero integrity.</p>
- <div className="front-grid">{contacts.map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind} × {f.count}<br/>Locate {f.tile}</button>)}
- {Object.entries(c.sites).map(([key,name])=><button key={key} onClick={()=>center(key)}>◇ {name} · {key}<br/>Send Pioneer</button>)}</div>
- {!contacts.length&&<p>No hostile companies in sight.</p>}
+ {contacts.filter(f=>f.patrol).map(f=>{
+   const v=s.realm.villages[f.patrol!]
+   return <button className="crop" key={f.id} onClick={()=>center(f.tile)}>
+     <b>{v?.status==='Neutral'&&!v.trade&&!v.patron?v.name+' requests protection · Free trade upon victory':'Contested materials'}</b>
+     <small>Clear the patrol for 90 materials and 25 gold →</small>
+   </button>
+ })}
+ {sites.length>0&&<><h3>Pioneer expeditions</h3>
+ <div className="front-grid">{sites.map(key=><button key={key} onClick={()=>center(key)}>
+   <b>◇ {c.sites[key]} · {key}</b><br/>{siteDescription(c.sites[key])}<br/>View site →
+ </button>)}</div></>}
+ {(village||foundry)&&<><h3>Near Ironhaven</h3>
+ <div className="front-grid">
+   {foundry&&<button onClick={()=>center(foundry.id)}><b>Foundry · {foundry.id}</b><br/>Claim with a checkpoint and restart for +5 production per turn.</button>}
+   {village&&<button onClick={()=>center(village.id)}><b>{s.realm.villages[village.id].name} · {village.id}</b><br/>Trade or approach with a company to raid, subjugate or claim.</button>}
+ </div></>}
+ {contacts.some(f=>!f.patrol)&&<><p>Intercept a marked force from an adjacent tile. Reserve troops defend Ironhaven.</p>
+ <div className="front-grid">{contacts.filter(f=>!f.patrol).map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind} × {f.count}<br/>Locate {f.tile}</button>)}</div></>}
  <h3>Rival empires</h3>
  {factions.map((f,i)=>{
  const r=c.rivals[i]

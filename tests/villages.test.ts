@@ -1,3 +1,4 @@
+import {reserveStart} from './reserves'
 import {kinds} from '../src/assembly'
 import {improve,reinforce,specialty} from "../src/localRecruits"
 import {reserve} from "../src/realm"
@@ -6,7 +7,7 @@ import {initialState,endTurn,income,serialize,deserialize,influence,tileById,dis
 import {confront,goldRate,march} from '../src/realm'
 import {destinations} from '../src/movement'
 function setup(){
- const s=initialState(42),id=Object.keys(s.realm.villages)[0],v=tileById(id,s)!
+ const s=reserveStart(42),id=Object.keys(s.realm.villages)[0],v=tileById(id,s)!
  const start=world(s).find(t=>distance(t,v)===1&&distance(t,tileById(CAPITAL,s)!)===2)!
  s.realm.armies.push({id:1,tile:start.id,count:20,heavy:false,spent:0,leader:false})
  s.realm.serial=2

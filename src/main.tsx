@@ -1,8 +1,10 @@
+import {siteDescription} from './expeditions'
+import {groundRoutes} from './game'
 import {advantage} from './battleMap'
 import {Treasury} from './Treasury'
 import {adjusted} from './tax'
 import {ResearchPanel} from './ResearchPanel'
-import {hasTechnology,refitCompany,researchChoices,researchRate,researchBlocked,technology} from './research'
+import {hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
 import {CampaignPanel,CompanyTools,Diplomacy} from './CampaignPanel'
 import {visibleForce,exploreSite,ownerName} from './campaign'
@@ -84,15 +86,25 @@ function App(){
  const attacker=nearby.find(u=>u.id===army)??nearby.find(u=>!attackReason(s,id,u))??nearby[0]
  const suggestion=world(s).find(v=>seen.has(v.id)&&v.resource&&!influence(s,v)&&!blocked(s,'outpost',v.id))
  const d=district(s),c=s.city,active=c.active
- const turns=(i:number)=>Math.ceil((civicPlans[i][1]-c.progress[i])/d.production)
+ const turns=(i:number)=>{
+   const remaining=civicPlans[i][1]-c.progress[i]
+   const boosted=Math.min(s.campaign.machinery,Math.ceil(remaining/d.production))
+   return boosted+Math.ceil(Math.max(0,remaining-boosted*d.production)/d.normalProduction)
+ }
  const idle=active<0&&civicPlans.some((_,i)=>!built(s,i))
  const city=()=>{show('City');open('Ironhaven')}
  const windowOpen=!!panel&&panel!=='Sector'
  const header=[['Gold',r.gold,goldRate(s),Coins],['Food',s.stock.supplies,rate.supplies,Wheat],['Materials',s.stock.materials,rate.materials,Box],['Knowledge',s.stock.data,rate.data,Book]] as const
  const discovery=s.research.active
  const available=researchChoices(s).filter(key=>!researchBlocked(s,key)).length
- const researchStatus=discovery?technology(discovery.id)!.name+' · '+Math.ceil((discovery.total-discovery.progress)/researchRate(s))+' turns remaining':available+' available discoveries'
- const danger=s.campaign.forces.some(f=>visibleForce(s,f.tile))
+ const researchStatus=discovery?technology(discovery.id)!.name+' · '+researchTurns(s)+' turns remaining':available+' available discoveries'
+ const danger=s.campaign.forces.some(f=>!f.patrol&&visibleForce(s,f.tile))
+ const patrol=s.campaign.forces.find(f=>f.patrol&&(f.tile===id||f.patrol===id||f.goal===id))
+ const finds=s.explored.filter(key=>s.campaign.sites[key])
+ const route=known&&s.campaign.sites[id]?groundRoutes(s).get(id):undefined
+ const localPatrol=s.campaign.forces.find(f=>f.patrol)
+ const request=localPatrol?.patrol?r.villages[localPatrol.patrol]:undefined
+ const wantsHelp=request?.status==='Neutral'&&!request.patron&&!request.trade
  const enabled=councilRoles.filter(role=>s.council[role].mode==='automate')
  const end=()=>{
    const next=endTurn(s)
@@ -121,14 +133,14 @@ function App(){
        commit(next);select(key)
        if(next.troops<s.troops)tell('City captured · 10 troops lost')
        if(moving&&(next.realm.villages[key]?.status==="Claimed"||next.realm.armies.find(u=>u.id===moving)?.roster?.includes('sapper')&&!blocked(next,'outpost',key)))visit(key)
-       if(!moving&&facility(tileById(key,next)!))visit(key)
+       if(!moving&&(next.campaign.sites[key]||facility(tileById(key,next)!)||!blocked(next,'outpost',key)))visit(key)
      }else{
        aim(null)
        if(key===id||r.villages[key]&&s.explored.includes(key))visit(key)
      }
      return
    }
-   if(r.villages[key]&&s.explored.includes(key)){visit(key);return}
+   if((r.villages[key]||s.campaign.sites[key])&&s.explored.includes(key)){visit(key);return}
    const group=occupants(s,key)
    if(group.count===1)choose(key,group.pioneer?0:group.companies[0].id)
    else if(!group.count&&key===CAPITAL)city()
@@ -156,13 +168,28 @@ function App(){
  <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
  {moving===null&&(s.campaign.fort<100||danger)&&<button className="war-status alert" onClick={()=>open('Realm')}>{danger?'⚔ Hostiles in sight · ':''}Ironhaven {s.campaign.fort}%</button>}
+ {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0)&&
+   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+' requests help':'Contested materials':'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rival</span></div>
  <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {[CAPITAL,s.scout.tile,id].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===2?2:1} fill={['gold','white','none'][i]} stroke={i===2?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
+ {patrol&&<section className="relic">
+   <b>{wantsHelp?request.name+' requests protection':'Contested materials'}</b>
+   <p>Defeat the roaming Automata to secure the deposit at {patrol.goal} and salvage 90 materials and 25 gold.{wantsHelp?' The village will open trade for free (+4 gold per turn).':''}</p>
+   {patrol.tile!==id&&<button onClick={()=>center(patrol.tile)}>Locate patrol</button>}
+ </section>}
  {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {contact.kind} × {contact.count}</b>{engage}</section>}
- {known&&s.campaign.sites[id]&&<section className="relic"><b>{s.campaign.sites[id]}</b><p>Send the Pioneer to salvage resources or find survivors. A cave-in may end its turn.</p><button disabled={s.scout.tile!==id||!s.scout.moves} onClick={()=>{const next=exploreSite(s,id);commit(next);tell(next.log[0])}}>Explore · 1 move</button></section>}
+ {known&&s.campaign.sites[id]&&<section className="relic"><b>{s.campaign.sites[id]}</b><p>{siteDescription(s.campaign.sites[id])}</p>
+ {s.scout.tile===id?<button disabled={!s.scout.moves||!!contact} onClick={()=>{
+   const next=exploreSite(s,id)
+   commit(next);tell(next.log[0])
+   if(next.campaign.caravan>s.campaign.caravan)open('Treasury')
+ }}>{s.scout.moves?'Explore · 1 move':'Explore next turn'}</button>:
+ route?<button onClick={()=>commit(moveUnit(s,0,id))}>Send Pioneer · {route.length} moves{route.length===s.scout.moves?' · explore next turn':''}</button>:
+ <button onClick={()=>{choose(s.scout.tile,0);focus('scout')}}>Locate Pioneer</button>}
+ </section>}
  {known&&t.terrain==='ridge'&&<p>Mountain pass · +40% garrison defense</p>}
  <h2>{known?village?.name||t.name||site||land||(s.outposts.includes(id)?'Checkpoint':t.resource?names[t.resource]:t.terrain):'Uncharted land'}</h2>
  {village&&<section className="relic">
@@ -211,7 +238,7 @@ function App(){
  <button className="turn" onClick={()=>s.campaign.result?open('Realm'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
  <strong>{idle?'Choose production →':active>=0?civicPlans[active][0]+' · '+turns(active)+' turns':'Manage Ironhaven'}</strong>
- {idle?'Ironhaven has idle builders':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
+ {idle?'Ironhaven has idle builders':active>=0&&s.turn<6?'Send the Pioneer and company out':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
  {windowOpen&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
  {panel==='Treasury'&&<Treasury s={s} commit={commit}/>}
@@ -225,12 +252,13 @@ function App(){
  <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':civicPlans[active][0]}</span>
  <span>Worked tiles<strong>{d.worked.length} / {d.workers}</strong>One per 90 villagers</span></div>
  <p>{d.labs} labs · +{15*d.labs} knowledge &nbsp; {d.foundries} foundries · +{5*d.foundries} production &nbsp; {s.outposts.length} checkpoints · −{maintenance*s.outposts.length} gold / turn</p>
+ {s.campaign.machinery>0&&<p>Recovered machinery · +5 production for {s.campaign.machinery} turns</p>}
  <h3>Citizen priority</h3>
  <div className="council-tabs">{priorities.map((name,i)=><button key={i} aria-pressed={c.focus===i} className={c.focus===i?'active':''} onClick={()=>mutate(n=>n.city.focus=i)}>{name}</button>)}</div>
- <p>Tile yields per turn · +{d.food} food · +{d.production-4-d.foundries*5-(built(s,1)?4:0)} production · +{d.knowledge} knowledge</p>
+ <p>Tile yields per turn · +{d.food} food · +{d.worked.reduce((total,t)=>total+t.production,0)} production · +{d.knowledge} knowledge</p>
  <h3>{idle?'Choose production':'City production'}</h3>
- {civicPlans.map(([name,cost,benefit],i)=><button className="plan" key={name} disabled={built(s,i)||i===active} onClick={()=>{mutate(n=>n.city.active=i);close();tell(name+' started. Explore nearby land or end your turn.')}}>
- <span><b>{name}</b> · {c.progress[i]}/{cost}<br/>{benefit}</span><b>{built(s,i)?'Built':(active===i?'Building · ':'')+turns(i)+' turns'}</b></button>)}
+ {[0,1,2,5,6,3,4].map(i=>{const [name,cost,benefit]=civicPlans[i];return <button className="plan" key={name} disabled={built(s,i)||i===active} onClick={()=>{mutate(n=>n.city.active=i);close();tell(name+' started. Explore nearby land or end your turn.')}}>
+ <span><b>{name}</b> · {c.progress[i]}/{cost}<br/>{benefit}</span><b>{built(s,i)?'Built':(active===i?'Building · ':'')+turns(i)+' turns'}</b></button>})}
  <p>Switching preserves progress. Build checkpoints to claim more tiles, then improve deposits with extractors.</p>
  <details><summary>Worked tiles</summary>{d.worked.map(p=><button key={p.t.id} onClick={()=>center(p.t.id)}>{p.t.id} · {p.food} food · {p.production} production · {p.knowledge} knowledge</button>)}</details>
   {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level).map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
@@ -238,7 +266,10 @@ function App(){
  <div className="line">Market · +15 gold per turn<button disabled={r.market||!hasTechnology(s,'steam')||r.gold<80} onClick={()=>commit(buildMarket(s))}>{r.market?'Built':!hasTechnology(s,'steam')?'Requires Steam power':'Build · 80 gold'}</button></div></>:tab==='Army Assembler'?assembler:<>{header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}<p>Power used {power(s).used}/{power(s).capacity} · {s.outposts.length} checkpoints · {r.cities.length} captured cities</p></>}
  {orders}</>}
  {panel==='Research'&&<><ResearchPanel s={s} commit={commit}/><h3>Extraction refinements</h3>{project('research')}{orders}</>}
- {panel==='Armies'&&<>{assembler}
+ {panel==='Armies'&&<>
+ {s.turn<=5&&s.frontierMap&&r.armies[0]?.id===1&&<div className="relic"><b>Expeditionary company</b><p>Move alongside a village to engage. A company with Sappers can also build checkpoints.</p>
+ <button onClick={()=>{const u=r.armies[0];choose(u.tile,u.id);focus('selection')}}>Command Company {r.armies[0].id}</button></div>}
+ {assembler}
  {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {Math.ceil(u.count/5)} squads · {u.count} troops · {strength(s,u)} strength {protectedByCheckpoint(s,u.tile)?'(+10% checkpoint)':''} · {mobility(s,u)} · {pace(s,u)}</h3>
  <CompanyTools s={s} a={u} commit={commit}/>
  {!!u.casualties?.length&&<p>{u.casualties.length} casualties · {canRecover(s,u)?'Heal one random troop at turn end':'Rest in a friendly city or claimed village to heal one troop per turn'}</p>}

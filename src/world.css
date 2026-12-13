@@ -128,3 +128,6 @@
 .modal .treasury .policies button:disabled{opacity:.75}
 .modal .treasury .policies button[aria-pressed=true]{opacity:1;border-color:#f2cb82;background:#234b3f;color:#ffe4aa}
 @media(max-width:540px){.treasury .accounts{grid-template-columns:1fr}}
+.hex-mark.find{background:#583c16;border-color:#ffd670;color:#fff2bc;max-width:8em}
+.front-grid button{padding:12px;text-align:left;line-height:1.4}
+.front-grid button b{color:#ffdb8a}

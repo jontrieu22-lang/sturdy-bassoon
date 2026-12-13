@@ -16,7 +16,7 @@ export function markers(s:State,t:Tile){
   const name=village?village.name+(village.level?' ✦'.repeat(village.level):'')+(village.road?' ⇄':''):site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
   const state=village?.patron?'◆':village?({Neutral:'◇',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
   const force=visibleForce(s,t.id)
-  const signal=s.campaign.sites[t.id]
+  const signal=s.explored.includes(t.id)&&s.campaign.sites[t.id]
   const base=force?'⚔ '+force.kind+' '+force.count:signal?'◇ '+signal:[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
   const army=companies.length?'⚔'+companies.length:''
   const units=[pioneer?'⚒':'',army,troops?String(troops):''].filter(Boolean).join(' ')

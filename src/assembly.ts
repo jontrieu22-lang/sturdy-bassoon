@@ -1,5 +1,5 @@
 import {hasTechnology} from './research'
-import {CAPITAL,type State} from './game'
+import {built,CAPITAL,type State} from './game'
 import {reserve} from './realm'
 import type {Role} from './battle'
 
@@ -7,10 +7,11 @@ import {prices,kinds,materialCosts} from './roster'
 export {prices,kinds,materialCosts}
 export type Order=Record<Role,number>
 type OrderInput=Omit<Order,'sapper'>&{sapper?:number}
+export const squadPrice=(s:State,k:Role)=>built(s,6)?prices[k]*4/5:prices[k]
 export function quote(s:State,input:OrderInput){
  const order={sapper:0,...input}
  const count=kinds.reduce((sum,k)=>sum+5*order[k],0)
- const cost=kinds.reduce((sum,k)=>sum+prices[k]*order[k],0)
+ const cost=kinds.reduce((sum,k)=>sum+squadPrice(s,k)*order[k],0)
  const materials=kinds.reduce((sum,k)=>sum+materialCosts[k]*order[k],0)
  const recruits=Math.max(0,count-reserve(s))
  const error=kinds.some(k=>!Number.isSafeInteger(order[k])||order[k]<0)||!count?'Choose a squad':

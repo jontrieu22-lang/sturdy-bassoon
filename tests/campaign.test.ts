@@ -1,3 +1,4 @@
+import {reserveStart} from './reserves'
 import {startCombat} from '../src/deployment'
 import {learn} from './researchFixtures'
 import {it,expect} from 'vitest'
@@ -10,7 +11,7 @@ import {buildTown} from '../src/towns'
 import {destinations} from '../src/movement'
 
 function army(){
- const n=assemble(learn(initialState(42),'cavalry','artillery','roads'),{line:2,rider:1,battery:1})
+ const n=assemble(learn(reserveStart(42),'cavalry','artillery','roads'),{line:2,rider:1,battery:1})
  n.realm.gold=500
  return n
 }

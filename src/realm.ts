@@ -20,6 +20,7 @@ export function ledger(s:State){
    'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
    'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'&&v.level?localEconomy(v).gold:0),0),
    'Exchange and market':(built(s,4)?20:0)+15*Number(s.realm.market),
+   'Trading Post':built(s,5)?8:0,
    'Captured capitals':20*s.realm.cities.length,
    'Technology':30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))
  }

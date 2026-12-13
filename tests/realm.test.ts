@@ -1,3 +1,4 @@
+import {reserveStart} from './reserves'
 import {it,expect} from 'vitest'
 import {initialState,deserialize,serialize,visibleTiles,endTurn} from '../src/game'
 import {march,study,reserve,goldRate} from '../src/realm'
@@ -10,7 +11,7 @@ it('upgrades previous campaigns and starts discoveries for free',()=>{
  expect(done.research.completed).toContain('agriculture')
 })
 it('captures a rival once and accounts for casualties',()=>{
- const s=initialState(7);s.troops=80
+ const s=reserveStart(7);s.troops=80
  const a={id:1,count:70,spent:0,heavy:false,leader:false,tile:'6,7'}
  s.realm.armies.push(a);s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
  const n=march(s,a,'5,7');if(typeof n==='string')throw Error(n)

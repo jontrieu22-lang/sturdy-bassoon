@@ -1,3 +1,4 @@
+import {reserveStart} from './reserves'
 import {it,expect} from 'vitest'
 import {assessment,changePolicy,initialTax} from '../src/tax'
 import {initialState,endTurn,serialize,deserialize,district,income} from '../src/game'
@@ -5,9 +6,9 @@ import {ledger,goldRate} from '../src/realm'
 import {newTown} from '../src/townCity'
 import {reinforce} from '../src/localRecruits'
 
-it('preserves opening income, carries fractions and defaults older saves to Standard',()=>{
+it('accounts for opening company wages, carries fractions and defaults older saves to Standard',()=>{
  const s=initialState(42)
- expect(goldRate(s)).toBe(15)
+ expect(goldRate(s)).toBe(12)
  const raw=JSON.parse(serialize(s))
  delete raw.tax
  expect(deserialize(JSON.stringify(raw)).tax).toEqual(initialTax())
@@ -40,7 +41,7 @@ it('applies all four rates to both settlements and keeps food independent',()=>{
  }
 })
 it('deducts local recruits from the township and rejects overdrafts',()=>{
- const s=initialState(42),[id,v]=Object.entries(s.realm.villages)[0]
+ const s=reserveStart(42),[id,v]=Object.entries(s.realm.villages)[0]
  v.status='Claimed';v.level=1;v.city=newTown();v.city.population=3
  s.realm.armies.push({id:1,tile:id,count:5,spent:0,heavy:false,leader:false})
  expect(reinforce(s,id,1,4)).toBe(s)

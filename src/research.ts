@@ -68,6 +68,10 @@ export function drawResearch(r:Research,context:{labs:number;foundries:number;pr
 export function initialResearch(s:State,completed:string[]=[]):Research{return drawResearch({completed,offers:[],seed:(s.seed^0x52455345)>>>0,cycles:0,operationTurn:0},researchContext(s))}
 export const researchChoices=(s:State)=>[...s.research.offers,...technologies.filter(t=>t.guaranteedTurn&&s.turn>=t.guaranteedTurn&&!hasTechnology(s,t.id)).map(t=>t.id)]
 export const researchRate=(s:State,delegated=s.research.active?.delegated??false)=>Math.max(1,Math.floor(income(s).data*(delegated?1.25:1)))
+export function researchTurns(s:State){
+ const a=s.research.active
+ return a?Math.max(1,Math.ceil((a.total-a.progress-s.campaign.cachePoints)/researchRate(s))):0
+}
 export function researchTarget(s:State,id:string,actor?:CouncilRole){
  return Math.ceil(technology(id)!.points*(!actor&&s.personalFocus==='scholar'?.95:1))
 }
@@ -109,7 +113,10 @@ export function cancelDiscovery(s:State):State{
 }
 export function advanceResearch(s:State,messages:string[]){
  const a=s.research.active;if(!a)return
- a.progress=Math.min(a.total,a.progress+researchRate(s,a.delegated))
+ const points=a.progress+researchRate(s,a.delegated)
+ const bonus=Math.min(s.campaign.cachePoints,Math.max(0,a.total-points))
+ s.campaign.cachePoints-=bonus
+ a.progress=Math.min(a.total,points+bonus)
  if(a.progress<a.total)return
  if(s.research.saved===a.id)delete s.research.saved
  s.research.completed.push(a.id);delete s.research.active

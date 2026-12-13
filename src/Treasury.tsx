@@ -1,3 +1,4 @@
+import {tradeCaravan} from './expeditions'
 import type {State} from './game'
 import {ledger} from './realm'
 import {assessment,changePolicy,policies} from './tax'
@@ -11,6 +12,13 @@ export function Treasury({s,commit}:{s:State,commit:(n:State)=>void}){
  }
  return <section className="treasury">
   <div className="balance"><strong>{s.realm.gold} gold</strong><b>{signed(net)} per turn</b></div>
+  {s.campaign.caravan>0&&<section className="relic">
+    <b>Merchant caravan · {s.campaign.caravan} turns left</b>
+    <p>One trade each turn · {s.stock.supplies} food available</p>
+    <button disabled={s.stock.supplies<40||s.campaign.traded===s.turn} onClick={()=>commit(tradeCaravan(s))}>
+      {s.campaign.traded===s.turn?'Traded this turn':'Sell 40 food for 20 gold'}
+    </button>
+  </section>}
   <div className="accounts">
    <section><h3>Income</h3>{rows(income,1)}</section>
    <section><h3>Expenses</h3>{rows(costs,-1)}

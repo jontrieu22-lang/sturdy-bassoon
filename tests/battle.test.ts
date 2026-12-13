@@ -1,3 +1,4 @@
+import {reserveStart} from './reserves'
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells} from '../src/battleMap'
 import {it,expect} from 'vitest'
@@ -64,7 +65,7 @@ it('supports defeat and retreat without claiming a village',()=>{
  expect(n.realm.villages[b.target].status).toBe('Neutral')
 })
 it('stages reinforcements for a large city encounter and captures it once',()=>{
- const s=initialState(7)
+ const s=reserveStart(7)
  s.troops=98
  s.realm.armies.push({id:1,count:93,tile:'6,7',spent:0,heavy:false,leader:false})
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
