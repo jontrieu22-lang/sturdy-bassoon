@@ -2,7 +2,7 @@ import {reserveStart} from './reserves'
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells,openLayouts} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {buildCover,renameSquad,isVeteran,toggleHold,canAct,continuePractice,practiceMap,chooseDemoRoster,moveCosts,maxHP,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {resourcesLeft,coverLevel,buildCover,renameSquad,isVeteran,toggleHold,canAct,continuePractice,practiceMap,chooseDemoRoster,moveCosts,maxHP,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
 import {reserve} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
@@ -102,7 +102,7 @@ it('uses the same damage from every side for both teams',()=>{
      for(const step of [-11,-1,1,11]){
        const u={...v,enemy:!enemy,role:kind,hp:maxHP[kind],pos:60+distance*step}
        for(const role of ['line','rider','battery','sapper'] as const){
-         const expected={line:4,rider:role==='sapper'?4:6,battery:5}[kind]-Number(role==='sapper')
+         const expected={line:4,rider:role==='sapper'?4:6,battery:6}[kind]-Number(role==='sapper')
          expect(damage(b,u,{...v,role})).toBe(expected)
        }
      }
@@ -242,8 +242,8 @@ it('limits artillery at close range and reduces long shots on both sides',()=>{
    expect(inRange(b,u,46)).toBe(false)
    expect(inRange(b,u,47)).toBe(true)
    expect(inRange(b,u,48)).toBe(true)
-   expect(damage(b,u,v)).toBe(5)
-   expect(damage(b,u,{...v,pos:50})).toBe(4)
+   expect(damage(b,u,v)).toBe(6)
+   expect(damage(b,u,{...v,pos:50})).toBe(5)
  }
 })
 it('keeps every layout connected with open deployment lanes',()=>{
@@ -390,17 +390,17 @@ it('enforces practice budgets and resizes both companies without changing defend
  for(const bridge of [false,true]){
    const s=exercise(initialState(42),bridge,19,true)
    expect(chooseDemoRoster(s,[])).toBe(s)
-   expect(chooseDemoRoster(s,Array(6).fill('battery'))).toBe(s)
-   const large=chooseDemoRoster(s,Array(10).fill('line'))
+   expect(chooseDemoRoster(s,Array(7).fill('battery'))).toBe(s)
+   const large=chooseDemoRoster(s,Array(8).fill('line'))
    const b=large.battle!
-   expect(remaining(b)).toBe(50)
-   expect(large.realm.armies[0].roster).toHaveLength(50)
+   expect(remaining(b)).toBe(40)
+   expect(large.realm.armies[0].roster).toHaveLength(40)
    expect(new Set(b.squads.map(u=>u.id)).size).toBe(b.squads.length)
    expect(new Set(b.squads.map(u=>u.pos)).size).toBe(b.squads.length)
    expect(b.squads.every(u=>!b.walls.includes(u.pos))).toBe(true)
    for(const shape of ['Line','Spread','Wedge'] as const){
      const slots=formation(b,shape).squads.filter(u=>!u.enemy).map(u=>u.pos)
-     expect(new Set(slots).size).toBe(10)
+     expect(new Set(slots).size).toBe(8)
      expect(slots.every(p=>p>=0&&p<cells&&!b.walls.includes(p))).toBe(true)
    }
    const small=chooseDemoRoster(large,['sapper'])
@@ -461,7 +461,7 @@ it('retains the tactical features of each district across terrain rolls',()=>{
 })
 
 it('keeps map changes in practice deployment and avoids repeating the previous district',()=>{
- const s=chooseDemoRoster(exercise(initialState(42),false,42,true),Array(10).fill('line'))
+ const s=chooseDemoRoster(exercise(initialState(42),false,42,true),Array(8).fill('line'))
  const b=s.battle!
  const placed=place(b,b.squads[0].id,2)
  for(const name of openLayouts){
@@ -494,8 +494,46 @@ it('scales both teams at half HP before cover and uses rank-adjusted maximum',()
  for(const enemy of [true,false]){
    const u={...b.squads[0],enemy,role:'battery' as const,pos:33,hp:4}
    const v={...b.squads[0],enemy:!enemy,pos:37}
-   expect(forecast(b,u,v)).toMatchObject({power:3,loss:3})
-   expect(forecast(b,{...u,hp:8},v).loss).toBe(5)
+   expect(forecast(b,u,v)).toMatchObject({power:4,loss:4})
+   expect(forecast(b,{...u,hp:8},v).loss).toBe(6)
    if(!enemy)expect(forecast(b,{...u,xp:[25]},v).condition).toBeCloseTo(.2+.8*4/9)
  }
+})
+it('charges 25 for musketeers and 30 for each specialist',()=>{
+ expect(resourcesLeft(Array(8).fill('line'))).toBe(0)
+ for(const kind of ['battery','rider','sapper'] as const){
+   expect(resourcesLeft([kind])).toBe(170)
+   expect(resourcesLeft(['line','line',kind,kind,kind,kind,kind])).toBe(0)
+ }
+})
+it('applies cover before artillery strips one layer, even on the killing hit',()=>{
+ const b=demo().battle!,v=b.squads.find(u=>u.enemy)!
+ b.bonus=1;b.walls=[];b.cover=[37,39];b.fullCover=[37,39];b.builders={37:[11,12]}
+ const gun={...b.squads[0],pos:33,role:'battery' as const,hp:8,ap:2}
+ const other={...gun,id:99,pos:34}
+ v.pos=37;v.hp=9;v.role='line'
+ b.squads=[gun,other,v]
+ expect(forecast(b,gun,v)).toMatchObject({loss:4,coverChange:'Full → half cover'})
+ const half=act(b,gun.id,v.pos)
+ expect(coverLevel(b,37)).toBe(2)
+ expect(coverLevel(half,37)).toBe(1)
+ expect(half.builders?.[37]).toEqual([11])
+ expect(half.squads[2].hp).toBe(5)
+ const open=act(half,other.id,v.pos)
+ expect(open.squads.some(u=>u.enemy)).toBe(false)
+ expect(coverLevel(open,37)).toBe(0)
+ expect(coverLevel(open,39)).toBe(2)
+ expect(open.builders?.[37]).toEqual([])
+})
+it('credits a sapper for stopping enemy artillery and lets it rebuild destroyed cover',()=>{
+ const b=demo().battle!,u=b.squads[0],enemy=b.squads.find(v=>v.enemy)!
+ b.squads=[u,enemy];b.walls=[];b.cover=[];b.hills=[];b.troughs=[]
+ u.pos=33;u.role='sapper';u.hp=15
+ enemy.pos=37;enemy.role='battery';enemy.hp=8;enemy.ap=2
+ const after=nextRound(buildCover(b,u.id,u.pos))
+ expect(coverLevel(after,33)).toBe(0)
+ expect(after.squads[0].gains?.Protection).toBe(1)
+ const rebuilt=buildCover(after,u.id,u.pos)
+ expect(coverLevel(rebuilt,33)).toBe(1)
+ expect(rebuilt.builders?.[33]).toEqual([u.id])
 })

@@ -49,13 +49,14 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
    panel.current?.focus({preventScroll:true})
    panel.current?.scrollIntoView({block:'nearest'})
  },[target.pos])
- const {base,multiplier,condition,power,veteran,standard,drop,cover,fort,armor,loss}=forecast(battle,attacker,target)
+ const {base,multiplier,condition,power,veteran,standard,drop,cover,coverChange,fort,armor,loss}=forecast(battle,attacker,target)
  const adjusted=power-drop-cover-fort-armor
  return <div ref={panel} className={'attack-preview '+(below?'below':'above')} role="group" tabIndex={-1} aria-label="Attack preview"
   style={{left:'clamp(0px, calc('+center+'% - 112px), 100% - 224px)',
     ...(below?{top:(row+1)*100/columns+'%'}:{bottom:(columns-row)*100/columns+'%'})}}>
   <div className="attack-result"><b>{squadName(target)}</b><strong>−{loss} damage</strong></div>
   <div>Enemy HP <b>{target.hp} → {target.hp-loss}</b></div>
+  {coverChange&&<div>After impact · <b>{coverChange}</b></div>}
   {role(attacker)==='rider'&&<div>+1 movement AP after striking</div>}
   <details>
   <summary>Damage breakdown</summary>
@@ -153,7 +154,7 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[],map:Battle)=>void}){
  <span><Miniature kind={k}/></span><strong>{roles[k].name}</strong>
  <b>{squadCosts[k]} resources</b>
  <small>{maxHP[k]} HP · {roles[k].ap} AP · Move {roles[k].move}/AP · Range {roles[k].min}–{roles[k].max}</small>
- {k==='line'?'Ranged volleys':k==='rider'?'×1.5 except vs Sappers':k==='sapper'?'Armor and sandbags':'5×5 blind spot · 2 AP to fire'}
+ {k==='line'?'Ranged volleys':k==='rider'?'×1.5 except vs Sappers':k==='sapper'?'Armor and sandbags':'2 AP to fire · Strips cover'}
  </button>)}</div>
  <h2>Your company</h2>
  {order.length?<><p>Remove a unit to refund its full cost.</p>

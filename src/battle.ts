@@ -173,7 +173,7 @@ export const roles={
  line:{power:4,name:'Laser musketeers',symbol:'M',min:1,max:4,ap:2,move:2,tip:'A volley ends your turn. Less damage at 4+ tiles.'},
  rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:2,tip:'Strike once, even after moving at full range. Gain 1 movement AP immediately after paying the strike cost. ×1.5 damage except against armored Sappers.'},
  sapper:{power:4,name:'Sappers',symbol:'S',min:1,max:3,ap:2,move:2,tip:'Armor absorbs 1 damage and cancels the cavalry bonus. Firing ends activation. Builds checkpoints on the world map.'},
- battery:{power:5,name:'Arc artillery',symbol:'A',min:3,max:6,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Needs 2 AP. −1 damage at 6+ tiles.'}
+ battery:{power:6,name:'Arc artillery',symbol:'A',min:3,max:6,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Strips one layer of cover after each hit. Needs 2 AP. −1 damage at 6+ tiles.'}
 }
 export function role(u:Squad){return u.role??'line'}
 const callsigns=['Kestrel','Hearth','Falcon','Forge','Ember','Rook','Copper','Storm']
@@ -241,8 +241,10 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const rawLoss=u.hp>0?Math.min(v.hp,Math.max(1,power-drop-cover-fort-armor)):0
  const lastStand=rawLoss>=v.hp&&!v.standUsed&&legendOf(v)==='Last Stand'
  const loss=lastStand?v.hp-1:rawLoss
- const detail=[lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(legendOf(u)==='Eagle Eye'?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense'].filter(Boolean).join(' · ')
- return {loss,lastStand,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
+ const stripsCover=kind==='battery'&&cover>0
+ const coverChange=stripsCover?(cover===2?'Full → half cover':'Half cover removed'):''
+ const detail=[lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(legendOf(u)==='Eagle Eye'?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense',coverChange].filter(Boolean).join(' · ')
+ return {loss,lastStand,stripsCover,coverChange,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
 export type Beat={before:Battle,actor:number,path:number[],loss:number,lastStand?:boolean}
@@ -254,7 +256,7 @@ export function route(b:Battle,from:number,to:number){
  return path
 }
 function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
- const {loss,lastStand,power,drop,armor,fort,cover}=forecast(b,u,v)
+ const {loss,lastStand,stripsCover,coverChange,power,drop,armor,fort,cover}=forecast(b,u,v)
  beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,v.pos],loss,lastStand})
  // Pay the strike cost, then grant a movement point even after a full charge.
  u.ap=role(u)==='rider'?Math.max(0,u.ap-1)+1:0
@@ -274,9 +276,16 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
      if(builder&&at(i)>at(i+1))earn(builder,'Protection')
    }
  }
+ // Resolve protection and builder XP before stripping the outer layer.
+ if(stripsCover){
+   if(cover===2)b.fullCover=b.fullCover?.filter(p=>p!==v.pos)
+   else b.cover=b.cover.filter(p=>p!==v.pos)
+   const layers=b.builders?.[v.pos]
+   if(layers)layers.splice(cover-1)
+ }
  if(lastStand)v.standUsed=true
  v.hp-=loss
- b.log=[squadName(u)+' hit '+squadName(v)+' for '+loss+(lastStand?' · Last Stand!':v.hp?'.':' · unit lost.'),...b.log].slice(0,8)
+ b.log=[squadName(u)+' hit '+squadName(v)+' for '+loss+(lastStand?' · Last Stand!':v.hp?'.':' · unit lost.')+(coverChange?' '+coverChange+'.':''),...b.log].slice(0,8)
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
 }
 export const movementAP=(u:Squad)=>u.ap+Number(!!u.commandMove)
@@ -548,7 +557,7 @@ export function researchAbility(b:Battle,id:keyof typeof researchAbilities,unitI
 }
 
 export const practiceBudget=200
-export const squadCosts:Record<Role,number>={line:20,rider:25,battery:35,sapper:30}
+export const squadCosts:Record<Role,number>={line:25,rider:30,battery:30,sapper:30}
 export function resourcesLeft(order:Role[]){
  return order.reduce((left,k)=>left-squadCosts[k],practiceBudget)
 }

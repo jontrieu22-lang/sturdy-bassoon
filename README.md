@@ -180,7 +180,9 @@ You can also select a visible rival scout and choose **Attack scout**. A company
 | Laser musketeers | 10 | 2 | 1–4 | A volley ends activation. |
 | Iron Couriers | 12 | 3 | 1 | Can strike once even at zero AP and reposition with remaining moves. |
 | Sappers | 15 | 2 | 1–3 | Resists the Courier damage bonus. Build cover in battle and connected checkpoints on the map. |
-| Arc artillery | 8 | 2 | 3–6 | Fires over ruins. Requires two AP. Cannot fire inside its 5×5 blind spot. |
+| Arc artillery | 8 | 2 | 3–6 | Fires over ruins. Requires two AP. Cannot fire inside its 5×5 blind spot. Deals 6 base damage. Each hit removes one layer of cover after damage. |
+
+In practice you have 200 resources. Musketeers cost 25 each. Couriers, Sappers and artillery cost 30 each.
 
 ## Research MVP
 
