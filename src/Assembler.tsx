@@ -17,7 +17,7 @@ export function Assembler({s,buy}:{s:State,buy:(order:Order)=>void}){
  {kinds.filter(k=>canRecruit(s,k)).map(k=><div className="squad-option" key={k}>
   <span><Miniature kind={k}/></span>
   <div><b>{roles[k].name}</b><small>{squadPrice(s,k)} gold · {materialCosts[k]} materials · {maxHP[k]} HP</small>
-  <small>{{line:'Ranged infantry',rider:'Mechanical cavalry',battery:'Long-range support',sapper:'Builds checkpoints · Range 6 · Move 2/AP · −1 damage taken'}[k]}</small></div>
+  <small>{{line:'Ranged infantry',rider:'Mechanical cavalry',battery:'Long-range support',sapper:`Builds checkpoints · Range ${roles.sapper.max} · Move ${roles.sapper.move}/AP · −1 damage taken`}[k]}</small></div>
   <button aria-label={'Remove '+roles[k].name} disabled={!order[k]} onClick={()=>change(k,-1)}>−</button>
   <strong>{order[k]}</strong>
   <button aria-label={'Add '+roles[k].name} onClick={()=>change(k,1)}>+</button>
