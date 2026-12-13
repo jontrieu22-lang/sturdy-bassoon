@@ -1,6 +1,6 @@
 import {battleForce,forceStrength,initiative,interceptionLosses,survivingForce} from './campaign'
-import {result,unitsLeft} from './battle'
-import {companyUnits,damagePlan,lossLabel} from './roster'
+import {reserveChoices,result,unitsLeft,unitMax,squadSize} from './battle'
+import {healthCap,damagePlan,lossLabel} from './roster'
 import {strength} from './realm'
 import type {State} from './game'
 
@@ -18,7 +18,10 @@ export function attackForecast(s:State){
  const win=attack>=defense
  // Keep existing capture costs and the Marshal's field interception rate.
  const cost=f?interceptionLosses(f):b.city?10:3
- const units=companyUnits(a)
+ const units=[
+   ...b.squads.filter(u=>!u.enemy).map(u=>({hp:u.hp,max:unitMax(u),size:u.crew??squadSize})),
+   ...reserveChoices(b).map(u=>({hp:u.hp,max:healthCap(u.kind,u.xp),size:u.size}))
+ ]
  const plan=damagePlan(units,win?cost:Math.ceil(defense*.55),win)
  const enemy=win||!f?[]:survivingForce(f,Math.ceil(attack*.45))
  const enemyLost=win?unitsLeft(b,true):f?unitsLeft(b,true)-enemy.length:0

@@ -1,10 +1,11 @@
+import {healthCap} from '../src/roster'
 import {reserveStart} from './reserves'
 import {startCombat,place,formation} from '../src/deployment'
 import {battlefield,cells,openLayouts} from '../src/battleMap'
 import {it,expect} from 'vitest'
-import {resourcesLeft,coverLevel,buildCover,renameSquad,isVeteran,toggleHold,canAct,continuePractice,practiceMap,chooseDemoRoster,moveCosts,maxHP,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
+import {arrivalTiles,reinforce,withdrawUnit,fieldLimit,swapReserve,skipReserves,retreatCost,resourcesLeft,coverLevel,buildCover,renameSquad,isVeteran,toggleHold,canAct,continuePractice,practiceMap,chooseDemoRoster,moveCosts,maxHP,forecast,type Beat,range,route,beginBattle,exercise,act,damage,reach,inRange,stride,nextRound,remaining,result,resolveBattle} from '../src/battle'
 import {initialState,serialize,deserialize,visibleTiles} from '../src/game'
-import {reserve} from '../src/realm'
+import {reserve,speed} from '../src/realm'
 const demo=()=>{const s=exercise(initialState(42));s.battle=startCombat(s.battle!);return s}
 it('opens with four squads and spends AP only on legal moves',()=>{
  const s=demo(),b=s.battle!,u=b.squads[0]
@@ -61,7 +62,7 @@ it('supports defeat and retreat without claiming a village',()=>{
  expect(lost.realm.armies).toHaveLength(0)
  expect(lost.troops).toBe(0)
  const n=resolveBattle(s,'Retreat')
- expect(n.realm.armies[0].spent).toBe(1)
+ expect(n.realm.armies[0].spent).toBe(speed(n,n.realm.armies[0]))
  expect(n.realm.villages[b.target].status).toBe('Neutral')
 })
 it('stages reinforcements for a large city encounter and captures it once',()=>{
@@ -73,7 +74,12 @@ it('stages reinforcements for a large city encounter and captures it once',()=>{
  expect(b.reserve).toBe(53)
  expect(b.reinforcements).toBe(20)
  b.squads.shift()
- const later=nextRound(b)
+ const phase=nextRound(b)
+ expect(phase.reinforcing).toBe(true)
+ expect(skipReserves(phase).reserve).toBe(53)
+ expect(nextRound(phase)).toBe(phase)
+ const later=reinforce(phase,1,arrivalTiles(phase)[0])
+ expect(later.squads.at(-1)?.attacked).toBe(true)
  expect(later.reserve).toBe(48)
  later.squads=later.squads.filter(x=>!x.enemy);later.reinforcements=0
  const won=resolveBattle({...n,battle:later})
@@ -579,4 +585,69 @@ it('lets Sharpshooter bypass screens while retaining terrain, range and armor ru
  expect(inRange(b,u,35)).toBe(false)
  expect(inRange(b,u,v.pos)).toBe(true)
  expect(forecast(b,u,v).screenLoss).toBe(0)
+})
+
+it('blocks unaffordable retreat, charges exact funds and keeps deployment free',()=>{
+ const s=demo()
+ s.realm.gold=39
+ s.stock.supplies=20
+ expect(retreatCost(s).shortfall).toBe('Short by 1 gold')
+ expect(resolveBattle(s,'Retreat')).toBe(s)
+ s.realm.gold=40
+ s.stock.supplies=19
+ expect(resolveBattle(s,'Retreat')).toBe(s)
+ s.stock.supplies=20
+ const paid=resolveBattle(s,'Retreat')
+ expect([paid.realm.gold,paid.stock.supplies,paid.battle]).toEqual([0,0,undefined])
+ s.battle!.deploying=true
+ const free=resolveBattle(s,'Retreat')
+ expect([free.realm.gold,free.stock.supplies]).toEqual([40,20])
+})
+it('preserves withdrawn veterans across saves without counting them as casualties or field units',()=>{
+ const s=demo(),b=s.battle!,u=b.squads[0]
+ Object.assign(u,{nickname:'Ember',xp:Array(5).fill(60),hp:7})
+ expect(withdrawUnit(b,b.squads.find(v=>v.enemy)!.id)).toBe(b)
+ const n=withdrawUnit(b,u.id)
+ expect(fieldLimit(n)).toBe(7)
+ expect(remaining(n)).toBe(15)
+ const saved=deserialize(serialize({...s,battle:n}))
+ expect(retreatCost(saved).gold).toBe(30)
+ const returned=resolveBattle(saved,'Retreat')
+ const army=returned.realm.armies[0],index=army.honors!.findIndex(h=>h?.nickname==='Ember')
+ expect(index).toBeGreaterThanOrEqual(0)
+ expect(army.experience![index]).toBe(60)
+ expect(army.wounds![index]).toBe(healthCap('line',60)-7)
+ expect(army.count).toBe(20)
+ const last={...n,squads:n.squads.filter(v=>v.enemy||v.id===n.squads[0].id)}
+ expect(withdrawUnit(last,last.squads[0].id)).toBe(last)
+ last.squads=last.squads.filter(v=>v.enemy)
+ expect(result(last)).toBe('Defeat')
+ expect(resolveBattle({...s,battle:last}).realm.armies[0].count).toBe(5)
+})
+it('swaps a chosen reserve with its health, XP and identity intact',()=>{
+ const b=exercise(initialState(42)).battle!
+ b.reserve=10
+ b.waiting=[...Array(5).fill('rider'),...Array(5).fill('sapper')]
+ b.waitingXP=[...Array(5).fill(0),...Array(5).fill(60)]
+ b.waitingHonors=[...Array(5).fill(null),...Array(5).fill({nickname:'Forge'})]
+ b.waitingWounds=[...Array(5).fill(0),...Array(5).fill(2)]
+ const swapped=swapReserve(b,b.squads[0].id,1)
+ expect(swapped.squads.at(-1)).toMatchObject({nickname:'Forge',role:'sapper',hp:healthCap('sapper',60)-2})
+ expect(swapped.waiting).toEqual([...Array(5).fill('rider'),...Array(5).fill('line')])
+ expect(remaining(swapped)).toBe(remaining(b))
+})
+it('requires a replacement after a wipeout and prevents a fresh rider from striking',()=>{
+ const b=demo().battle!
+ b.squads=b.squads.filter(u=>u.enemy)
+ b.waiting=Array(5).fill('rider')
+ b.reserve=5
+ const phase=nextRound(b)
+ expect(result(phase)).toBeNull()
+ expect(skipReserves(phase)).toBe(phase)
+ expect(reinforce(phase,0,5)).toBe(phase)
+ const next=reinforce(phase,0,arrivalTiles(phase)[0])
+ const rider=next.squads.at(-1)!
+ expect(moveCosts(next,rider).size).toBeGreaterThan(0)
+ expect(inRange(next,rider,rider.pos+1)).toBe(false)
+ expect(next.reinforcing).toBe(false)
 })

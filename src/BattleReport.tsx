@@ -3,7 +3,7 @@ import {RankBadge} from './RankBadge'
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
-import {continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Squad} from './battle'
+import {retreatCost,survivorRoster,continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Squad} from './battle'
 import {graduate,ranks,serviceRecord,specialties,perks,legendaryPerks,excludedLegends,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
@@ -51,7 +51,8 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
  const liberation=outcome==='Victory'&&!b.force&&state.realm.villages[b.target]?.status==='Occupied'
  const village=!liberation&&outcome==='Victory'&&!b.practice&&!b.city&&!b.force
  const captured=liberation||b.city||choice==='Claimed'||!!b.practice
- const rows=b.squads.filter(u=>!u.enemy&&(u.source??1)>0).map(u=>serviceRecord(b,u,captured))
+ const cost=retreatCost(state),alive=unitsLeft(b)+(b.withdrawn?.length??0)
+ const rows=survivorRoster(b).filter(u=>!u.enemy&&(u.source??1)>0).map(u=>serviceRecord(b,u,captured))
  const ready=!!graduate(b,captured,decisions)
  const change=(id:number,fields:Decisions[number])=>set(old=>({...old,[id]:{...old[id],...fields}}))
  function confirm(){
@@ -62,7 +63,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
  return <dialog className="service-report" ref={dialog} aria-labelledby="report-title" onCancel={e=>{e.preventDefault();if(!outcome)cancel()}}>
   <small>{b.name} · {b.autoResolved?'AUTO-RESOLVE':'ROUND '+b.round}</small>
   <h2 id="report-title">{outcome||'Withdraw company?'}</h2>
-  <p>{unitLabel(unitsLeft(b))} left · {original-unitsLeft(b)} lost{wounded>0&&' · '+wounded+' wounded'}
+  <p>{unitLabel(alive)} left · {original-alive} lost{wounded>0&&' · '+wounded+' wounded'}
    {enemyLost>0&&<><br/>Enemy lost {unitLabel(enemyLost)}</>}
    {outcome==='Repelled'&&' · Your survivors withdrew.'}</p>
   {b.defending&&<p>{outcome==='Victory'?'Attack repelled.':'The attackers broke through.'} Only field companies retain experience.</p>}
@@ -71,6 +72,7 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
   {liberation&&<p>{b.name} is free. Production, trade and recruitment can resume.</p>}
   {village&&!choice?<><p>Choose the village’s fate to review promotions.{!b.autoResolved&&' Claiming it earns the unit that defeated the last defender 5 capture XP.'}</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
+   {!outcome&&cost.gold>0&&<p>Pay {cost.gold} gold and {cost.supplies} supplies. This company loses all remaining movement this turn.</p>}
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Destroyed units are lost permanently.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
    {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue,legendDue})=>{
      const draft=decisions[u.id],specialty=draft?.specialty

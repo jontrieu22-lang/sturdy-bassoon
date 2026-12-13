@@ -48,12 +48,13 @@ export function earn(u:Squad,event:keyof typeof awards){
 }
 export function serviceRecord(b:Battle,u:Squad,captured=false){
  const gains={...u.gains}
- if(!b.reinforcements&&!b.squads.some(v=>v.enemy)){
+ const withdrawn=b.withdrawn?.some(v=>v.id===u.id)
+ if(!withdrawn&&!b.reinforcements&&!b.squads.some(v=>v.enemy)){
    gains.Victory=awards.Victory
    if(xpOf(u)<100&&b.squads.some(a=>!a.enemy&&a.id!==u.id&&a.perks?.includes('Mentor')))gains.Mentor=awards.Mentor
    if(captured&&!b.force&&b.captor===u.id)gains.Capture=awards.Capture
  }
- if(!b.autoResolved&&b.squads.some(a=>a.id!==u.id&&legendOf(a)==='Inspiring Presence'&&range(a.pos,u.pos)<=2)){
+ if(!withdrawn&&!b.autoResolved&&b.squads.some(a=>a.id!==u.id&&legendOf(a)==='Inspiring Presence'&&range(a.pos,u.pos)<=2)){
    const bonus=Math.round(total(gains)/4)
    if(bonus)gains.Inspiration=bonus
  }
@@ -66,7 +67,7 @@ export function serviceRecord(b:Battle,u:Squad,captured=false){
 export type Decisions=Record<number,Honors & {picks?:Partial<Record<number,Perk>>}>
 export function graduate(b:Battle,captured:boolean,decisions:Decisions){
  const graduates:Squad[]=[]
- for(const u of b.squads){
+ for(const u of b.squads.concat(b.withdrawn??[])){
    if(u.enemy)continue
    if((u.source??1)<=0){graduates.push(u);continue}
    const {xp,nameDue,choiceDue,perkDue,legendDue}=serviceRecord(b,u,captured)

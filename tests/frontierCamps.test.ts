@@ -96,14 +96,14 @@ it('retains camp damage on withdrawal, pays only on victory and leaves deployed 
  fight.battle!.deploying=false
  fight.battle!.squads.find(u=>u.enemy)!.hp=1
  const n=reload(resolveBattle(fight,'Retreat'))
- expect(n.realm.gold).toBe(s.realm.gold)
+ expect(n.realm.gold).toBe(s.realm.gold-30)
  expect(forceAt(n,id)?.units?.[0].hp).toBe(1)
  n.realm.armies[0].spent=0
  const again=beginBattle(n,id,1)
  again.battle!.deploying=false
  again.battle!.squads=again.battle!.squads.filter(u=>!u.enemy)
  const win=reload(resolveBattle(again))
- expect(win.realm.gold).toBe(s.realm.gold+100)
+ expect(win.realm.gold).toBe(n.realm.gold+100)
  expect(forceAt(win,id)).toBeUndefined()
  expect(win.campaign.forces.some(f=>f.origin===id)).toBe(true)
 })
