@@ -112,8 +112,8 @@ export function reach(b:Battle,origin:number,limit:number,movement=true){
 export type Role='line'|'rider'|'battery'|'sapper'
 export const roles={
  line:{power:4,name:'Laser musketeers',symbol:'M',min:1,max:4,ap:2,move:2,tip:'A volley ends your turn. Less damage at 4+ tiles.'},
- rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:2,tip:'Strike once, even after moving at full range. Gain 1 movement AP immediately after paying the strike cost. ×1.5 damage against all units.'},
- sapper:{power:3,name:'Sappers',symbol:'S',min:1,max:3,ap:2,move:2,tip:'Armor absorbs 1 damage per hit. Firing ends activation. Builds checkpoints on the world map.'},
+ rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:2,tip:'Strike once, even after moving at full range. Gain 1 movement AP immediately after paying the strike cost. ×1.5 damage except against armored Sappers.'},
+ sapper:{power:4,name:'Sappers',symbol:'S',min:1,max:3,ap:2,move:2,tip:'Armor absorbs 1 damage and cancels the cavalry bonus. Firing ends activation. Builds checkpoints on the world map.'},
  battery:{power:5,name:'Arc artillery',symbol:'A',min:3,max:6,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Needs 2 AP. −1 damage at 6+ tiles.'}
 }
 export function role(u:Squad){return u.role??'line'}
@@ -160,7 +160,7 @@ export function canAct(b:Battle,u:Squad){
 export function forecast(b:Battle,u:Squad,v:Squad){
  const kind=role(u),d=range(u.pos,v.pos)
  const base=Math.ceil(roles[kind].power*(u.enemy?1:b.bonus))
- const multiplier=kind==='rider'?1.5:1
+ const multiplier=kind==='rider'&&role(v)!=='sapper'?1.5:1
  const drop=Number(kind!=='rider'&&d>=roles[kind].max)
  const armor=Number(role(v)==='sapper')+Number(v.specialty==='Sentinel')
  const veteran=Number(isVeteran(u))

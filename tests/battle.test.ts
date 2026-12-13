@@ -102,7 +102,7 @@ it('uses the same damage from every side for both teams',()=>{
      for(const step of [-11,-1,1,11]){
        const u={...v,enemy:!enemy,role:kind,hp:maxHP[kind],pos:60+distance*step}
        for(const role of ['line','rider','battery','sapper'] as const){
-         const expected={line:4,rider:6,battery:5}[kind]-Number(role==='sapper')
+         const expected={line:4,rider:role==='sapper'?4:6,battery:5}[kind]-Number(role==='sapper')
          expect(damage(b,u,{...v,role})).toBe(expected)
        }
      }
@@ -188,7 +188,7 @@ it('applies the cavalry multiplier before cover even at low health and zero AP',
    target.role=kind;target.hp=maxHP[kind]
    rider.hp=1
    const loss=1
-   expect(forecast(b,rider,target)).toMatchObject({base:4,multiplier:1.5,power:2,cover:1,loss})
+   expect(forecast(b,rider,target)).toMatchObject({base:4,multiplier:kind==='sapper'?1:1.5,power:kind==='sapper'?1:2,cover:1,loss})
    expect(act(b,rider.id,target.pos).squads[1].hp).toBe(target.hp-loss)
  }
 })

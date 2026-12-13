@@ -59,6 +59,7 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
    <div><dt>Base damage</dt><dd>{base}</dd></div>
    {multiplier>1&&<div><dt>Cavalry bonus</dt><dd>{base} × 1.5 = {Math.round(base*multiplier)}</dd></div>}
    {condition<1&&<div><dt>Wounded</dt><dd>{Math.round(condition*100)}% → {power-veteran-standard}</dd></div>}
+   {role(attacker)==='rider'&&role(target)==='sapper'&&<div><dt>Charge resisted</dt><dd>No bonus</dd></div>}
    {!!veteran&&<div><dt>Veteran</dt><dd>+1</dd></div>}
    {!!standard&&<div><dt>Legendary standard</dt><dd>+1</dd></div>}
    {!!drop&&<div><dt>Long range</dt><dd>−1</dd></div>}
@@ -159,7 +160,7 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[],map:Battle)=>void}){
  <span><Miniature kind={k}/></span><strong>{roles[k].name}</strong>
  <b>{squadCosts[k]} resources</b>
  <small>{maxHP[k]} HP · {roles[k].ap} AP · Move {roles[k].move}/AP · Range {roles[k].min}–{roles[k].max}</small>
- {k==='line'?'Ranged volleys':k==='rider'?'×1.5 damage vs all units':k==='sapper'?'Armor and sandbags':'5×5 blind spot · 2 AP to fire'}
+ {k==='line'?'Ranged volleys':k==='rider'?'×1.5 except vs Sappers':k==='sapper'?'Armor and sandbags':'5×5 blind spot · 2 AP to fire'}
  </button>)}</div>
  <h2>Your company</h2>
  {order.length?<><p>Remove a unit to refund its full cost.</p>
@@ -351,7 +352,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {active.holding?<><strong>Holding position</strong><p>{active.ap} AP left. Undo hold to resume orders this round.</p></>:<>
  <strong>{active.ap} AP left</strong>
  <p>{active.ap?`Move up to ${stride(b,active)} ${stride(b,active)===1?'tile':'tiles'} per AP on open ground.`:'No movement left this round.'}</p>
- <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'Strike for ×1.5 damage. Spend 1 AP if available, then gain 1 movement AP immediately.'}</p>
+ <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'Sappers resist the ×1.5 charge. Spend 1 AP if available, then gain 1 movement AP immediately.'}</p>
  {!active.attacked&&(role(active)==='rider'||active.ap>=(role(active)==='battery'?2:1))&&<span>{targets.length?`${targets.length} ${targets.length===1?'enemy is':'enemies are'} in range. Select a marked enemy to preview damage.`:'No enemy in attack range from here.'}</span>}
  {role(active)==='line'&&active.ap===2&&!active.attacked&&<span>Move for 1 AP to keep a shot. Moving for 2 AP leaves no shot.</span>}
  {role(active)==='battery'&&<span>Striped tiles are too close. The 5×5 blind spot includes diagonals.</span>}

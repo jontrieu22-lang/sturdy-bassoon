@@ -27,7 +27,7 @@ it('credits a single assist per contributor and stacks hit, elimination, victory
 })
 it('awards each sapper only its own cover layer and excludes damage that would overkill',()=>{
  const {b,first,second,enemy}=arena()
- first.role='sapper';second.role='sapper';enemy.role='rider'
+ first.role='sapper';second.role='sapper';enemy.role='rider';enemy.hp=12
  // Rider can only strike the unit on 56 from position 57 with no movement.
  enemy.ap=0
  const half=buildCover(b,first.id,56)
