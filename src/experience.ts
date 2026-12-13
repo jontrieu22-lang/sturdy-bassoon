@@ -8,6 +8,7 @@ export const ranks=[
  {name:'Legendary',xp:200,reward:'Standard · adjacent allies deal +1 damage'}
 ] as const
 export const rank=(score:number)=>ranks.filter(r=>score>=r.xp).at(-1)??ranks[0]
+export const nextRank=(score:number)=>ranks.find(r=>r.xp>score)
 export const specialties={Scout:'+1 tile per movement AP',Sentinel:'−1 incoming damage'} as const
 export type Honors={nickname?:string,specialty?:keyof typeof specialties}
 export const awards={Hit:2,Elimination:10,Assist:3,Construction:2,Upgrade:3,Protection:1,Capture:5,Victory:5}

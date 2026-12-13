@@ -91,7 +91,7 @@ UI commands call the simulation's validation rules; the same rules determine whe
 
 [Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. Survivors carry damage into the next fight and recover 20% of maximum HP per turn in a friendly city or claimed village.
 
-Select a company on the map to preview its health, strength, supply and unit ranks. Each unit has a short label within its company (M1, M2, C1, A1, S1). Veterans and elites show a gold star and their saved name or current battle callsign. Use the arrows to switch between companies on the same tile. Click the company heading to fold the preview.
+Select a company on the map to preview its health, strength, supply and unit ranks. Each unit has a short label within its company (M1, M2, C1, A1, S1). The blue bar under each unit’s health shows total XP against the next rank threshold and how much more the unit needs. Folded cards and shared tiles highlight the unit closest to promotion. Legendary units keep earning XP at max rank. Veterans and higher ranks show a gold star and their saved name or current battle callsign. Use the arrows to switch between companies on the same tile. Click the company heading to fold the preview.
 
 Select a company and click a highlighted ⚔ to see the target and movement cost. **Yes, engage** starts combat. **Cancel** or Escape keeps the company selected without spending movement.
 

@@ -9,7 +9,7 @@ import {useLayoutEffect,useRef,useState} from 'react'
 import {Shield,ShieldHalf,Mountain,Waves,Flag,ChevronRight} from 'lucide-react'
 import {columns,maxRange,type Squad,maxHP,artilleryDeadZone,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,unitsLeft,unitMax,result,type Battle} from './battle'
 import {BattleReport} from './BattleReport'
-import {rank,ranks,xpOf,total,specialties} from './experience'
+import {rank,nextRank,xpOf,total,specialties} from './experience'
 import type {State} from './game'
 import './battle.css'
 
@@ -91,7 +91,7 @@ function Piece({name,flip=false}:{name:keyof typeof frames,flip?:boolean}){
  }}/>
 }
 function Experience({unit}:{unit:Squad}){
- const xp=xpOf(unit),earned=total(unit.gains??{}),next=ranks.find(r=>r.xp>xp)
+ const xp=xpOf(unit),earned=total(unit.gains??{}),next=nextRank(xp)
  return <div className="xp-readout">
    <div className="xp-line"><b>{isVeteran(unit)&&'★ '}{rank(xp).name}</b><span>{xp+earned} XP{earned>0&&' (+'+earned+')'}</span></div>
    {next&&<><progress aria-label={'Progress to '+next.name} max={next.xp} value={Math.min(next.xp,xp+earned)}/>

@@ -1,3 +1,4 @@
+import {ExperienceBar} from './ExperienceBar'
 import {companyHealth} from './armyStatus'
 import {useState} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,ChevronUp} from 'lucide-react'
@@ -17,10 +18,11 @@ function HealthBar({hp,max,label}:{hp:number;max:number;label:string}){
 }
 
 export function FormationButton({s,a,selected,choose}:{s:State;a:Army;selected:boolean;choose:()=>void}){
- const {hp,max,units,veterans}=companyHealth(a)
+ const {hp,max,units,veterans,closest}=companyHealth(a)
  return <button className="formation-choice" data-unit={a.id} data-tile={a.tile} aria-pressed={selected} onClick={choose}>
    <span><b>Company {a.id} · {unitLabel(units.length)}{veterans>0&&<span className="service-star" aria-label={veterans+' veterans'}> ★{veterans}</span>}</b><b>{hp}/{max} HP</b></span>
    <HealthBar hp={hp} max={max} label={'Company '+a.id+' health'}/>
+   <ExperienceBar unit={closest} summary/>
    <span>{a.walker?'Walker':a.heavy?'Heavy':'Light'}{a.roster?.includes('sapper')?' · Sappers':''}{a.leader?' · Marshal':''}
      <span>{mobility(s,a)} · {pace(s,a)}</span></span>
  </button>
@@ -29,7 +31,7 @@ export function FormationButton({s,a,selected,choose}:{s:State;a:Army;selected:b
 type PreviewProps={s:State;a:Army;companies:Army[];select:(unit:number)=>void}
 export function ArmyPreview({s,a,companies,select}:PreviewProps){
  const [folded,fold]=useState(false)
- const {hp,max,units,wounded}=companyHealth(a)
+ const {hp,max,units,wounded,closest}=companyHealth(a)
  const casualties=a.casualties?.length??0
  const supply=a.supply??capacity(a)
  const cycle=(delta:number)=>select(companies[(companies.indexOf(a)+delta+companies.length)%companies.length].id)
@@ -43,19 +45,22 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
      {companies.length>1&&<button aria-label="Next company" onClick={()=>cycle(1)}><ChevronRight size={16}/></button>}
    </div>
    <HealthBar hp={hp} max={max} label="Company health"/>
+   {folded&&<ExperienceBar unit={closest} summary/>}
    {!folded&&<>
      <div className="preview-stats">
        <span>{unitLabel(units.length)}</span><span>{strength(s,a)} strength</span>
        <span className={supply<=2?'low-supply':''}>{supply}/{capacity(a)} supply</span>
      </div>
-     <div key={a.id} className="preview-body" tabIndex={0} aria-label="Unit health">
-       {units.map(({kind,start,hp,max,nickname,code,rank,veteran})=>{
+     <div key={a.id} className="preview-body" tabIndex={0} aria-label="Unit health and experience">
+       {units.map(unit=>{
+         const {kind,start,hp,max,nickname,code,rank,veteran}=unit
          const name=nickname||roles[kind].name
          return <div className="preview-row" key={start}>
            <span className="preview-art"><Miniature kind={kind}/></span>
            <div>
              <div className="preview-label"><b>{veteran&&<span className="service-star" aria-hidden="true">★ </span>}{name}</b><span>{hp}/{max} HP</span></div>
              <HealthBar hp={hp} max={max} label={code+' '+name+' health'}/>
+             <ExperienceBar unit={unit}/>
              <small><b>{code}</b> · {nickname&&roles[kind].name+' · '}<span className={veteran?'service-star':''}>{rank}</span></small>
            </div>
          </div>

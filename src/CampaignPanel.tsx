@@ -1,3 +1,4 @@
+import {ExperienceBar} from './ExperienceBar'
 import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
@@ -93,8 +94,12 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  <p>Supply {a.supply??capacity(a)}/{capacity(a)} · {supplied(s,a.tile)?'In supply':'In the field'} · {Math.ceil(a.count/5)*(a.heavy?2:1)} gold/turn</p>
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
  <p>End a turn in a claimed village or friendly city to restore 20% of each unit’s max HP, rounded to the nearest point. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
- {health.units.map(({kind,start,hp,max,nickname,code,rank,veteran,xp,specialty})=>
-   <p key={start}>{code} · {nickname&&nickname+' · '}{roles[kind].name} · {hp}/{max} HP · {veteran&&'★ '}{rank} · {xp} XP {specialty}</p>)}
+ {health.units.map(unit=>{
+   const {kind,start,hp,max,nickname,code,rank,veteran,specialty}=unit
+   return <p key={start}>{code} · {nickname&&nickname+' · '}{roles[kind].name} · {hp}/{max} HP · {veteran&&'★ '}{rank} {specialty}
+     <ExperienceBar unit={unit}/>
+   </p>
+ })}
  </details>
  {others.map(b=><section key={b.id}><p>To Company {b.id} · Individual transfers require two unspent companies.</p>
  <button onClick={()=>commit(reorganize(s,a.id,b.id))}>Merge into Company {b.id}</button>

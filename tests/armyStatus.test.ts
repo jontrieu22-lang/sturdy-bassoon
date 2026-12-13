@@ -48,3 +48,21 @@ it('keeps saved names with their role after a merge and labels unnamed veterans'
  expect(units.at(-1)).toMatchObject({nickname:'Foundry Guard',rank:'Elite',specialty:'Scout',xp:100})
  expect(units[0]).toMatchObject({rank:'Veteran',nickname:'Kestrel'})
 })
+
+it('uses combat rank thresholds and reports the fewest XP needed for a promotion',()=>{
+ const a=initialState(42).realm.armies[0]
+ expect(companyHealth(a).units[0].promotion).toEqual({name:'Seasoned',target:25,remaining:25})
+ a.experience=[...Array(5).fill(25),...Array(5).fill(98),...Array(5).fill(195)]
+ const status=companyHealth(a)
+ expect(status.units.map(u=>u.promotion)).toEqual([
+   {name:'Veteran',target:50,remaining:25},
+   {name:'Elite',target:100,remaining:2},
+   {name:'Legendary',target:200,remaining:5}
+ ])
+ expect(status.closest?.code).toBe('M2')
+ a.experience=[...Array(5).fill(200),...Array(10).fill(230)]
+ const maxed=companyHealth(a)
+ expect(maxed.closest).toBeUndefined()
+ expect(maxed.units.every(u=>u.rank==='Legendary'&&!u.promotion)).toBe(true)
+ expect(maxed.units[1].xp).toBe(230)
+})

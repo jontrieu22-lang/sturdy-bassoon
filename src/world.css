@@ -152,7 +152,7 @@
  background:linear-gradient(145deg,#25403afc,#102421fa 65%);border:3px double #b89b60;
  box-shadow:0 6px 18px #21160666;color:#f5dfae;font:14px Barlow,sans-serif;font-variant-numeric:tabular-nums
 }
-.preview-heading,.preview-heading button,.preview-stats,.preview-label,.roster .formation-choice>span:not(.readiness-bar){
+.preview-heading,.preview-heading button,.preview-stats,.preview-label,.roster .formation-choice>span:not(.readiness-bar,.unit-xp){
  display:flex;align-items:center;justify-content:space-between;gap:6px
 }
 .preview-heading button{border:0;background:none;min-height:32px;padding:3px;color:#ffdd99}
@@ -192,7 +192,7 @@
 }
 @media(max-width:700px) and (orientation:portrait){
  .army-preview{width:min(94vw,350px);right:50%;transform:translateX(50%);bottom:134px;max-height:min(32dvh,50dvh - 170px)}
- .preview-body .preview-row{grid-template-columns:32px minmax(0,1fr);padding:2px 0}
+ .preview-body .preview-row{grid-template-columns:32px minmax(0,1fr);padding:5px 0}
  .preview-label{margin-bottom:3px}
  .preview-row small{font-size:11px}
  .board:has(.army-preview) :is(.mini,.territory-key,.tilt){display:none}
@@ -202,10 +202,7 @@
 }
 @media(max-width:700px) and (max-height:730px) and (orientation:portrait){
  .army-preview{padding-block:3px}
- .preview-heading button{min-height:26px}
  .preview-stats{font-size:12px}
- .preview-stats{margin:3px 0}
- .preview-recovery{padding-top:4px}
 }
 @media(max-height:480px){
  .army-preview{right:8px;bottom:64px;max-height:calc(100dvh - 202px);width:245px}
@@ -236,4 +233,24 @@
  .city-builds .plan svg{display:none}
  .city-builds .plan small{font-size:12px}
  .city-builds .plan b{font-size:16px}
+}
+
+.unit-xp{display:block;margin-top:4px;color:#b1dcff;font:12px/1.25 Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.unit-xp progress{display:block;width:100%;height:4px;margin:0 0 3px;appearance:none;border:none;background:#081b29;accent-color:#76bfff}
+.unit-xp progress::-webkit-progress-bar{background:#081b29}
+.unit-xp progress::-webkit-progress-value{background:#76bfff}
+.unit-xp progress::-moz-progress-bar{background:#76bfff}
+.unit-xp .xp-caption{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.unit-xp .xp-caption strong{font-weight:600}
+.roster .unit-xp{margin:0}
+.roster .unit-xp .xp-caption span{color:inherit}
+.company-tools .unit-xp{max-width:320px;font-size:14px}
+.army-preview>.unit-xp{flex-shrink:0}
+@media(max-width:950px) and (max-height:730px){
+ .preview-body .preview-row{padding:2px 0}
+ .preview-stats{margin:3px 0}
+ .preview-row .unit-xp,.preview-row small{margin-top:2px}
+ .preview-label{margin-bottom:3px}
+ .preview-recovery{padding-top:4px}
+ .preview-heading button{min-height:26px}
 }
