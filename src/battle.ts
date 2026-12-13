@@ -1,3 +1,4 @@
+import {recordMilestones} from './milestones'
 import {canPlace} from './deployment'
 import {recordVeterans,remember} from './legacy'
 import {hasTechnology} from './research'
@@ -626,6 +627,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
      if(f.camp){
        const bounty=campBounty(f)
        n.realm.gold+=bounty
+       recordMilestones(n)
        salvage=' · Camp cleared · +'+bounty+' gold'
      }else{
        salvage=patrolReward(n,f)

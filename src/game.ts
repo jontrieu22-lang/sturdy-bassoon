@@ -1,10 +1,12 @@
+import {recordMilestones} from './milestones'
 import {assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
 import {ringStart,catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
-import {deposit,loadRival} from './rivalIndustry'
+import {deposit,depositBonus,loadRival} from './rivalIndustry'
 import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
 import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
-import {settleFrontier} from './frontierVillages'
+import {capitalHeld,frontierPriority,installations} from './provinces'
+import {settleFrontier,seedRegions} from './frontierVillages'
 import {seedExpeditions} from './expeditions'
 import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
 import {numberRecruits,deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
@@ -119,7 +121,7 @@ export function visibleTiles(s: State): Set<string> {
 function discover(s: State) { s.explored = [...new Set([...s.explored, ...visibleTiles(s)])]; }
 export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
   const s: State = { mobilization:newMobilization(), contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
-  populate(s);seedExpeditions(s);seedLegacy(s);settleFrontier(s);s.research=initialResearch(s);discover(s); return s;
+  populate(s);seedExpeditions(s);seedLegacy(s);settleFrontier(s);seedRegions(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string, unit=0): string | null {
   const p=pioneer(s,unit)
@@ -167,6 +169,7 @@ export function income(s: State): Stock {
     rate.supplies+=output.exports
     rate.materials+=output.materials
   }
+  if(capitalHeld(s,2))rate.materials+=24
   const fieldUnits=deployedUnits(s.realm.armies)
   rate.materials-=equipmentUpkeep(fieldUnits)
   rate.supplies-=fieldUnits+2*Math.max(0,fieldUnits-3)
@@ -307,6 +310,7 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   n.log = [`Turn ${n.turn}: ${messages.join(' ') || 'Production collected. The frontier holds.'}`, ...n.log].slice(0, 30);
   if((n.turn-1)%4===0)expandRivals(n)
   discover(n);
+  recordMilestones(n)
   return n;
 }
 export function serialize(s: State) { return JSON.stringify(s); }
@@ -438,6 +442,11 @@ export function deserialize(raw: string): State {
   validateMobilization(s)
   seedLegacy(s)
   settleFrontier(s)
+  for(const v of Object.values(s.realm.villages))if(v.installation!==undefined&&!Object.hasOwn(installations,v.installation))throw Error('Invalid installation')
+  seedRegions(s)
+  s.campaign.milestones??={}
+  if(typeof s.campaign.milestones!=='object'||Array.isArray(s.campaign.milestones)||
+     Object.values(s.campaign.milestones).some(t=>!integer(t,1)||t>s.turn))throw Error('Invalid milestones')
   const history=s.legacy!
   if(!Array.isArray(history.events)||!history.events.every(e=>e&&integer(e.turn,1)&&typeof e.title==='string'&&typeof e.detail==='string'&&typeof e.tile==='string'&&tileById(e.tile,s))||
      !history.sites||!Object.entries(history.sites).every(([id,r])=>tileById(id,s)&&r&&isRelic(r.name)&&typeof r.restored==='boolean'&&!s.campaign.sites[id])||
@@ -794,7 +803,14 @@ function expandRivals(s:State){
        options.add(t)
      }
    }
-   const tile=[...options].sort((a,b)=>Number(!!deposit(b))-Number(!!deposit(a))||distance(a,home)-distance(b,home))[0]
-   if(tile)s.realm.frontier[tile.id]=home.id
+   const tile=[...options].sort((a,b)=>frontierPriority(home.id,deposit(b))-frontierPriority(home.id,deposit(a))||distance(a,home)-distance(b,home))[0]
+   if(!tile)continue
+   s.realm.frontier[tile.id]=home.id
+   if(s.explored.includes(tile.id)){
+     const resource=deposit(tile)
+     const detail=home.name+' expanded to '+tile.id+(resource?' · '+(resource==='data'?'knowledge':resource==='supplies'?'food':resource)+' · '+depositBonus[resource]:'')
+     s.campaign.reports=['T'+s.turn+' · '+detail,...s.campaign.reports].slice(0,24)
+     remember(s,{tile:tile.id,title:home.name+' expanded',detail,rival:home.id})
+   }
  }
 }

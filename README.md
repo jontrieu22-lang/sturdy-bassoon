@@ -92,7 +92,25 @@ Open **Armies** or click a settlement’s castle and open **Army Assembler**. Cl
 - **Deployment** happens as each unit finishes. Spare points go to the next order immediately. Try ordering two Musketeers followed by artillery. At two points per turn, both Musketeers deploy next turn and the artillery joins them two turns later. A new company forms if the previous one leaves town, reaches 40 troops or the queue empties before you place the next order. Previously saved bulk orders still deploy together.
 - **Townships** train independently at one point per turn. Upgrading to an **industrial town** keeps the queue and unlocks one extra point each for a local Workshop, 180 residents and a working road, plus access to linked foundries. Occupation pauses orders until liberation. After Mass Production, open the training details in Armies to build military works for 140 gold and 420 materials. They add two points while connected to a working materials extractor.
 - **Territory** affects army wages and strength. Friendly settlements, connected checkpoints and working road corridors grant +10% strength at base wages. Neutral ground adds 25% to wages and hostile land adds 50%. Round each company's surcharge to the nearest gold. All companies still pay ordinary food and equipment upkeep. Distance alone never causes damage, though unpaid wages still do. Starting on a working road adds 1 AP, or 2 AP under Quartermaster Vale.
-- **Frontier** shows each rival's war economy. They pay to raise and maintain legions. Holding an enemy frontier deposit cuts its output until you leave or agree to a truce. You can pay a single threatening legion to withdraw. The payment goes to the rival, who can spend it on another army.
+- **Realm → Rivals** shows each rival's war economy. They pay to raise and maintain legions. Holding an enemy frontier deposit cuts its output until you leave or agree to a truce. You can pay a single threatening legion to withdraw. The payment goes to the rival, who can spend it on another army.
+
+## Choosing where to expand
+
+Open **Menu → Realm → Frontier** for scouting directions from Ironhaven. Each new map rotates three regions around the capital. Three villages in each region hold an installation. Chart one to reveal its name and location. Claim it by conquest or peaceful annexation to collect its bonus. Raids, tribute and trade leave the installation in local hands. Occupation suspends its output.
+
+| Region | Installation | Extra income per turn | Staffed building when upgraded to a township |
+| --- | --- | --- | --- |
+| Iron March | Old arsenal | 12 materials | Workshop and 1 extra training point per turn |
+| Gilt Vale | Imperial mint | 5 gold | Exchange |
+| Signal Reach | Relay tower | 6 knowledge | Archive |
+
+The inherited building occupies one regular plot. Reassign its crew as needed. Arsenals qualify for Manufacturing and relays for Research even without an adjacent deposit. Older saves retain existing holdings and buildings. Available neutral villages receive installations on first load, so an established empire may have fewer sites left to discover.
+
+Frontier marks threatened sites with red rings on the minimap. Select a field report to view its destination or locate a visible force. A legion in fog can threaten a known location without revealing its position. Rival border changes on charted tiles appear in Frontier for four turns and remain in the Chronicle.
+
+Each captured capital earns 20 gold per turn. Redridge also adds one training point in Ironhaven, Brasswatch adds 8 gold per turn and Cinderhold adds 24 materials per turn. Check **Realm → Rivals** for each empire’s targets, industry and truce offers.
+
+**Realm → Milestones** records the first turn of six achievements in any order. These are optional and never end play.
 
 ## Play the frontier update
 

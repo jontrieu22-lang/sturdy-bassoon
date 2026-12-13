@@ -1,3 +1,4 @@
+import {InstallationNote} from './Empire'
 import {CityProduction} from './CityProduction'
 import {Assembler} from './Assembler'
 import {Forecast} from './Forecast'
@@ -18,6 +19,7 @@ export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,comm
  <div className="capital-summary">{townNames[v.level!]} · {c.population} residents · {linked?'Connected by road':v.road?'Road disrupted':'No road'}</div>
  {v.road&&<p>{roadImpact(s,id)}</p>}
  <div className="council-tabs">{['City','Development','Economy','Armies'].map(name=><button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
+ <InstallationNote v={v}/>
  <div className="civic">
  {tab==='Armies'?<Assembler s={s} commit={commit} local={id}/>:tab==='City'?<>
  <CityProduction key={id} id={id} s={s} commit={commit} end={end}/>

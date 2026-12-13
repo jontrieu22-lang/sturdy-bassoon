@@ -1,3 +1,4 @@
+import {installations,type Installation} from './provinces'
 import {facility,tileById,type State,type Tile} from './game'
 import {kinds,enlistFood,equipmentUpkeep,materialCosts,prices,squadSize,wages} from './roster'
 import {trainingCost} from './mobilization'
@@ -37,16 +38,18 @@ export function rivalOutput(s:State,r:Rival,baseGold:number){
    if(!r.pact&&s.realm.armies.some(a=>a.tile===id))blocked++
    else assets[kind]++
  }
- const towns=Object.values(s.realm.villages).filter(v=>v.patron===r.home).length
+ const clients=Object.values(s.realm.villages).filter(v=>v.patron===r.home)
+ const towns=clients.length
+ const sites=(kind:Installation)=>clients.filter(v=>v.installation===kind).length
  const armies=s.campaign.forces.filter(f=>f.owner===r.home&&f.kind==='Legion')
  const units=armies.flatMap(f=>f.units?.map(u=>u.role)??legionRoles(s.campaign.rivals.indexOf(r),f.count))
  const pay=units.reduce((n,k)=>n+wages[k],0)
- const points=2+Number(r.population>=360)+towns+assets.data
+ const points=2+Number(r.population>=360)+towns+assets.data+sites('relay')
  const fast=assets.foundry>0
  const required=r.training?.units.reduce((n,k)=>n+trainingCost(k,fast),0)??0
  return {points,required,blocked,armies,
-   gold:8+baseGold+Math.floor(r.population/45)+towns*3-pay,
-   materials:30+assets.materials*15+towns*5-equipmentUpkeep(units.length),
+   gold:8+baseGold+Math.floor(r.population/45)+towns*3+sites('mint')*installations.mint.gold-pay,
+   materials:30+assets.materials*15+towns*5+sites('arsenal')*installations.arsenal.materials-equipmentUpkeep(units.length),
    food:12+15*assets.supplies+towns*5-units.length-2*Math.max(0,units.length-3)}
 }
 

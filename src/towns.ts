@@ -1,8 +1,10 @@
+import {recordMilestones} from './milestones'
 import {consumeGoal,plans} from './economy'
 import {remember} from './legacy'
 import {hasTechnology} from './research'
 import {connected,forceAt} from './campaign'
-import {localEconomy,newTown} from './townCity'
+import {estate} from './provinces'
+import {townBuildings,localEconomy,newTown} from './townCity'
 import {CAPITAL,tileById,visibleTiles,rivalLand,type State} from './game'
 import type {Village} from './realm'
 
@@ -30,6 +32,16 @@ function link(s:State,id:string){
  }
 }
 export type TownWork='grow'|'road'
+function developTown(v:Village):Village{
+ const city=v.city??newTown(),asset=estate(v)
+ if(!v.city&&asset){
+   const i=asset.building
+   city.progress[i]=townBuildings[i][1]
+   city.development.lots[i]={plot:asset.plot,level:1}
+   city.development.staff.push(i)
+ }
+ return {...v,city,level:(v.level??0)+1}
+}
 export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const v=s.realm.villages[id]
  if(v?.status!=='Claimed')return
@@ -46,8 +58,9 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const materials=Math.ceil(base*(delegated?.9:s.personalFocus==='steward'?.95:1))
  const supplies=road?0:Math.ceil(price.supplies*(!delegated&&s.personalFocus==="steward"?.95:1))
  const current=v.road&&!connected(s,id)?{...v,road:undefined}:v
- const before=yields(current),after=yields(road?{...v,road}:{...current,level:level+1})
- const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road?'':level?' · Unlock training bonuses':' · 1 training point/turn')+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +3 gold/turn':' · +4 gold upkeep/turn')
+ const before=yields(current),after=yields(road?{...v,road}:developTown(current))
+ const asset=!level&&estate(v)
+ const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road?'':level?' · Unlock training bonuses':' · '+(asset&&asset.training?2:1)+' training/turn')+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +3 gold/turn':' · +4 gold upkeep/turn')+(asset?' · Includes '+townBuildings[asset.building][0]:'')
  return {title,benefit,gold,materials,supplies,road}
 }
 export function buildTown(s:State,id:string,work:TownWork,delegated=false){
@@ -59,7 +72,8 @@ export function buildTown(s:State,id:string,work:TownWork,delegated=false){
  n.stock.materials-=q.materials
  n.stock.supplies-=q.supplies
  if(q.road)v.road=q.road
- else {v.level=(v.level??0)+1;v.city??=newTown()}
+ else Object.assign(v,developTown(v))
+ recordMilestones(n)
  remember(n,{tile:id,title:v.name+' · '+q.title,detail:q.benefit})
  if(!delegated)n.focusLocked=true
  n.explored=[...new Set([...n.explored,...visibleTiles(n)])]

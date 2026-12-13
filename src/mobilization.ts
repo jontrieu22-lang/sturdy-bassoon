@@ -1,3 +1,4 @@
+import {capitalHeld,estate} from './provinces'
 import {ringStart,output} from './development'
 import {pioneerMoves,cityPlans,CAPITAL,built,facility,influence,tileById,type State} from './game'
 import {connected,forceAt,mergedCompany} from './campaign'
@@ -65,6 +66,8 @@ export function capacityAt(s:State,site:string){
  const works=s.mobilization.works.includes(site)
  const sources={
    Base:home?2:1,
+   'Riding academy':Number(home&&capitalHeld(s,0)),
+   'Old arsenal':!home&&held?estate(v)?.training??0:0,
    Barracks:home?Number(built(s,6))+output(s.city,cityPlans,Math.floor(s.civilians/90)).training:0,
    Population:Number((home||industrial)&&civiliansAt(s,site)>=(home?360:180)),
    Industry:home?Number(s.factory>=3):industrial?workshops:0,

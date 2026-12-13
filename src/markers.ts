@@ -1,3 +1,4 @@
+import {estate} from './provinces'
 import {representative,companyHealth} from './armyStatus'
 import {pioneers,managed} from './pioneers'
 import {isRelic} from './legacy'
@@ -21,7 +22,9 @@ export function markers(s:State,t:Tile){
   const site=facility(t),post=s.outposts.includes(t.id),job=s.jobs.find(j=>j.tile===t.id)
   const deposit=t.resource&&{data:'Knowledge',supplies:'',materials:'Materials'}[t.resource]
   const village=s.realm.villages[t.id]
-  const name=village?(village.status==='Occupied'?'Occupied · ':'')+village.name+(village.level?' ✦'.repeat(village.level):'')+(village.road?' ⇄':''):site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
+  const symbol=s.explored.includes(t.id)&&estate(village)?.symbol
+  const label=village?.name+(symbol?' '+symbol:'')
+  const name=village?(village.status==='Occupied'?'Occupied · ':'')+label+(village.level?' ✦'.repeat(village.level):'')+(village.road?' ⇄':''):site?(site==='Laboratory'?'Lab':'Foundry'):t.name||(post?'Post':deposit)
   const state=village?.patron&&village.status!=='Occupied'?'◆':village?({Neutral:'◇',Occupied:'⚔',Claimed:'⚑',Subjugated:'◆',Raided:'×'})[village.status]:site?(s.city.online.includes(t.id)?'✓':'○'):''
   const force=visibleForce(s,t.id)
   const signal=s.explored.includes(t.id)&&s.campaign.sites[t.id]
@@ -29,7 +32,7 @@ export function markers(s:State,t:Tile){
   const base=force?.occupation?'⚔ Occupied · '+force.occupation+'T':force?.patrol&&threatened(s,force.patrol)?(blockaded(s,force.patrol)?'⚔ Blockade':'⚔ Patrol · '+(force.blockadeTurn!-s.turn)+'T'):force?.kind==='Scout'?'Scout':force?'⚔ '+forceLabel(force)+' '+Math.ceil(force.count/squadSize):s.explored.includes(t.id)&&s.campaign.camps[t.id]?'× Camp ruins':isRelic(signal||undefined)?'✧ '+signal:historic?(historic.restored?'✧ ':'× ')+historic.name:signal?(siteKind(signal)==='Anomaly'?'✦ Anomaly':siteKind(signal)==='Cache'?'◆ Cache':'◇ '+signal):[post?'⚑':'',state,name,s.extractors.includes(t.id)?'◆':'',job?job.remaining+'T':''].filter(Boolean).join(' ')
   const settlement:Settlement|undefined=force||!s.explored.includes(t.id)?undefined:
     t.id===CAPITAL?{name:'Ironhaven',panel:'Ironhaven'}:
-    village?.status==='Claimed'?{name:village.name,panel:village.level?'Town':'Sector'}:
+    village?.status==='Claimed'?{name:label,panel:village.level?'Town':'Sector'}:
     t.name&&s.realm.cities.includes(t.id)?{name:t.name,panel:'Sector'}:undefined
   const army=companies.length?(lead?.veteran?'★':'⚔')+companies.length:''
   const units=[pioneer?'Pioneer':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')

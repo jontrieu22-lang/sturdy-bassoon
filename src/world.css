@@ -355,3 +355,33 @@
 .board [data-detail=far] .formation .worker::before{width:15px;height:15px}
 .frontier-villages .front-grid{max-height:190px;overflow:auto;scrollbar-color:#947950 #0e1c1b}
 .frontier-villages p{color:#ecd39e}
+
+/* Realm atlas */
+.modal .campaign>.council-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:12px 0}
+.modal .campaign>.council-tabs button:not(.close-modal,.add-project){margin:0;padding:9px 2px;font-size:14px}
+.provinces,.distinctions{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.distinctions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.estate{--ink:#d5c5a3;display:grid;align-content:start;gap:5px;padding:12px;color:#e8e2d1;background:linear-gradient(110deg,#213437,#0e191c);border:1px solid #65716b;border-top:2px solid var(--ink);border-radius:4px;line-height:1.3;font-size:14px}
+.estate.arsenal{--ink:#ffb389}
+.estate.mint,.estate.earned{--ink:#ffda84}
+.estate.relay{--ink:#82e1d5}
+.estate.earned{background:linear-gradient(110deg,#42381e,#182226)}
+.estate b,.intel h3{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:16px}
+.estate small,.dispatch small{display:block;color:#c0cfc9;font-size:13px}
+div.estate{margin:9px 0}
+.modal .estate button:not(.close-modal,.add-project){padding:6px 8px;margin:3px 0 0;text-align:left}
+.distinctions article{grid-template-rows:auto 1fr auto auto}
+.distinctions progress{height:6px;width:100%;accent-color:var(--ink)}
+.intel h3{color:#ffad92}
+.dispatch{display:flex;align-items:stretch;flex-wrap:wrap;border-left:2px solid #eb8766;margin-bottom:8px}
+.modal .dispatch button:not(.close-modal,.add-project){padding:7px 10px;margin:2px 3px}
+.dispatch .crop{flex:1 1 210px;text-align:left}
+@media(max-width:720px){
+ .modal .campaign>.council-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .provinces,.distinctions{grid-template-columns:1fr}
+ .estate{padding:9px 10px}
+ .provinces article{gap:3px}
+ .modal .dispatch button:not(.close-modal,.add-project){flex-grow:1}
+}
+.campaign h3{margin:16px 0 8px}
+.modal .dispatch button:not(.close-modal,.add-project){color:#f0e6d0}

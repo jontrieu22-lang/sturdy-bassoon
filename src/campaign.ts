@@ -1,3 +1,4 @@
+import {recordMilestones} from './milestones'
 import {hasPioneer,pioneer} from './pioneers'
 import {initialRival,rivalTurn,legionRoles} from './rivalIndustry'
 import {hasTechnology} from './research'
@@ -13,17 +14,14 @@ import {beginDefense,resolveBattle,type Role} from './battle'
 import {autoAttack} from './autoAttack'
 import {roads} from './towns'
 
-export const factions=[
- {home:'5,7',name:'Redridge',style:'Expansionist',income:7,size:30},
- {home:'43,12',name:'Brasswatch',style:'Mercantile',income:10,size:22},
- {home:'37,43',name:'Cinderhold',style:'Industrial',income:8,size:36}
-]
+import {factions,estate} from './provinces'
+export {factions}
 export type Force={camp?:true,origin?:string,occupation?:number,blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export type Camp=Force & {camp:true,kind:'Raiders'|'Automata'}
 export const forceLabel=(f:Force)=>f.camp?(f.kind==='Raiders'?'Rogue camp':'Automaton camp'):f.kind
 export const campBounty=(f:Force)=>f.kind==='Raiders'?75:100
 export function campaign(){
- return {cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:factions.map(f=>initialRival(f.home)),
+ return {regions:false,milestones:{} as Record<string,number>,cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:factions.map(f=>initialRival(f.home)),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
 }
 export type Campaign=ReturnType<typeof campaign>
@@ -205,6 +203,7 @@ export function treaty(s:State,id:string,action:keyof typeof deals){
  if(action==='protect')t.protected=true
  if(action==='annex'){
    t.status='Claimed';t.trade=false;t.protected=false
+   recordMilestones(n)
    remember(n,{tile:id,title:t.name+' joined Ironhaven',detail:'The village joined peacefully after three turns of protection.'})
  }
  return n
@@ -216,6 +215,7 @@ export function liberate(s:State,id:string,detail:string){
  if(v?.status!=='Occupied')return
  remember(s,{tile:id,title:v.name+' liberated',detail,rival:v.patron})
  v.status='Claimed'
+ recordMilestones(s)
  delete v.patron
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
 }
@@ -227,6 +227,7 @@ export function conquerCapital(s:State,home:string){
    if(v.status==='Occupied')liberate(s,id,'The fall of '+ownerName(home)+' ended the occupation.')
    else delete v.patron
  }
+ recordMilestones(s)
 }
 export function ransom(s:State,id:string){
  const v=s.realm.villages[id],price=ransomPrice(s,id)
@@ -495,7 +496,15 @@ function operate(s:State,f:Force,news:string[]){
    const v=s.realm.villages[f.goal]
    if(v?.status==='Occupied'){f.goal=CAPITAL;return}
    if(v?.status==='Neutral'&&!v.protected&&f.owner){
-     if(!v.patron){v.patron=f.owner;v.trade=false;v.defense+=5;if(s.explored.includes(f.goal))news.push(ownerName(f.owner)+' took '+v.name+'.')}
+     if(!v.patron){
+       v.patron=f.owner;v.trade=false;v.defense+=5
+       if(s.explored.includes(f.goal)){
+         const asset=estate(v),title=ownerName(f.owner)+' took '+v.name
+         const detail=title+(asset?' and its '+asset.name:'')+'.'
+         news.push(detail)
+         remember(s,{tile:f.goal,title,detail,rival:f.owner})
+       }
+     }
      f.goal=CAPITAL
      return
    }
@@ -531,14 +540,25 @@ export function objective(s:State,home:string,located:boolean,villages:string[])
  if(home===factions[0].home&&s.outposts.length)return nearest(s.outposts)
  if(home===factions[1].home){
    const route=roads(s).flat().filter(id=>id!==CAPITAL&&!s.realm.villages[id]&&!s.realm.cities.includes(id))
-   return nearest(route)??nearest(interests)??villages[0]??CAPITAL
+   if(route.length)return nearest(route)
+   if(interests.length)return nearest(interests)
  }
  if(home===factions[2].home){
    const site=nearest(s.city.online)??nearest(s.extractors)
    if(site)return site
    if(interests.length)return nearest(interests)
  }
- return located?CAPITAL:villages[0]??CAPITAL
+ // Divert a legion for a valuable installation within six hexes of its
+ // usual march. One matching client is enough to resume a capital siege.
+ if(villages.length){
+   const prize=factions.find(f=>f.home===home)?.prize
+   const close=nearest(villages)
+   const target=nearest(villages.filter(id=>s.realm.villages[id].installation===prize))
+   const client=Object.values(s.realm.villages).some(v=>v.patron===home&&v.installation===prize)
+   if(target&&!client&&dist(s,home,target)<=dist(s,home,close)+6)return target
+   if(!located||home===factions[1].home)return close
+ }
+ return CAPITAL
 }
 export function contested(s:State){
  return s.campaign.forces.filter(f=>f.kind==='Legion'&&f.owner&&s.explored.includes(f.goal)&&
@@ -668,6 +688,8 @@ export function roadImpact(s:State,id:string){
  return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+(v.specialization===3?15:3)+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials'+(v.specialization===2?', 3 knowledge':'')+' and friendly road support.'
 }
 export function siteRequirement(s:State,id:string,k:number){
+ const resource=s.realm.villages[id]?.installation
+ if(k===1&&resource==='arsenal'||k===2&&resource==='relay')return ''
  const adjacent=neighbors(s,id).filter(t=>s.explored.includes(t.id))
  if(k===0&&!adjacent.some(t=>t.resource==='supplies'))return 'Survey adjacent fertile land'
  if(k===1&&!adjacent.some(t=>t.resource==='materials'||facility(t)==='Foundry'))return 'Survey an adjacent deposit or foundry'

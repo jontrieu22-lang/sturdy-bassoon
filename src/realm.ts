@@ -1,9 +1,11 @@
+import {recordMilestones} from './milestones'
 import {output} from './development'
 import {healingBonus} from './manpower'
 import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
 import {initiative,conquerCapital,breakPact,commander,friendlyTerritory,expenses,forceAt,promote,roadBonus,veteran} from './campaign'
+import {capitalHeld,type Installation} from './provinces'
 import {localEconomy} from './townCity'
 import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
 import {cityPlans,maintenance,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
@@ -21,10 +23,11 @@ export function ledger(s:State){
    'District commerce':output(s.city,cityPlans,Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
    'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
-   'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'&&v.level?localEconomy(v).gold:0),0),
+   'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'?localEconomy(v).gold:0),0),
    'Exchange and market':(built(s,4)?10:0)+8*Number(s.realm.market),
    'Trading Post':built(s,5)?5:0,
    'Captured capitals':20*s.realm.cities.length,
+   'Brasswatch customs':capitalHeld(s,1)?8:0,
    'Technology':30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))
  }
  const costs={'Army wages':wages,'Field surcharge':field,'Reserve upkeep':Math.floor(reserve(s)/25),'Checkpoints':maintenance*s.outposts.length,'Administration':administration}
@@ -108,7 +111,7 @@ export function march(s:State,a:Army,id:string){
  return n
 }
 
-export type Village={specialization?:number,trade?:boolean,protected?:boolean,trust?:number,raids?:number,patron?:string,city?:import("./townCity").TownCity,road?:string[],level?:number,raidTurns?:number,name:string,defense:number,status:'Neutral'|'Occupied'|'Claimed'|'Subjugated'|'Raided'}
+export type Village={installation?:Installation,specialization?:number,trade?:boolean,protected?:boolean,trust?:number,raids?:number,patron?:string,city?:import("./townCity").TownCity,road?:string[],level?:number,raidTurns?:number,name:string,defense:number,status:'Neutral'|'Occupied'|'Claimed'|'Subjugated'|'Raided'}
 export function populate(s:State){
  const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
  const home=tileById(CAPITAL,s)!
@@ -134,6 +137,7 @@ export function settleVillage(s:State,id:string,choice:keyof typeof outcomes){
  breakPact(s,village.patron)
  remember(s,{tile:id,title:village.name+' · '+choice,detail:outcomes[choice],rival:village.patron})
  village.status=choice
+ if(choice==='Claimed')recordMilestones(s)
  village.trade=false;village.protected=false;village.trust=0;delete village.patron
  if(choice==='Raided')village.raids=(village.raids??0)+1
  if(choice==='Raided'){

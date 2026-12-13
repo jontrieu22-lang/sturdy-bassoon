@@ -1,3 +1,4 @@
+import {estate} from './provinces'
 import {catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,townPlots,output,reservePlot,emptyDevelopment} from './development'
 import {adjusted} from './tax'
 import {hasTechnology} from './research'
@@ -23,14 +24,15 @@ export function localEconomy(v:Village,index=1){
  const workers=Math.floor(c.population/60)
  const extra=output(c,localPlans,workers)
  const boost=v.road?1.25:1
+ const asset=v.status==='Claimed'?estate(v):undefined
  const food=(extra.food+12+8*level+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost
  const net=food-(level?workers*4:0)
  const growthFood=level?Math.ceil(Math.max(0,net)/2):0
  return {
    food,exports:net-growthFood,growthFood,
-   extra,materials:(extra.materials+8*level+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
-   gold:extra.gold+(done(3)?10:0),
-   knowledge:extra.knowledge+(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
+   extra,materials:(extra.materials+(asset?.materials??0)+8*level+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
+   gold:extra.gold+(asset?.gold??0)+(done(3)?10:0),
+   knowledge:extra.knowledge+(asset?.knowledge??0)+(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
    production:adjusted(1+populationWork(c.population)+workers-extra.staff.length+extra.production+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
    threshold:120+workers*60
  }

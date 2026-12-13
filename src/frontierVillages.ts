@@ -1,3 +1,4 @@
+import {industries} from './provinces'
 import {CAPITAL,distance,tileById,world,type State,type Tile} from './game'
 import {bearing,reachableLand} from './legacy'
 import {seededRandom} from './random'
@@ -74,4 +75,41 @@ export function expansionTargets(s:State){
    else if(!hint||range<hint.range)hint={from,range,direction}
  }
  return {found:found.sort((a,b)=>a.range-b.range),hint}
+}
+
+// Rotate the three regions with the seed. Each has an inner opportunity
+// and two more distant prizes. Save their identities independently of borders.
+export function seedRegions(s:State){
+ if(s.campaign.regions)return
+ const origin=tileById(CAPITAL,s)!,rng=seededRandom(s.seed^0x768a57)
+ const rotation=rng()*Math.PI*2
+ const sites=Object.entries(s.realm.villages).flatMap(([id,v])=>{
+   const t=tileById(id,s)!
+   const radius=distance(origin,t)
+   if(v.status!=='Neutral'||v.level||v.installation||radius<5)return []
+   const y=t.r-origin.r,x=t.q-origin.q+y/2
+   return [{v,radius,angle:Math.atan2(y*Math.sqrt(3)/2,x)}]
+ })
+ for(const range of [7,13,18]){
+   for(const [index,kind] of industries.entries()){
+     const axis=rotation+index*2*Math.PI/3
+     const score=(site:typeof sites[number])=>Math.abs(site.radius-range)+range*(1-Math.cos(site.angle-axis))
+     const best=sites.filter(p=>!p.v.installation&&Math.cos(p.angle-axis)>.5)
+       .sort((a,b)=>score(a)-score(b))[0]
+     if(best)best.v.installation=kind
+   }
+ }
+ s.campaign.regions=true
+}
+
+// Bearings give a scouting lead without making fogged locations actionable.
+export function regionalLeads(s:State){
+ const home=tileById(CAPITAL,s)!,known=new Set(s.explored)
+ return industries.map(kind=>{
+   const sites=Object.entries(s.realm.villages).filter(([,v])=>v.installation===kind)
+   const charted=sites.filter(([id])=>known.has(id))
+   const next=sites.filter(([id])=>!known.has(id)).map(([id])=>tileById(id,s)!)
+     .sort((a,b)=>distance(home,a)-distance(home,b))[0]
+   return {kind,charted,direction:next?bearing(home,next):undefined}
+ })
 }

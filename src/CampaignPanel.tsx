@@ -1,3 +1,5 @@
+import {estate,bonusText} from './provinces'
+import {FrontierIntel,Milestones} from './Empire'
 import {expansionTargets} from './frontierVillages'
 import {rivalOutput} from './rivalIndustry'
 import {Forecast} from './Forecast'
@@ -7,7 +9,7 @@ import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {forceLabel,campBounty,deals,trucePrice,contested,objectiveName,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,factions,fieldNames,ownerName,reorganize,upkeepText,withdrawalPrice,negotiateWithdrawal,treaty,truce,visibleForce,connected} from './campaign'
+import {forceLabel,campBounty,deals,trucePrice,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,factions,fieldNames,ownerName,reorganize,upkeepText,treaty,truce,visibleForce,connected} from './campaign'
 import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
@@ -31,7 +33,8 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  const contacts=c.forces.filter(f=>visibleForce(s,f.tile))
  const home=tileById(CAPITAL,s)!
  const nearby=s.turn<=5?s.explored.map(key=>tileById(key,s)!).filter(t=>distance(home,t)<=3):[]
- const {found,hint:rumor}=expansionTargets(s)
+ const {found:charted,hint:rumor}=expansionTargets(s)
+ const found=charted.filter(v=>!s.realm.villages[v.id].installation)
  const foundry=nearby.find(t=>distance(home,t)===2&&facility(t)==='Foundry'&&!s.city.online.includes(t.id))
  const sites=s.explored.filter(key=>c.sites[key]).sort((a,b)=>Number(isRelic(c.sites[b]))-Number(isRelic(c.sites[a])))
  const hint=signal(s),events=s.legacy?.events??[]
@@ -39,18 +42,19 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  return <section className="campaign">
  <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?'Ironhaven fell':'Capital integrity · '+c.fort+'/100'}</h3>
  <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials<Forecast s={s} next={repair(s)}/></button>}</div>
- <div className="council-tabs">{['Frontier','Logistics','Reports','Chronicle'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
+ <div className="council-tabs">{['Frontier','Rivals','Milestones','Logistics','Reports','Chronicle'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
  {held.map(([key,v])=><button className="crop occupied-town" key={key} onClick={()=>center(key)}>
    <b>{v.name} under {ownerName(v.patron!)} occupation</b><small>Retake the town or negotiate a withdrawal →</small>
  </button>)}
  {contacts.filter(f=>f.patrol).map(f=><PatrolNotice council={council} key={f.id} s={s} f={f} center={center} commit={commit}/>)}
+ <FrontierIntel s={s} center={center} commit={commit}/>
  {camps.length>0&&<section><h3>Raider camps · {camps.length} charted</h3>
  <div className="front-grid">{camps.map(f=><button key={f.id} onClick={()=>center(f.tile)}>
    <b>{forceLabel(f)} · {f.tile} →</b><br/>{Math.ceil(f.count/squadSize)} guards · {campBounty(f)} gold
  </button>)}</div><p>Clear a camp to stop its raids. Parties already on the march keep moving. Camps cannot be settled.</p></section>}
  {(found.length>0||rumor)&&<section className="frontier-villages">
-   <h3>Neutral villages · {found.length} charted</h3>
+   {found.length>0&&<h3>{charted.length===found.length?'Neutral villages':'Other neutral villages'} · {found.length} charted</h3>}
    {found.length>0&&<div className="front-grid">{found.map(v=><button key={v.id} onClick={()=>center(v.id)}>
      <b>{v.name} · {v.id} →</b><br/>{v.range} hexes {v.direction} of {v.from}
    </button>)}</div>}
@@ -67,25 +71,26 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  <div className="front-grid">
    {foundry&&<button onClick={()=>center(foundry.id)}><b>Foundry · {foundry.id}</b><br/>Claim with a checkpoint and restart for +5 production and faster cavalry and artillery training.</button>}
  </div></>}
- {contacts.some(f=>!f.patrol)&&<><p>Select a scout to march and attack in one order. Other forces require an adjacent company. Reserve troops defend Ironhaven.</p>
- <div className="front-grid">{contacts.filter(f=>!f.patrol).map(f=><button key={f.id} onClick={()=>center(f.tile)}>⚔ {ownerName(f.owner)} · {f.kind}{f.kind!=='Scout'&&' × '+Math.ceil(f.count/squadSize)}<br/>Locate {f.tile}</button>)}</div></>}
+ {contacts.some(f=>!f.patrol)&&<p>Select a scout to march and attack in one order. Other forces require an adjacent company. Reserve troops defend Ironhaven.</p>}
+ </>:tab==='Rivals'?<>
  <h3>Rival empires</h3>
- {contested(s).map(f=><div key={f.id} className="line">
- <button className="crop" onClick={()=>center(f.goal)}>{ownerName(f.owner)} · {f.occupation?'Occupying':'Targeting'} {objectiveName(s,f.goal)}<small>{f.occupation?f.occupation+' turns of disruption':'Reinforce or intercept'}</small></button>
- <button disabled={s.realm.gold<withdrawalPrice(f)} onClick={()=>commit(negotiateWithdrawal(s,f.id))}>Pay to withdraw · {withdrawalPrice(f)} gold<small>Only this legion. Funds their next army.</small><Forecast s={s} next={negotiateWithdrawal(s,f.id)}/></button>
- </div>)}
+ <p>Each conquered capital pays 20 gold per turn and grants a permanent advantage.</p>
  {factions.map((f,i)=>{
  const r=c.rivals[i],price=trucePrice(s,r.home),last=events.find(e=>e.rival===r.home)
  const out=rivalOutput(s,r,f.income)
+ const claims=s.explored.filter(id=>s.realm.frontier[id]===r.home).length
+ const clients=s.explored.filter(id=>s.realm.villages[id]?.patron===r.home).length
  return <div className="line" key={f.home}><span><b>{f.name}</b> · {f.style}<br/>{s.realm.cities.includes(f.home)?'Conquered':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'}{!s.realm.cities.includes(r.home)&&<>
+ <small className="rival-memory">{f.doctrine}</small>
+ <small>Charted · {claims} frontier tiles · {clients} villages</small>
  <small className="rival-memory">{r.training?(r.pact?'Training paused':'Training')+' · '+Math.min(out.required,r.training.completed)+'/'+out.required+' points':'No legion in training'}{out.blocked>0&&' · '+out.blocked+' sites disrupted'}</small>
  <details className="rival-industry"><summary>War economy</summary>
  <small>{r.gold} gold · {r.materials} materials · {r.food} food · {r.population} residents<br/>
  Net per turn · {out.gold} gold · {out.materials} materials · {out.food} food · {out.points} training points</small></details>
- </>}{last&&<small className="rival-memory">Turn {last.turn} · {last.title}</small>}</span>
+ </>}<small className="rival-memory">{s.realm.cities.includes(f.home)?'Inherited':'Capture'} · {f.legacy} · {f.reward}</small>{last&&<small className="rival-memory">Turn {last.turn} · {last.title}</small>}</span>
  {!s.realm.cities.includes(f.home)&&<button disabled={!!r.pact||s.realm.gold<price} onClick={()=>commit(truce(s,f.home))}>Truce · {price} gold<Forecast s={s} next={truce(s,f.home)}/></button>}</div>})}
  <p>Station a company on a rival frontier deposit to stop its output. Truces pay the rival, restore deposits and pause invasions and training for eight turns. Occupied towns need a separate withdrawal. Each repeat truce costs 40 more gold. Attacking breaks the pact.</p>
- </>:tab==='Logistics'?<>
+ </>:tab==='Milestones'?<Milestones s={s}/>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} wages · −{e.field} field surcharge · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
  <p>Friendly territory grants +10% strength at normal wages. Neutral ground adds 25% to wages and enemy land adds 50%, rounded per company. Unpaid wages cause attrition. Settlements, connected checkpoints and working roads extend friendly support. Start a turn on a working road for +1 AP.</p>
  <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A rail junction adds 12 more. Township specialties depend on nearby terrain.</p>
@@ -106,13 +111,13 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  </section>
 }
 export function Diplomacy({s,id,commit}:Props&{id:string}){
- const v=s.realm.villages[id],g=s.realm.gold
+ const v=s.realm.villages[id],g=s.realm.gold,asset=estate(v)
  if(blockaded(s,id))return <p>Clear the blockade to resume negotiations.</p>
  if(v.patron)return <p>Under {ownerName(v.patron)} protection. Defeat the defenders or conquer their patron.</p>
  return <section>
  {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn · Opens protection talks</small><Forecast s={s} next={treaty(s,id,'trade')}/></button>:
  !v.protected?<button className="crop" disabled={g<45} onClick={()=>commit(treaty(s,id,'protect'))}>Offer protection · 45 gold<small>Defend this trading partner for three turns to unlock annexation.</small><Forecast s={s} next={treaty(s,id,'protect')}/></button>:
- <button className="crop" disabled={g<deals.annex||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · {deals.annex} gold<small>Trust {Math.min(3,v.trust??0)}/3 · +12 food, −2 administration and −4 trade gold per turn, plus empire size costs</small><Forecast s={s} next={treaty(s,id,'annex')} full/></button>}
+ <button className="crop" disabled={g<deals.annex||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · {deals.annex} gold<small>Trust {Math.min(3,v.trust??0)}/3 · +12 food{asset&&' and '+bonusText(asset)}, −2 administration and −4 trade gold per turn, plus empire size costs</small><Forecast s={s} next={treaty(s,id,'annex')} full/></button>}
  <p>{v.trade?'Attacking ends trade. ':''}A second raid sends survivors to a rival for protection.</p>
  </section>
 }
