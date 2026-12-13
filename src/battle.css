@@ -77,12 +77,14 @@
 @media(prefers-reduced-motion:reduce){.battle .pulse{display:none}.battle .square .hit-loss{animation:none}}
 .fieldkey span{display:inline-flex;align-items:center;gap:4px}
 .fieldkey svg{width:16px;height:16px}
-.square .rise,.square .hollow{position:absolute;inset:3%;pointer-events:none;border-radius:48% 39% 55% 30%;transform:rotate(-12deg)}
-.square .rise{background:repeating-radial-gradient(ellipse at 44% 40%,#dbbf6733 0 12%,#563913aa 14%,#f8d884aa 17%,transparent 20%),linear-gradient(140deg,#ffec9bba,#87532194);box-shadow:inset 2px 3px 3px #fff4ae99,inset -4px -6px 6px #422000a8,1px 3px 3px #28150999}
+.square .hollow{position:absolute;inset:3%;pointer-events:none;border-radius:48% 39% 55% 30%;transform:rotate(-12deg)}
+.square .rise{position:absolute;inset:2% 4% 5%;pointer-events:none;background:url('./art/high-ground.webp') center/contain no-repeat;filter:drop-shadow(1px 2px 1px #26150db3)}
 .square .hollow{background:repeating-linear-gradient(165deg,#193947aa 0 12%,#81b0b18c 14%,#102a39a6 20%);box-shadow:inset 3px 6px 7px #10191c,0 2px 1px #e7cb8a}
 .square .ground-mark{display:flex;align-items:center;position:absolute;z-index:2;bottom:17%;left:0;border:1px solid currentColor;background:#192426;border-radius:3px;color:#e8ffaf;font:700 clamp(9px,.85vw,13px)/1 Barlow;pointer-events:none}
 .square .ground-mark svg{width:1.15em;height:1.15em;stroke-width:2.5}
-.square .peak{color:#ffdb76}
+.square .ground-mark.peak{color:#ffdb76;top:3%;left:3%;bottom:auto}
+.square:has(.counter) .ground-mark.peak{top:auto;bottom:32%;left:0}
+.square:has(.counter) .peak b{display:none}
 .square .dip{color:#9fe8ff}
 @media(max-width:620px){.square .ground-mark b{display:none}.square .ground-mark{bottom:0}.square .ground-mark svg{width:10px;height:10px}}
 .battle-perk{color:#f4d49d;font:600 14px Barlow;text-align:center;padding:4px 0 7px}
