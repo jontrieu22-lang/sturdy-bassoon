@@ -299,6 +299,9 @@ export function forceStrength(f:Force){
  const crew=f.units.reduce((n,u)=>n+u.crew,0)
  return f.count*f.units.reduce((n,u)=>n+u.crew*effectiveness(u.hp,maxHP[u.role]),0)/Math.max(1,crew)
 }
+export function interceptionLosses(f:Force){
+ return f.kind==='Scout'?0:Math.ceil(forceStrength(f)*.15)
+}
 export function defenseAt(s:State,id:string){
  const defenders=s.realm.armies.filter(u=>u.tile===id)
  const capital=id===CAPITAL,local=s.realm.villages[id]

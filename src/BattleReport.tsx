@@ -2,7 +2,7 @@ import {RankBadge} from './RankBadge'
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
-import {continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,type Squad} from './battle'
+import {continuePractice,resolveBattle,result,remaining,roles,role,squadName,unitsLeft,type Squad} from './battle'
 import {graduate,ranks,serviceRecord,specialties,perks,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
@@ -34,6 +34,7 @@ function PromotionChoice<T extends string>({name,label,options,selected,choose,e
 
 export function BattleReport({state,original,cancel,finish}:{state:State,original:number,cancel:()=>void,finish:(s:State)=>void}){
  const b=state.battle!,outcome=result(b)
+ const enemyLost=b.defense-remaining(b,true)
  const [choice,choose]=useState<keyof typeof outcomes>()
  const [decisions,set]=useState<Decisions>({})
  const dialog=useRef<HTMLDialogElement>(null)
@@ -56,13 +57,15 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
    else finish(resolveBattle(state,outcome?choice:'Retreat',decisions))
  }
  return <dialog className="service-report" ref={dialog} aria-labelledby="report-title" onCancel={e=>{e.preventDefault();if(!outcome)cancel()}}>
-  <small>{b.name} · ROUND {b.round}</small>
+  <small>{b.name} · {b.autoResolved?'AUTO-RESOLVE':'ROUND '+b.round}</small>
   <h2 id="report-title">{outcome||'Withdraw company?'}</h2>
-  <p>{unitLabel(unitsLeft(b))} left · {original-unitsLeft(b)} lost</p>
+  {b.autoResolved?<p>Company {b.company} · {remaining(b)} troops left · {state.realm.armies.find(a=>a.id===b.company)!.count-remaining(b)} lost<br/>
+   {enemyLost} enemy {enemyLost===1?'troop':'troops'} lost{outcome==='Repelled'&&' · Your survivors withdrew.'}</p>:
+   <p>{unitLabel(unitsLeft(b))} left · {original-unitsLeft(b)} lost</p>}
   {b.defending&&<p>{outcome==='Victory'?'Attack repelled.':'The attackers broke through.'} Only field companies retain experience.</p>}
   {patrol&&outcome==='Victory'&&<p>Company {b.company} · +90 materials · +25 gold{partner&&partner.status==='Neutral'&&!partner.patron&&' · '+partner.name+' trade active (+4 gold/turn)'}</p>}
   {liberation&&<p>{b.name} is free. Production, trade and recruitment can resume.</p>}
-  {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 5 capture XP.</p>
+  {village&&!choice?<><p>Choose the village’s fate to review promotions.{!b.autoResolved&&' Claiming it earns the unit that defeated the last defender 5 capture XP.'}</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Lost units return as recruits.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
    {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue})=>{

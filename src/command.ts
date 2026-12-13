@@ -2,7 +2,7 @@ import {recordVeterans,remember} from './legacy'
 import {CAPITAL,distance,tileById,type State,type CouncilPlan} from './game'
 import {assemble,quote} from './assembly'
 import {armyRoutes,moveUnit} from './movement'
-import {forceStrength,visibleForce,patrolReward,removeForce,promote,type Force} from './campaign'
+import {forceStrength,interceptionLosses,visibleForce,patrolReward,removeForce,promote,type Force} from './campaign'
 import {canRecover,goldRate,speed,strength,type Army} from './realm'
 import {companyRoster,recordLosses} from './roster'
 
@@ -39,7 +39,7 @@ export function commandPlan(s:State):CouncilPlan{
    const positions=[{tile:a.tile,cost:0},...Array.from(routes,([tile,r])=>({tile,cost:r.cost}))]
    const approach=positions.filter(p=>distanceTo(s,p.tile,target.tile)===1&&p.cost<speed(s,a)).sort((x,y)=>x.cost-y.cost)[0]
    if(approach){
-     const loss=casualties(target)
+     const loss=interceptionLosses(target)
      return ready({company,destination:approach.tile,contact:target.id},'Intercept '+name,
        'Expected losses · '+loss+' troops. Survivors earn 5 XP.'+(target.patrol?' Secures the deposit and salvage.':''))
    }
@@ -58,7 +58,6 @@ export function commandPlan(s:State):CouncilPlan{
  if(q.error||s.civilians-q.recruits<90||goldRate(s)<3)return held('Reinforcements held',q.error||'Keep a work crew and positive income.')
  return ready({company,recruit:true},'Reinforce at Ironhaven','Queue one Musketeer unit, up to 40 troops. Uses '+q.recruits+' civilians.',q.cost,q.materials,q.supplies)
 }
-function casualties(f:Force){return f.kind==='Scout'?0:Math.ceil(forceStrength(f)*.15)}
 // Called only with the fresh validated order from councilPlan.
 export function executeCommand(s:State,order:Order){
  if(order.recruit){
@@ -71,7 +70,7 @@ export function executeCommand(s:State,order:Order){
  const f=next.campaign.forces.find(u=>u.id===order.contact)
  if(!f||distanceTo(next,a.tile,f.tile)!==1||a.spent>=speed(next,a))return s
  const before=structuredClone(a)
- const loss=casualties(f)
+ const loss=interceptionLosses(f)
  if(loss){recordLosses(a,companyRoster(a).slice(0,-loss));next.troops-=loss}
  a.spent++
  promote(a)

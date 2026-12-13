@@ -13,7 +13,7 @@ export {columns,cells}
 export type Squad=Honors & {source?:number,gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type Battle={
  // Company ids are positive. Zero denotes capital reserves and −1 local militia.
- defending?:boolean,waitingSources?:number[],initialUnits?:number,
+ autoResolved?:boolean,defending?:boolean,waitingSources?:number[],initialUnits?:number,
  commands?:Record<number,{bonus:number,stride:number}>,
  captor?:number,builders?:Record<number,number[]>,waitingHonors?:(Honors|null)[],
  waitingWounds?:number[],enemyUnits?:{role:Role,hp:number,crew:number}[],
@@ -36,7 +36,7 @@ export function remaining(b:Battle,enemy=false){
  return b.squads.reduce((sum,u)=>u.enemy===enemy?sum+(u.crew??squadSize):sum,enemy?b.reinforcements:b.reserve)
 }
 export function result(b:Battle){
- return !remaining(b)?'Defeat':!remaining(b,true)?'Victory':null
+ return !remaining(b)?'Defeat':!remaining(b,true)?'Victory':b.autoResolved?'Repelled':null
 }
 function deploy(b:Battle,enemy:boolean){
  const pool=enemy?'reinforcements':'reserve'
