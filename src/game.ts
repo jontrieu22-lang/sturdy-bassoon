@@ -1,7 +1,7 @@
 import {loadAutomata} from './automata'
 import {recordMilestones} from './milestones'
 import {assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
-import {buildingCount,buildingType,levelAt,planAt,plotLayout,catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
+import {watchtower,recoverGuards,buildingCount,buildingType,levelAt,planAt,plotLayout,catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
 import {deposit,depositBonus,loadRival} from './rivalIndustry'
 import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
@@ -272,6 +272,8 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   n.tax.carry=assessment(n).carry
   train(n,messages)
   messages.push(...recoverTroops(n))
+  recoverGuards(n.city)
+  for(const v of Object.values(n.realm.villages))if(v.status==='Claimed')recoverGuards(v.city)
   n.realm.armies.forEach(a=>refreshMarch(n,a));
   const d=district(n),c=n.city
   c.growth+=growthRate(n,rate.supplies)
@@ -283,7 +285,9 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   }
   for(const {name,index} of advanceConstruction(c,cityPlans,d.production)){
     messages.push(name+' complete.')
-    remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+planAt(c,cityPlans,index)[2]})
+    const lot=c.development.lots[index]
+    const benefit=lot?.copyOf===watchtower?'Watchtower capacity · '+(lot.level+1)+' Musketeers':planAt(c,cityPlans,index)[2]
+    remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+benefit})
   }
   for(const v of Object.values(n.realm.villages)){
     advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]),n.tax.index)

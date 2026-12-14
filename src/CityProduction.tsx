@@ -1,10 +1,10 @@
 import {useState} from 'react'
-import {Layers,ArrowUpToLine,X,BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
+import {Castle,Layers,ArrowUpToLine,X,BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
 import {Forecast} from './Forecast'
 import {CAPITAL,buildingMaterials,civicCost,unlockedBuildings,buildingPaths,district,income,type State} from './game'
 import {goldRate} from './realm'
 import {capacityAt} from './mobilization'
-import {buildingType,planAt,levelAt,deckCost,ringStart,centerPlot,streetPlot,upperPlans,buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
+import {watchtower,watchtowers,towerMaterials,towerUpkeep,guardTurns,buildingType,planAt,levelAt,deckCost,ringStart,centerPlot,streetPlot,upperPlans,buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
 import {changeConstruction,develop,settlement,production} from './construction'
 import {Townscape} from './Townscape'
 
@@ -33,7 +33,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  const start=ringStart(deck)
  const icon=(j:number)=>{
    const k=buildingType(c,j,deck)
-   return k===deck?Layers:k>deck?[Wheat,Factory,BookOpen,Coins][k-deck-1]:icons[!home&&k===3?4:k]
+   return k===watchtower?Castle:k===deck?Layers:k>deck?[Wheat,Factory,BookOpen,Coins][k-deck-1]:icons[!home&&k===3?4:k]
  }
  const i=layout[plots.indexOf(plot)],occupied=i>=0,area=districts[streetPlot(plot)]
  const {staff}=output(c,plans,workers),assigned=staff.filter(j=>j===i).length
@@ -52,6 +52,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  const act=active>=0?workOrder(c,plans,active):undefined
  const recipes=home?unlockedBuildings(s):ground.map((_,j)=>j)
  const options=plot===centerPlot?upperPlans.map((_,j)=>deck+1+j):recipes.map(j=>upper?start+j:j)
+ if(plot!==centerPlot)options.splice(2,0,watchtower)
  const count=(kind:number)=>layout.filter(key=>key>=0&&buildingType(c,key,deck)===kind).length
  function benefitFor(key:number,proposed=false){
    const kind=buildingType(c,key,deck)
@@ -61,13 +62,14 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  const place=(p:number)=>{select(p);toggle(false)}
  const modal=(next:State)=>{select(plot);commit(next)}
  function plan(j:number){
-   const [name,cost]=plans[j],Icon=icon(j),kind=buildingType(c,j,deck),placed=count(kind)
-   const materials=!home?0:j>=start?buildingMaterials[j-start]:upper?0:civicCost(s,j,plot)
+   const [name,cost]=planAt(c,plans,j),Icon=icon(j),kind=buildingType(c,j,deck),placed=count(kind)
+   const materials=j===watchtower?towerMaterials:!home?0:j>=start?buildingMaterials[j-start]:upper?0:civicCost(s,j,plot)
    const next=develop(s,id,j,'build',plot)
    const path=home?buildingPaths.find(line=>line.includes(kind)):undefined
    const unlock=path?.[path.indexOf(kind)+1]
    return <button key={j} disabled={s===next} onClick={()=>modal(next)}>
     <b><Icon size={18}/>{name}{placed>0&&<em>{placed} placed</em>}</b><span>{benefitFor(j,true)}</span>
+    {j===watchtower&&<small>{cost} production · Replaces one loss every {guardTurns} turns</small>}
     {unlock!==undefined&&!recipes.includes(unlock)&&<small>Unlocks {plans[unlock][0]}</small>}
     <strong>{queue.length?'Queue · ~':'Build · ~'}{turns(ahead+cost)} · {materials?materials+' materials':'No upfront cost'}</strong>
     {materials>s.stock.materials?<small>Need {materials-s.stock.materials} more materials</small>:materials>0&&<Forecast s={s} next={next}/>}
@@ -76,12 +78,17 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  function inspector(){
    const [name]=planAt(c,plans,i),benefit=benefitFor(i),{level,total,done,paid}=workOrder(c,plans,i)
    const upgrade=upgradeCosts[level-1]
+   const tower=watchtowers(c).find(t=>t.key===i)
    const next=develop(s,id,i,level?'upgrade':'build',plot)
    const more=develop(s,id,i,'assign'),less=develop(s,id,i,'release')
    return <div className="town-inspector">
     <div><b>{name}{level?' · Level '+level:''}</b>
-    <span>{benefit}</span>
-    {level>0&&<small>Each crew or extra level adds {bonusText(name)} per turn.</small>}
+    {tower?<>
+     <span>{tower.ready} / {tower.capacity} Musketeers ready · {towerUpkeep} gold per turn</span>
+     <small>Defends this settlement only. {level<3?'Upgrade for one more Musketeer.':''}</small>
+     <small>{tower.next?'Next replacement in '+tower.next+(tower.next===1?' turn':' turns'):'Replaces one lost Musketeer every '+guardTurns+' turns.'}</small>
+    </>:<span>{benefit}</span>}
+    {level>0&&!tower&&<small>Each crew or extra level adds {bonusText(name)} per turn.</small>}
     {queue.includes(i)&&<small>{active===i?'Under construction':'Queued · '+(queue.indexOf(i)+1)+' of '+queue.length} · {done}/{total} work</small>}
     {!queue.includes(i)&&(!level||upgrade)&&<>
      <button disabled={next===s} onClick={()=>modal(next)}>{!level?'Queue construction':paid?'Resume upgrade':'Queue level '+(level+1)} · ~{turns(ahead+total-done)}</button>
@@ -90,7 +97,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
     </>}
     {level===3&&<small>Fully upgraded</small>}
     </div>
-    {level>0&&<div><div className="crew-control">
+    {level>0&&!tower&&<div><div className="crew-control">
      <button aria-label="Release crew" disabled={less===s} onClick={()=>modal(less)}>−</button>
      <b>{assigned} / {level} crews</b>
      <button aria-label="Assign crew" disabled={more===s} onClick={()=>modal(more)}>+</button>
@@ -149,7 +156,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  <button onClick={()=>{select(raising?upperPlots[0]:plot);end()}}>End turn · {s.turn}</button>
  </div>
  {!view&&<>
- <div className="plot-title"><b>{area.name}</b><span>+{area.amount} {area.bonus} when staffed</span></div>
+ <div className="plot-title"><b>{area.name}</b><span>{buildingType(c,i,deck)===watchtower?'Local defense · No crew required':<>+{area.amount} {area.bonus} when staffed</>}</span></div>
  {!occupied&&<small>{plot===centerPlot?'Choose one permanent industry for the center.':'You can build the same type on multiple plots.'}</small>}
  {occupied?inspector():options.length?<div className="plot-options">{options.map(plan)}</div>:
  <p>Finish a building to unlock the next plans. Select a construction site to resume work.</p>}

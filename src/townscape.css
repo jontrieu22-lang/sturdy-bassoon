@@ -103,4 +103,4 @@
 @media(prefers-reduced-motion:reduce){.deck-tram,.deck-lift{animation:none}.deck-lift{transform:translateY(90px)}}
 
 .plot-options b em{font:500 12px Barlow,sans-serif;color:#bfe4d0;white-space:nowrap;border:1px solid #547467;border-radius:4px;padding:1px 5px}
-@media(min-width:851px){.plot-options{max-height:390px;overflow-y:auto;scrollbar-color:#947950 #0e1c1b;padding-right:3px}}
+@media(min-width:851px){.modal .plot-options button{padding:7px 10px;gap:2px}.plot-options{max-height:420px;overflow-y:auto;scrollbar-color:#947950 #0e1c1b;padding-right:3px}}

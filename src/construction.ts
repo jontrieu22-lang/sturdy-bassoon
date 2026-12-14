@@ -1,7 +1,7 @@
 import {CAPITAL,unlockedBuildings,buildingMaterials,district,cityPlans,startBuilding,type State} from './game'
 import {civiliansAt} from './manpower'
 import {localEconomy,newTown,manageTown,localPlans} from './townCity'
-import {planAt,buildingType,reservePlot,deckCost,hasDeck,upperFloor,ringStart,centerPlot,buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
+import {watchtower,towerMaterials,planAt,buildingType,reservePlot,deckCost,hasDeck,upperFloor,ringStart,centerPlot,buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
 
 // Construction uses the local population after enlistment. Preview the exact
 // loss, including any crews that will stop working and the current tax policy.
@@ -33,6 +33,15 @@ export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'ass
  if(s.battle||s.incoming?.length||s.campaign.result||id!==CAPITAL&&(!v?.level||v.status!=='Claimed'))return s
  const {home,plans,c,workers,layout,plots,upperPlots,deck,raised,filled,required,population}=settlement(s,id)
  if(!Number.isInteger(i)||!planAt(c,plans,i))return s
+ if(i===watchtower){
+   if(action!=='build'||plot===undefined||plot===centerPlot||s.stock.materials<towerMaterials)return s
+   const n=structuredClone(s),city=settlement(n,id).c
+   const project=reservePlot(city,plots,i,deck,plot)
+   if(project===undefined)return s
+   n.stock.materials-=towerMaterials
+   queueBuilding(city,project)
+   return n
+ }
  if(i===deck){
    if(action!=='build'||filled<deck||population<required||raised||buildQueue(c).includes(deck)||
       s.realm.gold<deckCost.gold||s.stock.materials<deckCost.materials)return s
@@ -80,6 +89,7 @@ export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'ass
    }
    queueBuilding(city,i)
  }else{
+   if(lot.copyOf===watchtower)return s
    dev.staff=dev.staff.slice(0,workers)
    if(action==='release'){
      const pos=dev.staff.lastIndexOf(i)
@@ -116,7 +126,8 @@ export function changeConstruction(s:State,id:string,i:number,action:'first'|'ca
      n.stock.materials+=cost.materials
      delete dev.lots[i].work
    }else{
-     if(home&&i>=ringStart(deck))n.stock.materials+=buildingMaterials[buildingType(c,i,deck)]
+     if(dev.lots[i]?.copyOf===watchtower)n.stock.materials+=towerMaterials
+     else if(home&&i>=ringStart(deck))n.stock.materials+=buildingMaterials[buildingType(c,i,deck)]
      if(home&&n.city.funded.includes(i)){
        n.stock.materials+=buildingMaterials[i]
        n.city.funded=n.city.funded.filter(j=>j!==i)

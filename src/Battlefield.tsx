@@ -431,7 +431,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
  {active&&<p>{squadName(active)} · {spec?.name} {isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</p>}
  {active&&<Experience unit={active}/>}
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&(u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  {active&&choices.length>0&&<label>Swap {squadName(active)} with a reserve
  <select className="reserve-swap" value="" onChange={e=>{
    const next=swapReserve(b,active.id,Number(e.target.value))
@@ -465,7 +465,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  </>}
 
  <p aria-live="polite">{ready.length?ready.length+' of '+ours.length+' units can still act.': 'All units are done. Choose End round when ready.'}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&(u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
  <div className="research-tactics">{b.researchAbilities?.includes('siegecraft')&&<label>Breach target (or click a wall)<select aria-label="Breach target" value={breachWall} onChange={e=>setBreachWall(Number(e.target.value))}><option value={-1}>Choose wall</option>{b.walls.map(p=><option key={p} value={p}>Wall · column {p%columns+1}, row {Math.floor(p/columns)+1}</option>)}</select></label>}{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilityReason(b,key,active?.id,breachWall)||researchAbilities[key].description} disabled={!!researchAbilityReason(b,key,active?.id,breachWall)} onClick={()=>update(researchAbility(b,key,active?.id,breachWall))}>{researchAbilities[key].name} · once per battle</button>})}</div>
  {active&&<div className="order-buttons">
    {(active.holding||canAct(b,active))&&<button onClick={()=>hold(active)}>{active.holding?'Undo hold':'Hold position'}</button>}

@@ -1,4 +1,5 @@
 import {automataRoster,upgradeAutomaton,forceUnitMax,type ForceUnit} from './automata'
+import {watchtowers} from './development'
 import {warGoal,rivalEngagement,fieldClashes} from './rivalWars'
 import {recordMilestones} from './milestones'
 import {hasPioneer,pioneer} from './pioneers'
@@ -371,9 +372,11 @@ export function defenseAt(s:State,id:string){
  const base=capital?8+reserve(s):local?.protected?local.defense:local?.status==='Claimed'?6+6*(local.level??0):s.realm.cities.includes(id)?14:0
  const pass=hex(s,id).terrain==='ridge'
  const fortified=capital||s.realm.cities.includes(id)||!!local?.level
- const defense=(base+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1))*(fortified?1.15:1)
+ const towers=watchtowers(capital?s.city:local?.status==='Claimed'?local.city:undefined)
+ const towerGuards=towers.reduce((n,t)=>n+t.ready,0)
+ const defense=(base+towerGuards*squadSize+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1))*(fortified?1.15:1)
  const name=hex(s,id).name??local?.name??id
- return {defenders,capital,local,base,fortified,pass,defense,name}
+ return {defenders,capital,local,base,fortified,pass,defense,name,towers,towerGuards}
 }
 export const initiative=1.15
 function queueAttack(s:State,f:Force,id:string){

@@ -1,5 +1,5 @@
 import {recordMilestones} from './milestones'
-import {output} from './development'
+import {output,watchtowers,towerUpkeep} from './development'
 import {healingBonus} from './manpower'
 import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
@@ -30,7 +30,8 @@ export function ledger(s:State){
    'Brasswatch customs':capitalHeld(s,1)?8:0,
    'Technology':30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))
  }
- const costs={'Army wages':wages,'Field surcharge':field,'Reserve upkeep':Math.floor(reserve(s)/25),'Checkpoints':maintenance*s.outposts.length,'Administration':administration}
+ const towers=watchtowers(s.city).length+villages.reduce((n,v)=>n+(v.status==='Claimed'?watchtowers(v.city).length:0),0)
+ const costs={'Watchtowers':towers*towerUpkeep,'Army wages':wages,'Field surcharge':field,'Reserve upkeep':Math.floor(reserve(s)/25),'Checkpoints':maintenance*s.outposts.length,'Administration':administration}
  const sum=(rows:Record<string,number>)=>Object.values(rows).reduce((a,b)=>a+b,0)
  return {income,costs,net:sum(income)-sum(costs)}
 }

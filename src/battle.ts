@@ -1,3 +1,4 @@
+import {guardTurns} from './development'
 import {controller,garrison} from './provinces'
 import {recordMilestones} from './milestones'
 import {automata,automatonKinds,automatonHP,type Automaton,type ForceUnit} from './automata'
@@ -18,7 +19,7 @@ export type DamageRecord={id:number,name:string,source?:number,before:number,aft
 export type Battle={
  automata?:boolean,
  received?:DamageRecord[],
- // Company ids are positive. Zero denotes capital reserves and −1 local militia.
+ // Company ids are positive. Zero denotes reserves, −1 militia, and lower IDs tower guards.
  reinforcing?:boolean,withdrawn?:Squad[],
  autoResolved?:boolean,defending?:boolean,waitingSources?:number[],initialUnits?:number,initialEnemies?:number,
  equipmentArmor?:number;doctrines?:string[];
@@ -106,7 +107,7 @@ export function reserveChoices(b:Battle){
    const honors=b.waitingHonors?.slice(start,start+size).find(Boolean)
    const xp=score(b.waitingXP?.slice(start,start+size))
    const hp=unitHP(kind,b.waitingWounds?.slice(start,start+size)??[],xp)
-   return {start,size,kind,hp,xp,name:honors?.nickname||honors?.regiment&&regimentLabel(kind,honors.regiment)}
+   return {start,size,kind,hp,xp,name:(b.waitingSources?.[start]??0)<-1?'Watchtower':honors?.nickname||honors?.regiment&&regimentLabel(kind,honors.regiment)}
  })
 }
 function takeReserve(b:Battle,group:ReturnType<typeof reserveChoices>[number],pos:number){
@@ -199,7 +200,7 @@ function mobilize(b:Battle,contact?:Force){
 export function beginDefense(s:State){
  const attack=incomingAttack(s)
  if(!attack||s.battle||s.campaign.result)return s
- const {defenders,base,capital,force,fortified,pass,tile,name}=attack
+ const {defenders,base,capital,force,fortified,pass,tile,name,towers}=attack
  const waiting:Role[]=[],waitingSources:number[]=[],waitingXP:number[]=[],waitingWounds:number[]=[],waitingHonors:(Honors|null)[]=[]
  const commands:NonNullable<Battle['commands']>={}
  for(const a of defenders){
@@ -210,10 +211,15 @@ export function beginDefense(s:State){
    })
  }
  const ready=capital?reserve(s):0
- for(let i=0;i<base;i++){
-   waiting.push('line');waitingSources.push(i<ready?0:-1)
-   waitingXP.push(0);waitingWounds.push(0);waitingHonors.push(null)
+ function guards(count:number,source:number){
+   for(let i=0;i<count;i++){
+     waiting.push('line');waitingSources.push(source)
+     waitingXP.push(0);waitingWounds.push(0);waitingHonors.push(null)
+   }
  }
+ guards(ready,0)
+ guards(base-ready,-1)
+ for(const t of towers)guards(t.ready*squadSize,t.source)
  if(!waiting.length)return s
  const terrain=battlefield(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+s.turn+force.id,fortified)
  // Player formation controls stay on the left, including the fortified deployment lanes.
@@ -389,7 +395,7 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[]){
    const hit=entries.find(r=>r.id===v.id)
    if(hit)hit.after=v.hp-loss
    else{
-     const name=v.source===-1?'Militia '+v.id:v.source===0?'Reserve '+v.id:squadName(v)
+     const name=(v.source??0)<-1?'Watchtower '+v.id:v.source===-1?'Militia '+v.id:v.source===0?'Reserve '+v.id:squadName(v)
      entries.push({id:v.id,name,source:v.source,before:v.hp,after:v.hp-loss})
    }
  }
@@ -612,12 +618,17 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
      f.units=b.squads.filter(u=>u.enemy).map(u=>({...(u.automaton?{automaton:u.automaton}:{}),role:role(u),hp:u.hp,crew:u.crew??squadSize})).concat(b.enemyUnits??[])
    }
    if(b.defending){
-     if(!f||n.incoming?.[0]?.force!==f.id)return s
+     const attack=incomingAttack(n)
+     if(!f||attack?.force.id!==f.id)return s
      for(const army of n.realm.armies.filter(x=>x.tile===b.target)){
        const before=structuredClone(army)
        restore(army,members.filter(x=>x.source===army.id))
        n.troops-=before.count-army.count
        recordVeterans(n,before,army,b.target)
+     }
+     for(const {lot,ready,source} of attack.towers){
+       const remaining=members.filter(m=>m.source===source).length/squadSize
+       if(remaining<ready)lot.recovery=(lot.recovery??0)+(ready-remaining)*guardTurns
      }
      if(b.target===CAPITAL)n.troops-=reserve(s)-members.filter(x=>x.source===0).length
      const news=[b.name+' · '+outcome+' · '+unitLabel((b.initialUnits??unitsLeft(b))-unitsLeft(b))+' lost'+breakdown]

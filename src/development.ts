@@ -3,7 +3,7 @@ export const residentsPerPoint=60
 export const populationWork=(population:number)=>Math.floor(population/residentsPerPoint)
 
 // Plots are local to a settlement. Plan indices remain stable across old saves.
-type Improvement={plot:number,level:number,work?:number,copyOf?:number}
+type Improvement={plot:number,level:number,work?:number,copyOf?:number,recovery?:number}
 export type Development={queue?:number[],lots:Record<number,Improvement>,staff:number[]}
 export type Site={development?:Development,progress:number[],active:number}
 export type Plan=readonly [string,number,string]
@@ -29,13 +29,39 @@ export const catalog=(base:readonly Plan[])=>[...base,deckPlan,...upperPlans,...
 // Extra projects use a separate ID per plot, beyond the legacy catalog.
 // The lot keeps the recipe, while progress, crews and queue entries use the ID.
 export const copyStart=(deck:number)=>ringStart(deck)+deck
+// Shared recipes outside the legacy catalogs always use plot-based project IDs.
+// Keep the recipe ID beyond both floors' project ranges so old saves need no remapping.
+export const watchtower=100
+export const towerMaterials=100,towerUpkeep=2,guardTurns=2
+const towerPlan:Plan=['Watchtower',40,'2 local Musketeers · '+towerUpkeep+' gold upkeep per turn']
 export const recipe=(c:Site,i:number)=>c.development?.lots[i]?.copyOf??i
-export const planAt=(c:Site,plans:readonly Plan[],i:number)=>plans[recipe(c,i)]
+export function planAt(c:Site,plans:readonly Plan[],i:number){
+ const plan=recipe(c,i)
+ return plan===watchtower?towerPlan:plans[plan]
+}
 export function buildingType(c:Site,i:number,deck:number){
  const plan=recipe(c,i)
- return plan>=ringStart(deck)?plan-ringStart(deck):plan
+ return plan!==watchtower&&plan>=ringStart(deck)?plan-ringStart(deck):plan
+}
+// Each completed tower owns its guards. Negative battle sources below -1
+// keep them separate from militia, reserves and deployable companies.
+export function watchtowers(c?:Site){
+ return Object.entries(c?.development?.lots??{}).flatMap(([key,lot])=>{
+   if(lot.copyOf!==watchtower||!lot.level)return []
+   const capacity=lot.level+1,turns=lot.recovery??0
+   const ready=capacity-Math.ceil(turns/guardTurns)
+   return [{lot,source:-2-lot.plot,capacity,ready,next:turns?(turns-1)%guardTurns+1:0,key:Number(key)}]
+ })
+}
+export function recoverGuards(c?:Site){
+ for(const {lot} of watchtowers(c)){
+   if(!lot.recovery)continue
+   lot.recovery--
+   if(!lot.recovery)delete lot.recovery
+ }
 }
 export function buildingCount(c:Site,base:readonly Plan[],type:number){
+ if(type===watchtower)return watchtowers(c).length
  return c.progress.filter((work,i)=>work>=base[type][1]&&buildingType(c,i,base.length)===type).length
 }
 export const hasDeck=(c:Site,base:number)=>c.progress[base]===deckCost.production
@@ -99,7 +125,7 @@ export function reservePlot(c:Site,plots:number[],plan:number,deck:number,plot?:
  const slot=plot===undefined?layout.indexOf(-1):plots.indexOf(plot)
  if(layout[slot]!==-1)return
  const parcel=plots[slot],dev=c.development??=emptyDevelopment()
- if(existing<0){
+ if(existing<0&&plan!==watchtower){
    dev.lots[plan]={plot:parcel,level:0}
    return plan
  }
@@ -113,7 +139,7 @@ export function output(c:Site,plans:readonly Plan[],workers:number){
  const staff=c.development?.staff.slice(0,workers)??[]
  for(const [key,lot] of Object.entries(c.development?.lots??{})){
    const i=Number(key),level=levelAt(c,plans,i)
-   if(!level)continue
+   if(!level||lot.copyOf===watchtower)continue
    const assigned=staff.filter(j=>j===i).length
    const name=planAt(c,plans,i)[0],rate=rates[name]
    for(const k of bonusNames)extra[k]+=(rate[k]??0)*(level-1+assigned+Number(lot.plot===centerPlot))
@@ -210,15 +236,17 @@ export function validateDevelopment(c:Site,base:readonly Plan[],ground:number[])
    const i=Number(key)
    if(!Number.isInteger(i)||String(i)!==key||i<0||i>=length||i===deck||!lot||!plots.includes(lot.plot)||used.has(lot.plot))throw Error('Invalid building plot')
    if(i>=plans.length){
-     if(i!==plans.length+lot.plot||lot.plot===centerPlot||!Number.isInteger(lot.copyOf)||!base[lot.copyOf!])throw Error('Invalid building copy')
+     if(i!==plans.length+lot.plot||lot.plot===centerPlot||!Number.isInteger(lot.copyOf)||(lot.copyOf!==watchtower&&!base[lot.copyOf!]))throw Error('Invalid building copy')
    }else if(lot.copyOf!==undefined||(i>deck)!==(lot.plot>=centerPlot)||(i>=ringStart(deck))!==(lot.plot>centerPlot))throw Error('Invalid building floor')
    if(!Number.isInteger(lot.level)||lot.level<0||lot.level>3||!!lot.level!==(c.progress[i]>=planAt(c,plans,i)[1])||
       (lot.work!==undefined&&(!upgradeCosts[lot.level-1]||!Number.isInteger(lot.work)||lot.work<0||lot.work>=upgradeCosts[lot.level-1].production)))throw Error('Invalid building')
+   if(lot.recovery!==undefined&&(lot.copyOf!==watchtower||!lot.level||!Number.isInteger(lot.recovery)||
+      lot.recovery<1||lot.recovery>(lot.level+1)*guardTurns))throw Error('Invalid tower recovery')
    used.add(lot.plot)
  }
  if(!c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&(v===0||
    (i<=deck||dev.lots[i])&&v<=planAt(c,plans,i)[1])))throw Error('Invalid construction progress')
- if(dev.staff.some(i=>!Number.isInteger(i)||!dev.lots[i]||dev.staff.filter(j=>j===i).length>dev.lots[i].level))throw Error('Invalid staffing')
+ if(dev.staff.some(i=>!Number.isInteger(i)||!dev.lots[i]||dev.lots[i].copyOf===watchtower||dev.staff.filter(j=>j===i).length>dev.lots[i].level))throw Error('Invalid staffing')
  const waiting=dev.queue??[]
  const layout=plotLayout(c,ground)
  // Pin a pre-plot active site before any change of priority.

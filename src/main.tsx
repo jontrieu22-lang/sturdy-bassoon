@@ -223,14 +223,14 @@ function App(){
  }}}/>
  const incoming=incomingAttack(s)
  if(incoming){
-   const {force,name,tile,defenders,base,capital,fortified,pass}=incoming
+   const {force,name,tile,defenders,base,capital,fortified,pass,towerGuards}=incoming
    const ready=capital?base-8:0
    const guards=Math.ceil(ready/squadSize)+Math.ceil((base-ready)/squadSize)
    const prepared=beginDefense(s)
    return <Modal key={force.id} title={'Defend '+name+'?'}>
      <p>Turn {s.turn} · {tile} · {s.incoming!.length} engagement{s.incoming!.length===1?'':'s'} pending</p>
      <div className="defense-line"><Swords/><div><b>{force.owner?ownerName(force.owner)+' ':''}{force.kind}</b><br/>{unitLabel(force.units?.length??Math.ceil(force.count/squadSize))} attacking from {force.tile}</div></div>
-     <div className="defense-line"><Castle/><div><b>Defending {name}</b><br/>{[...defenders.map(a=>'Company '+a.id+' ('+unitLabel(companyUnits(a).length)+')'),base?unitLabel(guards)+' in garrison':''].filter(Boolean).join(' · ')}</div></div>
+     <div className="defense-line"><Castle/><div><b>Defending {name}</b><br/>{[...defenders.map(a=>'Company '+a.id+' ('+unitLabel(companyUnits(a).length)+')'),base?unitLabel(guards)+' in garrison':'',towerGuards?unitLabel(towerGuards)+' from Watchtowers':''].filter(Boolean).join(' · ')}</div></div>
      <p>{advantage(fortified,true)}{pass&&defenders.length>0&&' · Ridge boosts company strength by 40%'}</p>
      <p>Set your formation and fight to the finish. No retreat during a defense.</p>
      <AutoResolvePreview state={prepared}/>
