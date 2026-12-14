@@ -1,0 +1,13 @@
+.piece.automaton-piece{background-image:url('./art/automata-lineup.png');border-radius:18%;filter:drop-shadow(1px 3px 2px #100d0cbf)}
+.automata-roster{margin:16px 0;padding:14px;border:1px solid #617e73;background:#162a2580;border-radius:8px;color:#c6d6c8}
+.automata-roster summary{cursor:pointer;font-weight:600;color:#a9d0c1;font-size:15px}
+.automata-roster p{font-size:13px;line-height:1.6;margin:10px 0}
+.automata-roster a{color:#bde4d3;font-size:13px}
+.automata-cards{display:grid;gap:12px;margin:14px 0}
+.automata-cards article{display:flex;gap:14px;align-items:start;padding:12px;background:#0e1d1b88;border:1px solid #466458;border-radius:6px}
+.automata-cards h4{margin:0 0 4px;font-size:16px;color:#eadfc8}
+.automata-roster .automata-cards small{font-size:11px;letter-spacing:normal;font-weight:400;line-height:1.5;color:#a3b6a7}
+.automata-cards article p{margin:5px 0}
+.automata-art{position:relative;flex:0 0 96px;aspect-ratio:1.46;background:#bbb3a5;border-radius:8px;overflow:hidden}
+.automata-art .piece{filter:none;border-radius:0}
+@media(max-width:500px){.automata-cards article{gap:10px;padding:9px}.automata-art{flex-basis:70px}.automata-cards h4{font-size:14px}}

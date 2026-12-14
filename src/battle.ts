@@ -1,5 +1,6 @@
 import {controller,garrison} from './provinces'
 import {recordMilestones} from './milestones'
+import {automata,automatonKinds,automatonHP,type Automaton,type ForceUnit} from './automata'
 import {canPlace} from './deployment'
 import {recordVeterans,remember} from './legacy'
 import {hasTechnology} from './research'
@@ -12,9 +13,10 @@ import {numberRecruits,regimentLabel,effectiveness,healthCap,maxHP,unitHP,unitGr
 export {rotation,squadSize,maxHP}
 import {range,battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
 export {range,columns,cells}
-export type Squad=Honors & {arrived?:boolean,commandUsed?:boolean,commandMove?:boolean,standUsed?:boolean,source?:number,gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
+export type Squad=Honors & {automaton?:Automaton,arrived?:boolean,commandUsed?:boolean,commandMove?:boolean,standUsed?:boolean,source?:number,gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
 export type DamageRecord={id:number,name:string,source?:number,before:number,after:number}
 export type Battle={
+ automata?:boolean,
  received?:DamageRecord[],
  // Company ids are positive. Zero denotes capital reserves and −1 local militia.
  reinforcing?:boolean,withdrawn?:Squad[],
@@ -22,7 +24,7 @@ export type Battle={
  equipmentArmor?:number;doctrines?:string[];
  commands?:Record<number,{bonus:number,stride:number,armor?:number}>,
  captor?:number,builders?:Record<number,number[]>,waitingHonors?:(Honors|null)[],
- waitingWounds?:number[],enemyUnits?:{role:Role,hp:number,crew:number}[],
+ waitingWounds?:number[],enemyUnits?:ForceUnit[],
  practice?:boolean,rosterChosen?:boolean,
  fullCover?:number[],waitingNames?:Partial<Record<Role,string[]>>,
  researchAbilities?:string[];usedResearchAbilities?:string[];
@@ -80,7 +82,7 @@ function drawUnit(b:Battle,enemy:boolean,pos:number,size=squadSize){
    const honors=enemy?undefined:b.waitingHonors?.splice(0,crew).find(Boolean)
    const hp=defender?.hp??unitHP(kind,enemy?[]:b.waitingWounds?.splice(0,crew)??[],score(xp))
    const source=enemy?undefined:b.waitingSources?.splice(0,crew)[0]
-   b.squads.push({source,hp,nickname:enemy?undefined:b.waitingNames?.[kind]?.shift()||undefined,...honors,xp,id:b.serial++,pos,enemy,crew,role:kind,ap:roles[kind].ap})
+   b.squads.push({...(defender?.automaton?{automaton:defender.automaton}:{}),source,hp,nickname:enemy?undefined:b.waitingNames?.[kind]?.shift()||undefined,...honors,xp,id:b.serial++,pos,enemy,crew,role:kind,ap:roles[kind].ap})
    b[pool]-=crew
    return b.squads.at(-1)!
 }
@@ -184,6 +186,7 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  return n
 }
 function mobilize(b:Battle,contact?:Force){
+ if(contact?.kind==='Automata')b.automata=true
  if(contact)b.enemyUnits=structuredClone(forceRoster(contact))
  deploy(b,false);deploy(b,true)
  b.initialEnemies=unitsLeft(b,true)
@@ -269,6 +272,7 @@ export function role(u:Squad){return u.role??'line'}
 const callsigns=['Kestrel','Hearth','Falcon','Forge','Ember','Rook','Copper','Storm']
 export const callsign=(id:number)=>callsigns[id-1]??('Reserve '+id)
 export function squadName(u:Squad){
+ if(u.automaton)return automata[u.automaton].name
  if(u.enemy)return u.nickname||roles[role(u)].name
  const number=u.regiment??u.id
  return isVeteran(u)?u.nickname||callsign(number):regimentLabel(role(u),number)
@@ -276,7 +280,7 @@ export function squadName(u:Squad){
 export function isVeteran(u:Squad){
  return xpOf(u)>=50
 }
-export const unitMax=(u:Squad)=>healthCap(role(u),xpOf(u))
+export const unitMax=(u:Squad)=>u.automaton?automatonHP(u.automaton):healthCap(role(u),xpOf(u))
 export function renameSquad(b:Battle,id:number,name:string):Battle{
  const nickname=name.trim().slice(0,22)
  if(!nickname||result(b)||!b.squads.some(u=>u.id===id&&!u.enemy&&isVeteran(u)))return b
@@ -605,7 +609,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
    const f=battleForce(n)
    if(f){
      f.count=remaining(b,true)
-     f.units=b.squads.filter(u=>u.enemy).map(u=>({role:role(u),hp:u.hp,crew:u.crew??squadSize})).concat(b.enemyUnits??[])
+     f.units=b.squads.filter(u=>u.enemy).map(u=>({...(u.automaton?{automaton:u.automaton}:{}),role:role(u),hp:u.hp,crew:u.crew??squadSize})).concat(b.enemyUnits??[])
    }
    if(b.defending){
      if(!f||n.incoming?.[0]?.force!==f.id)return s
@@ -698,6 +702,18 @@ export function exercise(s:State,ironbridge=false,terrainSeed=s.seed,demo=false)
  return scenario
 }
 
+/** A non-saving drill for the existing Automata faction's complete unit roster. */
+export function automataExercise(s:State,terrainSeed=s.seed){
+ const n=exercise(s,false,terrainSeed,true),b=n.battle!
+ b.automata=true;b.name='Automata';b.defense=automatonKinds.length*squadSize
+ b.squads=b.squads.filter(u=>!u.enemy)
+ b.enemyUnits=automatonKinds.map(automaton=>({automaton,role:automata[automaton].role,hp:automatonHP(automaton),crew:squadSize}))
+ b.reinforcements=b.defense
+ deploy(b,true)
+ b.initialEnemies=unitsLeft(b,true)
+ return n
+}
+
 export const researchAbilities={
  'combined-arms':{name:'Coordinated advance',description:'Restore 1 AP to units adjacent to a different friendly type. Once per battle.'},
  siegecraft:{name:'Targeted breach',description:'Selected Sapper or artillery spends 2 AP; choose a wall within 3 tiles. Once per battle.'},
@@ -779,7 +795,7 @@ export function continuePractice(s:State,decisions:Decisions,seed:number){
  const survivors=graduate(old,result(old)==='Victory',decisions)
  if(!survivors)return s
  const order=survivors.map(role)
- const next=chooseDemoRoster(exercise(initialState(42),old.name==='Ironbridge',seed,true),order)
+ const next=chooseDemoRoster(old.automata?automataExercise(initialState(42),seed):exercise(initialState(42),old.name==='Ironbridge',seed,true),order)
  if(old.layout!=='Bridge crossing'&&next.battle!.layout===old.layout){
    next.battle=practiceMap(next.battle!,differentLayout(old.layout,seed),seed)
  }

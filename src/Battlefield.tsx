@@ -1,4 +1,6 @@
 import {RankBadge} from './RankBadge'
+import {AutomatonPiece,AutomataRoster} from './AutomataRoster'
+import type {Automaton} from './automata'
 import {Piece} from './Piece'
 import {CombatGuide,MoveMarks,FieldTour,type TourStep} from './CombatGuide'
 import {autoAttack} from './autoAttack'
@@ -113,7 +115,8 @@ function UnitHealth({hp,max}:{hp:number,max:number}){
  </span>
 }
 
-export function Miniature({kind,enemy=false}:{kind:Role,enemy?:boolean}){
+export function Miniature({kind,enemy=false,automaton}:{kind:Role,enemy?:boolean,automaton?:Automaton}){
+ if(automaton)return <AutomatonPiece model={automaton}/>
  if(kind==='sapper')return <span aria-hidden="true" className={'piece sapper'+(enemy?' red-sapper':'')}/>
  return <Piece name={enemy?`red${kind}`:kind}/>
 }
@@ -148,6 +151,7 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[],map:Battle)=>void}){
  return <main className="battle muster"><section>
  <small>STEEL AND ALLOY · {b.name.toUpperCase()}</small>
  <h1>Choose your company</h1><CombatGuide/>
+ {b.automata&&<AutomataRoster/>}
  <MapPicker map={map} change={layout=>setMap(practiceMap(b,layout,crypto.getRandomValues(new Uint32Array(1))[0]))}/>
  <div className="budget" aria-live="polite">
    <strong>{left} of {practiceBudget} resources left</strong>
@@ -299,7 +303,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <Flag size={15}/> Retreat{costToLeave.gold>0&&<small>{costToLeave.gold} gold · {costToLeave.supplies} supplies</small>}</button></span>}</header>
  <section className="arena" inert={!!beat}>
  <div className="field">
- <div className="balance"><span>Ironhaven · {ours.length}/{fieldLimit(b)} deployed {b.reserve>0&&'('+(unitsLeft(b)-ours.length)+' reserve)'}</span><span>{b.name==='Scout'?'Scout':b.force?'Field force':b.city?'Empire':'Village'} · {unitLabel(unitsLeft(b,true))} {b.reinforcements>0&&'('+Math.ceil(b.reinforcements/5)+' reserve)'}</span></div>
+ <div className="balance"><span>Ironhaven · {ours.length}/{fieldLimit(b)} deployed {b.reserve>0&&'('+(unitsLeft(b)-ours.length)+' reserve)'}</span><span>{b.automata?'Automata':b.name==='Scout'?'Scout':b.force?'Field force':b.city?'Empire':'Village'} · {unitLabel(unitsLeft(b,true))} {b.reinforcements>0&&'('+Math.ceil(b.reinforcements/5)+' reserve)'}</span></div>
  <div className="battle-perk">{b.practice?'Practice · Standard AP for both sides':advantage(b.fortified??b.city,b.defending,b.round)}</div>
  {building&&<div className="build-hint">Choose your tile or an adjacent tile. + builds half cover. ↑ upgrades to full. Uses your attack. {buildButton}</div>}
  <div className="training-board" data-tour={tour} data-dock={tour==='unit'&&student&&student.pos%columns>=4||undefined}>
@@ -362,7 +366,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(xpOf(u)>=200?'legend ':'')+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
-    <Miniature kind={role(u)} enemy={u.enemy}/>
+    <Miniature kind={role(u)} enemy={u.enemy} automaton={u.automaton}/>
     {promotion&&<RankBadge name={promotion}/>}
     {legendOf(u)==='Standard Bearer'&&<Flag className="legend-standard" aria-label="Legendary standard"/>}
     <UnitHealth hp={u.hp} max={unitMax(u)}/>
@@ -420,6 +424,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <small>DEPLOYMENT · A–{String.fromCharCode(64+deploymentWidth(b,active))}</small>
  {deploymentWidth(b,active)===5&&<p>Master Tactician · Place this ally up to column E. Move it back to free the slot.</p>}
  <h2>Arrange your units</h2>
+ {b.automata&&<AutomataRoster/>}
  {b.layout&&<p><b>{b.layout}</b> · {terrainNotes[b.layout as keyof typeof terrainNotes]}</p>}
  {demo&&<button onClick={()=>setPicking(true)}>Change units</button>}
  <p>Choose a formation or place units individually. Select a unit, then an empty teal tile. Changes cost no AP.</p>
@@ -434,7 +439,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  }}><option value="" disabled>Choose reserve</option>{choices.map((u,i)=><option key={i} value={i}>{u.name} {roles[u.kind].name} · {u.hp} HP · {u.xp} XP</option>)}</select></label>}
  <button className="advance" onClick={confirmDeployment}>Start battle <ChevronRight size={18}/></button>
  {!b.practice&&<><AutoResolvePreview state={state}/><button onClick={()=>commit(autoAttack(state))}>Auto-resolve</button></>}
- </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy}/></div><small>{actor.enemy?(b.defending?'ATTACKERS':'DEFENDERS'):'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
+ </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy} automaton={actor.automaton}/></div><small>{actor.automaton?'AUTOMATA':actor.enemy?(b.defending?'ATTACKERS':'DEFENDERS'):'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
  {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
  {active&&<div className="identity"><b>{squadName(active)}</b>{isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</div>}
  <h2>{spec?.name??'Orders complete'}</h2>

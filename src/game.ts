@@ -1,3 +1,4 @@
+import {loadAutomata} from './automata'
 import {recordMilestones} from './milestones'
 import {assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
 import {buildingCount,buildingType,levelAt,planAt,plotLayout,catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
@@ -375,6 +376,7 @@ export function deserialize(raw: string): State {
   const factions=empires(s)
   s.campaign??=campaign(!!s.rivalWars)
   s.campaign.camps??={}
+  loadAutomata(s)
   if(s.campaign.rivals.length!==factions.length)throw Error('Invalid rival list')
   s.campaign.rivals=s.campaign.rivals.map((r,i)=>loadRival(r,factions[i].home))
   for(const r of s.campaign.rivals){

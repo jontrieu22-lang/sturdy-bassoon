@@ -9,6 +9,7 @@ import {ExperienceBar} from './ExperienceBar'
 import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
+import {AutomataRoster} from './AutomataRoster'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
 import {forceLabel,campBounty,deals,trucePrice,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,fieldNames,ownerName,reorganize,upkeepText,treaty,truce,visibleForce,connected} from './campaign'
 import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
@@ -52,6 +53,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  </button>)}
  {contacts.filter(f=>f.patrol).map(f=><PatrolNotice council={council} key={f.id} s={s} f={f} center={center} commit={commit}/>)}
  <FrontierIntel s={s} center={center} commit={commit}/>
+ {(camps.some(f=>f.kind==='Automata')||contacts.some(f=>f.kind==='Automata'))&&<AutomataRoster/>}
  {camps.length>0&&<section><h3>Raider camps · {camps.length} charted</h3>
  <div className="front-grid">{camps.map(f=><button key={f.id} onClick={()=>center(f.tile)}>
    <b>{forceLabel(f)} · {f.tile} →</b><br/>{Math.ceil(f.count/squadSize)} guards · {campBounty(f)} gold

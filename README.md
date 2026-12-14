@@ -190,6 +190,8 @@ Run `npm run --silent benchmark > /tmp/steel-results.json` followed by `python3 
 
 ## Unit battles
 
+The existing **Automata** faction fields six cyborg chassis with roughly 30% less HP than their human counterparts. [See the roster and balance notes](docs/automata.md), or [practice against all six](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=automata) without changing your campaign save.
+
 [Practice combat](https://sturdy-bassoon-git-dev-digital-carnival.vercel.app/?battle=1) uses a 200-point budget and leaves the world save alone. In the world, Army Assembler lists unlocked units. Each has its own HP, nickname and experience. A unit at half health deals 60% of base damage before rounding and defenses. Auto-resolve applies damage to unit HP. Only survivors carry their XP and injuries into the next fight. Friendly cities and claimed villages heal each wounded unit by 20% of maximum HP per turn, rounded to the nearest point, for free. Field Medicine doubles that base rate. Trauma Care and Garrison each add 1 HP. Modular Fabrication lets you spend 20 materials and the company’s turn to fully heal up to two survivors.
 
 On a shared tile, click the castle or settlement name for town management. The Pioneer and company buttons above it select units for movement.

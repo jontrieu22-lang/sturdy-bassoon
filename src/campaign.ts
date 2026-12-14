@@ -1,3 +1,4 @@
+import {automataRoster,upgradeAutomaton,forceUnitMax,type ForceUnit} from './automata'
 import {warGoal,rivalEngagement,fieldClashes} from './rivalWars'
 import {recordMilestones} from './milestones'
 import {hasPioneer,pioneer} from './pioneers'
@@ -17,7 +18,7 @@ import {roads} from './towns'
 
 import {empires,factionAt,factions,estate} from './provinces'
 export {factions}
-export type Force={camp?:true,origin?:string,occupation?:number,blockadeTurn?:number,patrol?:string,units?:{role:Role,hp:number,crew:number}[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Force={camp?:true,origin?:string,occupation?:number,blockadeTurn?:number,patrol?:string,units?:ForceUnit[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export type Camp=Force & {camp:true,kind:'Raiders'|'Automata'}
 export const forceLabel=(f:Force)=>f.camp?(f.kind==='Raiders'?'Rogue camp':'Automaton camp'):f.kind
 export const campBounty=(f:Force)=>f.kind==='Raiders'?75:100
@@ -339,7 +340,8 @@ function losses(s:State,a:Army,count:number){
  recordVeterans(s,before,a,a.tile)
  return lossLabel(plan)
 }
-export function forceRoster(f:Force){
+export function forceRoster(f:Force):ForceUnit[]{
+ if(f.kind==='Automata')return f.units?f.units.map(upgradeAutomaton):automataRoster(f.count,f.id)
  if(f.units)return f.units
  const roles=f.kind==='Legion'?legionRoles(factions.findIndex(x=>x.name===factionAt(f.owner)?.name),f.count):
    Array.from({length:Math.ceil(f.count/squadSize)},(_,i)=>rotation[i%rotation.length])
@@ -360,8 +362,8 @@ export function removeForce(s:State,id:number){
 // Persisted tactical survivors contribute in proportion to their wounds.
 export function forceStrength(f:Force){
  if(!f.units?.length)return f.count
- const crew=f.units.reduce((n,u)=>n+u.crew,0)
- return f.count*f.units.reduce((n,u)=>n+u.crew*effectiveness(u.hp,maxHP[u.role]),0)/Math.max(1,crew)
+ const units=forceRoster(f),crew=units.reduce((n,u)=>n+u.crew,0)
+ return f.count*units.reduce((n,u)=>n+u.crew*effectiveness(u.hp,forceUnitMax(u)),0)/Math.max(1,crew)
 }
 export function defenseAt(s:State,id:string){
  const defenders=s.realm.armies.filter(u=>u.tile===id)
