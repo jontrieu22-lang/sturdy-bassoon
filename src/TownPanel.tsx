@@ -1,3 +1,4 @@
+import {planAt} from './development'
 import {InstallationNote} from './Empire'
 import {CityProduction} from './CityProduction'
 import {Assembler} from './Assembler'
@@ -24,7 +25,7 @@ export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,comm
  {tab==='Armies'?<Assembler s={s} commit={commit} local={id}/>:tab==='City'?<>
  <CityProduction key={id} id={id} s={s} commit={commit} end={end}/>
  <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold}<progress value={c.growth} max={d.threshold}/>{growth?Math.ceil((d.threshold-c.growth)/growth)+' turns to +60 residents':'More food needed'}</span>
- <span>Production<strong>{d.production} / turn</strong>{c.active<0?'Idle':localPlans[c.active][0]}</span>
+ <span>Production<strong>{d.production} / turn</strong>{c.active<0?'Idle':planAt(c,localPlans,c.active)[0]}</span>
  <span>Influence<strong>{v.level} hex radius</strong>{linked?'+25% food and materials':'Build a road for +25%'}</span></div>
  <h3>Citizen priority</h3>
  <div className="council-tabs">{focuses.map((name,i)=><button key={name} disabled={i>0&&!hasTechnology(s,'civil-service')} title="Specialized focuses require Civil Service" className={c.focus===i?'active':''} aria-pressed={c.focus===i} onClick={()=>commit(manageTown(s,id,'focus',i))}>{name}</button>)}</div>

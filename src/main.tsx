@@ -5,7 +5,7 @@ import {fieldReports} from './intelligence'
 import {milestones} from './milestones'
 import {controller,garrison,factionAt,estate,bonusText} from './provinces'
 import {expansionTargets} from './frontierVillages'
-import {workOrder} from './development'
+import {workOrder,planAt} from './development'
 import {signal,skyline,resolveRelic,relics,isRelic} from './legacy'
 import {CityProduction} from './CityProduction'
 import {companyHealth} from './armyStatus'
@@ -42,7 +42,7 @@ import { createRoot } from 'react-dom/client';
 import { Factory, Cpu, Users, Zap, Box, Droplets, Flag, X, Plus, Check, Save, RotateCcw, BookOpen, Shield, Pickaxe, Radio, Crosshair, Home, Compass, Minus, Eye, EyeOff, Navigation } from 'lucide-react';
 import { WorldMap, type MapCommand } from './Map';
 import { CouncilPanel } from './CouncilPanel';
-import { pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, facilities, restart, restartReason, district, civicPlans, cityPlans, built, priorities, initialState, world, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
+import { pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, facilities, restart, restartReason, district, availableBuildings, cityPlans, built, priorities, initialState, world, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
@@ -156,7 +156,7 @@ function App(){
  const needGenerator=sparePower<(upgradeWorkshop?15:5)
  const upgradeFarm=hasTechnology(s,'agriculture')&&r.farm<4
  const market=!r.market&&hasTechnology(s,'steam')
- const idle=active<0&&civicPlans.some((_,i)=>!built(s,i))
+ const idle=active<0&&availableBuildings(s).length>0
  const city=()=>{show('City');open('Ironhaven')}
  const pendingCompany=pending&&r.armies.find(u=>u.id===pending.company)
  const windowOpen=!!pendingCompany||!!panel&&panel!=='Sector'
@@ -383,7 +383,7 @@ function App(){
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} title={i===3?researchStatus:undefined} onClick={()=>{if(i===0)city();else if(i===1)locatePioneer();else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[skyline(s)],workers.length>1?'Pioneers · '+workers.length:'Pioneer · '+s.scout.moves,'Armies','Research'][i]}{i===2&&s.mobilization.queue.length>0&&<em className="auto-count">{s.mobilization.queue.length} queued</em>}{i===3&&(discovery||available>0)&&<em className="auto-count">{discovery?Math.floor(100*discovery.progress/discovery.total)+'%':available}</em>}</button>)}</nav>
  <button className="turn" onClick={()=>s.campaign.result?open('Realm'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
- <strong>{idle?'Build in town →':active>=0?cityPlans[active][0]+(built(s,active)?' upgrade':'')+' · '+turns(active)+(turns(active)===1?' turn':' turns'):'Manage Ironhaven'}</strong>
+ <strong>{idle?'Build in town →':active>=0?planAt(c,cityPlans,active)[0]+(built(s,active)?' upgrade':'')+' · '+turns(active)+(turns(active)===1?' turn':' turns'):'Manage Ironhaven'}</strong>
  {idle?'Ironhaven has idle builders':active>=0&&s.turn<6?'Send the Pioneer and company out':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
  {pending&&pendingCompany&&confirmEncounter(pending.target,pendingCompany)}
@@ -399,7 +399,7 @@ function App(){
  {tab==='City'?<div className="civic">
  <CityProduction s={s} commit={commit} end={end}/>
  <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold} <progress value={c.growth} max={d.threshold}/>{growthRate(s,rate.supplies)>0?Math.max(1,Math.ceil((d.threshold-c.growth)/growthRate(s,rate.supplies)))+' turns to +90 villagers':'More food needed'}</span>
- <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':cityPlans[active][0]}</span>
+ <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':planAt(c,cityPlans,active)[0]}</span>
  <span>Worked tiles<strong>{d.worked.length} / {d.workers}</strong>One per 90 villagers</span></div>
  {s.campaign.machinery>0&&<p>Recovered machinery · +5 production for {s.campaign.machinery} turns</p>}
  <details><summary>Citizen priority · {priorities[c.focus]}</summary>

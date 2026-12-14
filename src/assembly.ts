@@ -1,5 +1,5 @@
 import {hasTechnology} from './research'
-import {built,CAPITAL,type State} from './game'
+import {hasCivic,CAPITAL,type State} from './game'
 import {centers,pioneerPrice} from './mobilization'
 import {changePopulation,civiliansAt} from './manpower'
 import {reserve} from './realm'
@@ -14,7 +14,7 @@ export function canRecruit(s:State,kind:Role){
  const tech=requiredTech[kind]
  return !tech||hasTechnology(s,tech)
 }
-export const squadPrice=(s:State,k:Role)=>built(s,6)?prices[k]*4/5:prices[k]
+export const squadPrice=(s:State,k:Role)=>hasCivic(s,6)?prices[k]*4/5:prices[k]
 export function quote(s:State,input:OrderInput,site=CAPITAL){
  const order={sapper:0,...input}
  const count=kinds.reduce((sum,k)=>sum+squadSize*order[k],0)

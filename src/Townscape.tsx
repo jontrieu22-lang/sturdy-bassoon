@@ -1,5 +1,5 @@
 import {memo} from 'react'
-import {centerPlot,streetPlot,buildQueue,districts,levelAt,type Plan,type Site} from './development'
+import {planAt,centerPlot,streetPlot,buildQueue,districts,levelAt,type Plan,type Site} from './development'
 import './townscape.css'
 
 const parcels=[[205,158],[410,137],[615,158],[156,263],[664,263],[282,358],[538,358],[410,249]]
@@ -207,10 +207,11 @@ function ElevatedBuilding({name,level}:{name:string,level:number}){
 }
 export function Townscape({c,plans,plots,layout,selected,choose,workers,local,view,upper,raised,raising}:{upper:boolean,raised:boolean,raising:boolean,view:boolean,c:Site,plans:readonly Plan[],plots:number[],layout:number[],selected:number,choose:(plot:number)=>void,workers:number,local:boolean}){
  const order=buildQueue(c)
- const finished=plans.filter((_,i)=>levelAt(c,plans,i)).map(p=>p[0])
- const growth=plans.reduce((sum,_,i)=>sum+levelAt(c,plans,i),0)
+ const buildings=layout.filter(i=>i>=0&&levelAt(c,plans,i))
+ const finished=buildings.map(i=>planAt(c,plans,i)[0])
+ const growth=buildings.reduce((sum,i)=>sum+levelAt(c,plans,i),0)
  return <div className={'town-view'+(upper?' high-city':'')} role="group" aria-label={upper?'Upper deck plots':'Building plots'}>
- {upper?<HighCity platforms={plots.slice(local?4:7)} streets={layout.slice(0,local?4:7).map(i=>({name:plans[i][0],level:levelAt(c,plans,i)}))}/>:
+ {upper?<HighCity platforms={plots.slice(local?4:7)} streets={layout.slice(0,local?4:7).map(i=>({name:planAt(c,plans,i)[0],level:levelAt(c,plans,i)}))}/>:
  <Valley buildings={finished.join()} growth={growth} population={Math.min(12,workers)} local={local}/>}
  {!upper&&(raised||raising)&&<svg className="skyline-works" viewBox="0 0 820 428" aria-hidden="true">
    {[0,1].map(i=><g key={i} transform={i?'translate(820) scale(-1 1)':''}>
@@ -223,14 +224,14 @@ export function Townscape({c,plans,plots,layout,selected,choose,workers,local,vi
  {plots.map((plot,slot)=>{
  if(upper!==(plot>=centerPlot))return null
  const i=layout[slot],level=i<0?0:levelAt(c,plans,i),active=i>=0&&c.active===i
- const name=i<0?'':plans[i][0],label=i<0?'Open plot':name+(level?' · '+['','I','II','III'][level]:'')
+ const name=i<0?'':planAt(c,plans,i)[0],label=i<0?'Open plot':name+(level?' · '+['','I','II','III'][level]:'')
  if(view&&i<0)return null
  const [x,y]=parcels[streetPlot(plot)]
  return <button type="button" key={plot} aria-label={label+' · '+districts[streetPlot(plot)].name} aria-pressed={!view&&selected===plot} title={name||districts[streetPlot(plot)].name}
   className={'parcel'+(plot===centerPlot?' centerpiece':'')+(active?' constructing':'')} style={{left:x/8.2+'%',top:y/4.28+'%'}} onClick={()=>choose(plot)}>
  <svg viewBox="-96 -110 192 158" aria-hidden="true">
  {!view&&<path className="lot-face" d="M-86 0L0 -38L86 0L0 38Z"/>}
- {i<0?<g><circle r="16" fill="#162f2a" stroke="#ffde91" strokeWidth="2"/><path fill="none" d="M-9 0H9M0 -9V9" stroke="#ffe4a6" strokeWidth="4"/></g>:level?plot===centerPlot?<ElevatedBuilding name={name} level={level}/>:<Building name={name} level={level}/>:<Scaffold progress={c.progress[i]/plans[i][1]}/>}
+ {i<0?<g><circle r="16" fill="#162f2a" stroke="#ffde91" strokeWidth="2"/><path fill="none" d="M-9 0H9M0 -9V9" stroke="#ffe4a6" strokeWidth="4"/></g>:level?plot===centerPlot?<ElevatedBuilding name={name} level={level}/>:<Building name={name} level={level}/>:<Scaffold progress={c.progress[i]/planAt(c,plans,i)[1]}/>}
  {active&&level>0&&<g transform="translate(49 -10) scale(.64)"><Scaffold progress={0}/></g>}
  </svg>
  {!view&&plot===centerPlot&&i<0&&<span>Center</span>}

@@ -1,10 +1,10 @@
 import {useState} from 'react'
 import {Layers,ArrowUpToLine,X,BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
 import {Forecast} from './Forecast'
-import {CAPITAL,buildingMaterials,civicCost,availableBuildings,buildingPaths,district,income,type State} from './game'
+import {CAPITAL,buildingMaterials,civicCost,unlockedBuildings,buildingPaths,district,income,type State} from './game'
 import {goldRate} from './realm'
 import {capacityAt} from './mobilization'
-import {levelAt,deckCost,ringStart,centerPlot,streetPlot,upperPlans,buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
+import {buildingType,planAt,levelAt,deckCost,ringStart,centerPlot,streetPlot,upperPlans,buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
 import {changeConstruction,develop,settlement,production} from './construction'
 import {Townscape} from './Townscape'
 
@@ -32,7 +32,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  const extension=raised||raising||filled<deck?s:develop(s,id,deck,'build')
  const start=ringStart(deck)
  const icon=(j:number)=>{
-   const k=j>=start?j-start:j
+   const k=buildingType(c,j,deck)
    return k===deck?Layers:k>deck?[Wheat,Factory,BookOpen,Coins][k-deck-1]:icons[!home&&k===3?4:k]
  }
  const i=layout[plots.indexOf(plot)],occupied=i>=0,area=districts[streetPlot(plot)]
@@ -50,27 +50,31 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    return time+(time===1?' turn':' turns')
  }
  const act=active>=0?workOrder(c,plans,active):undefined
- const choices=upper
-   ?plot===centerPlot?upperPlans.map((_,j)=>deck+1+j):ground.map((_,j)=>start+j)
-   :home?availableBuildings(s):ground.map((_,j)=>j)
- const options=choices.filter(j=>!layout.includes(j))
+ const recipes=home?unlockedBuildings(s):ground.map((_,j)=>j)
+ const options=plot===centerPlot?upperPlans.map((_,j)=>deck+1+j):recipes.map(j=>upper?start+j:j)
+ const count=(kind:number)=>layout.filter(key=>key>=0&&buildingType(c,key,deck)===kind).length
+ function benefitFor(key:number,proposed=false){
+   const kind=buildingType(c,key,deck)
+   if(home&&kind===3&&proposed&&count(kind)>=2)return 'Survey range is capped. Staff or upgrade for knowledge and production.'
+   return planAt(c,plans,key)[2]
+ }
  const place=(p:number)=>{select(p);toggle(false)}
  const modal=(next:State)=>{select(plot);commit(next)}
  function plan(j:number){
-   const [name,cost,benefit]=plans[j],Icon=icon(j)
-   const materials=!home?0:j>=start?buildingMaterials[j-start]:upper?0:civicCost(s,j)
+   const [name,cost]=plans[j],Icon=icon(j),kind=buildingType(c,j,deck),placed=count(kind)
+   const materials=!home?0:j>=start?buildingMaterials[j-start]:upper?0:civicCost(s,j,plot)
    const next=develop(s,id,j,'build',plot)
-   const path=home?buildingPaths.find(line=>line.includes(j)):undefined
-   const unlock=path?.[path.indexOf(j)+1]
+   const path=home?buildingPaths.find(line=>line.includes(kind)):undefined
+   const unlock=path?.[path.indexOf(kind)+1]
    return <button key={j} disabled={s===next} onClick={()=>modal(next)}>
-    <b><Icon size={18}/>{name}</b><span>{benefit}</span>
-    {unlock!==undefined&&<small>Unlocks {plans[unlock][0]}</small>}
+    <b><Icon size={18}/>{name}{placed>0&&<em>{placed} placed</em>}</b><span>{benefitFor(j,true)}</span>
+    {unlock!==undefined&&!recipes.includes(unlock)&&<small>Unlocks {plans[unlock][0]}</small>}
     <strong>{queue.length?'Queue · ~':'Build · ~'}{turns(ahead+cost)} · {materials?materials+' materials':'No upfront cost'}</strong>
     {materials>s.stock.materials?<small>Need {materials-s.stock.materials} more materials</small>:materials>0&&<Forecast s={s} next={next}/>}
    </button>
  }
  function inspector(){
-   const [name,,benefit]=plans[i],{level,total,done,paid}=workOrder(c,plans,i)
+   const [name]=planAt(c,plans,i),benefit=benefitFor(i),{level,total,done,paid}=workOrder(c,plans,i)
    const upgrade=upgradeCosts[level-1]
    const next=develop(s,id,i,level?'upgrade':'build',plot)
    const more=develop(s,id,i,'assign'),less=develop(s,id,i,'release')
@@ -104,17 +108,20 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  {projects.length>0&&<section className="construction-orders" aria-label="Construction queue">
    <div><b>Construction queue · {projects.length}</b><small>~{turns(ahead)} at current output · × refunds costs and clears progress</small></div>
    <ol>{projects.map(({index,position,total,done,level,eta})=>{
-     const name=(index>=start?'II · ':'')+plans[index][0]+(level?' '+['','I','II','III'][level+1]:'')
-     const Icon=icon(index)
      const parcel=index===deck?ground[0]:plots[layout.indexOf(index)]
+     const name=planAt(c,plans,index)[0]+(level?' '+['','I','II','III'][level+1]:'')
+     const location=index===deck?'':(parcel>=centerPlot?'II · ':'')+districts[streetPlot(parcel)].name
+     const label=location?name+' · '+location:name
+     const Icon=icon(index)
      return <li key={index}>
-       <button className="order-plot" onClick={()=>place(parcel)} aria-label={index===deck?'Show upper deck project':'Show '+name+' on plot'}>
+       <button className="order-plot" onClick={()=>place(parcel)} aria-label={index===deck?'Show upper deck project':'Show '+label}>
          <b><Icon size={15}/> {position+1}. {name}</b>
+         {location&&<small>{location}</small>}
          <progress value={done} max={total} aria-label={name+' construction'}/>
          <small>{done}/{total} · ~{eta}</small>
        </button>
-       <div>{position>0&&<button aria-label={'Build '+name+' first'} title="Move to front" onClick={()=>commit(changeConstruction(s,id,index,'first'))}><ArrowUpToLine size={15}/></button>}
-       <button aria-label={'Cancel '+name+' and refund'} title="Cancel and refund. Progress will be lost." onClick={()=>commit(changeConstruction(s,id,index,'cancel'))}><X size={16}/></button></div>
+       <div>{position>0&&<button aria-label={'Build '+label+' first'} title="Move to front" onClick={()=>commit(changeConstruction(s,id,index,'first'))}><ArrowUpToLine size={15}/></button>}
+       <button aria-label={'Cancel '+label+' and refund'} title="Cancel and refund. Progress will be lost." onClick={()=>commit(changeConstruction(s,id,index,'cancel'))}><X size={16}/></button></div>
      </li>
    })}</ol>
  </section>}
@@ -137,13 +144,13 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  </div>
  <Townscape {...{plans,c,local:!home,workers,plots,layout,upper,raised,raising,selected:plot,view,choose:place}}/>
  <div className="town-status">
- {act?<button onClick={()=>place(active===deck?ground[0]:plots[layout.indexOf(active)])}><b>{plans[active][0]}{act.level?' upgrade':''} · {turns(act.total-act.done)}</b><progress value={act.done} max={act.total}/></button>:
+ {act?<button onClick={()=>place(active===deck?ground[0]:plots[layout.indexOf(active)])}><b>{planAt(c,plans,active)[0]}{act.level?' upgrade':''} · {turns(act.total-act.done)}</b><progress value={act.done} max={act.total}/></button>:
  <b>{view?layout.filter(j=>j>=0&&levelAt(c,plans,j)).length+' / '+plots.length+' buildings':!full?plot===centerPlot&&!occupied?'Choose one central industry':'Choose a plot, then a building':'Select a building to upgrade or staff it'}</b>}
  <button onClick={()=>{select(raising?upperPlots[0]:plot);end()}}>End turn · {s.turn}</button>
  </div>
  {!view&&<>
  <div className="plot-title"><b>{area.name}</b><span>+{area.amount} {area.bonus} when staffed</span></div>
- {upper&&!occupied&&<small>{plot===centerPlot?'Choose one permanent industry for the center.':'Build each street building once more on this level.'}</small>}
+ {!occupied&&<small>{plot===centerPlot?'Choose one permanent industry for the center.':'You can build the same type on multiple plots.'}</small>}
  {occupied?inspector():options.length?<div className="plot-options">{options.map(plan)}</div>:
  <p>Finish a building to unlock the next plans. Select a construction site to resume work.</p>}
  {act&&<small>Choose an open plot or an upgrade to add to the queue. Spare production goes to the next project.</small>}

@@ -18,15 +18,15 @@ function rich(){
  s.stock.materials=s.realm.gold=2000
  return s
 }
-it('lets the player choose a plot and rejects collisions, duplicates and locked plans',()=>{
+it('allows repeated plans on open plots and rejects collisions and locked plans',()=>{
  const s=develop(rich(),CAPITAL,1,'build',6)
  expect(develop(s,CAPITAL,0,'build',6)).toBe(s)
- expect(develop(s,CAPITAL,1,'build',2)).toBe(s)
+ expect(buildQueue(develop(s,CAPITAL,1,'build',2).city)).toHaveLength(2)
  expect(develop(s,CAPITAL,2,'build',0)).toBe(s)
  expect(develop(s,CAPITAL,0,'build',9)).toBe(s)
  const n=reload(startBuilding(s,0))
  expect(settlement(n,CAPITAL).layout).toEqual([0,-1,-1,-1,-1,-1,1])
- expect(develop(n,CAPITAL,1,'build',1)).toBe(n)
+ expect(develop(n,CAPITAL,1,'build',6)).toBe(n)
  const done=finish(develop(n,CAPITAL,1,'build',6))
  expect(levelAt(done.city,civicPlans,1)).toBe(1)
  expect(develop(done,CAPITAL,2,'build',1).city.active).toBe(2)

@@ -1,5 +1,5 @@
 import {capitalHeld,estate} from './provinces'
-import {ringStart,output} from './development'
+import {buildingCount,output} from './development'
 import {pioneerMoves,cityPlans,CAPITAL,built,facility,influence,tileById,type State} from './game'
 import {connected,forceAt,mergedCompany} from './campaign'
 import {remember} from './legacy'
@@ -62,7 +62,7 @@ export function capacityAt(s:State,site:string){
  const industrial=v?.level===2
  const linked=home||connected(s,site)
  const {iron,foundries}=industry(s)
- const workshops=[1,ringStart(townBuildings.length)+1].filter(i=>v?.city&&v.city.progress[i]>=townBuildings[1][1]).length
+ const workshops=v?.city?buildingCount(v.city,townBuildings,1):0
  const works=s.mobilization.works.includes(site)
  const sources={
    Base:home?2:1,

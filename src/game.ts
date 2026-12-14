@@ -1,6 +1,6 @@
 import {recordMilestones} from './milestones'
 import {assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
-import {ringStart,catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
+import {buildingCount,buildingType,levelAt,planAt,plotLayout,catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
 import {deposit,depositBonus,loadRival} from './rivalIndustry'
 import {newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
@@ -42,7 +42,7 @@ export type State = { rivalWars?:boolean; incoming?:{force:number,tile:string}[]
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
-export const surveyRadius=(s:State)=>1+Number(built(s,3))+Number(built(s,ringStart(civicPlans.length)+3))
+export const surveyRadius=(s:State)=>1+Math.min(2,buildingCount(s.city,civicPlans,3))
 export const pioneerMoves=(s:State)=>SCOUT_MOVES+surveyRadius(s)-1
 export const distance = (a: Pick<Tile, 'q' | 'r'>, b: Pick<Tile, 'q' | 'r'>) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 const cache = new Map<number, Tile[]>();
@@ -282,7 +282,7 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   }
   for(const {name,index} of advanceConstruction(c,cityPlans,d.production)){
     messages.push(name+' complete.')
-    remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+cityPlans[index][2]})
+    remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+planAt(c,cityPlans,index)[2]})
   }
   for(const v of Object.values(n.realm.villages)){
     advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]),n.tax.index)
@@ -436,7 +436,7 @@ export function deserialize(raw: string): State {
   if(oldOpening&&Number.isInteger(s.scout?.moves)&&s.scout.moves>=0&&s.scout.moves<=4){
     s.scout.moves=Math.max(0,pioneerMoves(s)-(4-s.scout.moves))
   }
-  if(!Number.isInteger(c.focus)||!priorities[c.focus]||!Number.isInteger(c.active)||c.active < -1||c.active>=cityPlans.length||!Array.isArray(c.progress)||!Number.isSafeInteger(c.growth)||c.growth<0)throw Error('Invalid city data')
+  if(!Number.isInteger(c.focus)||!priorities[c.focus]||!Number.isInteger(c.active)||c.active < -1||!Array.isArray(c.progress)||c.active>=c.progress.length||!Number.isSafeInteger(c.growth)||c.growth<0)throw Error('Invalid city data')
   const tiles = world(s);
   const integer = (n: unknown, min = 0) => Number.isSafeInteger(n) && (n as number) >= min;
   const ids = (a: unknown) => Array.isArray(a) && new Set(a).size === a.length && a.every(id => typeof id === 'string' && tiles.some(t => t.id === id && !t.rival && t.terrain !== 'water' && t.terrain !== 'ridge'));
@@ -552,7 +552,7 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
     return {role,status:'ready',summary,reason:limit??'Pathfinder uses 4 food per journey.',cost,flight:journeys[0].path.at(-1),journeys}
   }
   if(role==='steward'){
-    const civic=c.priority==='gold'?(!built(s,5)&&!built(s,4)?5:4):c.priority==='supplies'?0:c.priority==='materials'?1:undefined
+    const civic=c.priority==='gold'?(!hasCivic(s,5)&&!hasCivic(s,4)?5:4):c.priority==='supplies'?0:c.priority==='materials'?1:undefined
     if(civic!==undefined&&s.city.active===-1&&availableBuildings(s).includes(civic)){
       const [name,total,benefit]=civicPlans[civic]
       const cost={...emptyStock(),materials:civicCost(s,civic)},limit=allowance(s,role,cost)
@@ -560,7 +560,7 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
       return {role,status:'ready',civic,summary:'Start '+name,reason:benefit+'. Uses '+(total-s.city.progress[civic])+' city production.',cost}
     }
     if(c.priority==='gold'){
-      if(civic!==undefined&&!built(s,civic))return held(s.city.active===civic?civicPlans[civic][0]+' underway':'Waiting for idle production',civicPlans[civic][2]+'. Current production stays in place.')
+      if(civic!==undefined&&!hasCivic(s,civic))return held(s.city.active===civic?civicPlans[civic][0]+' underway':'Waiting for idle production',civicPlans[civic][2]+'. Current production stays in place.')
       if(!s.realm.market&&hasTechnology(s,'steam')){
         if((c.budget.gold??80)<80)return held('Market needs 80 gold','Raise the gold turn cap to 80.')
         const keep=c.reserve.gold??40
@@ -676,43 +676,50 @@ export const civicPlans = [
   ['Granary', 18, '+20 food each turn for faster growth'],
   ['Workshop', 20, '+4 production and +10 materials each turn'],
   ['Archive', 56, '+12 knowledge each turn for research'],
-  ['Survey office', 72, 'Two rings of territory and +1 Pioneer move per turn'],
+  ['Survey office', 72, '+1 territory ring and Pioneer move per turn for the first two offices'],
   ['Exchange', 80, '+10 gold each turn'],
   ['Trading Post', 20, '+5 gold each turn'],
-  ['Barracks', 54, '+1 training point in Ironhaven and 20% off unit gold costs'],
+  ['Barracks', 54, '+1 training per turn. The 20% recruitment discount applies once.'],
 ] as const
 export const cityPlans=catalog(civicPlans)
-// Keep the saved plan indices stable. Each line offers just its next building.
 export const buildingPaths=[[0,6],[1,2,3],[5,4]]
+export const hasCivic=(s:State,i:number)=>buildingCount(s.city,civicPlans,i)>0
+// The player may repeat any unlocked recipe. Automated orders still prioritize
+// missing buildings and never fill the remaining plots with duplicates.
+export function unlockedBuildings(s:State){
+  return buildingPaths.flatMap(path=>path.filter((i,j)=>j===0||hasCivic(s,path[j-1])||
+    hasCivic(s,i)||s.city.progress[i]>0||s.city.active===i))
+}
 export function availableBuildings(s:State):number[]{
-  const options=buildingPaths.flatMap(path=>path.filter(i=>!built(s,i)).slice(0,1))
-  // A player may have started a later building before prerequisites existed.
-  s.city.progress.slice(0,civicPlans.length).forEach((v,i)=>{
-    if((v>0||s.city.active===i)&&!built(s,i)&&!options.includes(i))options.push(i)
-  })
-  return options
+  const layout=plotLayout(s.city,capitalPlots)
+  return unlockedBuildings(s).filter(i=>!hasCivic(s,i)&&(layout.includes(-1)||layout.includes(i)))
 }
 export const buildingMaterials=[0,0,140,200,180,0,135]
-export function civicCost(s:State,index:number){
+export function civicCost(s:State,index:number,plot?:number){
+  if(plot!==undefined&&plotLayout(s.city,capitalPlots)[plot]!==index)return buildingMaterials[index]
   return s.city.funded.includes(index)||s.city.progress[index]>0?0:buildingMaterials[index]
 }
 export function startBuilding(s:State,index:number,plot?:number){
-  if(s.battle||s.campaign.result||buildQueue(s.city).includes(index)||!availableBuildings(s).includes(index))return s
-  const materials=civicCost(s,index)
+  if(s.battle||s.campaign.result||!unlockedBuildings(s).includes(index))return s
+  const materials=civicCost(s,index,plot)
   if(materials>s.stock.materials)return s
   const n=structuredClone(s)
-  if(!reservePlot(n.city,capitalPlots,index,plot))return s
-  if(materials){n.city.funded.push(index);n.stock.materials-=materials}
-  queueBuilding(n.city,index)
+  const i=reservePlot(n.city,capitalPlots,index,civicPlans.length,plot)
+  if(i===undefined||built(n,i)||buildQueue(n.city).includes(i))return s
+  if(materials){
+    if(i===index)n.city.funded.push(i)
+    n.stock.materials-=materials
+  }
+  queueBuilding(n.city,i)
   return n
 }
-export const workshopReady=(s:State)=>built(s,1)||s.factory>1
+export const workshopReady=(s:State)=>hasCivic(s,1)||s.factory>1
 export const priorities=['Growth','Construction','Discovery'] as const
 function cityState(){
   return {development:emptyDevelopment(),planVersion:3,funded:[] as number[],land:{} as Record<string,Cultivation>,online:[] as string[],growth:0, focus:0, active:-1, progress:civicPlans.map(()=>0)}
 }
 export function built(s:State,i:number){
-  return s.city.progress[i]>=cityPlans[i][1]
+  return levelAt(s.city,cityPlans,i)>0
 }
 export function district(s:State){
   const home=tileById(CAPITAL,s)!
@@ -731,7 +738,7 @@ export function district(s:State){
   const online=s.city.online.filter(id=>influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation)
   const labs=online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
   const foundries=online.length-labs
-  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'automation')?extra.staff.filter(i=>i===1||i===ringStart(civicPlans.length)+1).length*2:0)+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'automation')?extra.staff.filter(i=>buildingType(s.city,i,civicPlans.length)===1).length*2:0)+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const normalProduction=adjusted(base,'production',s.tax.index)
   const production=s.campaign.machinery?adjusted(base+5,'production',s.tax.index):normalProduction
   const food=extra.food+worked.reduce((v,p)=>v+p.food,0)

@@ -1,3 +1,4 @@
+import {levelAt} from './development'
 import {pioneer} from './pioneers'
 import {cityPlans,CAPITAL,distance,tileById,world,type State,type Tile} from './game'
 import {seededRandom} from './random'
@@ -108,7 +109,7 @@ export function resolveRelic(s:State,id:string,restore:boolean,unit=0){
 }
 
 export function skyline(s:State){
- const completed=s.city.progress.filter((value,i)=>value>=cityPlans[i][1]).length
+ const completed=s.city.progress.filter((_,i)=>levelAt(s.city,cityPlans,i)).length
  return Math.min(4,Math.floor(completed/2)+s.factory-1+Number(s.realm.market))
 }
 export function recordVeterans(s:State,before:Army,after:Army|undefined,tile:string){

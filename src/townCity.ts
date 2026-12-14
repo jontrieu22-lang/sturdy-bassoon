@@ -42,12 +42,14 @@ export function manageTown(s:State,id:string,action:'focus'|'active',index:numbe
  if(s.battle||v?.status!=='Claimed'||!v.level||!Number.isInteger(index))return s
  if(action==='focus'&&index>0&&!hasTechnology(s,'civil-service'))return s
  const city=v.city??newTown()
- if(action==='focus'?!focuses[index]:!townBuildings[index]||city.progress[index]>=townBuildings[index][1])return s
+ if(action==='focus'?!focuses[index]:!townBuildings[index])return s
  const n=structuredClone(s),town=n.realm.villages[id]
  town.city??=newTown()
- if(action==='active'&&(buildQueue(city).includes(index)||!reservePlot(town.city,townPlots,index,plot)))return s
- if(action==='active')queueBuilding(town.city,index)
- else town.city.focus=index
+ if(action==='active'){
+   const i=reservePlot(town.city,townPlots,index,townBuildings.length,plot)
+   if(i===undefined||buildQueue(city).includes(i)||town.city.progress[i]>=townBuildings[index][1])return s
+   queueBuilding(town.city,i)
+ }else town.city.focus=index
  return n
 }
 export function advanceTown(v:Village,messages:string[],blocked=false,index=1){

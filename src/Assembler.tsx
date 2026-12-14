@@ -5,7 +5,7 @@ import {roles,maxHP,type Role} from './battle'
 import {enqueuePioneer,pioneerReason,enqueueUnit,singleUnit,canRecruit,kinds,quote} from './assembly'
 import {Forecast} from './Forecast'
 import {wages,deployedUnits} from './roster'
-import {CAPITAL,built,type State} from './game'
+import {CAPITAL,hasCivic,type State} from './game'
 import {reserve} from './realm'
 import {enlistmentImpact} from './construction'
 import {civiliansAt} from './manpower'
@@ -108,7 +108,7 @@ export function Assembler({s,commit,local}:Props){
    {pioneerWarning&&<em>{pioneerWarning}</em>}
  </button>
  </div>
- <small>{s.realm.gold} gold · {s.stock.materials} materials · {s.stock.supplies} food{built(s,6)&&' · Barracks discount'}</small>
+ <small>{s.realm.gold} gold · {s.stock.materials} materials · {s.stock.supplies} food{hasCivic(s,6)&&' · Barracks discount'}</small>
  {!!orders.length&&<p>Units deploy as they finish. Pioneers travel independently. Troops join the same company until it leaves or reaches 40 troops.</p>}
  {deployedUnits(s.realm.armies)+queued>=5&&<p>Each field unit beyond five uses 5 extra materials per turn.</p>}
  {queued>0&&<details className="training-info"><summary>Economy after all deployments</summary>
