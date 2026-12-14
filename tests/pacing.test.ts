@@ -102,15 +102,15 @@ it('warns three turns ahead, caps raids at one and sends survivors home without 
  s.campaign.rivals.forEach(r=>s.realm.cities.push(r.home))
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
  const camp=Object.values(s.campaign.camps)[0]
- s.turn=17
+ s.turn=3
  raidFromCamp(s,[])
- expect(s.campaign.raid).toMatchObject({origin:camp.tile,departure:20,owner:CAPITAL})
+ expect(s.campaign.raid).toMatchObject({origin:camp.tile,departure:6,owner:CAPITAL})
  const n=reload(s)
- n.turn=20
+ n.turn=6
  raidFromCamp(n,[])
  const f=n.campaign.forces[0]
  expect(f.origin).toBe(camp.tile)
- n.turn=29
+ n.turn=15
  raidFromCamp(n,[])
  expect(n.campaign.raid).toBeUndefined()
  const before=n.realm.gold
@@ -131,7 +131,7 @@ it('targets rival holdings, pillages their budget, and abandons a cancelled raid
  const [x,y]=id.split(',').map(Number)
  const near=(x+1)+','+y
  s.campaign.camps={[near]:{...camp,tile:near,goal:near}}
- s.turn=17
+ s.turn=3
  raidFromCamp(s,[])
  expect(s.campaign.raid).toMatchObject({owner:r.home,goal:id})
  const f:Force={id:80,owner:'',origin:near,tile:x+','+(y+1),goal:id,count:10,kind:'Raiders'}
@@ -140,7 +140,7 @@ it('targets rival holdings, pillages their budget, and abandons a cancelled raid
  expect([r.gold,r.materials]).toEqual([65,170])
  expect(s.realm.gold).toBe(100)
  s.campaign.camps[near].count=0
- s.turn=20
+ s.turn=6
  raidFromCamp(s,[])
  expect(s.campaign.forces).toHaveLength(0)
  expect(s.campaign.raid).toBeUndefined()

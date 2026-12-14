@@ -48,7 +48,7 @@ it('expands only undefeated empires and never grows villages',()=>{
  const before=structuredClone(s.realm.villages)
  expect(Object.keys(before)).toHaveLength(28)
  s.realm.cities.push('19,20')
- for(let i=0;i<12;i++)s=endTurn(s)
+ for(let i=0;i<12;i++)s=endTurn(s,'auto')
  expect(Object.values(s.realm.frontier)).toHaveLength(12)
  expect(Object.values(s.realm.frontier)).not.toContain('19,20')
  expect(Object.keys(s.realm.villages)).toEqual(Object.keys(before))

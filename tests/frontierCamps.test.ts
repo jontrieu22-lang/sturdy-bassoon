@@ -1,11 +1,12 @@
 import {expect,it} from 'vitest'
 import {autoAttack} from '../src/autoAttack'
 import {beginBattle,resolveBattle,result} from '../src/battle'
-import {campaignTurn,forceAt,visibleForce} from '../src/campaign'
+import {campaignTurn,forceAt,forceRoster,visibleForce} from '../src/campaign'
 import {expansionTargets} from '../src/frontierVillages'
-import {blocked,CAPITAL,deserialize,distance,initialState,serialize,tileById,visibleTiles,world,type State} from '../src/game'
+import {blocked,CAPITAL,deserialize,distance,endTurn,initialState,serialize,tileById,visibleTiles,world,type State} from '../src/game'
 import {markers} from '../src/markers'
-import {destinations} from '../src/movement'
+import {armyRoutes,destinations,moveUnit} from '../src/movement'
+import {raidFromCamp} from '../src/raids'
 
 const reload=(s:State)=>deserialize(serialize(s))
 function encounter(index=0){
@@ -52,15 +53,15 @@ it('adds sites to old worlds just once and only outside explored territory',()=>
 })
 it('telegraphs the source when a wave leaves camp and keeps the guards stationary',()=>{
  const s=initialState(42),camp=Object.values(s.campaign.camps)[0],id=camp.tile
- s.turn=6
+ s.turn=2
  campaignTurn(s,[])
  expect(s.campaign.forces.some(f=>f.origin)).toBe(false)
- s.turn=17
+ s.turn=3
  campaignTurn(s,[])
- expect(s.campaign.raid).toMatchObject({origin:id,departure:20})
+ expect(s.campaign.raid).toMatchObject({origin:id,departure:6,goal:CAPITAL})
  expect(s.campaign.forces.some(f=>f.origin)).toBe(false)
  const target=s.campaign.raid!.goal
- s.turn=20
+ s.turn=6
  campaignTurn(s,[])
  const party=s.campaign.forces.find(f=>f.origin===id)!
  expect(party).toMatchObject({kind:'Raiders',goal:target})
@@ -71,6 +72,38 @@ it('telegraphs the source when a wave leaves camp and keeps the guards stationar
  campaignTurn(s,[])
  expect(forceAt(s,id)).toBe(camp)
  expect(reload(s).campaign.camps).toEqual(s.campaign.camps)
+})
+it('ramps both camp types by departure turn up to four units, even across saves',()=>{
+ for(const [turn,units] of [[6,1],[18,2],[30,3],[42,4],[54,4]]){
+   const s=initialState(42),news:string[]=[]
+   s.turn=turn-3
+   raidFromCamp(s,news)
+   expect(news[0]).toContain('send '+units+' unit')
+   const n=reload(s)
+   n.turn=turn
+   raidFromCamp(n,news)
+   const party=n.campaign.forces.find(f=>f.origin)!
+   expect(forceRoster(party)).toHaveLength(units)
+   expect(news[0]).toContain('sent '+units+' unit')
+ }
+})
+it('lets the starting company intercept the lone raider for XP without clearing the camp',()=>{
+ let s=initialState(42)
+ for(let i=1;i<8;i++)s=endTurn(s)
+ const party=s.campaign.forces.find(f=>f.origin)!
+ expect(visibleForce(s,party.tile)).toBe(party)
+ const a=s.realm.armies[0]
+ const [from]=[...armyRoutes(s,a.id)].sort((a,b)=>a[1].cost-b[1].cost)
+   .find(([id])=>distance(tileById(id,s)!,tileById(party.tile,s)!)===1)!
+ const fight=beginBattle(moveUnit(s,a.id,from),party.tile,a.id)
+ expect(fight.battle!.squads.filter(u=>u.enemy)).toHaveLength(1)
+ const report=autoAttack(fight)
+ expect(result(report.battle!)).toBe('Victory')
+ const won=reload(resolveBattle(report,undefined,{},true))
+ expect(won.realm.armies[0].count).toBe(a.count)
+ expect(won.realm.armies[0].experience?.some(x=>x>0)).toBe(true)
+ expect(won.campaign.forces.some(f=>f.origin)).toBe(false)
+ expect(won.campaign.camps[party.origin!].count).toBeGreaterThan(0)
 })
 it('pays once for an auto-resolved raid and permanently prevents settlement and new spawns',()=>{
  const {s,id,from}=encounter()
@@ -87,13 +120,13 @@ it('pays once for an auto-resolved raid and permanently prevents settlement and 
  expect(markers(n,tileById(id,n)!).base).toContain('Camp ruins')
  expect(beginBattle(n,id,1)).toBe(n)
  expect(blocked(n,'outpost',id)).toContain('cannot be settled')
- n.turn=17
+ n.turn=3
  campaignTurn(n,[])
  expect(n.campaign.forces.some(f=>f.origin===id)).toBe(false)
  expect(n.campaign.raid).toBeUndefined()
- n.turn=29
+ n.turn=15
  campaignTurn(n,[])
- n.turn=32
+ n.turn=18
  campaignTurn(n,[])
  expect(n.campaign.forces.some(f=>f.kind==='Automata'&&f.origin)).toBe(true)
 })

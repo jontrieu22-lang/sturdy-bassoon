@@ -49,7 +49,8 @@ export function settleFrontier(s:State){
    const target={q:home.q+radius*q,r:home.r+radius*r}
    let best:Tile|undefined,nearest=Infinity
    for(const t of candidates){
-     const d=distance(t,target)
+     // Keep the first, lone raider close enough for the starting company to intercept.
+     const d=distance(t,i===0?home:target)
      if(d>=nearest||placed.some(p=>distance(t,p)<3)||
         Object.keys(camps).some(id=>distance(t,tileById(id,s)!)<5))continue
      best=t;nearest=d

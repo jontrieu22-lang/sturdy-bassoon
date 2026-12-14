@@ -1,9 +1,13 @@
+import {squadSize,unitLabel} from './roster'
 import {hasPioneer} from './pioneers'
 import {CAPITAL,distance,tileById,type State} from './game'
 import {forceAt,forceLabel,objectiveName,ownerName,removeForce,type Force} from './campaign'
 
 export type Raid={origin:string,goal:string,owner:string,departure:number}
-const firstRaid=20,interval=12,notice=3
+const firstRaid=6,interval=12,notice=3
+export function raidSize(departure:number){
+ return Math.min(4,1+Math.max(0,Math.floor((departure-firstRaid)/interval)))
+}
 function owner(s:State,id:string){
  const v=s.realm.villages[id]
  if(id===CAPITAL||s.realm.cities.includes(id)||v?.status==='Claimed')return CAPITAL
@@ -47,8 +51,9 @@ export function raidFromCamp(s:State,news:string[]){
    const {origin,goal}=raid,camp=c.camps[origin]
    const tile=route(s,origin,goal,true)
    if(!tile||c.forces.some(f=>f.origin)){news.push('The raiders could not depart.');return}
-   c.forces.push({id:c.serial++,tile,origin,goal,raidOwner:raid.owner,kind:camp.kind,count:camp.kind==='Raiders'?10:15,owner:''})
-   news.unshift(forceLabel(camp)+' at '+origin+' sent '+camp.kind+' toward '+raidTarget(s,raid)+'.')
+   const units=raidSize(raid.departure)
+   c.forces.push({id:c.serial++,tile,origin,goal,raidOwner:raid.owner,kind:camp.kind,count:units*squadSize,owner:''})
+   news.unshift(forceLabel(camp)+' at '+origin+' sent '+unitLabel(units)+' toward '+raidTarget(s,raid)+'.')
    return
  }
  // Keep fixed slots even after a camp is cleared. A missed warning never
@@ -63,7 +68,7 @@ export function raidFromCamp(s:State,news:string[]){
  const goal=targets.filter(id=>owner(s,id)).sort((a,b)=>range(a)-range(b))[0]
  c.raid={origin,goal,owner:owner(s,goal)!,departure:s.turn+notice}
  if(!s.explored.includes(origin))s.explored.push(origin)
- news.unshift(forceLabel(camp)+' at '+origin+' will raid '+raidTarget(s,c.raid)+' in '+notice+' turns. Clear the camp to prevent departure.')
+ news.unshift(forceLabel(camp)+' at '+origin+' will send '+unitLabel(raidSize(c.raid.departure))+' toward '+raidTarget(s,c.raid)+' in '+notice+' turns. Intercept the party for XP or clear the camp to prevent departure.')
 }
 
 export function marchRaid(s:State,f:Force,news:string[]){

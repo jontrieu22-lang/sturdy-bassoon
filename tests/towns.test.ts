@@ -84,11 +84,11 @@ it('runs independent town production, growth, treasury income and upgrades',()=>
  expect(n.realm.villages[id].city?.progress).toEqual([0,14,0,0])
  expect(n.realm.villages[id].city?.development.queue).toEqual([3])
  const before=goldRate(n)-assessment(n).gold
- for(let i=0;i<8;i++)n=endTurn(n)
+ for(let i=0;i<8;i++)n=endTurn(n,'auto')
  expect(goldRate(n)-assessment(n).gold).toBe(before+10)
  expect(n.realm.villages[id].city?.growth).toBe(80)
  n.realm.villages[id].city!.growth=172
- n=endTurn(n)
+ n=endTurn(n,'auto')
  expect(n.realm.villages[id].city?.population).toBe(120)
  const next=buildTown(n,id,'grow')
  expect(next.realm.villages[id].level).toBe(2)

@@ -11,7 +11,7 @@ import {armyRoutes} from '../src/movement'
 import {exercise,beginBattle,researchAbility,roles,role} from '../src/battle'
 import {learn} from './researchFixtures'
 function rich(seed=42){const s=reserveStart(seed);s.stock={materials:100000,supplies:100000,data:100000};s.realm.gold=100000;return s}
-function finish(s:State){for(let i=0;s.research.active&&i<1000;i++)s=endTurn(s);return s}
+function finish(s:State){for(let i=0;s.research.active&&i<1000;i++)s=endTurn(s,'auto');return s}
 function offer(s:State,id:string){s.research.offers=[id,...eligible(s.research).map(t=>t.id).filter(x=>x!==id)].slice(0,3);return s}
 
 describe('five-discipline research cycle',()=>{

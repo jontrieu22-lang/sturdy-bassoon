@@ -1,4 +1,4 @@
-import {raidTarget} from './raids'
+import {raidSize,raidTarget} from './raids'
 import {coalition,leadingEmpire} from './rivalWars'
 import {siegeLimit,empires,estate,bonusText} from './provinces'
 import {FrontierIntel,Milestones} from './Empire'
@@ -58,7 +58,8 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  <GarrisonOrders s={s} commit={commit}/>
  {c.raid&&<button className="crop" onClick={()=>center(c.raid!.origin)}>
    <b>{forceLabel(c.camps[c.raid.origin])} → {raidTarget(s,c.raid)}</b><br/>
-   <small>Leaves on turn {c.raid.departure} · Locate camp and clear it before departure →</small>
+   <small>{unitLabel(raidSize(c.raid.departure))} · Leaves on turn {c.raid.departure} · Locate camp →</small><br/>
+   <small>Intercept the party for XP or clear the guarded camp before departure.</small>
  </button>}
  {held.map(([key,v])=><button className="crop occupied-town" key={key} onClick={()=>center(key)}>
    <b>{v.name} under {ownerName(v.patron!)} occupation</b><small>Retake the town or negotiate a withdrawal →</small>
@@ -69,7 +70,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  {camps.length>0&&<section><h3>Raider camps · {camps.length} charted</h3>
  <div className="front-grid">{camps.map(f=><button key={f.id} onClick={()=>center(f.tile)}>
    <b>{forceLabel(f)} · {f.tile} →</b><br/>{Math.ceil(f.count/squadSize)} guards · {campBounty(f)} gold
- </button>)}</div><p>Camps raid the nearest settlement, including rival territory. Only one party can march at a time. Clear a camp to stop future raids. You cannot settle here.</p></section>}
+ </button>)}</div><p>Camps raid the nearest settlement, including rival territory. Raids grow from one unit to four. Only one party can march at a time. Clear a camp to stop future raids. You cannot settle here.</p></section>}
  {(found.length>0||rumor)&&<section className="frontier-villages">
    {found.length>0&&<h3>{charted.length===found.length?'Neutral villages':'Other neutral villages'} · {found.length} charted</h3>}
    {found.length>0&&<div className="front-grid">{found.map(v=><button key={v.id} onClick={()=>center(v.id)}>
