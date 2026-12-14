@@ -4,7 +4,7 @@ import {healingBonus} from './manpower'
 import {skyline,remember,recordVeterans} from './legacy'
 import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
-import {initiative,conquerCapital,breakPact,commander,friendlyTerritory,expenses,forceAt,promote,roadBonus,veteran} from './campaign'
+import {claimStores,initiative,conquerCapital,breakPact,commander,friendlyTerritory,expenses,forceAt,promote,roadBonus,veteran} from './campaign'
 import {controller,garrison,capitalHeld,type Installation} from './provinces'
 import {localEconomy} from './townCity'
 import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
@@ -129,12 +129,14 @@ export function populate(s:State){
  sites.forEach((t,i)=>s.realm.villages[t.id]={name:names[i],defense:i?16+((s.seed+t.q+t.r)%21):15,status:'Neutral'})
 }
 export const outcomes={
- Claimed:'Claim · heal here, upgrade to a township, +12 food per turn while held',
+ Claimed:'Claim · +25 gold, +60 materials and local maps · +12 food per turn, healing and township access',
  Subjugated:'Subjugate · +6 gold per turn in tribute',
  Raided:'Raid · 75 gold now, recover in 10 turns'
 } as const
 export function settleVillage(s:State,id:string,choice:keyof typeof outcomes){
  const village=s.realm.villages[id]
+ if(village.status!=='Neutral')return ''
+ const stores=choice==='Claimed'?claimStores(s,id):''
  breakPact(s,village.patron)
  remember(s,{tile:id,title:village.name+' · '+choice,detail:outcomes[choice],rival:village.patron})
  village.status=choice
@@ -145,6 +147,7 @@ export function settleVillage(s:State,id:string,choice:keyof typeof outcomes){
    s.realm.gold+=75
    village.raidTurns=10
  }
+ return stores
 }
 export function attackReason(s:State,id:string,a?:Army){
  const v=s.realm.villages[id]

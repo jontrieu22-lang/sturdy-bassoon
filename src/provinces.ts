@@ -20,19 +20,19 @@ export function bonusText(asset:typeof installations[Installation]){
 
 export const factions=[
  {home:'19,20',name:'Redridge',color:'#ff7960',style:'Expansionist',income:7,size:30,prize:'arsenal',
-  doctrine:'Fast cavalry cut checkpoints. Redridge seeks food and arsenals.',
+  doctrine:'Races for independent villages and arsenals. Cavalry target checkpoints.',
   legacy:'Riding academy',reward:'+1 training in Ironhaven'},
- {home:'33,14',name:'Brasswatch',color:'#ffd162',style:'Mercantile',income:10,size:22,prize:'mint',
-  doctrine:'Mixed legions block roads. Brasswatch seeks mints and knowledge deposits.',
+ {home:'33,14',name:'Brasswatch',color:'#ffd162',style:'Isolationist',income:10,size:22,prize:'mint',
+  doctrine:'Holds a six-hex border around its capital. Hunts for mints and counters nearby intruders.',
   legacy:'Customs house',reward:'+8 gold per turn'},
  {home:'36,26',name:'Cinderhold',color:'#f394d1',style:'Industrial',income:8,size:36,prize:'relay',
-  doctrine:'Sappers and artillery seize industry. Cinderhold seeks foundries and relays.',
+  doctrine:'Produces 12 extra materials per turn. Targets foundries, extractors and arsenals.',
   legacy:'Blast furnaces',reward:'+24 materials per turn'},
- {home:'22,37',name:'Glassport',color:'#75dfaf',style:'Scholars',income:9,size:25,prize:'relay',
-  doctrine:'Mobile columns race for relays and knowledge deposits.',
+ {home:'22,37',name:'Glassport',color:'#75dfaf',style:'Technologist',income:9,size:25,prize:'relay',
+  doctrine:'Seeks relays and knowledge deposits. Gains an extra training point from turn 12.',
   legacy:'Royal archive',reward:'+12 knowledge per turn'},
- {home:'14,31',name:'Westforge',color:'#b99cff',style:'Militarists',income:8,size:30,prize:'arsenal',
-  doctrine:'Siege columns target arsenals, ore and lightly defended capitals.',
+ {home:'14,31',name:'Westforge',color:'#b99cff',style:'Opportunist',income:8,size:30,prize:'arsenal',
+  doctrine:'Targets weakened empires and undefended capitals. A field army at home discourages an invasion.',
   legacy:'Quartermaster corps',reward:'+20 food per turn'}
 ] as const
 // The location of a capital doubles as its permanent save ID.

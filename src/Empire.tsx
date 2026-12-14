@@ -23,7 +23,7 @@ export function InstallationNote({v}:{v:Village}){
 
 export function CapitalNote({id,held=false}:{id:string,held?:boolean}){
  const f=factionAt(id)
- return f?<p><b>{held?'Inherited':'Capture for'} {f.legacy}</b> · {f.reward}<br/>Capital income · +20 gold per turn</p>:null
+ return f?<p><b>{held?'Inherited':'Capture for'} {f.legacy}</b> · {f.reward}<br/>{!held&&<>+50 gold and +120 materials now<br/></>}Capital income · +20 gold per turn</p>:null
 }
 
 type Navigation={s:State,center:(id:string)=>void}

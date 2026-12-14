@@ -15,7 +15,7 @@ function distanceTo(s:State,from:string,to:string){
 function threats(s:State,a:Army){
  const nearby=(f:Force)=>distanceTo(s,f.tile,a.tile)
  return s.campaign.forces.filter(f=>
-   !s.campaign.rivals.find(r=>r.home===f.owner)?.pact&&
+   f.origin!==f.goal&&!s.campaign.rivals.find(r=>r.home===f.owner)?.pact&&
    visibleForce(s,f.tile)&&(nearby(f)<=4||distanceTo(s,CAPITAL,f.tile)<=3)
  ).sort((x,y)=>Number(x.kind==='Scout')-Number(y.kind==='Scout')||nearby(x)-nearby(y))
 }

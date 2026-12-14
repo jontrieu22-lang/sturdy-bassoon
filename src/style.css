@@ -55,3 +55,7 @@
 .relic.patrol-notice {border-left:3px solid #d7a65b;padding:12px;background:#342d22}
 .patrol-notice .crop {display:block;width:100%;text-align:left;margin-top:6px}
 .patrol-notice small {display:block;margin-top:4px}
+
+.garrison-orders{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:10px 0;border:1px solid #756441;border-radius:5px;background:#172e28;color:#ffdfa3;cursor:pointer}
+.garrison-orders input[type=checkbox]{width:17px;height:17px;accent-color:#e3bd75;margin:2px 0;flex:none}
+.garrison-orders small{display:block;color:#c1d5c9;font:14px/1.35 Barlow,sans-serif;margin-top:3px}

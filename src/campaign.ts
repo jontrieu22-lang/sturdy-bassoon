@@ -1,4 +1,5 @@
 import {automataRoster,upgradeAutomaton,forceUnitMax,type ForceUnit} from './automata'
+import {marchRaid,raidFromCamp,type Raid} from './raids'
 import {watchtowers} from './development'
 import {warGoal,rivalEngagement,fieldClashes} from './rivalWars'
 import {recordMilestones} from './milestones'
@@ -14,17 +15,17 @@ import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,ki
 import {localEconomy} from './townCity'
 import {seededRandom} from './random'
 import {beginDefense,resolveBattle,type Role} from './battle'
-import {autoAttack} from './autoAttack'
+import {autoAttack,attackForecast} from './autoAttack'
 import {roads} from './towns'
 
 import {empires,factionAt,factions,estate} from './provinces'
 export {factions}
-export type Force={camp?:true,origin?:string,occupation?:number,blockadeTurn?:number,patrol?:string,units?:ForceUnit[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
+export type Force={raidOwner?:string,regroupUntil?:number,camp?:true,origin?:string,occupation?:number,blockadeTurn?:number,patrol?:string,units?:ForceUnit[],id:number,tile:string,owner:string,count:number,kind:'Scout'|'Legion'|'Raiders'|'Automata'|'Core',goal:string}
 export type Camp=Force & {camp:true,kind:'Raiders'|'Automata'}
 export const forceLabel=(f:Force)=>f.camp?(f.kind==='Raiders'?'Rogue camp':'Automaton camp'):f.kind
 export const campBounty=(f:Force)=>f.kind==='Raiders'?75:100
 export function campaign(rivalWars=true){
- return {regions:false,milestones:{} as Record<string,number>,cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:empires({rivalWars}).map(f=>initialRival(f.home)),
+ return {raid:undefined as Raid|undefined,regions:false,milestones:{} as Record<string,number>,cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:empires({rivalWars}).map(f=>initialRival(f.home)),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
 }
 export type Campaign=ReturnType<typeof campaign>
@@ -222,9 +223,25 @@ export function liberate(s:State,id:string,detail:string){
  delete v.patron
  s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
 }
+function awardStores(s:State,id:string,capital=false){
+ const gold=capital?50:25,materials=capital?120:60
+ s.realm.gold+=gold
+ s.stock.materials+=materials
+ const detail='Captured stores · +'+gold+' gold and +'+materials+' materials'
+ s.campaign.reports=['T'+s.turn+' · '+objectiveName(s,id)+' · '+detail,...s.campaign.reports].slice(0,24)
+ return detail
+}
+export function claimStores(s:State,id:string){
+ // Recovered maps chart terrain once. Only current vision reveals moving contacts.
+ const center=hex(s,id)
+ const charts=world(s).filter(t=>distance(t,center)<=3).map(t=>t.id)
+ s.explored=[...new Set([...s.explored,...charts])]
+ return awardStores(s,id)+' · Local maps recovered'
+}
 export function conquerCapital(s:State,home:string){
- if(s.realm.cities.includes(home))return
+ if(s.realm.cities.includes(home))return ''
  s.realm.cities.push(home)
+ const stores=awardStores(s,home,true)
  for(const r of s.campaign.rivals){
    if(r.home===home||r.overlord===home)delete r.overlord
    if(r.home===home||r.allyTarget===home)delete r.allyTarget
@@ -237,6 +254,7 @@ export function conquerCapital(s:State,home:string){
    else delete v.patron
  }
  recordMilestones(s)
+ return stores
 }
 export function ransom(s:State,id:string){
  const v=s.realm.villages[id],price=ransomPrice(s,id)
@@ -310,27 +328,6 @@ function step(s:State,f:Force){
    }
  }
 }
-// Each camp has a fixed slot, so clearing one removes its raids from the
-// calendar. A party already in the field keeps marching after losing its base.
-const firstRaid=12,raidInterval=6
-function raidFromCamp(s:State,events:string[]){
- const c=s.campaign,camps=Object.values(c.camps)
- const slot=(s.turn-firstRaid)/raidInterval
- if(slot<0||!Number.isInteger(slot)||!camps.length)return
- const camp=camps[slot%camps.length]
- const parties=c.forces.filter(f=>f.origin)
- if(!camp.count||parties.length>=2||parties.some(f=>f.origin===camp.tile))return
- const targets=[CAPITAL,...s.realm.cities,...Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].status==='Claimed')]
- const goal=targets.sort((a,b)=>dist(s,camp.tile,a)-dist(s,camp.tile,b))[0]
- const exit=neighbors(s,camp.tile).filter(t=>!t.name&&!s.realm.villages[t.id]&&!c.camps[t.id]&&!forceAt(s,t.id)&&
-   !c.sites[t.id]&&!s.legacy?.sites[t.id]&&!hasPioneer(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&
-   !s.outposts.includes(t.id)&&!s.city.online.includes(t.id)&&!s.extractors.includes(t.id)&&!s.jobs.some(j=>j.tile===t.id))
-   .sort((a,b)=>dist(s,a.id,goal)-dist(s,b.id,goal))[0]
- if(!exit)return
- c.forces.push({id:c.serial++,tile:exit.id,origin:camp.tile,kind:camp.kind,count:camp.kind==='Raiders'?10:15,goal,owner:''})
- if(!s.explored.includes(camp.tile))s.explored.push(camp.tile)
- events.unshift(forceLabel(camp)+' at '+camp.tile+' sent '+camp.kind+' toward '+objectiveName(s,goal)+'. Clear the camp for '+campBounty(camp)+' gold.')
-}
 function spawn(s:State,tile:string,kind:Force['kind'],count:number,goal:string,owner=''){
  if(forceAt(s,tile))return
  s.campaign.forces.push({id:s.campaign.serial++,tile,owner,count,kind,goal})
@@ -366,6 +363,18 @@ export function forceStrength(f:Force){
  const units=forceRoster(f),crew=units.reduce((n,u)=>n+u.crew,0)
  return f.count*units.reduce((n,u)=>n+u.crew*effectiveness(u.hp,forceUnitMax(u)),0)/Math.max(1,crew)
 }
+// A defeated legion stops its own empire's recruitment, including an order
+// already paid for. Other legions and diplomatic withdrawals are unaffected.
+export function defeatForce(s:State,f:Force){
+ removeForce(s,f.id)
+ if(f.kind!=='Legion')return ''
+ const rival=s.campaign.rivals.find(r=>r.home===f.owner)
+ if(!rival)return ''
+ rival.rebuildUntil=s.turn+5
+ const detail=ownerName(f.owner)+' pauses training for 4 turns. Training resumes on turn '+rival.rebuildUntil+'.'
+ remember(s,{tile:f.tile,title:ownerName(f.owner)+' regrouping',detail,rival:rival.home})
+ return detail
+}
 export function defenseAt(s:State,id:string){
  const defenders=s.realm.armies.filter(u=>u.tile===id)
  const capital=id===CAPITAL,local=s.realm.villages[id]
@@ -384,9 +393,18 @@ function queueAttack(s:State,f:Force,id:string){
 }
 export function breach(s:State,f:Force,id:string,news:string[]){
  const {defenders,capital,local,name}=defenseAt(s,id)
- if(capital){
+ if(f.origin){
+   s.realm.gold=Math.max(0,s.realm.gold-35)
+   s.stock.materials=Math.max(0,s.stock.materials-70)
+   f.goal=f.origin
+   news.push(name+' pillaged. Raiders took up to 35 gold and 70 materials and turned back.')
+ }else if(capital){
    s.campaign.fort=Math.max(0,s.campaign.fort-Math.max(12,f.count))
    news.push('Ironhaven breached! Integrity '+s.campaign.fort+'/100.')
+   if(f.kind==='Legion'){
+     f.regroupUntil=s.turn+3
+     news.push('The legion cannot attack again until turn '+f.regroupUntil+'.')
+   }
  }else if(local?.status==='Claimed'&&f.owner&&f.kind==='Legion'&&!defenders.some(a=>a.count)){
    local.status='Occupied';local.patron=f.owner
    local.trade=false;local.protected=false
@@ -420,6 +438,18 @@ export function finishDefense(s:State,news:string[]){
  pruneAttacks(s)
  s.campaign.reports=[...news.map(e=>'T'+s.turn+' · '+e),...s.campaign.reports].slice(0,24)
  s.log=[news.join(' '),...s.log].slice(0,30)
+}
+// Only delegate a lossless forecast without any field companies present.
+// Resolve the simulated battle itself to preserve units, damage and reports.
+export function safeDefenses(s:State){
+ while(s.autoGarrison&&!s.battle&&s.incoming?.length){
+   const a=incomingAttack(s)
+   if(!a||a.defenders.length||!a.base||!(a.capital||a.local?.status==='Claimed'||s.realm.cities.includes(a.tile)))break
+   const prepared=beginDefense(s),forecast=attackForecast(prepared)
+   if(forecast?.outcome!=='Victory'||forecast.lost!==0)break
+   s=resolveBattle({...prepared,battle:forecast.battle},undefined,{},true)
+ }
+ return s
 }
 export function autoDefend(s:State){
  if(s.battle||!s.incoming?.length)return s
@@ -470,6 +500,11 @@ export function patrolReward(s:State,f:Force){
 }
 
 function operate(s:State,f:Force,news:string[]){
+ if(f.origin)return marchRaid(s,f,news)
+ if(f.regroupUntil){
+   if(s.turn<f.regroupUntil)return
+   delete f.regroupUntil
+ }
  if(f.patrol){
    if(s.realm.armies.some(a=>dist(s,a.tile,f.tile)<=1))return
    const options=neighbors(s,f.goal).filter(t=>dist(s,t.id,CAPITAL)===3&&reachable(s,t.id)&&!s.realm.villages[t.id]&&
@@ -504,10 +539,14 @@ function operate(s:State,f:Force,news:string[]){
    rival.located=true;removeForce(s,f.id)
    news.push(ownerName(f.owner)+' scouts located Ironhaven.');return
  }
+ if(s.rivalWars&&rival&&f.kind==='Legion'&&!rival.allyTarget&&f.goal===rival.home){
+   f.goal=warGoal(s,rival,f.tile,CAPITAL)
+   if(f.goal===rival.home&&dist(s,f.tile,rival.home)<=1)return
+ }
  if(s.rivalWars&&rival&&f.kind==='Legion'&&!f.occupation&&rivalEngagement(s,f,rival,news))return
  if(dist(s,f.tile,f.goal)<=1){
    const v=s.realm.villages[f.goal]
-   if(v?.status==='Occupied'){f.goal=CAPITAL;return}
+   if(v?.status==='Occupied'){f.goal=s.rivalWars&&rival?warGoal(s,rival,f.tile,CAPITAL):CAPITAL;return}
    if(v?.status==='Neutral'&&!v.protected&&f.owner){
      if(!v.patron){
        v.patron=f.owner;v.trade=false;v.defense+=5
@@ -532,7 +571,7 @@ function operate(s:State,f:Force,news:string[]){
        if(--f.occupation>0)return
        news.push(objectiveName(s,f.goal)+' reopened.')
      }
-     f.goal=CAPITAL;return
+     f.goal=s.rivalWars&&rival?warGoal(s,rival,f.tile,CAPITAL):CAPITAL;return
    }
    queueAttack(s,f,f.goal);return
  }
@@ -575,7 +614,7 @@ export function objective(s:State,home:string,located:boolean,villages:string[])
  return CAPITAL
 }
 export function contested(s:State){
- return s.campaign.forces.filter(f=>f.kind==='Legion'&&f.owner&&s.explored.includes(f.goal)&&
+ return s.campaign.forces.filter(f=>f.kind==='Legion'&&f.owner&&f.goal!==f.owner&&s.explored.includes(f.goal)&&
    !s.campaign.rivals.find(r=>r.home===f.owner)?.pact&&
    (f.goal!==CAPITAL||visibleForce(s,f.tile)||dist(s,f.tile,CAPITAL)<=6))
 }
@@ -662,7 +701,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  const seen=visibleTiles(s)
  for(const f of c.forces){
    if(f.kind==='Core'&&!s.explored.includes(f.tile))s.explored.push(f.tile)
-   if(!f.patrol&&seen.has(f.tile)&&dist(s,f.tile,f.goal)<=2)events.push(f.kind+' at '+f.tile+' approaching '+(s.explored.includes(f.goal)?objectiveName(s,f.goal):'an unknown destination')+'.')
+   if(!f.patrol&&f.goal!==f.origin&&f.goal!==f.owner&&!f.regroupUntil&&seen.has(f.tile)&&dist(s,f.tile,f.goal)<=2)events.push(f.kind+' at '+f.tile+' approaching '+(s.explored.includes(f.goal)?objectiveName(s,f.goal):'an unknown destination')+'.')
  }
  checkResult(s)
  pruneAttacks(s)

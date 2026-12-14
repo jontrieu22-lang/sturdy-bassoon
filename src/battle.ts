@@ -5,7 +5,7 @@ import {automata,automatonKinds,automatonHP,type Automaton,type ForceUnit} from 
 import {canPlace} from './deployment'
 import {recordVeterans,remember} from './legacy'
 import {hasTechnology} from './research'
-import {battleForce,campBounty,forceLabel,incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,forceRoster,breakPact,patrolReward,removeForce,visibleForce,commander} from './campaign'
+import {defeatForce,safeDefenses,battleForce,campBounty,forceLabel,incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,forceRoster,breakPact,patrolReward,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
 
@@ -632,22 +632,30 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
      }
      if(b.target===CAPITAL)n.troops-=reserve(s)-members.filter(x=>x.source===0).length
      const news=[b.name+' · '+outcome+' · '+unitLabel((b.initialUnits??unitsLeft(b))-unitsLeft(b))+' lost'+breakdown]
-     if(outcome==='Victory')removeForce(n,f.id)
+     if(outcome==='Victory'){
+       const recovery=defeatForce(n,f)
+       if(recovery)news.push(recovery)
+     }
      else if(outcome==='Defeat')breach(n,f,b.target,news)
      remember(n,{title:'Defense of '+b.name,tile:b.target,rival:f.owner,detail:news.join(' ')})
      delete n.battle
      finishDefense(n,news)
-     return n
+     return deferPromotions?n:safeDefenses(n)
    }
    if(outcome==='Victory'&&f&&a){
      if(f.camp){
        const bounty=campBounty(f)
+       if(n.campaign.raid?.origin===f.tile)delete n.campaign.raid
        n.realm.gold+=bounty
        recordMilestones(n)
        salvage=' · Camp cleared · +'+bounty+' gold'
      }else{
        salvage=patrolReward(n,f)
-       removeForce(n,b.force)
+       const recovery=defeatForce(n,f)
+       if(recovery){
+         salvage+=' · '+recovery
+         n.campaign.reports=['T'+n.turn+' · '+recovery,...n.campaign.reports].slice(0,24)
+       }
      }
      if(f.patrol||f.camp){
        const summary=survivors.map(u=>role(u)+' '+u.hp+' HP · '+xpOf(u)+' XP').join(', ')
@@ -663,11 +671,12 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  n.troops-=before.count-a.count
  if(outcome==='Victory'){
    if(b.city){
-     conquerCapital(n,b.target)
+     salvage=' · '+conquerCapital(n,b.target)
    }else if(liberation){
      liberate(n,b.target,'Company '+a.id+' drove out the garrison. Residents returned to work.')
    }else if(!b.force&&choice&&choice!=='Retreat'){
-     settleVillage(n,b.target,choice)
+     const stores=settleVillage(n,b.target,choice)
+     if(stores)salvage=' · '+stores
    }
    if(!b.force&&(b.city||choice==='Claimed'))a.tile=b.target
  }

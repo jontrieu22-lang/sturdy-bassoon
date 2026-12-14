@@ -55,10 +55,15 @@ it('telegraphs the source when a wave leaves camp and keeps the guards stationar
  s.turn=6
  campaignTurn(s,[])
  expect(s.campaign.forces.some(f=>f.origin)).toBe(false)
- s.turn=12
+ s.turn=17
+ campaignTurn(s,[])
+ expect(s.campaign.raid).toMatchObject({origin:id,departure:20})
+ expect(s.campaign.forces.some(f=>f.origin)).toBe(false)
+ const target=s.campaign.raid!.goal
+ s.turn=20
  campaignTurn(s,[])
  const party=s.campaign.forces.find(f=>f.origin===id)!
- expect(party).toMatchObject({kind:'Raiders',goal:CAPITAL})
+ expect(party).toMatchObject({kind:'Raiders',goal:target})
  expect(distance(tileById(party.tile,s)!,tileById(id,s)!)).toBe(1)
  expect(visibleForce(s,id)).toBe(camp)
  expect(s.campaign.reports.join(' ')).toContain('Rogue camp at '+id)
@@ -82,10 +87,13 @@ it('pays once for an auto-resolved raid and permanently prevents settlement and 
  expect(markers(n,tileById(id,n)!).base).toContain('Camp ruins')
  expect(beginBattle(n,id,1)).toBe(n)
  expect(blocked(n,'outpost',id)).toContain('cannot be settled')
- n.turn=12
+ n.turn=17
  campaignTurn(n,[])
  expect(n.campaign.forces.some(f=>f.origin===id)).toBe(false)
- n.turn=18
+ expect(n.campaign.raid).toBeUndefined()
+ n.turn=29
+ campaignTurn(n,[])
+ n.turn=32
  campaignTurn(n,[])
  expect(n.campaign.forces.some(f=>f.kind==='Automata'&&f.origin)).toBe(true)
 })

@@ -1,3 +1,4 @@
+import {raidTarget} from './raids'
 import {coalition,leadingEmpire} from './rivalWars'
 import {siegeLimit,empires,estate,bonusText} from './provinces'
 import {FrontierIntel,Milestones} from './Empire'
@@ -28,6 +29,12 @@ export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:For
    {active&&<button className="crop" disabled={s.realm.gold<guardCost||!!s.campaign.result} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.{s.realm.gold<guardCost&&' Need '+(guardCost-s.realm.gold)+' more gold.'}</small><Forecast s={s} next={hireGuard(s,id)}/></button>}
  </section>
 }
+export function GarrisonOrders({s,commit}:Props){
+ return <label className="garrison-orders">
+   <input type="checkbox" checked={!!s.autoGarrison} onChange={e=>commit({...s,autoGarrison:e.target.checked})}/>
+   <span>Auto-resolve safe garrison defenses<small>Applies to future battles when no field army is present and the forecast shows a win with no unit losses.</small></span>
+ </label>
+}
 export function CampaignPanel({s,commit,center,council}:{council:()=>void,center:(id:string)=>void}&Props){
  const [tab,setTab]=useState('Frontier')
  const c=s.campaign,e=expenses(s)
@@ -48,6 +55,11 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials<Forecast s={s} next={repair(s)}/></button>}</div>
  <div className="council-tabs">{['Frontier','Rivals','Milestones','Logistics','Reports','Chronicle'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
+ <GarrisonOrders s={s} commit={commit}/>
+ {c.raid&&<button className="crop" onClick={()=>center(c.raid!.origin)}>
+   <b>{forceLabel(c.camps[c.raid.origin])} → {raidTarget(s,c.raid)}</b><br/>
+   <small>Leaves on turn {c.raid.departure} · Locate camp and clear it before departure →</small>
+ </button>}
  {held.map(([key,v])=><button className="crop occupied-town" key={key} onClick={()=>center(key)}>
    <b>{v.name} under {ownerName(v.patron!)} occupation</b><small>Retake the town or negotiate a withdrawal →</small>
  </button>)}
@@ -57,7 +69,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  {camps.length>0&&<section><h3>Raider camps · {camps.length} charted</h3>
  <div className="front-grid">{camps.map(f=><button key={f.id} onClick={()=>center(f.tile)}>
    <b>{forceLabel(f)} · {f.tile} →</b><br/>{Math.ceil(f.count/squadSize)} guards · {campBounty(f)} gold
- </button>)}</div><p>Clear a camp to stop its raids. Parties already on the march keep moving. Camps cannot be settled.</p></section>}
+ </button>)}</div><p>Camps raid the nearest settlement, including rival territory. Only one party can march at a time. Clear a camp to stop future raids. You cannot settle here.</p></section>}
  {(found.length>0||rumor)&&<section className="frontier-villages">
    {found.length>0&&<h3>{charted.length===found.length?'Neutral villages':'Other neutral villages'} · {found.length} charted</h3>}
    {found.length>0&&<div className="front-grid">{found.map(v=><button key={v.id} onClick={()=>center(v.id)}>
@@ -84,13 +96,13 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
    <strong>{ownerName(leader)} leads in territory</strong>
    <span>{coalitionOpen?'Pay for an eight-turn alliance with a weaker empire. Its legions will march on '+ownerName(leader)+' and leave your forces alone.':'You have a treaty with the leader.'}</span>
  </aside>}
- <p>Each conquered capital pays 20 gold per turn and grants a permanent advantage.</p>
+ <p>Conquer a capital for 50 gold and 120 materials, then collect 20 gold per turn and inherit its specialty.</p>
  {empires(s).map((f,i)=>{
  const r=c.rivals[i],price=trucePrice(s,r.home),last=events.find(e=>e.rival===r.home)
  const out=rivalOutput(s,r,f.income)
  const held=s.realm.cities.includes(f.home)
  const fallen=held||!!r.overlord
- const targets=[...new Set(out.armies.map(a=>a.goal).filter(id=>c.rivals.some(x=>x.home===id)))]
+ const targets=[...new Set(out.armies.map(a=>a.goal).filter(id=>id!==r.home&&c.rivals.some(x=>x.home===id)))]
  const status=held?'Yours':r.overlord?'Annexed by '+ownerName(r.overlord):r.allyTarget?'Allied against '+ownerName(r.allyTarget)+' · '+r.pact+' turns':r.pact?'Truce · '+r.pact+' turns':r.located?'Knows your capital':'Searching for Ironhaven'
  const claims=s.explored.filter(id=>s.realm.frontier[id]===r.home).length
  const clients=s.explored.filter(id=>s.realm.villages[id]?.patron===r.home).length
@@ -102,7 +114,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  {!!targets.length&&<small className="rival-memory">Marching against {targets.map(ownerName).join(', ')}</small>}
  <small className="rival-memory">{f.doctrine}</small>
  <small>Charted · {claims} frontier tiles · {clients} villages</small>
- <small className="rival-memory">{r.training?(r.pact&&!r.allyTarget?'Training paused':'Training')+' · '+Math.min(out.required,r.training.completed)+'/'+out.required+' points':'No legion in training'}{out.blocked>0&&' · '+out.blocked+' sites disrupted'}</small>
+ <small className="rival-memory">{r.rebuildUntil&&r.rebuildUntil>s.turn?'Rebuilding · Training resumes on turn '+r.rebuildUntil:r.training?(r.pact&&!r.allyTarget?'Training paused':'Training')+' · '+Math.min(out.required,r.training.completed)+'/'+out.required+' points':'No legion in training'}{out.blocked>0&&' · '+out.blocked+' sites disrupted'}</small>
  <details className="rival-industry"><summary>War economy</summary>
  <small>{r.gold} gold · {r.materials} materials · {r.food} food · {r.population} residents<br/>
  Net per turn · {out.gold} gold · {out.materials} materials · {out.food} food · {out.points} training points</small></details>

@@ -13,7 +13,7 @@ import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
 import {numberRecruits,deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {migrateCatalog,initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
-import {campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
+import {safeDefenses,campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown,townBuildings} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
 import {seededRandom} from './random'
@@ -39,7 +39,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { rivalWars?:boolean; incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { autoGarrison?:boolean; rivalWars?:boolean; incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
@@ -324,6 +324,16 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   if(n.turn===10&&!hasTechnology(n,'ironsides'))messages.push('Ironsides is now available as a guaranteed research choice.');
   if(defense==='ask')n.incoming=[]
   campaignTurn(n,messages,unpaid)
+  if(defense==='ask'&&n.autoGarrison&&n.incoming?.length){
+    const before=n.incoming.length
+    const held=safeDefenses(n)
+    const resolved=before-(held.incoming?.length??0)
+    if(resolved){
+      Object.assign(n,held)
+      if(!held.incoming)delete n.incoming
+      messages.unshift('Garrison held '+resolved+' attack'+(resolved===1?'':'s')+' without losses. See Realm reports.')
+    }
+  }
   for(const id of n.explored)if(!s.explored.includes(id)&&isRelic(n.campaign.sites[id]))messages.push(n.campaign.sites[id]+' discovered at '+id+'.')
   n.log = [`Turn ${n.turn}: ${messages.join(' ') || 'Production collected. The frontier holds.'}`, ...n.log].slice(0, 30);
   if((n.turn-1)%4===0)expandRivals(n)
@@ -380,6 +390,11 @@ export function deserialize(raw: string): State {
   const factions=empires(s)
   s.campaign??=campaign(!!s.rivalWars)
   s.campaign.camps??={}
+  if(s.autoGarrison!==undefined&&typeof s.autoGarrison!=='boolean')throw Error('Invalid garrison setting')
+  const raid=s.campaign.raid
+  if(raid!==undefined&&(!raid||!s.campaign.camps[raid.origin]?.count||typeof raid.goal!=='string'||!tileById(raid.goal,s)||
+     ![CAPITAL,...s.campaign.rivals.map(r=>r.home)].includes(raid.owner)||
+     !Number.isSafeInteger(raid.departure)||raid.departure<=s.turn||raid.departure>s.turn+3))throw Error('Invalid raid warning')
   loadAutomata(s)
   if(s.campaign.rivals.length!==factions.length)throw Error('Invalid rival list')
   s.campaign.rivals=s.campaign.rivals.map((r,i)=>loadRival(r,factions[i].home))
@@ -390,6 +405,7 @@ export function deserialize(raw: string): State {
   }
   // Old scouts stored a five-person crew. Keep any damage from a prior intercept.
   for(const f of s.campaign.forces){
+    if(f.regroupUntil!==undefined&&(!Number.isSafeInteger(f.regroupUntil)||f.kind!=='Legion'))throw Error('Invalid legion recovery')
     if(f.kind!=='Scout')continue
     f.count=1
     if(f.units?.length)f.units=[{...f.units[0],crew:1}]

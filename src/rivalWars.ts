@@ -33,8 +33,9 @@ export function coalition(s:State,home:string){
 // The first columns compete for useful ground. Later expeditions can
 // counter a dominant state, press a siege, or threaten the player's interests.
 export function warGoal(s:State,r:Rival,from:string,usual:string){
- const home=r.home,kind=factionAt(home)!.prize
+ const home=r.home,{prize:kind,style}=factionAt(home)!
  if(r.allyTarget)return r.allyTarget
+ const defensive=style==='Isolationist'
  const assignments=s.campaign.forces.filter(f=>f.owner===home&&f.kind==='Legion'&&f.tile!==from)
  const taken=(id:string)=>assignments.some(f=>f.goal===id)
  const score=holdings(s,home)
@@ -53,17 +54,24 @@ export function warGoal(s:State,r:Rival,from:string,usual:string){
    const prize=v.installation===kind?7:v.installation?4:0
    const contested=range(s,id,CAPITAL)<=8?3:0
    const pressure=v.patron&&v.patron===leader?5:playerSite&&player>=2?4:0
-   add(id,prize+contested+pressure+(playerSite&&usual===id?4:0))
+   if(defensive&&range(s,home,id)>6)continue
+   const preference=style==='Expansionist'&&!playerSite&&!v.patron?7:
+     style==='Technologist'&&v.installation==='relay'?6:
+     style==='Industrial'&&v.installation==='arsenal'?5:
+     defensive&&playerSite?5:0
+   add(id,preference+prize+contested+pressure+(playerSite&&usual===id?4:0))
  }
- if(r.located&&s.turn>=12&&attackers<(s.turn>=22?2:1))add(CAPITAL,Math.min(19,s.turn-6)+Math.min(5,player*2))
- if(score&&usual!==CAPITAL&&!s.realm.villages[usual])add(usual,11)
+ if(defensive)return choices.sort((a,b)=>b.value-a.value)[0]?.id??home
+ const opening=style==='Opportunist'?(s.realm.armies.some(a=>a.tile===CAPITAL)?-9:4):0
+ if(r.located&&s.turn>=14&&attackers<(s.turn>=32?2:1))add(CAPITAL,Math.min(18,s.turn-9)+Math.min(5,player*2)+opening)
+ if(score&&usual!==CAPITAL&&!s.realm.villages[usual])add(usual,style==='Industrial'?16:11)
  for(const enemy of rivals){
    const weakened=!!enemy.siege||!s.campaign.forces.some(f=>f.kind==='Legion'&&f.owner===enemy.home)
    if(s.turn>=15&&score>0){
-     add(enemy.home,8+Math.min(5,score)+(weakened?4:0)+(leader===enemy.home?6:0)+(enemy.siege??0)/5)
+     add(enemy.home,8+Math.min(5,score)+(weakened?(style==='Opportunist'?11:4):0)+(leader===enemy.home?6:0)+(enemy.siege??0)/5)
    }
  }
- return choices.sort((a,b)=>b.value-a.value)[0]?.id??usual
+ return choices.sort((a,b)=>b.value-a.value)[0]?.id??home
 }
 
 function wound(s:State,f:Force,hit:number){
@@ -126,6 +134,7 @@ export function rivalEngagement(s:State,f:Force,r:Rival,news:string[]){
    next();return true
  }
  if(range(s,f.tile,f.goal)>1)return false
+ if(capital===r){next();return true}
  if(capital){
    const strike=Math.max(1,Math.floor(forceStrength(f)*.6))
    capital.siege=(capital.siege??0)+strike

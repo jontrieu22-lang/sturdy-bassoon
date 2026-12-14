@@ -1,11 +1,11 @@
-import {installations,type Installation} from './provinces'
+import {factionAt,installations,type Installation} from './provinces'
 import {facility,tileById,type State,type Tile} from './game'
 import {kinds,enlistFood,equipmentUpkeep,materialCosts,prices,squadSize,wages} from './roster'
 import {trainingCost} from './mobilization'
 import type {Role} from './battle'
 
 export type Rival={
- overlord?:string,allyTarget?:string,siege?:number,
+ rebuildUntil?:number,overlord?:string,allyTarget?:string,siege?:number,
  home:string,gold:number,materials:number,food:number,population:number,located:boolean,pact:number,
  training?:{units:Role[],completed:number}
 }
@@ -13,7 +13,7 @@ export const initialRival=(home:string):Rival=>({home,gold:100,materials:240,foo
 
 export function loadRival(saved:Rival,home:string){
  const r={...initialRival(home),...saved},t=r.training
- if(r.home!==home||![r.gold,r.food,r.materials,r.population,r.pact].every(n=>Number.isSafeInteger(n)&&n>=0)||
+ if(r.home!==home||r.rebuildUntil!==undefined&&(!Number.isSafeInteger(r.rebuildUntil)||r.rebuildUntil<1)||![r.gold,r.food,r.materials,r.population,r.pact].every(n=>Number.isSafeInteger(n)&&n>=0)||
     (t!==undefined&&(!t||!Array.isArray(t.units)||!t.units.length||!t.units.every(k=>kinds.includes(k))||
      !Number.isSafeInteger(t.completed)||t.completed<0)))throw Error('Invalid rival economy')
  return r
@@ -45,12 +45,13 @@ export function rivalOutput(s:State,r:Rival,baseGold:number){
  const armies=s.campaign.forces.filter(f=>f.owner===r.home&&f.kind==='Legion')
  const units=armies.flatMap(f=>f.units?.map(u=>u.role)??legionRoles(s.campaign.rivals.indexOf(r),f.count))
  const pay=units.reduce((n,k)=>n+wages[k],0)
- const points=2+Number(r.population>=360)+towns+assets.data+sites('relay')
+ const style=s.rivalWars&&factionAt(r.home)?.style
+ const points=2+Number(style==='Technologist'&&s.turn>=12)+Number(r.population>=360)+towns+assets.data+sites('relay')
  const fast=assets.foundry>0
  const required=r.training?.units.reduce((n,k)=>n+trainingCost(k,fast),0)??0
  return {points,required,blocked,armies,
    gold:8+baseGold+Math.floor(r.population/45)+towns*3+sites('mint')*installations.mint.gold-pay,
-   materials:30+assets.materials*15+towns*5+sites('arsenal')*installations.arsenal.materials-equipmentUpkeep(units.length),
+   materials:30+(style==='Industrial'?12:0)+assets.materials*15+towns*5+sites('arsenal')*installations.arsenal.materials-equipmentUpkeep(units.length),
    food:12+15*assets.supplies+towns*5-units.length-2*Math.max(0,units.length-3)}
 }
 
@@ -68,6 +69,10 @@ export function rivalTurn(s:State,i:number,f:{income:number,size:number,name:str
    return
  }
  if(r.food>=360){r.food-=120;r.population+=60}
+ if(r.rebuildUntil){
+   if(s.turn<r.rebuildUntil)return
+   delete r.rebuildUntil
+ }
  if((r.pact&&!r.allyTarget)||s.turn<(s.rivalWars?4+i%3:10)||out.armies.length>=2)return
  if(!r.training){
    const units=legionRoles(i,s.rivalWars&&s.turn<10?20:f.size+(r.located?5:0))
