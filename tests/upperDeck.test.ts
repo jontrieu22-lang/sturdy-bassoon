@@ -24,7 +24,7 @@ it('requires a full street, local residents and payment, then refunds only the c
  s.civilians--
  expect(build(s)).toBe(s)
  s.civilians++
- const short={...s,stock:{...s.stock,materials:179}}
+ const short={...s,stock:{...s.stock,materials:deckCost.materials-1}}
  expect(build(short)).toBe(short)
  const upgraded=develop(s,CAPITAL,1,'upgrade')
  const n=reload(build(upgraded))
@@ -91,7 +91,7 @@ it('builds independently in a township, pauses under occupation and activates a 
  expect(develop(n,id,1,'upgrade')).toBe(n)
  expect(endTurn(n,'auto').realm.villages[id].city).toEqual(town.city)
  town.status='Claimed'
- for(let i=0;i<10&&!settlement(n,id).raised;i++)n=reload(endTurn(n,'auto'))
+ for(let i=0;i<16&&!settlement(n,id).raised;i++)n=reload(endTurn(n,'auto'))
  expect(settlement(n,id).raised).toBe(true)
  expect(settlement(n,CAPITAL).raised).toBe(false)
  const before=localEconomy(n.realm.villages[id]).materials

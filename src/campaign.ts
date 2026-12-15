@@ -12,7 +12,7 @@ import {collectFind,isAnomaly} from './expeditions'
 import {CAPITAL,surveyRadius,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
 import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,damageCompany,damagePlan,lossLabel,rotation} from './roster'
-import {localEconomy} from './townCity'
+import {localEconomy,settleCapitals} from './townCity'
 import {seededRandom} from './random'
 import {beginDefense,resolveBattle,type Role} from './battle'
 import {autoAttack,attackForecast} from './autoAttack'
@@ -242,6 +242,7 @@ export function claimStores(s:State,id:string){
 export function conquerCapital(s:State,home:string){
  if(s.realm.cities.includes(home))return ''
  s.realm.cities.push(home)
+ settleCapitals(s)
  const stores=awardStores(s,home,true)+recoverBlueprint(s,'capital')
  for(const r of s.campaign.rivals){
    if(r.home===home||r.overlord===home)delete r.overlord
@@ -389,7 +390,7 @@ export function defenseAt(s:State,id:string){
  const base=capital?8+reserve(s):local?.protected?local.defense:local?.status==='Claimed'?6+6*(local.level??0):s.realm.cities.includes(id)?14:0
  const pass=hex(s,id).terrain==='ridge'
  const fortified=capital||s.realm.cities.includes(id)||!!local?.level
- const towers=watchtowers(capital?s.city:local?.status==='Claimed'?local.city:undefined)
+ const towers=watchtowers(capital?s.city:local?.status==='Claimed'?local.city:s.realm.captured[id])
  const towerGuards=towers.reduce((n,t)=>n+t.ready,0)
  const defense=(base+towerGuards*squadSize+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1))*(fortified?1.15:1)
  const name=hex(s,id).name??local?.name??id
@@ -747,8 +748,8 @@ export function repair(s:State){
  n.campaign.fort=Math.min(100,n.campaign.fort+20)
  return n
 }
-export const specialties=['Breadbasket','Manufacturing','Research','Rail junction','Garrison'] as const
-export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold while linked','+1 HP healed per wounded unit here']
+export const specialties=['Breadbasket','Manufacturing','Research','Trading depot','Garrison'] as const
+export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold from trade while the road is connected','+1 HP healed per wounded unit here']
 export function roadImpact(s:State,id:string){
  const v=s.realm.villages[id]
  if(!v?.road)return ''

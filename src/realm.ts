@@ -7,21 +7,21 @@ import {assessment} from './tax'
 import {hasTechnology,startDiscovery,researchChoices,legacyBranches} from './research'
 import {claimStores,initiative,conquerCapital,breakPact,commander,friendlyTerritory,expenses,forceAt,promote,roadBonus,veteran} from './campaign'
 import {controller,garrison,capitalHeld,type Installation} from './provinces'
-import {localEconomy} from './townCity'
+import {localEconomy,localTowns} from './townCity'
 import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
 import {cityPlans,maintenance,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
 export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
-export function realm(){return {villages:{} as Record<string,Village>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
+export function realm(){return {villages:{} as Record<string,Village>,captured:{} as Record<string,import("./townCity").TownCity>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=skyline
 export function ledger(s:State){
  const {wages,field,administration,trade}=expenses(s)
- const villages=Object.values(s.realm.villages)
+ const villages=localTowns(s)
  const income={
    'Population taxes':assessment(s).gold,
    'Capital revenue':8,
-   'Trading depots':claimIncome(s).gold,
+   'Gold mines':claimIncome(s).gold,
    'District commerce':output(s.city,cityPlans,Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
    'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
@@ -115,7 +115,7 @@ export function march(s:State,a:Army,id:string){
  return n
 }
 
-export type Village={installation?:Installation,specialization?:number,trade?:boolean,protected?:boolean,trust?:number,raids?:number,patron?:string,city?:import("./townCity").TownCity,road?:string[],level?:number,raidTurns?:number,name:string,defense:number,status:'Neutral'|'Occupied'|'Claimed'|'Subjugated'|'Raided'}
+export type Village={captured?:boolean,installation?:Installation,specialization?:number,trade?:boolean,protected?:boolean,trust?:number,raids?:number,patron?:string,city?:import("./townCity").TownCity,road?:string[],level?:number,raidTurns?:number,name:string,defense:number,status:'Neutral'|'Occupied'|'Claimed'|'Subjugated'|'Raided'}
 export function populate(s:State){
  const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
  const home=tileById(CAPITAL,s)!

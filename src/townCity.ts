@@ -3,7 +3,7 @@ import {catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,town
 import {adjusted} from './tax'
 import {hasTechnology} from './research'
 import type {Village} from './realm'
-import type {State} from './game'
+import {tileById,type State} from './game'
 
 export const townBuildings=[
  ['Granary',24,'+12 food per turn'],
@@ -18,6 +18,21 @@ export function newTown(){
 }
 export type TownCity=ReturnType<typeof newTown>
 
+// Captured capitals remain network hubs with their own conquest rewards. Share
+// the town builder without making these cities village targets or trade partners.
+export function settleCapitals(s:State){
+ s.realm.captured??={}
+ for(const id of s.realm.cities)s.realm.captured[id]??={...newTown(),population:120}
+}
+export function townAt(s:State,id:string):Village{
+ const city=s.realm.captured[id]
+ if(!city)return s.realm.villages[id]
+ return {city,name:tileById(id,s)?.name??id,captured:true,level:2,status:'Claimed',defense:14}
+}
+export function localTowns(s:State){
+ return [...Object.values(s.realm.villages),...Object.keys(s.realm.captured).map(id=>townAt(s,id))]
+}
+
 export function localEconomy(v:Village,index=1){
  const c=v.city??newTown(),level=v.level??0
  const done=(i:number)=>c.progress[i]>=townBuildings[i][1]
@@ -25,25 +40,26 @@ export function localEconomy(v:Village,index=1){
  const extra=output(c,localPlans,workers)
  const boost=v.road?1.25:1
  const asset=v.status==='Claimed'?estate(v):undefined
- const food=(extra.food+12+8*level+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost
+ // The existing 20 gold reward covers the original residents' subsistence.
+ const food=(extra.food+(v.captured?8:12+8*level)+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost
  const net=food-(level?workers*4:0)
  const growthFood=level?Math.ceil(Math.max(0,net)/2):0
  return {
    food,exports:net-growthFood,growthFood,
-   extra,materials:(extra.materials+(asset?.materials??0)+8*level+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
+   extra,materials:(extra.materials+(asset?.materials??0)+(v.captured?0:8*level)+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
    gold:extra.gold+(asset?.gold??0)+(done(3)?10:0),
-   knowledge:extra.knowledge+(asset?.knowledge??0)+(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&c.focus===0?1:0),
+   knowledge:extra.knowledge+(asset?.knowledge??0)+(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&!v.captured&&c.focus===0?1:0),
    production:adjusted(1+populationWork(c.population)+workers-extra.staff.length+extra.production+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
    threshold:120+workers*60
  }
 }
 export function manageTown(s:State,id:string,action:'focus'|'active',index:number,plot?:number){
- const v=s.realm.villages[id]
+ const v=townAt(s,id)
  if(s.battle||v?.status!=='Claimed'||!v.level||!Number.isInteger(index))return s
  if(action==='focus'&&index>0&&!hasTechnology(s,'civil-service'))return s
  const city=v.city??newTown()
  if(action==='focus'?!focuses[index]:!townBuildings[index])return s
- const n=structuredClone(s),town=n.realm.villages[id]
+ const n=structuredClone(s),town=townAt(n,id)
  town.city??=newTown()
  if(action==='active'){
    const i=reservePlot(town.city,townPlots,index,townBuildings.length,plot)

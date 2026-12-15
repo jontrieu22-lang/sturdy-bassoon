@@ -11,7 +11,7 @@ export const resourceLabels={materials:'materials',supplies:'food',data:'knowled
 export const siteTypes={
  materials:{name:'Alloy mine',base:12},
  supplies:{name:'Farmstead',base:16},
- gold:{name:'Trading depot',base:4},
+ gold:{name:'Gold mine',base:4},
  data:{name:'Research station',base:8}
 }
 export type SiteKind=keyof typeof siteTypes

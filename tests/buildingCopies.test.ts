@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest'
 import {squadPrice} from '../src/assembly'
 import {changeConstruction,develop,settlement} from '../src/construction'
-import {advanceConstruction,buildQueue,levelAt,ringStart,upperPlot} from '../src/development'
+import {advanceConstruction,deckCost,buildQueue,levelAt,ringStart,upperPlot} from '../src/development'
 import {CAPITAL,civicPlans,cityPlans,deserialize,district,income,initialState,serialize,surveyRadius,visibleTiles,type State} from '../src/game'
 import {capacityAt} from '../src/mobilization'
 import {localEconomy,localPlans,newTown} from '../src/townCity'
@@ -62,7 +62,7 @@ it('can fill the street with one type and cancel and rebuild the deck without lo
  const cancel=reload(changeConstruction(develop(s,CAPITAL,deck,'build'),CAPITAL,deck,'cancel'))
  expect(cancel.city.progress).toEqual(s.city.progress)
  s=develop(cancel,CAPITAL,deck,'build')
- advanceConstruction(s.city,cityPlans,48)
+ advanceConstruction(s.city,cityPlans,deckCost.production)
  expect(develop(s,CAPITAL,ringStart(deck)+3,'build',upperPlot(2))).toBe(s)
  const start=income(s).materials
  for(const plot of [2,4])s=develop(s,CAPITAL,ringStart(deck)+1,'build',upperPlot(plot))
@@ -79,7 +79,7 @@ it('stacks training from Barracks but caps discounts and survey range',()=>{
  expect(squadPrice(s,'line')).toBe(20)
  expect(capacityAt(s,CAPITAL).points).toBe(before+2)
  s=develop(s,CAPITAL,civicPlans.length,'build')
- advanceConstruction(s.city,cityPlans,48)
+ advanceConstruction(s.city,cityPlans,deckCost.production)
  s=develop(s,CAPITAL,ringStart(civicPlans.length)+3,'build',upperPlot(0))
  advanceConstruction(s.city,cityPlans,72)
  expect(settlement(s,CAPITAL).layout[8]).toBeGreaterThan(0)

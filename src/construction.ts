@@ -1,14 +1,14 @@
 import {hasTechnology} from './research'
 import {CAPITAL,unlockedBuildings,buildingMaterials,district,cityPlans,startBuilding,type State} from './game'
 import {civiliansAt} from './manpower'
-import {localEconomy,newTown,manageTown,localPlans} from './townCity'
-import {watchtower,towerMaterials,planAt,buildingType,reservePlot,deckCost,hasDeck,upperFloor,ringStart,centerPlot,buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
+import {localEconomy,townAt,newTown,manageTown,localPlans} from './townCity'
+import {watchtower,towerMaterials,planAt,buildingType,reservePlot,legacyDeckCost,expansionCost,cityFloors,ringStart,isCenter,buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
 
 // Construction uses the local population after enlistment. Preview the exact
 // loss, including any crews that will stop working and the current tax policy.
 export function production(s:State,id:string,population=civiliansAt(s,id)){
  if(id===CAPITAL)return district({...s,civilians:population}).production
- const v=s.realm.villages[id]
+ const v=townAt(s,id)
  return localEconomy({...v,city:{...(v.city??newTown()),population}},s.tax.index).production
 }
 export function enlistmentImpact(s:State,id:string,count:number){
@@ -18,24 +18,26 @@ export function enlistmentImpact(s:State,id:string,count:number){
  return after<current?'Construction '+current+' → '+after+' / turn':''
 }
 export function settlement(s:State,id:string){
- const home=id===CAPITAL,v=s.realm.villages[id]
+ const home=id===CAPITAL,v=townAt(s,id)
  const c=home?s.city:v?.city??newTown()
  const population=civiliansAt(s,id)
  const plans=home?cityPlans:localPlans,ground=home?capitalPlots:townPlots
- const deck=ground.length,raised=hasDeck(c,deck),upperPlots=upperFloor(ground),plots=raised?[...ground,...upperPlots]:ground
- const layout=plotLayout(c,plots)
- const filled=layout.slice(0,deck).filter(i=>i>=0&&levelAt(c,plans,i)).length
+ const deck=ground.length,floors=cityFloors(c,ground),raised=floors.length>1
+ const plots=floors.flat(),upperPlots=plots.slice(deck),layout=plotLayout(c,plots)
+ const capacity=floors[floors.length-1].length
+ const filled=layout.slice(-capacity).filter(i=>i>=0&&levelAt(c,plans,i)).length
+ const cost=expansionCost(floors.length)
  const required=home?270:120
- return {home,plans,plots,ground,upperPlots,deck,raised,filled,required,c,population,workers:Math.floor(population/(home?90:60)),layout}
+ return {home,plans,plots,ground,floors,capacity,cost,upperPlots,deck,raised,filled,required,c,population,workers:Math.floor(population/(home?90:60)),layout}
 }
 
 export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'assign'|'release',plot?:number){
- const v=s.realm.villages[id]
+ const v=townAt(s,id)
  if(s.battle||s.incoming?.length||s.campaign.result||id!==CAPITAL&&(!v?.level||v.status!=='Claimed'))return s
- const {home,plans,c,workers,layout,plots,upperPlots,deck,raised,filled,required,population}=settlement(s,id)
+ const {home,plans,c,workers,layout,plots,upperPlots,deck,raised,filled,required,population,floors,capacity,cost:deckCost}=settlement(s,id)
  if(!Number.isInteger(i)||!planAt(c,plans,i))return s
  if(i===watchtower){
-   if(action!=='build'||plot===undefined||plot===centerPlot||s.stock.materials<towerMaterials)return s
+   if(action!=='build'||plot===undefined||isCenter(plot)||s.stock.materials<towerMaterials)return s
    const n=structuredClone(s),city=settlement(n,id).c
    const project=reservePlot(city,plots,i,deck,plot)
    if(project===undefined)return s
@@ -44,12 +46,15 @@ export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'ass
    return n
  }
  if(i===deck){
-   if(action!=='build'||filled<deck||population<required||raised||buildQueue(c).includes(deck)||
+   if(action!=='build'||filled<capacity||population<required||buildQueue(c).includes(deck)||
       s.realm.gold<deckCost.gold||s.stock.materials<deckCost.materials)return s
    const n=structuredClone(s),city=settlement(n,id).c
    n.realm.gold-=deckCost.gold
    n.stock.materials-=deckCost.materials
    while(city.progress.length<plans.length)city.progress.push(0)
+   const dev=city.development??=emptyDevelopment()
+   dev.floors=floors.length
+   city.progress[deck]=0
    queueBuilding(city,i)
    return n
  }
@@ -64,7 +69,7 @@ export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'ass
    }
    if(i<deck)return home?startBuilding(s,i,plot):manageTown(s,id,'active',i,plot)
    if(plot===undefined||!upperPlots.includes(plot)||layout[plots.indexOf(plot)]!==-1)return s
-   if((i<ringStart(deck))!==(plot===centerPlot))return s
+   if((i<ringStart(deck))!==(isCenter(plot)))return s
    if(home&&i>=ringStart(deck)&&!unlockedBuildings(s).includes(i-ringStart(deck)))return s
    const materials=home&&i>=ringStart(deck)?buildingMaterials[i-ringStart(deck)]:0
    if(s.stock.materials<materials)return s
@@ -105,7 +110,7 @@ export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'ass
 }
 
 export function changeConstruction(s:State,id:string,i:number,action:'first'|'cancel'){
- const v=s.realm.villages[id]
+ const v=townAt(s,id)
  if(s.battle||s.incoming?.length||s.campaign.result||id!==CAPITAL&&(!v?.level||v.status!=='Claimed'))return s
  const n=structuredClone(s),{home,c,plans,deck}=settlement(n,id)
  const queue=buildQueue(c),position=queue.indexOf(i)
@@ -114,8 +119,12 @@ export function changeConstruction(s:State,id:string,i:number,action:'first'|'ca
  const dev=c.development??=emptyDevelopment()
  if(action==='first')queue.unshift(i)
  else if(i===deck){
+   const deckCost=dev.floors===undefined?legacyDeckCost:expansionCost(dev.floors)
    c.progress[deck]=0
-   if(c.progress.length===plans.length)c.progress.splice(deck)
+   if((dev.floors??1)===1){
+     delete dev.floors
+     if(c.progress.length===plans.length)c.progress.splice(deck)
+   }
    n.realm.gold+=deckCost.gold
    n.stock.materials+=deckCost.materials
  }else{
@@ -128,7 +137,7 @@ export function changeConstruction(s:State,id:string,i:number,action:'first'|'ca
      delete dev.lots[i].work
    }else{
      if(dev.lots[i]?.copyOf===watchtower)n.stock.materials+=towerMaterials
-     else if(home&&i>=ringStart(deck))n.stock.materials+=buildingMaterials[buildingType(c,i,deck)]
+     else if(home&&i>=ringStart(deck)&&!isCenter(dev.lots[i].plot))n.stock.materials+=buildingMaterials[buildingType(c,i,deck)]
      if(home&&n.city.funded.includes(i)){
        n.stock.materials+=buildingMaterials[i]
        n.city.funded=n.city.funded.filter(j=>j!==i)

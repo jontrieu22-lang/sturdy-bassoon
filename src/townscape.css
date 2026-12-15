@@ -77,6 +77,7 @@
 .modal .construction-orders li .order-plot{flex-direction:column;align-items:stretch;gap:5px;min-width:113px;text-align:left;padding:6px 8px}
 .order-plot b{display:flex;gap:4px;align-items:center;font:600 16px 'Barlow Condensed',sans-serif}
 .order-plot progress{width:100%;height:5px;accent-color:#7fcefa}
+.floor-switch{flex-wrap:wrap}
 .floor-switch,.deck-build{display:flex;align-items:center;margin:8px 0 0;gap:10px;color:#ffda91;font-size:15px}
 .modal .floor-switch button,.modal .deck-build button{margin:0;padding:7px 14px;border:1px solid #776244;color:#e7d9bc;background:#142420}
 .modal .floor-switch button[aria-pressed=true],.modal .deck-build button:enabled{background:#edc988;color:#1a2b28;border-color:#ffdfac}
@@ -91,7 +92,7 @@
 .high-city .parcel[aria-pressed=true] .lot-face{fill:#eda95088;stroke:#fffaca;stroke-width:4}
 @media(max-width:550px){
  .floor-switch,.deck-build{gap:6px;flex-wrap:wrap}
- .modal .floor-switch button{flex:1;padding:8px 2px;font-size:13px}
+ .modal .floor-switch button{flex:1 0 88px;padding:8px 2px;font-size:13px}
  .modal .deck-build button{width:100%}
  .modal .floor-switch small{margin-left:1px;font-size:11px}
  .floor-switch svg{display:none}

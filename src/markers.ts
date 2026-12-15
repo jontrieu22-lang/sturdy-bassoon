@@ -35,7 +35,7 @@ export function markers(s:State,t:Tile){
   const settlement:Settlement|undefined=force||!s.explored.includes(t.id)?undefined:
     t.id===CAPITAL?{name:'Ironhaven',panel:'Ironhaven'}:
     village?.status==='Claimed'?{name:label,panel:village.level?'Town':'Sector'}:
-    t.name&&s.realm.cities.includes(t.id)?{name:t.name,panel:'Sector'}:undefined
+    t.name&&s.realm.cities.includes(t.id)?{name:t.name,panel:'Town'}:undefined
   const army=companies.length?(lead?.veteran?'★':'⚔')+companies.length:''
   const units=[pioneer?'Pioneer':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')
   return {settlement,lead,workers,automated:workers.some(({unit})=>managed(s,unit)),companyCount:companies.length,armored:companies.some(a=>a.heavy||a.walker),base,units,army,pioneer,troops,unitCount,important:!!(poi||claimed||developed||historic||force||signal||village||site||post||t.name||job)}

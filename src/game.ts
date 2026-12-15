@@ -15,7 +15,7 @@ import {numberRecruits,deployedUnits,equipmentUpkeep,enlistFood,materialCosts,ma
 import {initialTax,assessment,adjusted,policies} from './tax'
 import {recoverBlueprint,migrateCatalog,initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {safeDefenses,campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
-import {localEconomy,advanceTown,townBuildings} from './townCity'
+import {localEconomy,advanceTown,townBuildings,localTowns,settleCapitals} from './townCity'
 import {townQuote,buildTown,roads,validateSiteRoads,type TownWork} from './towns'
 import {seededRandom} from './random'
 import {recoverTroops,refreshMarch,populate,realm,goldRate,type Realm} from './realm'
@@ -182,7 +182,7 @@ export function income(s: State): Stock {
   const rate: Stock = { materials: 10 + s.factory * 20 + sites.materials, supplies: 30 - Math.ceil(s.troops / 10) + sites.supplies, data: 12 + sites.data };
   for (const id of s.extractors) { const t = tileById(id,s)!; if (t.resource && workingSite(s,id)) rate[t.resource] += siteRate(s,id,extractionRate(s)); }
   const learned=(id:string)=>hasTechnology(s,id)
-  for(const v of Object.values(s.realm.villages))if(v.status==='Claimed'){
+  for(const v of localTowns(s))if(v.status==='Claimed'){
     const output=localEconomy(v.road&&!connected(s,v.road[0])?{...v,road:undefined}:v)
     rate.data+=output.knowledge
     rate.supplies+=output.exports
@@ -282,7 +282,9 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   train(n,messages)
   messages.push(...recoverTroops(n))
   recoverGuards(n.city)
-  for(const v of Object.values(n.realm.villages))if(v.status==='Claimed')recoverGuards(v.city)
+  settleCapitals(n)
+  const towns=localTowns(n)
+  for(const v of towns)if(v.status==='Claimed')recoverGuards(v.city)
   n.realm.armies.forEach(a=>refreshMarch(n,a));
   const d=district(n),c=n.city
   c.growth+=growthRate(n,rate.supplies)
@@ -298,7 +300,7 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
     const benefit=lot?.copyOf===watchtower?'Watchtower capacity · '+(lot.level+1)+' Musketeers':planAt(c,cityPlans,index)[2]
     remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+benefit})
   }
-  for(const v of Object.values(n.realm.villages)){
+  for(const v of towns){
     advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]),n.tax.index)
     if(v.status!=='Raided')continue
     v.raidTurns=(v.raidTurns??10)-1
@@ -437,6 +439,10 @@ export function deserialize(raw: string): State {
   const {index,unlock,carry}=s.tax
   if(!Number.isInteger(index)||!policies[index]||!Number.isSafeInteger(unlock)||unlock<1||unlock>s.turn+5||!Number.isInteger(carry)||carry<0||carry>=100)throw Error('Invalid tax policy')
   s.realm ??= realm();
+  settleCapitals(s)
+  if(typeof s.realm.captured!=='object'||Array.isArray(s.realm.captured)||Object.entries(s.realm.captured).some(([id,city])=>
+    !s.realm.cities.includes(id)||!Number.isSafeInteger(city.population)||city.population<0||!Number.isSafeInteger(city.growth)||
+    city.growth<0||!Number.isInteger(city.focus)||city.focus<0||city.focus>3))throw Error('Invalid captured city')
   // Discard legacy replacement queues without changing the surviving roster.
   for(const army of s.realm.armies){
     Reflect.deleteProperty(army,'casualties')
@@ -511,7 +517,7 @@ export function deserialize(raw: string): State {
   if((s.version as number)===2){migrateResearch(s);s.version=3;}
   migrateCatalog(s);validateResearch(s);
   validateDevelopment(c,civicPlans,capitalPlots)
-  for(const v of Object.values(s.realm.villages))if(v.city)validateDevelopment(v.city,townBuildings,townPlots)
+  for(const v of localTowns(s))if(v.city)validateDevelopment(v.city,townBuildings,townPlots)
   validateMobilization(s)
   seedLegacy(s)
   settleFrontier(s)

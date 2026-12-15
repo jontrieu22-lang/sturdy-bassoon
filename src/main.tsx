@@ -194,7 +194,7 @@ function App(){
    const next=endTurn(s)
    commit(next)
    if(next.incoming?.length){close();tell('');return}
-   if(next.campaign.result||panel==='Town'&&next.realm.villages[id]?.status!=='Claimed')open('Realm')
+   if(next.campaign.result||panel==='Town'&&!next.realm.captured[id]&&next.realm.villages[id]?.status!=='Claimed')open('Realm')
    const summary=next.councilReports[0].entries.filter((_,i)=>reporting.includes(councilRoles[i])).map(entry=>entry.split('. ')[0])
    tell([next.log[0],...summary].join(' · '))
  }
@@ -343,6 +343,7 @@ function App(){
    }}/>}
  {known&&t.terrain==='ridge'&&<p>Mountain pass · +40% garrison defense</p>}
  <h2>{known?village?.name||t.name||site||(poi&&siteTypes[poi].name)||land||(s.outposts.includes(id)?'Checkpoint':t.resource&&influence(s,t)?names[t.resource]:t.terrain):'Uncharted land'}</h2>
+ {known&&r.captured[id]&&<button className="crop" onClick={()=>open('Town')}>Manage {t.name} →<small>Captured capital · Buildings and growth</small></button>}
  {village?.status==='Occupied'&&<section className="relic">
    <b>{ownerName(village.patron!)} holds {village.name}</b>
    <p>Production, taxes and training have stopped. Reclaim the town to recover its people and buildings.</p>
@@ -404,13 +405,13 @@ function App(){
  {idle?'Ironhaven has idle builders':active>=0&&s.turn<6?'Send the Pioneer and company out':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
  {pending&&pendingCompany&&confirmEncounter(pending.target,pendingCompany)}
- {panel&&panel!=='Sector'&&<Modal title={panel==='Town'&&village?village.name:panel} wide onClose={close}>
+ {panel&&panel!=='Sector'&&<Modal title={panel==='Town'?village?.name??t.name??panel:panel} wide onClose={close}>
  {panel==='Pioneers'&&<PioneerRoster s={s} commit={commit} council={()=>open('Council')} locate={unit=>{
    choose(pioneer(s,unit)!.tile,unit);focus('selection')
  }}/>}
  {panel==='Treasury'&&<><button onClick={()=>showResources('gold')}>Gold sites</button><Treasury s={s} commit={commit}/></>}
  {panel==='Realm'&&<><CampaignPanel council={()=>open('Council')} s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start a new world</button>}</>}
- {panel==='Town'&&village?.status==='Claimed'&&!!village.level&&<TownPanel end={end} s={s} id={id} commit={commit}/>}
+ {panel==='Town'&&(r.captured[id]||village?.status==='Claimed'&&!!village.level)&&<TownPanel end={end} s={s} id={id} commit={commit}/>}
  {panel==='Ironhaven'&&<><div className="capital-summary"><Castle size={18}/>{stages[skyline(s)]} · {s.civilians} villagers · {s.troops} troops</div>
  <div className="council-tabs">{['City','Army Assembler','Economy'].map(k=><button className={tab===k?'active':''} key={k} onClick={()=>show(k)}>{k}</button>)}</div>
  {tab==='City'?<div className="civic">
@@ -423,6 +424,7 @@ function App(){
  <div className="council-tabs">{priorities.map((name,i)=><button key={i} aria-pressed={c.focus===i} className={c.focus===i?'active':''} onClick={()=>mutate(n=>n.city.focus=i)}>{name}</button>)}</div>
  <p>Villagers work nearby land. Surplus food grows the population and production advances construction.</p>
  {d.worked.map(p=><button key={p.t.id} onClick={()=>center(p.t.id)}>{p.t.id} · {p.food} food · {p.production} production · {p.knowledge} knowledge</button>)}</details>
+  {r.cities.length>0&&<><h3>Captured capitals</h3>{r.cities.map(key=><button key={key} onClick={()=>{select(key);open('Town')}}>{tileById(key,s)?.name} · {r.captured[key].active<0?'Idle':'Building'}</button>)}</>}
   {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level&&v.status==='Claimed').map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
  <button onClick={()=>open('Orders')}>Work orders & turn history</button></div>:tab==='Army Assembler'?assembler:<>
  <ResourceBrowser s={s} kind={resourceTab} select={setResourceTab} center={center}/>

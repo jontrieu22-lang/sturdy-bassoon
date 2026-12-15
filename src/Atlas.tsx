@@ -1,4 +1,4 @@
-import {elevated} from './development'
+import {visibleDecks} from './development'
 import {formationBadge,settlementButton} from './mapButtons'
 import {isAnomaly} from './expeditions'
 import {visibleForce} from './campaign'
@@ -121,13 +121,14 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
           if(poi){
             const accent=s.claims.includes(t.id)?0x7ad3ff:s.realm.frontier[t.id]?0xec705e:0xffe9b2
             g.fillStyle(ink);g.fillRect(x-15,y+5,30,4)
-            if(poi==='materials'){
+            if(poi==='materials'||poi==='gold'){
               g.lineStyle(3,ink)
               for(const side of [-1,1]){
                 g.lineBetween(x+side*10,y+5,x+side*5,y-15)
                 g.lineBetween(x+side*8,y+3,x-side*5,y-12)
               }
-              g.fillStyle(0xae6032);g.fillRect(x-10,y-17,20,5)
+              g.fillStyle(poi==='gold'?0xffc52a:0xae6032);g.fillRect(x-10,y-17,20,5)
+              if(poi==='gold')for(const side of [-1,1])g.fillCircle(x+side*10,y+3,4)
               g.fillStyle(accent);g.fillRect(x-4,y-2,8,7)
             }else if(poi==='data'){
               g.fillStyle(0x254452);g.fillRect(x-8,y-10,16,16)
@@ -137,10 +138,10 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
               g.fillStyle(accent);g.fillCircle(x,y-18,4)
             }else{
               g.fillStyle(ink);g.fillRect(x-12,y-6,24,12)
-              g.fillStyle(poi==='gold'?0xb7642c:0x4e6237)
+              g.fillStyle(0x4e6237)
               g.fillTriangle(x-16,y-5,x,y-17,x+16,y-5)
               for(let i=0;i<5;i++){
-                g.fillStyle(i%2?accent:poi==='gold'?0xc75127:0xbfad41)
+                g.fillStyle(i%2?accent:0xbfad41)
                 g.fillRect(x-15+i*6,y-5,6,7)
               }
             }
@@ -160,11 +161,15 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
             }
           }else if(!site&&t.resource&&influence(s,t)){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
           if(s.realm.villages[t.id]||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2+(s.realm.villages[t.id]?.level??0);for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
-          if(elevated(t.id===CAPITAL?s.city:s.realm.villages[t.id]?.city,t.id===CAPITAL)){
-            g.fillStyle(0x234848);g.fillRect(x-16,y-21,32,5)
+          const decks=visibleDecks(t.id===CAPITAL?s.city:s.realm.villages[t.id]?.city??s.realm.captured[t.id],t.id===CAPITAL)
+          if(decks){
+            const top=y-(decks-1)*4
+            g.fillStyle(0x234848);g.fillRect(x-16,top-21,32,5*decks)
+            for(let k=1;k<decks;k++){g.fillStyle(0xf6c36d);g.fillRect(x-16,y-18-k*4,32,2)}
+            g.fillStyle(0x234848)
             for(const dx of [-12,9]){
-              g.fillRect(x+dx-3,y-30,9,11)
-              g.fillStyle(0xf6c36d);g.fillRect(x+dx,y-28,3,6);g.fillStyle(0x234848)
+              g.fillRect(x+dx-3,top-30,9,11)
+              g.fillStyle(0xf6c36d);g.fillRect(x+dx,top-28,3,6);g.fillStyle(0x234848)
             }
           }
           if(s.extractors.includes(t.id)){g.fillStyle(0xb9d48e);g.fillCircle(x+17,y-15,4);}

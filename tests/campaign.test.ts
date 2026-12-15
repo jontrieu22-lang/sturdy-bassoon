@@ -111,6 +111,7 @@ it('annexes after three protected turns and can specialize a linked town',()=>{
  const food=income(n).supplies
  contact(n,n.realm.villages[id].road![1])
  expect(connected(n,id)).toBe(false)
+ expect(expenses(n).trade).toBe(0)
  expect(income(n).supplies).toBeLessThan(food)
 })
 it('handles unpaid wage losses, recovery, fort repairs and one-time expeditions',()=>{

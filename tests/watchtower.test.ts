@@ -3,7 +3,7 @@ import {beginDefense,resolveBattle,unitsLeft,reserveChoices,swapReserve} from '.
 import {attackForecast} from '../src/autoAttack'
 import {autoDefend,defenseAt} from '../src/campaign'
 import {changeConstruction,develop,settlement} from '../src/construction'
-import {advanceConstruction,buildQueue,centerPlot,upperPlot,watchtower,watchtowers} from '../src/development'
+import {advanceConstruction,deckCost,buildQueue,centerPlot,upperPlot,watchtower,watchtowers} from '../src/development'
 import {CAPITAL,civicPlans,cityPlans,deserialize,endTurn,initialState,serialize,visibleTiles,type State} from '../src/game'
 import {goldRate,ledger,reserve} from '../src/realm'
 import {newTown,localPlans} from '../src/townCity'
@@ -54,7 +54,7 @@ it('stacks towers across levels and upgrades to three and four defenders without
  let {s}=start()
  s.city.progress=civicPlans.map(p=>p[1])
  s=develop(s,CAPITAL,civicPlans.length,'build')
- advanceConstruction(s.city,cityPlans,48)
+ advanceConstruction(s.city,cityPlans,deckCost.production)
  expect(develop(s,CAPITAL,watchtower,'build',centerPlot)).toBe(s)
  for(const plot of [upperPlot(0),upperPlot(2)])s=develop(s,CAPITAL,watchtower,'build',plot)
  advanceConstruction(s.city,cityPlans,80)

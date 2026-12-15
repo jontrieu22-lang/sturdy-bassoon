@@ -1,5 +1,5 @@
 import {pioneers} from './pioneers'
-import {elevated} from './development'
+import {visibleDecks} from './development'
 import {formationBadge,settlementButton} from './mapButtons'
 import {skyline,isRelic} from './legacy'
 import {isAnomaly} from './expeditions'
@@ -176,8 +176,13 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
              add('rock',x,y+1.56,z,.08,.11,.08,0x8affff)
            }
          }
-         if(elevated(t.id===CAPITAL?s.city:village?.city,t.id===CAPITAL)){
-           const height=industrial?1.03:.83
+         const decks=visibleDecks(t.id===CAPITAL?s.city:village?.city??s.realm.captured[t.id],t.id===CAPITAL)
+         if(decks){
+           const height=(industrial?1.03:.83)+(decks-1)*.24
+           for(let k=1;k<decks;k++){
+             add('beam',x,y+height-.24*k,z+.18,1.18,.07,.36,0xd6ae68)
+             add('beam',x,y+height-.24*k+.12,z+.18,.79,.14,.32,0x326161)
+           }
            for(const side of [-1,1]){
              add('beam',x+side*.47,y+height/2,z+.18,.10,height,.15,0x2c4951)
              add('beam',x+side*.47,y+height,z+.18,.48,.12,.5,0xd49b56)
@@ -287,14 +292,14 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
        }else if(poi){
          const accent=s.claims.includes(t.id)?0x5cccef:s.realm.frontier[t.id]?0xdb6653:0xffefbf
          add('beam',x,y+.05,z,.94,.1,.62,0x4a3831)
-         if(poi==='materials'){
+         if(poi==='materials'||poi==='gold'){
            // Gantry, lift cage and ore carts.
            for(const side of [-1,1]){
              add('beam',x+side*.24,y+.42,z-.04,.09,.86,.13,0x463b31,0,side*.18)
              add('beam',x+side*.18,y+.46,z,.06,.58,.08,0xb37a46,0,-side*.69)
-             add('rock',x+side*.47,y+.15,z+.1,.22,.18,.25,0x6b7072)
+             add('rock',x+side*.47,y+.15,z+.1,.22,.18,.25,poi==='gold'?0xffce41:0x6b7072)
            }
-           add('beam',x,y+.88,z,.66,.12,.28,0xbf773c)
+           add('beam',x,y+.88,z,.66,.12,.28,poi==='gold'?0xffcd47:0xbf773c)
            add('beam',x,y+.65,z+.1,.04,.5,.04,0x292931)
            add('beam',x,y+.36,z+.15,.26,.22,.21,accent)
          }else if(poi==='data'){
@@ -304,10 +309,9 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
            add('rock',x,y+.94,z,.14,.18,.14,accent)
          }else{
            add('beam',x,y+.26,z-.13,.67,.38,.43,0xf4d499)
-           add('roof',x,y+.56,z-.13,.56,.32,.39,poi==='gold'?0xb86836:0x406345)
+           add('roof',x,y+.56,z-.13,.56,.32,.39,0x406345)
            for(let i=0;i<5;i++){
-             if(poi==='gold')add('beam',x-.38+i*.19,y+.36,z+.14,.19,.09,.4,i%2?0xb74526:accent)
-             else add('beam',x,y+.1,z+.13+i*.09,.88,.14,.075,i%2?0xa2aa3b:0xedc453)
+             add('beam',x,y+.1,z+.13+i*.09,.88,.14,.075,i%2?0xa2aa3b:0xedc453)
            }
          }
        }else if(land){

@@ -140,7 +140,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  </>:tab==='Milestones'?<Milestones s={s}/>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} wages · −{e.field} field surcharge · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
  <p>Friendly territory grants +10% strength at normal wages. Neutral ground adds 25% to wages and enemy land adds 50%, rounded per company. Unpaid wages cause attrition. Settlements, connected checkpoints and working roads extend friendly support. Start a turn on a working road for +1 AP.</p>
- <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A rail junction adds 12 more. Township specialties depend on nearby terrain.</p>
+ <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A Trading depot adds 12 more while its road is connected. Township specialties depend on nearby terrain.</p>
  {Object.entries(s.realm.villages).filter(([,v])=>v.road||v.trade).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {v.trade?blockaded(s,id)?'Blockaded':'Trade partner':roadImpact(s,id)}</button>)}
  {s.realm.armies.map(a=><div key={a.id} className="line"><span>Company {a.id} · {upkeepText(s,a)}</span> <button onClick={()=>center(a.tile)}>Locate</button></div>)}
  </>:tab==='Chronicle'?<section className="chronicle">

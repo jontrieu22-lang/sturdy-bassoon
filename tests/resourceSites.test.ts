@@ -2,7 +2,7 @@ import {expect,it} from 'vitest'
 import {learn} from './researchFixtures'
 import {CAPITAL,blocked,deserialize,distance,district,endTurn,facility,groundRoutes,income,influence,initialState,moveScout,restart,restartReason,serialize,startJob,tileById,visibleTiles,world} from '../src/game'
 import {connected,conquerCapital,friendlyTerritory} from '../src/campaign'
-import {goldRate,speed} from '../src/realm'
+import {goldRate,ledger,speed} from '../src/realm'
 import {industry} from '../src/mobilization'
 import {markers} from '../src/markers'
 import {rivalOutput} from '../src/rivalIndustry'
@@ -172,4 +172,14 @@ it('develops empty tiles beside both upgraded townships and conquered cities',()
    const n=developPlot(s,plot.id,'materials')
    expect(deserialize(serialize(n)).claims).toContain(plot.id)
  }
+})
+
+it('shows a gold mine on the map and in the ledger, paying 4 gold or 5 with a road',()=>{
+ const {claimed:s,id}=opening()
+ s.resourceSites[id]='gold'
+ learn(s,'roads')
+ expect(markers(s,tileById(id,s)!).base).toContain('Gold mine')
+ expect(ledger(s).income['Gold mines']).toBe(4)
+ const linked=deserialize(serialize(buildSiteRoad(s,id)))
+ expect(ledger(linked).income['Gold mines']).toBe(5)
 })
