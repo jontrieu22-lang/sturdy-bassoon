@@ -1,100 +1,105 @@
-# Research: breakthroughs and improvements
+# Research in Steel and Alloy
 
-40 technologies: 30 breakthroughs (six per discipline) and 10 cheaper, finite improvements. The authoritative catalog is in src/research.ts.
+Choose one project at a time. Every turn contributes the empire’s knowledge production. Caches cover the remaining cost first and keep any excess. The Scholar gets 25% more progress when delegated. Personal Scholar focus reduces a manual project's cost by 5%. Stored knowledge funds operations and stays separate from project progress.
 
-## Research cycle
+## How to shape the next draw
 
-Three eligible cards are drawn without replacement on completion. Previous discoveries, direct follow-ups, Scholar priority and recovered facilities weight the next draw. Skipped cards can return. Agriculture stays available until researched; Ironsides is an extra guaranteed choice from turn 10. Save one non-Agriculture card for 10 gold to retain it across draws; the Scholar leaves it for manual selection.
+- Finish a breakthrough to draw up to three distinct discoveries. Your recent discoveries, shared interests and Scholar priority affect the odds. Foundries favor Industry and Engineering. Laboratories favor Lost Technology. Joint breakthroughs get additional weight once all prerequisites are met.
+- Agriculture holds one slot until researched. Ironsides appears outside the draw from turn 10. Reserve one random discovery for 10 gold. It keeps one slot and the Scholar leaves it for you. Releasing it gives no refund.
+- Choose an unlocked upgrade at any time the research team is free. Finishing it leaves every discovery in place. Cancelling any project discards progress without rerolling.
+- The Lost Technology discipline includes discoveries drawn normally and four recovered designs. The Lost Technology tab holds the latter. The first restart of a laboratory favors AI Administration, an anomaly favors Ancient War Machines, an Automaton camp favors Combat Automata and a conquered capital favors Recovered AI. Repeated sources yield different missing designs. Only the Pioneer can explore anomalies. Either outcome at a relic grants a design while any remain.
 
-Research costs time in points, with no upfront knowledge or gold payment. Each turn contributes knowledge production; stored knowledge remains available for operations. Scholar delegation increases progress by 25%; personal Scholar focus reduces the target by 5%. Data caches contribute bonus points without wasting surplus. Cancellation loses progress and keeps the current cards and random seed. Extraction refinements share the research team.
+## Three routes to try
 
-Breakthroughs introduce capabilities. Improvements refine an unlocked specialty at lower point costs and occupy the same choice pool. They are finite upgrades, not infinite percentage stacking. Examples: Field Artillery (140) → Ammunition I (60) → Counter-battery Optics (110), or Deployment Drills (70). Organized Militia → Laser Musket I (50) → II (90). Discovery tags encourage these continuations without locking out other disciplines.
+1. **Move the front.** Take Township Charters and Road Networks, then combine them with Mechanical Cavalry for Imperial Railways. Open a fresh company’s controls to move it to another developed settlement on the same unblocked network. Rail travel uses the whole turn.
+2. **Build an industrial army.** Take Metallurgy, Steam Power and Mass Production. Build military works with an active materials extractor. Add Professional Armies for Mechanized Mass Production. A blocked route or idle extractor cuts the military works bonus.
+3. **Recover machines.** Explore anomalies, clear Automaton camps or reclaim laboratories. Combine Ancient Data Recovery and Cadet Academies with the Combat Automata design to train Clockwork Guards. Ancient War Machines upgrades both machine roles.
 
-## Full catalog
+## Catalog
 
 ### Industry
 
-| Technology | Type | Prerequisites | Points | Effect |
-| --- | --- | --- | ---: | --- |
-| Agriculture | Breakthrough | None | 40 | Build farmland at Ironhaven; +15 food/turn. |
-| Metallurgy | Breakthrough | None | 80 | Salvage materials from knowledge; +12 materials/turn. |
-| Steam Power | Breakthrough | Metallurgy | 140 | Build the Market and improve factory output by 5 materials per factory. |
-| Mass Production | Breakthrough | Steam Power | 240 | Add a fifth project crew, unlock military works and gain 25 materials/turn. |
-| Modular Fabrication | Breakthrough | Metallurgy | 180 | Fully heal the two most damaged surviving units at a friendly settlement for 20 materials. |
-| Industrial Automation | Breakthrough | Mass Production + Computing | 480 | Each staffed capital Workshop slot adds 2 production; convert materials into food; +30 gold/turn. |
-| Factory Efficiency I | Improvement | Steam Power | 60 | Each factory produces 5 additional materials per turn. |
+| Project | Access | Prerequisites | Knowledge | Effect |
+|---|---|---|---:|---|
+| Agriculture | Draw | None | 40 | Grow fiber on food tiles for production. Open farmland at Ironhaven, gain 2 growth per farm and 15 food per turn. |
+| Metallurgy | Draw | None | 50 | Reclaim alloy from stored knowledge. Gain 12 materials per turn. |
+| Steam Power | Draw | Metallurgy | 75 | Open the Market and steam-powered Workshops. Gain 5 materials per factory and 2 production per staffed capital Workshop. |
+| Mass Production | Draw | Steam Power | 120 | Unlock military works, add a fifth project crew and produce 25 more materials per turn. |
+| Modular Fabrication | Draw | Metallurgy | 80 | Add 3 production at Ironhaven. Repair two damaged units anywhere for 20 materials and the company’s turn. |
+| Autonomous Factories | Joint | Mass Production + Computing | 210 | Capital Workshops work without staff. Convert materials to food and earn 30 gold per turn. |
+| Mechanized Mass Production | Joint | Mass Production + Professional Armies | 145 | Double the training points from Barracks and military works. |
 
-### Military
+### Military Doctrine
 
-| Technology | Type | Prerequisites | Points | Effect |
-| --- | --- | --- | ---: | --- |
-| Organized Militia | Breakthrough | None | 40 | Split existing companies into independent formations. |
-| Professional Armies | Breakthrough | Organized Militia | 80 | Assign a veteran Marshal to a company (+20% strength). |
-| Field Artillery | Breakthrough | Organized Militia + Metallurgy | 140 | Recruit Arc artillery units with indirect fire. |
-| Combined Arms | Breakthrough | Professional Armies | 200 | Coordinated advance: restore 1 AP to units beside a different friendly unit type, once per battle. |
-| Siegecraft | Breakthrough | Field Artillery | 260 | A selected Sapper or artillery unit spends 2 AP to breach a chosen wall within 3 tiles, once per battle. |
-| Field Medicine | Breakthrough | Organized Militia | 100 | Double base healing for wounded units at friendly settlements. |
-| Laser Musket Improvement I | Improvement | Organized Militia | 50 | Laser musketeers gain +1 attack power. |
-| Laser Musket Improvement II | Improvement | Laser Musket Improvement I | 90 | Laser musketeers ignore the long-range damage penalty. |
-| Artillery Ammunition I | Improvement | Field Artillery | 60 | Arc artillery gains +1 attack power. |
-| Artillery Deployment Drills | Improvement | Field Artillery | 70 | Arc artillery gains 1 tactical movement tile per AP. |
-| Counter-battery Optics | Improvement | Artillery Ammunition I | 110 | Arc artillery deals +2 damage against enemy artillery. |
-| Trauma Care | Improvement | Field Medicine | 60 | Friendly settlements heal 1 extra HP per wounded unit each turn. |
+| Project | Access | Prerequisites | Knowledge | Effect |
+|---|---|---|---:|---|
+| Cadet Academies | Draw | None | 40 | New units start with 10 XP. Open officer training, field medicine and infantry upgrades. |
+| Professional Armies | Draw | Cadet Academies | 60 | Assign a Marshal to one company for +20% strength. Recruits now start Seasoned at 25 XP. |
+| Field Artillery | Draw | Cadet Academies + Metallurgy | 90 | Recruit Arc artillery units with indirect fire. |
+| Combined Arms | Draw | Professional Armies | 120 | Once per battle, restore 1 AP to units beside a different friendly unit type. |
+| Siegecraft | Draw | Field Artillery | 130 | A selected Sapper or artillery unit spends 2 AP to breach a chosen wall within 3 tiles, once per battle. |
+| Field Medicine | Draw | Cadet Academies | 60 | Double base healing for wounded units at friendly settlements. |
+| Mechanized Cavalry Corps | Joint | Mechanical Cavalry + Professional Armies | 105 | Companies made only of Couriers gain 2 extra march AP per turn. |
 
 ### Civilization
 
-| Technology | Type | Prerequisites | Points | Effect |
-| --- | --- | --- | ---: | --- |
-| Township Charters | Breakthrough | None | 40 | Upgrade claimed villages to build and train units. |
-| Road Networks | Breakthrough | Township Charters | 90 | Connect towns by road for +25% local output. |
-| Commerce | Breakthrough | Road Networks + Steam Power | 180 | Unlock industrial town training bonuses and sell 40 materials for 25 gold. |
-| Civil Service | Breakthrough | Township Charters + Mathematics | 120 | Assign specialized Growth, Construction or Discovery focuses to towns. |
-| Frontier Charters | Breakthrough | Road Networks | 180 | Build checkpoints within five hexes of an established settlement. |
-| Relief Logistics | Breakthrough | Civil Service + Agriculture | 240 | Sponsor 20 new residents for 80 food, once per turn. |
+| Project | Access | Prerequisites | Knowledge | Effect |
+|---|---|---|---:|---|
+| Township Charters | Draw | None | 40 | Each township gets a second training point, including existing townships. |
+| Road Networks | Draw | Township Charters | 60 | Connect towns by road for +25% local output. |
+| Commerce | Draw | Road Networks + Steam Power | 105 | Develop industrial towns. Linked towns each earn 4 extra gold per turn. Export 40 materials for 25 gold. |
+| Civil Service | Draw | Township Charters + Ancient Data Recovery | 75 | Choose town focuses and halve the administration penalty for expanding. |
+| Frontier Charters | Draw | Road Networks | 100 | Build checkpoints within five hexes of an established settlement. |
+| Resettlement | Draw | Civil Service + Agriculture | 95 | Move 30 residents between developed settlements for 30 food. |
+| Metropolitan Manufacturing | Joint | Steam Power + Civil Service | 115 | Linked town Workshops add 1 training point each, even before industrialization. |
 
 ### Engineering
 
-| Technology | Type | Prerequisites | Points | Effect |
-| --- | --- | --- | ---: | --- |
-| Mechanical Cavalry | Breakthrough | None | 60 | Recruit Iron Couriers: mobile mechanical cavalry. |
-| Ironsides | Breakthrough | Guaranteed turn 10 | 120 | Fit heavy armor: absorb 1 incoming damage, with slower movement. |
-| All-terrain Drives | Breakthrough | Mechanical Cavalry | 120 | Companies cross ridges for 1 movement instead of 2. |
-| Logistics Engines | Breakthrough | Mechanical Cavalry + Road Networks | 160 | Increase strategic march speed across all companies. |
-| Mobile Bridges | Breakthrough | All-terrain Drives + Metallurgy | 240 | Pioneers and companies can cross water. |
-| Armored Walkers | Breakthrough | Ironsides + Electricity | 480 | Walker chassis: absorb 2 incoming damage, normal tactical stride, heavy strategic pace and double wages. Refit costs 100 materials. |
-| Cavalry Drive Tuning | Improvement | Mechanical Cavalry | 50 | Couriers gain 1 tactical movement tile per AP. |
-| Sapper Fortification Training | Improvement | Organized Militia | 60 | Sappers build full cover in one action. |
-| Composite Armor Linings | Improvement | Ironsides | 70 | Armored companies gain 1 additional damage absorption; total armor capped at 3. |
+| Project | Access | Prerequisites | Knowledge | Effect |
+|---|---|---|---:|---|
+| Mechanical Cavalry | Draw | None | 60 | Train Iron Couriers for fast charges and withdrawals. |
+| Ironsides | Turn 10 | None | 75 | Fit heavy armor to absorb 1 damage per hit at the cost of slower movement. |
+| All-terrain Drives | Draw | Mechanical Cavalry | 65 | Companies cross ridges for 1 movement instead of 2. |
+| Imperial Railways | Joint | Mechanical Cavalry + Road Networks | 105 | Transfer an entire company between connected towns in one turn. Gain march speed across the empire. |
+| Mobile Bridges | Draw | All-terrain Drives + Metallurgy | 125 | Pioneers and companies can cross water. |
+| Armored Walkers | Joint | Ironsides + Electrification | 195 | Train armored, 18 HP Walkers or refit a company for 100 materials. Refits double wages and slow marches. |
 
 ### Lost Technology
 
-| Technology | Type | Prerequisites | Points | Effect |
-| --- | --- | --- | ---: | --- |
-| Mathematics | Breakthrough | None | 40 | Restart reclaimed laboratories; +8 knowledge/turn. |
-| Chemistry | Breakthrough | Mathematics + Agriculture | 100 | Synthesize 50 food from 30 knowledge; +15 food/turn. |
-| Electricity | Breakthrough | Mathematics + Steam Power | 180 | +40 power capacity; opens powered walker development. |
-| Computing | Breakthrough | Mathematics | 240 | Survey a radius of five around the Pioneer for 30 knowledge; +20 knowledge/turn. |
-| Autonomous Machinery | Breakthrough | Computing + Mass Production | 400 | Automated military works gain 2 training points; automated logistics halve field wage surcharges. |
-| Recovered AI | Breakthrough | Autonomous Machinery + Electricity | 800 | Restore a selected friendly unit to full AP once per battle, without refreshing attacks; +40 gold/turn. |
+| Project | Access | Prerequisites | Knowledge | Effect |
+|---|---|---|---:|---|
+| Ancient Data Recovery | Draw | None | 40 | Restart laboratories to recover blueprints. Gain 8 knowledge per turn. |
+| Biochemistry | Draw | Ancient Data Recovery + Agriculture | 65 | Gain 15 food per turn and +1 HP healing at settlements. Convert 30 knowledge into 50 food. |
+| Electrification | Draw | Ancient Data Recovery + Steam Power | 105 | Add 40 power capacity. Online foundries and laboratories each add 3 capital production. |
+| Computing | Draw | Ancient Data Recovery | 120 | Survey a radius of five around the Pioneer for 30 knowledge. Gain 20 knowledge per turn. |
+| Autonomous Machinery | Draw | Computing + Mass Production | 180 | Automated military works gain 2 training points. Automated logistics halve field wage surcharges. |
+| Recovered AI | Blueprint | Autonomous Machinery + Electrification | 300 | Double training at every production center. Restore one unit’s AP once per battle without refreshing attacks. Gain 40 gold per turn. |
+| Combat Automata | Blueprint | Cadet Academies + Ancient Data Recovery | 95 | Train fast, short-range Clockwork Guards from recovered designs. |
+| Ancient War Machines | Blueprint | Ironsides + Ancient Data Recovery | 145 | Walkers and Clockwork Guards absorb 1 more damage and gain 1 tactical move per AP. |
+| AI Administration | Blueprint | Civil Service + Computing | 150 | Remove administration costs and gain 1 training point in each developed town. |
 
-## Combat rules and costs
+### Upgrades
 
-- Ironsides absorb 1 incoming damage and slow movement. Walkers replace that equipment with 2 absorption, normal tactical stride, heavy strategic pace and double wages. Walker refits cost 100 materials. Neither adds tactical attack power. Strategic auto-resolution approximates equipment protection with +20% strength for heavy equipment and another +20% for walkers.
-- Composite Armor adds 1 absorption only to armored companies. Total absorption from equipment, Sapper armor and Sentinel specialty is capped at 3; damage retains its normal minimum of 1.
-- Combined Arms restores up to 1 AP only to non-holding friendly units adjacent to a different friendly role. It works once per battle and cannot exceed normal AP or refresh attacks.
-- Siegecraft requires selecting a Sapper or artillery unit with an unspent attack and 2 AP, then selecting a wall within 3 Manhattan tiles. Breaching consumes those AP and the attack. Only that wall is removed, once per battle.
-- Recovered AI restores only the selected non-holding friendly unit to full AP, once per battle. It does not refresh attacks or create additional construction actions.
-- Sapper Fortification Training builds full cover in one action, still consuming the unit's construction/attack allowance. Weapon and movement improvements apply only to the specified role.
-- Field Medicine doubles base healing at friendly settlements. Trauma Care and Garrison each add 1 HP per wounded unit after doubling.
-- Modular Fabrication fully heals up to two wounded units for 20 materials, prioritizing the most missing HP. Destroyed units are permanently lost. Refits consume the company's turn and require a friendly settlement.
-- Autonomous Machinery adds two training points at military works only when connected and supported by a working materials extractor. It halves the extra wage rate on neutral and enemy land before rounding the surcharge per company.
-- Industrial Automation adds two construction points per staffed capital Workshop slot. Its provisioning operation and gold income remain.
-- Strategic conversions, trade, survey and settlement sponsorship share one operation allowance per turn and pay their listed costs.
+| Project | Access | Prerequisites | Knowledge | Effect |
+|---|---|---|---:|---|
+| Laser Musket Improvement I | Upgrade | Cadet Academies | 30 | Laser musketeers gain +1 attack power. |
+| Laser Musket Improvement II | Upgrade | Laser Musket Improvement I | 55 | Laser musketeers ignore the long-range damage penalty. |
+| Cavalry Drive Tuning | Upgrade | Mechanical Cavalry | 35 | Couriers gain 1 tactical movement tile per AP. |
+| Artillery Ammunition I | Upgrade | Field Artillery | 40 | Arc artillery gains +1 attack power. |
+| Artillery Deployment Drills | Upgrade | Field Artillery | 45 | Arc artillery gains 1 tactical movement tile per AP. |
+| Counter-battery Optics | Upgrade | Artillery Ammunition I | 60 | Arc artillery deals +2 damage against enemy artillery. |
+| Sapper Fortification Training | Upgrade | Cadet Academies | 40 | Sappers build full cover in one action. |
+| Composite Armor Linings | Upgrade | Ironsides | 45 | Armored companies gain 1 additional damage absorption. Total armor caps at 3. |
+| Factory Efficiency I | Upgrade | Steam Power | 35 | Each factory produces 5 additional materials per turn. |
+| Trauma Care | Upgrade | Field Medicine | 35 | Friendly settlements heal 1 extra HP per wounded unit each turn. |
 
-## Prerequisites and compatibility
+## Operations and costs
 
-Metallurgy no longer requires Agriculture; an artillery opening does not force farming research. Combined Arms requires Professional Armies and rewards any mixed force rather than requiring cavalry. Modular Fabrication requires Metallurgy rather than medical research. Other cross-discipline requirements retain their capability connections.
+- Reclaim alloy, synthesize provisions, automate provisioning, export materials, drone survey and resettlement share one operation per turn. Resettlement leaves at least 30 residents at the origin.
+- Armor refits require a friendly settlement. Field repairs work anywhere. Both consume the company's turn. Damage absorption caps at 3. Repair only heals survivors.
+- Armored Walkers cost 85 gold, 220 materials, 10 food and 5 training points (3 with a working foundry link). They absorb 2 damage. Clockwork Guards cost 45 gold, 115 materials, 10 food and 1 training point. Both are recruitable units with individual HP and XP. The 100-material Walker company refit is a separate equipment choice.
+- Steam Power adds 2 construction per staffed Workshop slot in Ironhaven. Autonomous Factories run those slots at full staffing and release crews for other work. Electrification lights town buildings and adds production while controlled labs and foundries operate.
 
-Existing version 3 research catalogs migrate to revision 2 without losing discoveries, active progress, saved cards or random state. Newly eligible cards fill empty offer slots; existing cards remain. Version 2 campaigns retain their original compatibility migration. Active battles keep their saved combat snapshot; newly started battles use the revised equipment and doctrine effects.
+## Save compatibility
 
-Walkers remain company equipment using existing unit roles and art. This is not a full unit blueprint editor. New costs, healing, armor and doctrine values are starting playtest values; especially check armored Sappers, mixed formations, and artillery screening.
+Research catalog revision 3 keeps the existing storage key and completed IDs. In-progress projects retain proportional progress at their new cost. Prepaid legacy projects keep their original price and refund. Previously reserved upgrades and recovered designs refund their 10 gold once. Eligible discoveries fill any vacant draw slots. Recorded labs, cleared Automaton camps, captured capitals and resolved relics grant retroactive blueprints. Unrecorded one-use anomalies cannot be reconstructed. Existing battles keep their saved doctrines.

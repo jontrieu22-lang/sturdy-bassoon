@@ -66,6 +66,8 @@ it('offers only unlocked squads in the assembler',()=>{
  learn(s,'cavalry')
  expect(options()).toEqual(['line','rider','sapper'])
  learn(s,'artillery')
+ expect(options()).toEqual(['line','rider','battery','sapper'])
+ learn(s,'walkers','automata')
  expect(options()).toEqual(kinds)
 })
 

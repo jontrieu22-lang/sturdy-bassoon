@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {useState} from 'react'
 import {Castle,Layers,ArrowUpToLine,X,BookOpen,Coins,Compass,Factory,Shield,Store,Wheat} from 'lucide-react'
 import {Forecast} from './Forecast'
@@ -78,6 +79,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
  function inspector(){
    const [name]=planAt(c,plans,i),benefit=benefitFor(i),{level,total,done,paid}=workOrder(c,plans,i)
    const upgrade=upgradeCosts[level-1]
+   const automated=home&&name==='Workshop'&&hasTechnology(s,'automation')
    const tower=watchtowers(c).find(t=>t.key===i)
    const next=develop(s,id,i,level?'upgrade':'build',plot)
    const more=develop(s,id,i,'assign'),less=develop(s,id,i,'release')
@@ -89,6 +91,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
      <small>{tower.next?'Next replacement in '+tower.next+(tower.next===1?' turn':' turns'):'Replaces one lost Musketeer every '+guardTurns+' turns.'}</small>
     </>:<span>{benefit}</span>}
     {level>0&&!tower&&<small>Each crew or extra level adds {bonusText(name)} per turn.</small>}
+    {level>0&&home&&name==='Workshop'&&hasTechnology(s,'steam')&&<small>Steam Power · +{2*(automated?level:assigned)} production</small>}
     {queue.includes(i)&&<small>{active===i?'Under construction':'Queued · '+(queue.indexOf(i)+1)+' of '+queue.length} · {done}/{total} work</small>}
     {!queue.includes(i)&&(!level||upgrade)&&<>
      <button disabled={next===s} onClick={()=>modal(next)}>{!level?'Queue construction':paid?'Resume upgrade':'Queue level '+(level+1)} · ~{turns(ahead+total-done)}</button>
@@ -97,7 +100,8 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
     </>}
     {level===3&&<small>Fully upgraded</small>}
     </div>
-    {level>0&&!tower&&<div><div className="crew-control">
+    {level>0&&automated&&<p>Autonomous factory · All shifts running without crews.</p>}
+    {level>0&&!tower&&(!automated||assigned>0)&&<div><div className="crew-control">
      <button aria-label="Release crew" disabled={less===s} onClick={()=>modal(less)}>−</button>
      <b>{assigned} / {level} crews</b>
      <button aria-label="Assign crew" disabled={more===s} onClick={()=>modal(more)}>+</button>
@@ -149,7 +153,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    <span><b>{rate} production / turn</b><small>{population} residents · +{populationWork(population)} production</small></span>
    <span>{workers-staff.length} crews {home?'on land':'building'} · {staff.length} assigned<small>Next +1 at {(populationWork(population)+1)*residentsPerPoint} residents</small></span>
  </div>
- <Townscape {...{plans,c,local:!home,workers,plots,layout,upper,raised,raising,selected:plot,view,choose:place}}/>
+ <Townscape powered={hasTechnology(s,'electricity')} {...{plans,c,local:!home,workers,plots,layout,upper,raised,raising,selected:plot,view,choose:place}}/>
  <div className="town-status">
  {act?<button onClick={()=>place(active===deck?ground[0]:plots[layout.indexOf(active)])}><b>{planAt(c,plans,active)[0]}{act.level?' upgrade':''} · {turns(act.total-act.done)}</b><progress value={act.done} max={act.total}/></button>:
  <b>{view?layout.filter(j=>j>=0&&levelAt(c,plans,j)).length+' / '+plots.length+' buildings':!full?plot===centerPlot&&!occupied?'Choose one central industry':'Choose a plot, then a building':'Select a building to upgrade or staff it'}</b>}

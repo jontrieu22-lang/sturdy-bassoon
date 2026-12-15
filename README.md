@@ -66,7 +66,7 @@ A new game starts with 100 gold, 240 materials, 240 food and zero knowledge. Bef
 
 Heavy companies pay double wages. Each field unit beyond five across all companies consumes 5 extra materials per turn. Destroyed units are permanently lost. Training new units requires a new order. In older saves, check the Marshal's caps before delegating recruitment.
 
-Peaceful annexation costs 80 gold after protection. Claimed villages produce food and heal visiting companies at turn end. Research Township Charters and pay 90 gold, 600 materials and 180 food to unlock building plots, road construction and unit training. The time-to-afford preview estimates how long saving will take before and after a purchase at current income. Industrial towns require another 180 gold, 1,000 materials and 300 food. Roads increase food and materials by 25% and give research towns 3 extra knowledge.
+Peaceful annexation costs 80 gold after protection. Claimed villages produce food and heal visiting companies at turn end. Pay 90 gold, 600 materials and 180 food to unlock building plots, road construction and unit training. The time-to-afford preview estimates how long saving will take before and after a purchase at current income. Industrial towns require Commerce and another 180 gold, 1,000 materials and 300 food. Road Networks unlocks roads. Connected roads increase food and materials by 25% and give research towns 3 extra knowledge.
 
 Read the [100-world economy results](docs/economy-playtest.md) for strategy comparisons.
 
@@ -91,7 +91,7 @@ Open **Armies** or click a settlement’s castle and open **Army Assembler**. Cl
 
 - **Training** starts at two points per turn in Ironhaven. Musketeers and Sappers cost one point each, Iron Couriers cost two and Arc artillery costs four. A linked foundry halves the cost of Couriers and artillery. Barracks, a level 3 workshop and 360 residents each add a point.
 - **Deployment** happens as each unit finishes. Spare points go to the next order immediately. Try ordering two Musketeers followed by artillery. At two points per turn, both Musketeers deploy next turn and the artillery joins them two turns later. A new company forms if the previous one leaves town, reaches 40 troops or the queue empties before you place the next order. Previously saved bulk orders still deploy together.
-- **Townships** train independently at one point per turn. Upgrading to an **industrial town** keeps the queue and unlocks one extra point each for a local Workshop, 180 residents and a working road, plus access to linked foundries. Occupation pauses orders until liberation. After Mass Production, open the training details in Armies to build military works for 140 gold and 420 materials. They add two points while connected to a working materials extractor.
+- **Townships** train independently at one point per turn, plus one with Township Charters. Upgrading to an **industrial town** keeps the queue and unlocks one extra point each for a local Workshop, 180 residents and a working road, plus access to linked foundries. Occupation pauses orders until liberation. After Mass Production, open the training details in Armies to build military works for 140 gold and 420 materials. They add two points while connected to a working materials extractor.
 - **Territory** affects army wages and strength. Friendly settlements, connected checkpoints and working road corridors grant +10% strength at base wages. Neutral ground adds 25% to wages and hostile land adds 50%. Round each company's surcharge to the nearest gold. All companies still pay ordinary food and equipment upkeep. Distance alone never causes damage, though unpaid wages still do. Starting on a working road adds 1 AP, or 2 AP under Quartermaster Vale.
 - **Realm → Rivals** shows each rival's war economy. They pay to raise and maintain legions. Holding an enemy frontier deposit cuts its output until you leave or agree to a truce. You can pay a single threatening legion to withdraw. The payment goes to the rival, who can spend it on another army.
 
@@ -226,16 +226,19 @@ You can also select a visible rival scout and choose **Attack scout**. A company
 
 Any friendly or enemy unit between a ranged attacker and its target screens the shot, including artillery fire. Reduce attack power by 25% once, round to the nearest whole point, then apply distance and defenses. The intervening unit takes no damage. Legendary Sharpshooters ignore screening.
 
-In practice you have 200 resources. Musketeers cost 25 each. Couriers, Sappers and artillery cost 30 each.
+In practice you have 200 resources. Musketeers cost 25 each. Couriers, Sappers and artillery cost 30 each. Clockwork Guards cost 35 and Armored Walkers cost 55.
 
-## Research MVP
+## Research
 
-The Research window now presents three persistent discovery choices across **Industry, Military, Civilization, Engineering, and Lost Technology**. Each discipline has six breakthroughs, with ten additional cheaper improvements across the catalog. The [full catalog](docs/research-mvp.md) lists prerequisites, point costs, and playable unlocks.
+Open **Research** for 36 breakthroughs and 10 upgrades across Industry, Military Doctrine, Civilization, Engineering and Lost Technology. The [catalog and play guide](docs/research-mvp.md) lists every prerequisite, cost and effect.
 
-New games begin with zero knowledge. Spend 10 gold once to keep one random card in the three available slots across redraws. The Scholar skips it until you release it without a refund or research it yourself.
+- **Discoveries** draws three cards. Specializing encourages follow-ups, while investing across disciplines opens joint projects. Pay 10 gold to keep one random card through redraws. Agriculture stays until completed and Ironsides is an extra choice from turn 10.
+- **Upgrades** stay available once unlocked. Studying one uses your research team and keeps your current cards.
+- **Lost Technology** stores permanent blueprints from laboratories, anomalies, Automaton camps and captured capitals. Each design needs its blueprint and prerequisite discoveries.
+- **Completed** records your discoveries and effects. Expand the atlas to inspect all paths.
 
-Start any offered discovery for free. Each turn adds knowledge production to its progress until the point target is met. Completion redraws discoveries. The Scholar's priority, prior specialties, and reclaimed labs/foundries influence the next draw. Cancelling or reloading does not reroll. Agriculture remains available; Ironsides appears as an extra guaranteed choice on turn 10.
+Start at zero knowledge and choose a project for free. Each turn adds knowledge production to that project. Stored knowledge pays for operations. Extraction refinements share the research team. Cancellation loses progress and keeps your hand. The Scholar skips saved cards.
 
-New campaigns research cavalry/artillery recruitment, townships, roads, company armor/walker refits, and tactical abilities. Computing enables paid drone surveys; Autonomous Machinery accelerates supplied military works and halves field wage surcharges; Recovered AI enables a once-per-battle command override. Strategic research operations appear below the discovery cards. Refits are in Armies and require a friendly settlement.
+Split companies and develop basic townships from the start. Learn Imperial Railways to move a fresh company between settlements on a working road network. Train Armored Walkers and Clockwork Guards through the Army Assembler once unlocked. The original Walker refit remains available as a separate company-wide option.
 
-Version 2 campaigns migrate automatically and retain their previously available actions. Extraction improvements remain separate refinements and share the research team. The version-3 campaign still uses the existing browser storage key. Walker technology is a formation-wide chassis upgrade using existing squad roles/art, not a new squad type or full unit-design editor.
+Run `node_modules/.bin/vite-node scripts/pacing.ts --research` to compare discovery counts and advanced breakthroughs in 20 matched pairs of 30-turn openings.

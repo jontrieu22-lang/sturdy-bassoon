@@ -22,7 +22,7 @@ export function VillageDevelopment({s,id,commit,manage}:{manage?:()=>void;s:Stat
  {manage&&!!v.level?<button className="crop" onClick={manage}>Manage {v.name} →<small>Buildings, training and growth</small></button>:(['grow','road'] as const).map(work=>{
    if(work==='road'?(!v.level||v.road):v.level===2)return null
    const q=townQuote(s,id,work)
-   if(!hasTechnology(s,work==='road'?'roads':v.level?'commerce':'townships'))return <p key={work}>Requires {work==='road'?'Road Networks':v.level?'Commerce':'Township Charters'} research.</p>
+   if(work==='road'?!hasTechnology(s,'roads'):v.level&&!hasTechnology(s,'commerce'))return <p key={work}>Requires {work==='road'?'Road Networks':'Commerce'} research.</p>
    if(!q)return work==='road'?<p key={work}>Scout a land route to Ironhaven or a connected town.</p>:null
    return <button key={work} className="crop" disabled={s.realm.gold<q.gold||s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {priceText(q)}<small>{q.benefit}</small><Forecast s={s} next={buildTown(s,id,work)} full/></button>
  })}

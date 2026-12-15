@@ -9,17 +9,18 @@ import {buildFarm,buildMarket,splitCompany,assignCommander,strength,march,recove
 import {townQuote,buildTown} from '../src/towns'
 import {armyRoutes} from '../src/movement'
 import {exercise,beginBattle,researchAbility,roles,role} from '../src/battle'
+import {resettle} from '../src/transit'
 import {learn} from './researchFixtures'
 function rich(seed=42){const s=reserveStart(seed);s.stock={materials:100000,supplies:100000,data:100000};s.realm.gold=100000;return s}
 function finish(s:State){for(let i=0;s.research.active&&i<1000;i++)s=endTurn(s,'auto');return s}
 function offer(s:State,id:string){s.research.offers=[id,...eligible(s.research).map(t=>t.id).filter(x=>x!==id)].slice(0,3);return s}
 
 describe('five-discipline research cycle',()=>{
- it('has thirty breakthroughs and ten cheaper improvements and no prerequisite cycles',()=>{
-  expect(technologies).toHaveLength(40);expect(new Set(technologies.map(t=>t.id)).size).toBe(40)
-  for(const d of Object.keys(disciplines))expect(technologies.filter(t=>t.discipline===d&&t.kind==='breakthrough')).toHaveLength(6)
+ it('has 36 breakthroughs and ten independent upgrades and no prerequisite cycles',()=>{
+  expect(technologies).toHaveLength(46);expect(new Set(technologies.map(t=>t.id)).size).toBe(46)
+  for(const d of Object.keys(disciplines))expect(technologies.filter(t=>t.discipline===d&&t.kind==='breakthrough').length).toBeGreaterThanOrEqual(6)
   const reached=new Set<string>();for(let i=0;i<technologies.length;i++)for(const t of technologies)if(t.requires.every(id=>reached.has(id)))reached.add(t.id)
-  expect(reached.size).toBe(40);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
+  expect(reached.size).toBe(46);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
  })
  it('starts any offered card at zero and finishes Agriculture on the fourth turn end',()=>{
   const s=initialState(42)
@@ -91,14 +92,15 @@ describe('five-discipline research cycle',()=>{
   s=cancelDiscovery(s);expect(startDiscovery(s,'ironsides').research.active?.id).toBe('ironsides')
   for(let seed=0;seed<30;seed++)expect(initialState(seed).research.offers).toContain('agriculture')
  })
- it('allows skipped discoveries to return and completes all thirty across seeded campaigns',()=>{
+ it('allows skipped discoveries to return and completes the entire catalog with recovered blueprints across seeded campaigns',()=>{
   for(const seed of [1,42,8192]){
    let s=rich(seed)
+   s.research.blueprints=['automata','ancients','administration','ai']
    for(let i=0;i<technologies.length;i++){
     const id=researchChoices(s)[0];expect(id).toBeTruthy();s=startDiscovery(s,id);for(let tick=0;s.research.active&&tick<1000;tick++){s.turn++;advanceResearch(s,[])}
     expect(s.research.active).toBeUndefined();expect(deserialize(serialize(s))).toEqual(s)
    }
-   expect(s.research.completed).toHaveLength(40);expect(researchChoices(s)).toEqual([])
+   expect(s.research.completed).toHaveLength(46);expect(researchChoices(s)).toEqual([])
   }
  },15000)
 })
@@ -135,9 +137,9 @@ describe('technology unlocks change playable capabilities',()=>{
   expect(buildFarm(s).realm.farm).toBe(1);expect(buildMarket(s).realm.market).toBe(true)
   expect(splitCompany(s,1).realm.armies).toHaveLength(2);expect(assignCommander(s,1).realm.armies[0].leader).toBe(true)
  })
- it('unlocks townships, roads, trade towns and a fifth crew',()=>{
+ it('starts with township development and unlocks roads, trade towns and a fifth crew',()=>{
   const s=rich(),id=Object.keys(s.realm.villages)[0];s.realm.villages[id].status='Claimed'
-  expect(townQuote(s,id,'grow')).toBeUndefined();learn(s,'townships');const town=buildTown(s,id,'grow');expect(town.realm.villages[id].level).toBe(1)
+  expect(townQuote(s,id,'grow')).toBeDefined();learn(s,'townships');const town=buildTown(s,id,'grow');expect(town.realm.villages[id].level).toBe(1)
   expect(townQuote(town,id,'road')).toBeUndefined();learn(town,'roads','commerce');expect(townQuote(town,id,'road')).toBeDefined();expect(buildTown(town,id,'grow').realm.villages[id].level).toBe(2)
   let crews=rich();for(let i=0;i<4;i++)crews=startJob(crews,'recruit');expect(startJob(crews,'recruit')).toBe(crews);learn(crews,'mass-production');expect(startJob(crews,'recruit').jobs).toHaveLength(5)
  })
@@ -168,8 +170,10 @@ describe('technology unlocks change playable capabilities',()=>{
  })
  it('enforces research operation costs and shared once-per-turn limit',()=>{
   const s=rich();expect(runOperation(s,'synthesis')).toBe(s);learn(s,'chemistry','relief','commerce')
-  const n=runOperation(s,'synthesis');expect(n.stock.supplies).toBe(s.stock.supplies+50);expect(n.stock.data).toBe(s.stock.data-30);expect(runOperation(n,'relief')).toBe(n)
-  const next=endTurn(n),settled=runOperation(next,'relief');expect(settled.civilians).toBe(next.civilians+20);expect(settled.stock.supplies).toBe(next.stock.supplies-80)
+  const id=Object.keys(s.realm.villages)[0]
+  Object.assign(s.realm.villages[id],{status:'Claimed',level:1})
+  const n=runOperation(s,'synthesis');expect(n.stock.supplies).toBe(s.stock.supplies+50);expect(n.stock.data).toBe(s.stock.data-30);expect(resettle(n,CAPITAL,id)).toBe(n)
+  const next=endTurn(n),settled=resettle(next,CAPITAL,id);expect(settled.civilians).toBe(next.civilians-30);expect(settled.realm.villages[id].city!.population).toBe(90);expect(settled.stock.supplies).toBe(next.stock.supplies-30)
   s.stock.data=29;expect(runOperation(s,'synthesis')).toBe(s)
  })
  it('unlocks one-use tactical abilities without refreshing spent attacks',()=>{

@@ -117,6 +117,7 @@ function UnitHealth({hp,max}:{hp:number,max:number}){
 
 export function Miniature({kind,enemy=false,automaton}:{kind:Role,enemy?:boolean,automaton?:Automaton}){
  if(automaton)return <AutomatonPiece model={automaton}/>
+ if(kind==='walker'||kind==='guard')return <span aria-hidden="true" className={'piece machine '+kind}/>
  if(kind==='sapper')return <span aria-hidden="true" className={'piece sapper'+(enemy?' red-sapper':'')}/>
  return <Piece name={enemy?`red${kind}`:kind}/>
 }
@@ -162,7 +163,7 @@ function Muster({b,onReady}:{b:Battle,onReady:(order:Role[],map:Battle)=>void}){
  <span><Miniature kind={k}/></span><strong>{roles[k].name}</strong>
  <b>{squadCosts[k]} resources</b>
  <small>{maxHP[k]} HP · {roles[k].ap} AP · Move {roles[k].move}/AP · Range {roles[k].min}–{roles[k].max}</small>
- {k==='line'?'Ranged volleys':k==='rider'?'×1.5 except vs Sappers':k==='sapper'?'Armor and sandbags':'2 AP to fire · Strips cover'}
+ {k==='line'?'Ranged volleys':k==='rider'?'×1.5 except vs Sappers':k==='walker'?'Heavy chassis · 2 armor':k==='guard'?'Fast automaton':k==='sapper'?'Armor and sandbags':'2 AP to fire · Strips cover'}
  </button>)}</div>
  <h2>Your company</h2>
  {order.length?<><p>Remove a unit to refund its full cost.</p>

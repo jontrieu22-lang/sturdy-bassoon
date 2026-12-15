@@ -1,3 +1,4 @@
+import {hasTechnology} from './research'
 import {CAPITAL,unlockedBuildings,buildingMaterials,district,cityPlans,startBuilding,type State} from './game'
 import {civiliansAt} from './manpower'
 import {localEconomy,newTown,manageTown,localPlans} from './townCity'
@@ -89,7 +90,7 @@ export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'ass
    }
    queueBuilding(city,i)
  }else{
-   if(lot.copyOf===watchtower)return s
+   if(lot.copyOf===watchtower||action==='assign'&&home&&planAt(c,plans,i)[0]==='Workshop'&&hasTechnology(s,'automation'))return s
    dev.staff=dev.staff.slice(0,workers)
    if(action==='release'){
      const pos=dev.staff.lastIndexOf(i)

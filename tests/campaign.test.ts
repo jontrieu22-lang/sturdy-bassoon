@@ -33,7 +33,7 @@ it('allows field battles and removes only the defeated force',()=>{
  const won=resolveBattle(n)
  expect(won.campaign.forces).toHaveLength(0)
  expect(won.realm.cities).toHaveLength(0)
- expect(won.realm.armies[0].experience).toEqual(Array(20).fill(5))
+ expect(won.realm.armies[0].experience).toEqual(Array(20).fill(15))
  expect(visibleForce(s,'26,25')?.count).toBe(10)
 })
 it('holds a truce, then breaks it on attack',()=>{
@@ -50,7 +50,7 @@ it('transfers veteran squads and merges without duplicating troops or movement',
  for(let i=0;i<10;i++)promote(a)
  expect(strength(s,a)).toBeGreaterThan(20)
  const moved=reorganize(s,1,2,'rider')
- expect(moved.realm.armies[1].experience?.filter(x=>x===50)).toHaveLength(5)
+ expect(moved.realm.armies[1].experience?.filter(x=>x===60)).toHaveLength(5)
  const merged=reorganize(moved,1,2)
  expect(merged.realm.armies[0].count).toBe(25)
  expect(reserve(merged)).toBe(0)
@@ -76,7 +76,7 @@ it('merges only companies on the same tile, retaining their roster, equipment an
  expect(merged).toMatchObject({id:2,tile:'26,25',count:25,spent:2,heavy:true,walker:true,leader:true,commander:2,
    roadMove:0,squadNames:{line:['','First','Second']}})
  expect(merged.wounds).toEqual([...Array(5).fill(0),...a.wounds!])
- expect(merged.experience).toEqual([...Array(5).fill(0),...a.experience!])
+ expect(merged.experience).toEqual([...b.experience!,...a.experience!])
  expect(merged.roster).toEqual([...b.roster!,...a.roster!])
  expect(destinations(n,2).size).toBe(0)
  expect(reserve(n)).toBe(reserve(s))

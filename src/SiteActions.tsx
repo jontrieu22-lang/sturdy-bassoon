@@ -1,3 +1,4 @@
+import {nextBlueprint,technology} from './research'
 import {pioneers,pioneerName} from './pioneers'
 import {Forecast} from './Forecast'
 import {resolveRelic,isRelic,relics} from './legacy'
@@ -14,6 +15,7 @@ type Props={
 
 export function SiteActions({s,id,preferred,send,collect,locate,decide}:Props){
  const site=s.campaign.sites[id],kind=siteKind(site)
+ const blueprint=isAnomaly(site)&&nextBlueprint(s,'anomaly')
  const action=kind==='Cache'?'Claim cache':kind==='Contact'?'Visit':'Explore anomaly'
  const units=pioneers(s).map(({p,unit})=>({unit,name:pioneerName(s,unit),tile:p.tile,moves:p.moves}))
  if(!isAnomaly(site)){
@@ -32,6 +34,7 @@ export function SiteActions({s,id,preferred,send,collect,locate,decide}:Props){
  return <section className="relic">
    <b className={isAnomaly(site)?'anomaly-title':''}>{kind} · {siteAccess(site)}</b>
    <p><strong>{site}</strong> · {siteDescription(site)}</p>
+   {blueprint&&<p>Blueprint · {technology(blueprint)!.name}</p>}
    {guarded?<p>Clear the defenders to access this site.</p>:<>
      {isRelic(site)?<div className="relic-choices">
        <small>One permanent choice · {explorer?.name??'Pioneer'} · 1 move</small>

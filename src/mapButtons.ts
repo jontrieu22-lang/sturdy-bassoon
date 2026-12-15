@@ -56,7 +56,8 @@ export function formationBadge(id:string,marks:Marks,select:Controls['onToken'])
    portrait.setAttribute('aria-hidden','true')
    const art=document.createElement('span')
    art.className=lead.kind==='sapper'?'piece sapper':'piece'
-   if(lead.kind!=='sapper')Object.assign(art.style,pieceStyle(lead.kind))
+   if(lead.kind==='walker'||lead.kind==='guard')art.className='piece machine '+lead.kind
+   else if(lead.kind!=='sapper')Object.assign(art.style,pieceStyle(lead.kind))
    portrait.append(art)
    army.append(portrait)
    if(marks.companyCount>1){

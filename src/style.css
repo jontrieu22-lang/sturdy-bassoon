@@ -59,3 +59,26 @@
 .garrison-orders{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:10px 0;border:1px solid #756441;border-radius:5px;background:#172e28;color:#ffdfa3;cursor:pointer}
 .garrison-orders input[type=checkbox]{width:17px;height:17px;accent-color:#e3bd75;margin:2px 0;flex:none}
 .garrison-orders small{display:block;color:#c1d5c9;font:14px/1.35 Barlow,sans-serif;margin-top:3px}
+.research-strip,.project-meta,.project-meta strong,.research-active{display:flex;align-items:center;gap:8px}
+.research-strip,.research-active{flex-wrap:wrap;justify-content:space-between}
+.research-strip{margin:0 0 15px;color:#dfc389;font-size:15px}
+.research-strip svg,.project-actions svg{vertical-align:middle}
+.research-active h3{margin:0}
+.research-active progress{accent-color:#8ec5b0}
+.research-hall .project{display:flex;flex-direction:column;gap:9px;background:linear-gradient(145deg,#24342f,#172320)}
+.project-meta{color:#c9d4bb;font-size:14px}
+.project-meta strong{margin-left:auto;color:#f2ce85;font-size:18px}
+.project-meta strong,.project-meta svg{flex-shrink:0}
+.project h3,.project p{margin:0}
+.project-actions{margin-top:auto;padding-top:8px;color:#e2c98c}
+.modal .project-actions button{margin:4px 0}
+.modal .project-actions button+button{background:transparent;color:#d3bd8c;border-color:#7e734f}
+.research-settings small{line-height:1.5}
+.rail-orders{display:grid;gap:6px}
+@media(max-width:620px){.research-tabs button{flex:1 0 43%;font-size:13px}.research-hall .discovery-grid{grid-template-columns:1fr}}
+.modal .research-hall article.discovery-card{padding:16px;color:#d8d8c9}
+.modal .research-hall .project-actions button,.modal .research-hall .discovery-card button{margin:5px 0;max-width:100%}
+.modal .research-hall .project-actions{display:flex;flex-direction:column;justify-content:flex-end}
+.modal .research-hall .project-meta strong{color:#f1cf90}
+.modal .research-hall .project h3{color:#efd598;line-height:1.15;font-size:21px}
+.modal .research-hall article.atlas-entry{display:block}

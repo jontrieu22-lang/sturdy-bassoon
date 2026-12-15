@@ -134,14 +134,16 @@ export function reservePlot(c:Site,plots:number[],plan:number,deck:number,plot?:
  dev.lots[i]={plot:parcel,level:0,copyOf:buildingType(c,plan,deck)}
  return i
 }
-export function output(c:Site,plans:readonly Plan[],workers:number){
+export function output(c:Site,plans:readonly Plan[],workers:number,automated=false){
+ let workshopCrews=0
  const extra:Yield={food:0,materials:0,production:0,knowledge:0,gold:0,training:0}
  const staff=c.development?.staff.slice(0,workers)??[]
  for(const [key,lot] of Object.entries(c.development?.lots??{})){
    const i=Number(key),level=levelAt(c,plans,i)
    if(!level||lot.copyOf===watchtower)continue
-   const assigned=staff.filter(j=>j===i).length
    const name=planAt(c,plans,i)[0],rate=rates[name]
+   const assigned=automated&&name==='Workshop'?level:staff.filter(j=>j===i).length
+   if(name==='Workshop')workshopCrews+=assigned
    for(const k of bonusNames)extra[k]+=(rate[k]??0)*(level-1+assigned+Number(lot.plot===centerPlot))
    if(lot.plot>centerPlot||lot.copyOf!==undefined){
      const base=(plans.length===copyStart(capitalPlots.length)?capitalYield:townYield)[name]
@@ -150,7 +152,7 @@ export function output(c:Site,plans:readonly Plan[],workers:number){
    const district=districts[streetPlot(lot.plot)]
    if(assigned)extra[district.bonus]+=district.amount
  }
- return {...extra,staff}
+ return {...extra,staff,workshopCrews}
 }
 export function workOrder(c:Site,plans:readonly Plan[],i:number){
  const level=levelAt(c,plans,i)

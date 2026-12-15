@@ -297,3 +297,6 @@
 .damage-ledger>div{display:grid;grid-template-columns:minmax(0,1fr) auto 80px;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #90795340;font-size:14px}
 .damage-ledger span:first-child{overflow-wrap:anywhere}
 .damage-ledger b{text-align:right;color:#ff9e82}
+.piece.machine{background-size:contain;background-position:center}
+.piece.machine.walker{background-image:url('./art/iron-walker.svg')}
+.piece.machine.guard{background-image:url('./art/clockwork-guard.svg')}

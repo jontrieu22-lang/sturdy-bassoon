@@ -1,42 +1,132 @@
 import {useState} from 'react'
-import {setCouncilOrder,type State} from './game'
-import {localOpportunity,saveCard,releaseCard,saveCardCost,technologies,technology,disciplines,researchChoices,researchBlocked,researchTarget,researchTurns,researchRate,startDiscovery,cancelDiscovery,hasTechnology,researchContext,discoveryWeight,operations,operationReason,runOperation,type Discipline} from './research'
-export function ResearchPanel({s,commit}:{s:State;commit:(s:State)=>void}){
- const [filter,setFilter]=useState<Discipline|'all'>('all'),a=s.research.active,context=researchContext(s)
- const [completedView,setCompletedView]=useState(false)
- const completed=s.research.completed
+import {BookOpen,Factory,Shield,Landmark,Cog,CircuitBoard,LockKeyhole} from 'lucide-react'
+import {CAPITAL,setCouncilOrder,type State} from './game'
+import {centers,siteName} from './mobilization'
+import {civiliansAt} from './manpower'
+import {resettle,resettlementReason} from './transit'
+import {localOpportunity,saveCard,releaseCard,saveCardCost,technologies,technology,disciplines,researchChoices,researchBlocked,researchTarget,researchTurns,researchRate,startDiscovery,cancelDiscovery,hasTechnology,researchContext,operations,operationReason,runOperation,archives,jointProjects,upgradeChoices,type Technology} from './research'
+
+type Props={s:State;commit:(s:State)=>void}
+const icons={industry:Factory,military:Shield,civilization:Landmark,engineering:Cog,lost:CircuitBoard}
+const pages=['Discoveries','Upgrades','Lost Technology','Completed'] as const
+const label=(t:Technology)=>archives.includes(t.id)?'Recovered design':t.kind==='improvement'?'Upgrade':jointProjects.includes(t.id)?'Joint breakthrough':'Breakthrough'
+const names=(ids:string[])=>ids.map(id=>technology(id)!.name).join(' + ')
+const goods={materials:'materials',data:'knowledge',supplies:'food'}
+
+function Project({s,commit,id}:{id:string}&Props){
+ const t=technology(id)!,r=s.research,Icon=icons[t.discipline]
+ const missing=t.requires.filter(key=>!hasTechnology(s,key))
+ const hidden=archives.includes(id)&&!r.blueprints?.includes(id)
+ const reason=hidden?'Find a blueprint':missing.length?'Requires '+names(missing):researchBlocked(s,id)
+ const follow=technologies.filter(next=>next.requires.includes(id)&&next.kind!=='improvement'&&!hasTechnology(s,next.id))
+ const hint=localOpportunity(s,id)
+ return <article className={'discovery-card project '+t.discipline}>
+   <div className="project-meta"><Icon size={22}/>{disciplines[t.discipline]}<strong aria-label={researchTarget(s,id)+' knowledge'}><BookOpen size={15}/>{researchTarget(s,id)}</strong></div>
+   <small>{r.saved===id?'Saved · ':''}{hidden?'Lost design':label(t)}</small>
+   <h3>{t.name}</h3>
+   <p>{t.unlock}</p>
+   {hint&&<p className="local-use">{hint}</p>}
+   {!!follow.length&&<small>Leads toward {follow.map(n=>n.name).join(', ')}</small>}
+   {t.guaranteedTurn&&<small>Available until researched</small>}
+   <div className="project-actions">
+     {hidden||missing.length?<span><LockKeyhole size={14}/> {reason}</span>:
+       <button disabled={!!reason} onClick={()=>commit(startDiscovery(s,id))}>{r.active?.id===id?'In progress':'Research '+t.name}</button>}
+     {reason&&!r.active&&!hidden&&!missing.length&&<small>{reason}</small>}
+     {r.active?.id!==id&&r.offers.includes(id)&&(r.saved===id
+       ?<button onClick={()=>commit(releaseCard(s))}>Release card · no refund</button>
+       :!r.saved&&id!=='agriculture'&&<button disabled={s.realm.gold<saveCardCost} onClick={()=>commit(saveCard(s,id))}>Save for {saveCardCost} gold</button>)}
+   </div>
+ </article>
+}
+
+function Resettlement({s,commit}:Props){
+ const sites=centers(s)
+ const [origin,setOrigin]=useState(CAPITAL),[target,setTarget]=useState('')
+ const from=sites.includes(origin)?origin:CAPITAL
+ const to=sites.includes(target)&&target!==from?target:sites.find(id=>id!==from)??''
+ const reason=resettlementReason(s,from,to)
+ const option=(id:string)=><option key={id} value={id}>{siteName(s,id)} · {civiliansAt(s,id)} residents</option>
+ return <article className="discovery-card">
+ <h3>Resettlement</h3>
+ <label>From<select value={from} onChange={e=>setOrigin(e.target.value)}>{sites.map(option)}</select></label>
+ <label>To<select value={to} onChange={e=>setTarget(e.target.value)}>{sites.filter(id=>id!==from).map(option)}</select></label>
+ <button disabled={!!reason} onClick={()=>commit(resettle(s,from,to))}>Move 30 residents · 30 food</button>
+ {reason&&<small>{reason}</small>}
+ </article>
+}
+
+function Operations({s,commit}:Props){
+ const available=(Object.keys(operations) as (keyof typeof operations)[]).filter(key=>hasTechnology(s,operations[key].tech))
+ const migration=hasTechnology(s,'relief')
+ if(!available.length&&!migration)return null
+ return <section><h3>Operations</h3>
+ <p>Use one operation per turn. Your {s.stock.data} stored knowledge pays for operations independently of research progress.</p>
+ <div className="discovery-grid">
+ {migration&&<Resettlement s={s} commit={commit}/>}
+ {available.map(key=>{
+   const op=operations[key],reason=operationReason(s,key)
+   return <article className="discovery-card" key={key}><h3>{op.name}</h3><p>{op.benefit}</p>
+   <button disabled={!!reason} onClick={()=>commit(runOperation(s,key))}>{op.name} · {Object.entries(op.cost).map(([k,v])=>v+' '+goods[k as keyof typeof goods]).join(', ')}</button>
+   {reason&&<small>{reason}</small>}</article>
+ })}
+ </div></section>
+}
+
+export function ResearchPanel({s,commit}:Props){
+ const [view,setView]=useState<typeof pages[number]>('Discoveries')
+ const r=s.research,a=r.active,context=researchContext(s)
+ const choices=researchChoices(s),upgrades=upgradeChoices(r)
+ const cards=choices.filter(id=>!archives.includes(id)&&!upgrades.includes(id))
+ const recovered=archives.filter(id=>!r.completed.includes(id)).sort((a,b)=>Number(choices.includes(b))-Number(choices.includes(a)))
+ const counts=[cards.length,upgrades.length,recovered.filter(id=>choices.includes(id)).length,r.completed.length]
+ const grid=(ids:string[])=><div className="discovery-grid">{ids.map(id=><Project key={id} id={id} s={s} commit={commit}/>)}</div>
  return <div className="research-hall">
- {s.campaign.cachePoints>0&&<p>Data cache · {s.campaign.cachePoints} bonus points for your next turn of research. Unused points carry forward.</p>}
- <div className="research-tabs" role="group" aria-label="Research view">
-   <button aria-pressed={!completedView} onClick={()=>setCompletedView(false)}>Discoveries</button>
-   <button aria-pressed={completedView} onClick={()=>setCompletedView(true)}>Completed ({completed.length})</button>
+ <div className="research-strip">
+   <strong><BookOpen size={18}/> {researchRate(s)} knowledge / turn</strong>
+   <span>{s.realm.gold} gold{s.campaign.cachePoints>0?' · '+s.campaign.cachePoints+' cached points':''}</span>
  </div>
- {completedView?<section aria-label="Completed research">
-   {completed.length===0?<p>No research completed yet. Choose a project in Discoveries to get started.</p>:
-     [...completed].reverse().map(id=>{
-       const t=technology(id)!
-       return <article className="atlas-entry" key={id}>
-         <small>{t.kind==='improvement'?'Improvement':'Breakthrough'} · {disciplines[t.discipline]}</small>
-         <h3>{t.name}</h3>
-         <p>{t.unlock}</p>
-       </article>
-     })}
- </section>:<>
- <p><b>{researchRate(s)} points per turn</b> advance your discovery. Start even at zero knowledge. <b>{s.stock.data} stored knowledge</b> pays for operations and does not speed up research.</p>
- <p>For {saveCardCost} gold, reserve one of the three slots until you research or release that card. The Scholar skips saved cards. Completing a discovery draws up to three new ideas. Your choices make related discoveries more likely. Skipped ideas can return.</p>
- <div className="research-settings"><label>Scholar research priority<select aria-label="Research priority" value={s.council.scholar.priority} onChange={e=>commit(setCouncilOrder(s,'scholar',{priority:e.target.value}))}>{Object.entries({balanced:'All disciplines',...disciplines,extraction:'Extraction refinements',conserve:'Conserve reserves'}).map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label><p>{context.labs} laboratories · {context.foundries} foundries<br/>Priorities influence the next draw, even with automation off. Labs favor Lost Technology; foundries favor Industry and Engineering.</p></div>
- {a&&<section className="research-active" aria-live="polite"><h3>Researching {technology(a.id)!.name}</h3><p>{a.progress}/{a.total} points · {researchRate(s)} per turn · about {researchTurns(s)} turns remaining</p><progress max={a.total} value={a.progress}/><button onClick={()=>commit(cancelDiscovery(s))}>{a.cost.data?'Cancel and refund prepaid research':'Cancel and lose progress'}</button></section>}
- <h3>Available discoveries · {researchRate(s,false)} knowledge per turn · {s.realm.gold} gold</h3><p>Ironsides is an extra guaranteed choice from turn 10. Agriculture stays in the draw until researched.</p>
- <div className="discovery-grid">{researchChoices(s).map(id=>{const t=technology(id)!,target=researchTarget(s,id),reason=researchBlocked(s,id),follow=technologies.filter(n=>n.requires.includes(id));return <article className={'discovery-card '+t.discipline} key={id}><small>{t.kind==='improvement'?'Improvement':'Breakthrough'} · {disciplines[t.discipline]} · {t.guaranteedTurn?'Guaranteed turn '+t.guaranteedTurn:t.tags.join(' · ')}</small><h3>{s.research.saved===id?'Saved · ':''}{t.name}</h3><p>{t.unlock}</p>{localOpportunity(s,id)&&<p className="local-use">{localOpportunity(s,id)}</p>}<p>{a?.id===id?'In progress':target+' research points'}</p><small>{follow.length?'Leads toward '+follow.map(n=>n.name).join(', '):'Completes this branch.'}</small><p className="muted">{t.guaranteedTurn?'Available until completed.':'Discovery weight '+discoveryWeight(s.research,t,context)+' from prior discoveries, Scholar priority and facilities. Weights are relative, not percentages.'}</p><button disabled={!!reason} onClick={()=>commit(startDiscovery(s,id))}>Research {t.name}</button>
- {a?.id!==id&&(s.research.saved===id
-   ?<button onClick={()=>commit(releaseCard(s))}>Release card · no refund</button>
-   :!s.research.saved&&!t.guaranteedTurn&&id!=='agriculture'&&<button disabled={s.realm.gold<saveCardCost} onClick={()=>commit(saveCard(s,id))}>Save card · {saveCardCost} gold</button>)}
- {reason&&<small>{reason}</small>}</article>})}</div>
- {!researchChoices(s).length&&<p>All available breakthroughs complete.</p>}
- <h3>Unlocked operations</h3><p>{s.stock.data} knowledge available · One strategic research operation per turn. Company refits are in Armies; combat abilities appear in battle.</p>
- <div className="discovery-grid">{(Object.keys(operations) as (keyof typeof operations)[]).filter(key=>hasTechnology(s,operations[key].tech)).map(key=><article className="discovery-card" key={key}><h3>{operations[key].name}</h3><p>{operations[key].benefit}</p><p>{Object.entries(operations[key].cost).map(([k,v])=>v+' '+k).join(', ')}</p><button disabled={!!operationReason(s,key)} onClick={()=>commit(runOperation(s,key))}>{operations[key].name}</button><small>{operationReason(s,key)}</small></article>)}</div>
- <h3>Research atlas · {s.research.completed.length}/{technologies.length} discovered</h3><label>Discipline<select aria-label="Filter research discipline" value={filter} onChange={e=>setFilter(e.target.value as Discipline|'all')}><option value="all">All disciplines</option>{Object.entries(disciplines).map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
- {Object.entries(disciplines).filter(([id])=>filter==='all'||id===filter).map(([id,name])=><details key={id} open={filter!=='all'}><summary>{name}</summary>{technologies.filter(t=>t.discipline===id).map(t=><article className="atlas-entry" key={t.id}><b>{t.name}</b> · {hasTechnology(s,t.id)?'Discovered':a?.id===t.id?'Researching':researchChoices(s).includes(t.id)?'Offered':'Not offered'}<p>{t.unlock}</p><small>{t.points} points · Requires {t.requires.map(id=>technology(id)!.name).join(' + ')||'no prerequisites'}{t.guaranteedTurn?' · Available from turn '+t.guaranteedTurn:''}</small></article>)}</details>)}
+ {a&&<section className="research-active" aria-live="polite">
+   <h3>{technology(a.id)!.name} · {a.progress}/{a.total}</h3>
+   <progress max={a.total} value={a.progress}/>
+   <span>About {researchTurns(s)} turns remaining</span>
+   <button onClick={()=>commit(cancelDiscovery(s))}>{a.cost.data?'Cancel and refund prepaid research':'Cancel and lose progress'}</button>
+ </section>}
+ <div className="research-tabs" role="group" aria-label="Research view">
+   {pages.map((page,i)=><button key={page} aria-pressed={view===page} onClick={()=>setView(page)}>{page} ({counts[i]})</button>)}
+ </div>
+ {view==='Discoveries'&&<>
+   <p>Choose one project. Each breakthrough draws up to three cards. Save a card for {saveCardCost} gold to keep it across draws.</p>
+   {cards.length?grid(cards):<p>All drawn discoveries complete. Check Upgrades and Lost Technology for remaining projects.</p>}
+   <div className="research-settings"><label>Scholar priority<select aria-label="Research priority" value={s.council.scholar.priority} onChange={e=>commit(setCouncilOrder(s,'scholar',{priority:e.target.value}))}>{Object.entries({balanced:'All disciplines',...disciplines,extraction:'Extraction refinements',conserve:'Conserve reserves'}).map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
+   <small>Your last discovery and priority influence the next draw. Labs favor Lost Technology. Foundries favor Industry and Engineering. The Scholar skips saved cards.<br/>{context.labs} labs · {context.foundries} foundries</small></div>
+   <Operations s={s} commit={commit}/>
  </>}
+ {view==='Upgrades'&&<>
+   <p>Upgrades use the same research time as discoveries. Your current cards stay in hand. Unlocked upgrades remain here until completed.</p>
+   {upgrades.length?grid(upgrades):<p>{technologies.filter(t=>t.kind==='improvement').every(t=>hasTechnology(s,t.id))?'All upgrades completed.':'Research Cadet Academies or Mechanical Cavalry to unlock your first upgrades.'}</p>}
+ </>}
+ {view==='Lost Technology'&&<>
+   <p>Restart a lab, explore an anomaly, clear an Automaton camp or capture a rival capital to recover a blueprint. Your designs stay here until you research them.</p>
+   <h3>{archives.filter(id=>r.blueprints?.includes(id)||hasTechnology(s,id)).length} / {archives.length} designs recovered</h3>
+   {recovered.length?grid(recovered):<p>All recovered designs researched.</p>}
+ </>}
+ {view==='Completed'&&<section aria-label="Completed research">
+   {!r.completed.length&&<p>No research completed yet. Choose a project in Discoveries to get started.</p>}
+   {[...r.completed].reverse().map(id=>{
+     const t=technology(id)!
+     return <article className="atlas-entry" key={id}>
+       <small>{label(t)} · {disciplines[t.discipline]}</small>
+       <h3>{t.name}</h3><p>{t.unlock}</p>
+     </article>
+   })}
+ </section>}
+ <details><summary>Research atlas · {r.completed.length}/{technologies.length}</summary>
+ <p>Joint breakthroughs combine disciplines. Agriculture stays in the draw until completed. Ironsides is an extra choice from turn 10.</p>
+ {Object.entries(disciplines).map(([id,name])=><details key={id}><summary>{name}</summary>
+ {technologies.filter(t=>t.discipline===id).map(t=><article className="atlas-entry" key={t.id}>
+   <b>{t.name}</b> · {hasTechnology(s,t.id)?'Discovered':a?.id===t.id?'Researching':choices.includes(t.id)?'Available':label(t)}
+   <p>{t.unlock}</p><small>{researchTarget(s,t.id)} knowledge · Requires {names(t.requires)||'no prior research'}{archives.includes(t.id)?' and a recovered blueprint':''}{t.guaranteedTurn?' · Available from turn '+t.guaranteedTurn:''}</small>
+ </article>)}</details>)}
+ </details>
  </div>
 }

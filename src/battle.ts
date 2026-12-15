@@ -4,7 +4,7 @@ import {recordMilestones} from './milestones'
 import {automata,automatonKinds,automatonHP,type Automaton,type ForceUnit} from './automata'
 import {canPlace} from './deployment'
 import {recordVeterans,remember} from './legacy'
-import {hasTechnology} from './research'
+import {hasTechnology,recoverBlueprint} from './research'
 import {defeatForce,safeDefenses,battleForce,campBounty,forceLabel,incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,forceRoster,breakPact,patrolReward,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
@@ -267,11 +267,13 @@ function paths(b:Battle,origin:number,limit:number,movement=true){
 export function reach(b:Battle,origin:number,limit:number,movement=true){
  return paths(b,origin,limit,movement).seen
 }
-export type Role='line'|'rider'|'battery'|'sapper'
+export type Role='line'|'rider'|'battery'|'sapper'|'walker'|'guard'
 export const roles={
  line:{power:4,name:'Laser musketeers',symbol:'M',min:1,max:4,ap:2,move:2,tip:'A volley ends your turn. Less damage at 4+ tiles.'},
  rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:2,tip:'Strike once, even after moving at full range. Gain 1 movement AP immediately after paying the strike cost. ×1.5 damage except against armored Sappers.'},
  sapper:{power:4,name:'Sappers',symbol:'S',min:1,max:3,ap:2,move:2,tip:'Armor absorbs 1 damage and cancels the cavalry bonus. Firing ends activation. Builds checkpoints on the world map.'},
+ walker:{power:5,name:'Armored Walker',symbol:'W',min:1,max:3,ap:2,move:1,tip:'Armored chassis absorbs 2 damage. Slow stride. Attacking ends activation.'},
+ guard:{power:4,name:'Clockwork Guard',symbol:'G',min:1,max:2,ap:2,move:3,tip:'Rapid short-range automaton. Attacking ends activation.'},
  battery:{power:6,name:'Arc artillery',symbol:'A',min:3,max:6,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Strips one layer of cover after each hit. Needs 2 AP. −1 damage at 6+ tiles.'}
 }
 export function role(u:Squad){return u.role??'line'}
@@ -293,11 +295,14 @@ export function renameSquad(b:Battle,id:number,name:string):Battle{
  return {...b,squads:b.squads.map(u=>u.id===id?{...u,nickname:nickname||undefined}:u)}
 }
 export function doctrine(b:Battle,id:string){return b.doctrines?.includes(id)??false}
+function ancientBonus(b:Battle,u:Squad){
+ return Number(!u.enemy&&(role(u)==='walker'||role(u)==='guard')&&doctrine(b,'ancients'))
+}
 export function armorValue(b:Battle,u:Squad){
  const equipment=u.enemy?0:b.commands?.[u.source??0]?.armor??b.equipmentArmor??0
- return Math.min(3,Number(role(u)==='sapper')+Number(u.specialty==='Sentinel')+equipment+Number(equipment>0&&doctrine(b,'armor-1')))
+ return Math.min(3,2*Number(role(u)==='walker')+ancientBonus(b,u)+Number(role(u)==='sapper')+Number(u.specialty==='Sentinel')+equipment+Number(equipment>0&&doctrine(b,'armor-1')))
 }
-export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+Number(!u.enemy&&(role(u)==='rider'&&doctrine(b,'cavalry-drill')||role(u)==='battery'&&doctrine(b,'artillery-deployment')))+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
+export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+ancientBonus(b,u)+Number(!u.enemy&&(role(u)==='rider'&&doctrine(b,'cavalry-drill')||role(u)==='battery'&&doctrine(b,'artillery-deployment')))+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
 function shotPath(p:number,q:number){
  const tiles:number[]=[]
  const dx=q%columns-p%columns,dy=Math.floor(q/columns)-Math.floor(p/columns)
@@ -648,7 +653,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
        if(n.campaign.raid?.origin===f.tile)delete n.campaign.raid
        n.realm.gold+=bounty
        recordMilestones(n)
-       salvage=' · Camp cleared · +'+bounty+' gold'
+       salvage=' · Camp cleared · +'+bounty+' gold'+(f.kind==='Automata'?recoverBlueprint(n,'camp'):'')
      }else{
        salvage=patrolReward(n,f)
        const recovery=defeatForce(n,f)
@@ -760,7 +765,7 @@ export function researchAbility(b:Battle,id:keyof typeof researchAbilities,unitI
 }
 
 export const practiceBudget=200
-export const squadCosts:Record<Role,number>={line:25,rider:30,battery:30,sapper:30}
+export const squadCosts:Record<Role,number>={line:25,rider:30,battery:30,sapper:30,walker:55,guard:35}
 export function resourcesLeft(order:Role[]){
  return order.reduce((left,k)=>left-squadCosts[k],practiceBudget)
 }

@@ -12,7 +12,7 @@ import {seedExpeditions} from './expeditions'
 import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
 import {numberRecruits,deployedUnits,equipmentUpkeep,enlistFood,materialCosts,maxHP,squadSize,companyRoster,unitGroups} from './roster'
 import {initialTax,assessment,adjusted,policies} from './tax'
-import {migrateCatalog,initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
+import {recoverBlueprint,migrateCatalog,initialResearch,hasTechnology,advanceResearch,migrateResearch,validateResearch,localOpportunity,researchChoices,researchBlocked,startDiscovery,technology,type Research} from './research'
 import {safeDefenses,campaign,checkResult,campaignTurn,connected,forceAt,type Campaign} from './campaign'
 import {localEconomy,advanceTown,townBuildings} from './townCity'
 import {townQuote,buildTown,roads,type TownWork} from './towns'
@@ -199,7 +199,7 @@ export function income(s: State): Stock {
 }
 // Divide surplus once. A deficit comes entirely out of stores.
 export const storedFood=(surplus:number)=>surplus>0?Math.round(surplus/3):surplus
-export const growthRate=(s:State,surplus:number)=>adjusted(Math.max(0,surplus-storedFood(surplus)),'growth',s.tax.index)
+export const growthRate=(s:State,surplus:number)=>adjusted(Math.max(0,surplus-storedFood(surplus))+2*s.realm.farm*Number(hasTechnology(s,'agriculture')),'growth',s.tax.index)
 export function checkpointBuilder(s:State,id:string){
  return hasPioneer(s,id)||s.realm.armies.some(a=>a.tile===id&&a.roster?.includes('sapper'))
 }
@@ -442,7 +442,7 @@ export function deserialize(raw: string): State {
   s.city ??= cityState();
   const c=s.city
   c.land ??= {}
-  if(Object.entries(c.land).some(([id,v])=>!['farm','graze'].includes(v)||tileById(id,s)?.resource!=='supplies'))throw Error('Invalid land use')
+  if(Object.entries(c.land).some(([id,v])=>!['farm','graze','fiber'].includes(v)||tileById(id,s)?.resource!=='supplies'))throw Error('Invalid land use')
   c.online ??= []
   if(Array.isArray(c.progress)&&(oldOpening||c.planVersion===2||c.progress.length===5)){
     // Preserve completed buildings and the fraction of each paused project.
@@ -616,7 +616,7 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
   }
   if(role==='scholar'&&c.priority==='conserve')return held('Conserving knowledge','Research spending is paused by your priority.');
   if(role==='scholar'&&c.priority!=='extraction'){
-    const priority=(id:string)=>Number(technology(id)!.discipline===c.priority)*2+Number(!!localOpportunity(s,id))
+    const priority=(id:string)=>Number(technology(id)!.discipline===c.priority)*4+Number(!!localOpportunity(s,id))+Number(technology(id)!.kind==='breakthrough')*2
     const choices=researchChoices(s).sort((a,b)=>priority(b)-priority(a))
     let reason='No discoveries available.'
     for(const id of choices){
@@ -755,12 +755,12 @@ export function district(s:State){
   })
   plots.sort((a,b)=>b.score-a.score||distance(home,a.t)-distance(home,b.t))
   const workers=Math.floor(s.civilians/90)
-  const extra=output(s.city,cityPlans,workers)
+  const extra=output(s.city,cityPlans,workers,hasTechnology(s,'automation'))
   const worked=plots.slice(0,workers-extra.staff.length)
   const online=s.city.online.filter(id=>influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation)
   const labs=online.filter(id=>facility(tileById(id,s)!)==='Laboratory').length
   const foundries=online.length-labs
-  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'automation')?extra.staff.filter(i=>buildingType(s.city,i,civicPlans.length)===1).length*2:0)+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'modular')?3:0)+(hasTechnology(s,'steam')?extra.workshopCrews*2:0)+(hasTechnology(s,'electricity')?online.length*3:0)+(restored(s,'Titan Works')?5:0)+foundries*5+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const normalProduction=adjusted(base,'production',s.tax.index)
   const production=s.campaign.machinery?adjusted(base+5,'production',s.tax.index):normalProduction
   const food=extra.food+worked.reduce((v,p)=>v+p.food,0)
@@ -782,7 +782,7 @@ export function restartReason(s:State,id:string){
   if(!t||!kind||!s.explored.includes(id))return 'No known facility'
   if(s.city.online.includes(id))return 'Online'
   if(!influence(s,t))return 'Claim this site with a nearby checkpoint or expand your borders.'
-  if(kind==='Laboratory'&&!hasTechnology(s,'mathematics'))return 'Requires Mathematics to restart laboratories.'
+  if(kind==='Laboratory'&&!hasTechnology(s,'mathematics'))return 'Requires Ancient Data Recovery to restart laboratories.'
   if(s.stock.materials<facilities[kind].materials)return 'Save more materials to restart.'
   if(s.realm.gold<facilities[kind].cost)return 'Save more gold to restart.'
   return null
@@ -794,6 +794,10 @@ export function restart(s:State,id:string){
   n.stock.materials-=facilities[kind].materials
   consumeGoal(n,kind==='Foundry'?'foundry':'lab')
   n.city.online.push(id)
+  if(kind==='Laboratory'){
+    const find=recoverBlueprint(n,'lab')
+    if(find)n.log=['Laboratory online'+find,...n.log].slice(0,30)
+  }
   return n
 }
 
@@ -814,7 +818,7 @@ export function groundRoutes(s:State,unit=0){
 }
 
 export const maintenance=4
-export type Cultivation='farm'|'graze'
+export type Cultivation='farm'|'graze'|'fiber'
 export function landscape(t:Tile){
   if(t.resource!=='supplies')return
   const ring=distance(t,{q:25,r:25})
@@ -824,13 +828,14 @@ export function landscape(t:Tile){
 }
 export function harvest(t:Tile,use?:Cultivation){
   const forest=landscape(t)==='Forest'
+  if(use==='fiber')return {name:forest?'Hemp terraces':'Flax fields',food:forest?14:10,production:forest?5:6}
   if(use==='farm')return {name:forest?'Orchard · fruit':'Fields · grain',food:forest?30:20,production:1}
   if(use==='graze')return {name:forest?'Woodland pigs':'Pasture · cattle',food:forest?18:27,production:3}
   return {name:'Foraging',food:16,production:1}
 }
 export function cultivate(s:State,id:string,use:Cultivation){
  const t=tileById(id,s)
- if(!t||!landscape(t)||!influence(s,t)||!s.explored.includes(id))return s
+ if(!t||!landscape(t)||!influence(s,t)||!s.explored.includes(id)||use==='fiber'&&!hasTechnology(s,'agriculture'))return s
  const n=structuredClone(s)
  n.city.land[id]=use
  return n

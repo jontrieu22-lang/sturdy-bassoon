@@ -96,7 +96,7 @@ it('unlocks plots, roads and the standard training queue only after the township
  expect(manageTown(town,id,'active',1).realm.villages[id].city?.active).toBe(1)
  expect(enqueueUnit(town,'battery',id)).toBe(town)
  const linked=buildTown(town,id,'road')
- expect(capacityAt(linked,id).points).toBe(1)
+ expect(capacityAt(linked,id).points).toBe(2)
  const queued=enqueuePioneer(enqueueUnit(linked,'line',id),id)
  expect(queued.realm.villages[id].city?.population).toBe(54)
  expect(queued.realm.armies).toEqual(s.realm.armies)
@@ -104,7 +104,7 @@ it('unlocks plots, roads and the standard training queue only after the township
  expect(next.realm.armies.at(-1)).toMatchObject({tile:id,count:5})
  expect(next.mobilization.queue).toHaveLength(1)
  const industrial=buildTown(next,id,'grow')
- expect(capacityAt(industrial,id).points).toBe(2)
+ expect(capacityAt(industrial,id).points).toBe(3)
  expect(endTurn(industrial).mobilization.queue).toHaveLength(0)
 })
 it('restores village defenses for a second raid after exactly ten turns',()=>{

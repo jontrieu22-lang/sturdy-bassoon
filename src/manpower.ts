@@ -13,5 +13,5 @@ export function changePopulation(s:State,id:string,delta:number){
  else s.civilians+=delta
 }
 export function healingBonus(s:State,id:string){
- return Number(s.realm.villages[id]?.specialization===4)+Number(hasTechnology(s,'medical-1'))
+ return Number(s.realm.villages[id]?.specialization===4)+Number(hasTechnology(s,'medical-1'))+Number(hasTechnology(s,'chemistry'))
 }

@@ -66,6 +66,9 @@ export function capacityAt(s:State,site:string){
  const works=s.mobilization.works.includes(site)
  const sources={
    Base:home?2:1,
+   'Township Charters':Number(!home&&hasTechnology(s,'townships')),
+   'AI Administration':Number(!home&&hasTechnology(s,'administration')),
+   'Metropolitan Manufacturing':!home&&linked&&hasTechnology(s,'metro')?workshops:0,
    'Riding academy':Number(home&&capitalHeld(s,0)),
    'Old arsenal':!home&&held?estate(v)?.training??0:0,
    Barracks:home?Number(built(s,6))+output(s.city,cityPlans,Math.floor(s.civilians/90)).training:0,
@@ -75,10 +78,13 @@ export function capacityAt(s:State,site:string){
    'Military works':works&&linked&&iron?2:0,
    'Autonomous machinery':works&&linked&&iron&&hasTechnology(s,'autonomous')?2:0
  }
- const points=held?Object.values(sources).reduce((a,b)=>a+b,0):0
- return {points,sources,linked,works,iron,fast:(home||industrial)&&linked&&foundries>0}
+ const mechanized=hasTechnology(s,'mechanized')?sources.Barracks+sources['Military works']:0
+ const base=Object.values(sources).reduce((a,b)=>a+b,0)+mechanized
+ const ai=hasTechnology(s,'ai')?base:0
+ const points=held?base+ai:0
+ return {points,sources:{...sources,'Mechanized Mass Production':mechanized,'Recovered AI':ai},linked,works,iron,fast:(home||industrial)&&linked&&foundries>0}
 }
-export const trainingCost=(kind:Role|'pioneer',fast:boolean)=>kind==='pioneer'?pioneerTraining:kind==='battery'?(fast?2:4):kind==='rider'&&!fast?2:1
+export const trainingCost=(kind:Role|'pioneer',fast:boolean)=>kind==='pioneer'?pioneerTraining:kind==='walker'?(fast?3:5):kind==='battery'?(fast?2:4):kind==='rider'&&!fast?2:1
 // A newly linked foundry can finish the current unit, but never creates spare points.
 function needed(b:Batch,fast:boolean){
  return Math.max(0,trainingCost(b.units[b.trained],fast)-b.partial)
@@ -105,6 +111,7 @@ export function cancelBatch(s:State,id:number){
  n.log=[(b.civilian?'Pioneer':'Company '+id)+' cancelled · People and costs returned. Training progress lost.',...n.log].slice(0,30)
  return n
 }
+export const recruitXP=(s:State)=>hasTechnology(s,'professional')?25:hasTechnology(s,'militia')?10:0
 function deploy(s:State,b:Batch){
  if(b.civilian){
    const roster=s.extraPioneers??=[]
@@ -112,7 +119,9 @@ function deploy(s:State,b:Batch){
    return 'Pioneer '+(roster.length+1)+' ready in '+siteName(s,b.site)+' · Manual control'
  }
  const roster=b.units.flatMap(k=>Array<Role>(squadSize).fill(k))
- const a={id:b.id,tile:b.site,count:roster.length,roster,spent:0,heavy:false,leader:false}
+ const xp=recruitXP(s)
+ const a={id:b.id,tile:b.site,count:roster.length,roster,spent:0,heavy:false,leader:false,
+   ...(xp?{experience:Array(roster.length).fill(xp)}:{})}
  numberRecruits(s,a)
  s.troops+=roster.length
  const target=s.realm.armies.findIndex(u=>u.id===(b.reinforce??b.muster)&&u.tile===b.site&&u.count+a.count<=40)

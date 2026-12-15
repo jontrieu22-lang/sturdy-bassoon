@@ -103,11 +103,11 @@ it('automation improves staffed production and autonomous works and upkeep rathe
  expect(advanced-capacityAt(old,CAPITAL).points).toBe(2)
  expect(upkeep(old,{...a,walker:true,heavy:true}).surcharge).toBeGreaterThan(upkeep(old,a).surcharge)
 })
-it('old completed catalogs gain new eligible cards and keep saves readable',()=>{
+it('completed catalogs keep upgrades outside the random draw and keep saves readable',()=>{
  const s=learn(initialState(42),...technologies.filter(t=>t.kind==='breakthrough').map(t=>t.id))
  s.research.offers=[];delete s.research.revision
  const n=deserialize(serialize(s))
- expect(n.research.offers).toHaveLength(3);expect(n.research.revision).toBe(2)
+ expect(n.research.offers).toHaveLength(0);expect(n.research.revision).toBe(3)
  expect(n.research.completed).toEqual(s.research.completed)
  expect(deserialize(serialize(n))).toEqual(n)
 })

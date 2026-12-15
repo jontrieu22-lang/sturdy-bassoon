@@ -144,6 +144,8 @@ it('retains camp damage on withdrawal, pays only on victory and leaves deployed 
  again.battle!.deploying=false
  again.battle!.squads=again.battle!.squads.filter(u=>!u.enemy)
  const win=reload(resolveBattle(again))
+ expect(n.research.blueprints).toBeUndefined()
+ expect(win.research.blueprints).toEqual(['automata'])
  expect(win.realm.gold).toBe(n.realm.gold+100)
  expect(forceAt(win,id)).toBeUndefined()
  expect(win.campaign.forces.some(f=>f.origin===id)).toBe(true)

@@ -11,11 +11,14 @@ import {watchtower} from '../src/development'
 import {researchChoices,startDiscovery} from '../src/research'
 import {assemble} from '../src/assembly'
 
+// --research repeats the same openings with first-card and science-first policies.
+const researchRun=process.argv.includes('--research')
 function opening(seed:number,tower:boolean){
+ const discoveries:{turn:number,id:string}[]=[]
  let s=initialState(seed)
  if(process.argv.includes('--auto'))s.autoGarrison=true
  const d=(a:string,b:string)=>distance(tileById(a,s)!,tileById(b,s)!)
- const queue=[1,tower?watchtower:5,0,5,1,2,6]
+ const queue=[1,tower&&!researchRun?watchtower:5,0,5,1,2,6]
  let i=0,defenses=0,rivals=0,camps=0,attacks=0,repeat=0,homeLoss=0,safe=0
  const seen=new Set<number>()
  for(let t=1;t<=30&&!s.campaign.result;t++){
@@ -31,7 +34,8 @@ function opening(seed:number,tower:boolean){
      if(n!==s){s=n;i++}
    }
    if(!s.research.active){
-     const choice=researchChoices(s)[0]
+     const hand=researchChoices(s)
+     const choice=(researchRun&&tower&&['mathematics','computing'].find(id=>hand.includes(id)))||hand[0]
      if(choice)s=startDiscovery(s,choice)
    }
    if(t%5===0&&t<26)s=assemble(s,{line:2,rider:0,battery:0})
@@ -51,7 +55,9 @@ function opening(seed:number,tower:boolean){
      s=resolveBattle(n,'Claimed',{},true)
      attacks++
    }
+   const count=s.research.completed.length
    s=endTurn(s)
+   if(s.research.completed.length>count)discoveries.push({turn:t,id:s.research.completed.at(-1)!})
    while(s.incoming?.length){
      const b=incomingAttack(s)!
      if(seen.has(b.force.id))repeat++
@@ -68,10 +74,15 @@ function opening(seed:number,tower:boolean){
    }
  }
  const held=Object.values(s.realm.villages).filter(v=>v.status==='Claimed').length
+ if(researchRun){
+   const major=discoveries.filter(d=>['mass-production','walkers','logistics','combined-arms','siegecraft','bridges','automation','autonomous'].includes(d.id))
+   return {turn10:discoveries.filter(d=>d.turn<=10).length,turn30:discoveries.length,
+     majorBy30:Number(!!major.length),midgame:major.filter(d=>d.turn>10).length}
+ }
  return {attacks,defenses,safe,repeat,rivals,camps,homeLoss,fort:s.campaign.fort,held,defeats:Number(!!s.campaign.result)}
 }
 for(const tower of [false,true]){
  const runs=Array.from({length:20},(_,i)=>opening(i+1,tower))
  const keys=Object.keys(runs[0]) as (keyof typeof runs[number])[]
- console.log(tower?'Watchtower':'Trading Post',Object.fromEntries(keys.map(k=>[k,runs.reduce((n,r)=>n+r[k],0)/runs.length])))
+ console.log(researchRun?(tower?'Science first':'First card'):tower?'Watchtower':'Trading Post',Object.fromEntries(keys.map(k=>[k,runs.reduce((n,r)=>n+r[k],0)/runs.length])))
 }

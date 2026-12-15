@@ -1,20 +1,20 @@
 import {score} from './experience'
 import type {Role} from './battle'
-export const prices={line:25,rider:40,battery:50,sapper:35}
+export const prices={line:25,rider:40,battery:50,sapper:35,walker:85,guard:45}
 export const kinds=Object.keys(prices) as Role[]
-export const materialCosts:Record<Role,number>={line:60,rider:100,battery:140,sapper:80}
+export const materialCosts:Record<Role,number>={line:60,rider:100,battery:140,sapper:80,walker:220,guard:115}
 
 import type {State} from './game'
 import type {Army} from './realm'
 // One tactical unit still draws the same manpower from campaign reserves.
 export const squadSize=5
-export const wages:Record<Role,number>={line:2,rider:4,battery:5,sapper:3}
+export const wages:Record<Role,number>={line:2,rider:4,battery:5,sapper:3,walker:7,guard:3}
 export const companyWages=(a:Army)=>unitGroups(companyRoster(a)).reduce((n,u)=>n+wages[u.kind]*(a.heavy?2:1),0)
 export const enlistFood=10
 export const deployedUnits=(armies:Army[])=>armies.reduce((n,a)=>n+unitGroups(companyRoster(a)).length,0)
 export const extraUnits=(units:number)=>Math.max(0,units-5)
 export const equipmentUpkeep=(units:number)=>5*extraUnits(units)
-export const maxHP:Record<Role,number>={line:10,rider:12,battery:8,sapper:15}
+export const maxHP:Record<Role,number>={line:10,rider:12,battery:8,sapper:15,walker:18,guard:11}
 export const healthCap=(kind:Role,xp=0)=>maxHP[kind]+Number(xp>=25)
 // Scale offensive output once per living unit, independent of the strategic reserve.
 export const effectiveness=(hp:number,max:number)=>hp<=0?0:.2+.8*Math.min(1,hp/max)
@@ -28,7 +28,7 @@ export function unitGroups(roster:Role[],sources?:number[]){
  })
  return groups
 }
-const titles:Record<Role,string>={line:'Laser',rider:'Courier',battery:'Arc',sapper:'Sapper'}
+const titles:Record<Role,string>={line:'Laser',rider:'Courier',battery:'Arc',sapper:'Sapper',walker:'Walker',guard:'Clockwork'}
 export function regimentLabel(kind:Role,n:number){
  const suffix=n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'} as Record<number,string>)[n%10]??'th'
  return n+suffix+' '+titles[kind]

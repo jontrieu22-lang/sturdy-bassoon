@@ -51,7 +51,7 @@ it.each(industries)('awards the %s yield on claim and restores a single staffed 
  expect(capacityAt(s,id).points).toBe(0)
  if(kind!=='mint')expect(siteRequirement(s,id,i)).toBe('')
  const n=buildTown(s,id,'grow')
- expect(capacityAt(n,id).points).toBe(1+asset.training)
+ expect(capacityAt(n,id).points).toBe(2+asset.training)
  expect(n.realm.villages[id].city?.progress[i]).toBe(townBuildings[i][1])
  const final=deserialize(serialize(buildTown(n,id,'grow')))
  expect(final.realm.villages[id].city?.development).toMatchObject({staff:[i],lots:{[i]:{plot:asset.plot,level:1}}})

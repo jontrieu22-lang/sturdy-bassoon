@@ -1,3 +1,6 @@
+import {railStops,transferByRail} from './transit'
+import {siteName} from './mobilization'
+import {hasTechnology} from './research'
 import {raidSize,raidTarget} from './raids'
 import {coalition,leadingEmpire} from './rivalWars'
 import {siegeLimit,empires,estate,bonusText} from './provinces'
@@ -181,9 +184,13 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  return <div className="company-tools">
  <p>{fieldNames[commander(a)]} · {['+1 extra AP on working roads','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
  <p>{upkeepText(s,a)}</p>
+ {hasTechnology(s,'logistics')&&<div className="rail-orders">
+ <small>Imperial Railways · Start at a connected town with no moves spent. Travel ends this company's turn.</small>
+ {railStops(s,a).map(id=><button key={id} onClick={()=>commit(transferByRail(s,a.id,id))}>Rail to {siteName(s,id)}</button>)}
+ </div>}
  {battles.length>0&&<details><summary>Service history · {battles.length}</summary>{battles.map((e,i)=><p key={i}>Turn {e.turn} · {e.title}<br/>{e.detail}</p>)}</details>}
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
- <p>Destroyed units are lost permanently. End a turn in a claimed village or friendly city to heal 20% of each unit’s max HP for free, rounded to the nearest point. Field Medicine doubles base healing. Trauma Care and Garrisons each add 1 HP. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
+ <p>Destroyed units are lost permanently. End a turn in a claimed village or friendly city to heal 20% of each unit’s max HP for free, rounded to the nearest point. Field Medicine doubles base healing. Biochemistry, Trauma Care and Garrisons each add 1 HP. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
  {health.units.map(unit=>{
    const {kind,start,hp,max,nickname,rank,veteran,specialty}=unit
    return <p key={start}>{nickname||unit.designation} · {roles[kind].name} · {hp}/{max} HP · {veteran&&'★ '}{rank} {specialty}

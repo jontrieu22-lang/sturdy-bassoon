@@ -1,19 +1,19 @@
 import {useRef,useState} from 'react'
 import {Plus,X} from 'lucide-react'
 import {Miniature} from './Battlefield'
-import {roles,maxHP,type Role} from './battle'
+import {roles,type Role} from './battle'
 import {enqueuePioneer,pioneerReason,enqueueUnit,singleUnit,canRecruit,kinds,quote} from './assembly'
 import {Forecast} from './Forecast'
-import {wages,deployedUnits} from './roster'
+import {healthCap,wages,deployedUnits} from './roster'
 import {CAPITAL,hasCivic,type State} from './game'
 import {reserve} from './realm'
 import {enlistmentImpact} from './construction'
 import {civiliansAt} from './manpower'
-import {pioneerPrice,pioneerTraining,buildWorks,capacityAt,cancelBatch,centers,projectedDeployment,schedule,siteName,trainingCost,workLeft,worksCost,worksReason} from './mobilization'
+import {recruitXP,pioneerPrice,pioneerTraining,buildWorks,capacityAt,cancelBatch,centers,projectedDeployment,schedule,siteName,trainingCost,workLeft,worksCost,worksReason} from './mobilization'
 
 type Props={s:State,commit:(next:State)=>void,local?:string}
 const eta=(turns:number)=>turns===1?'Next turn':isFinite(turns)?turns+' turns':'Paused'
-const description:Record<Role,string>={line:'Ranged infantry',rider:'Mobile flanker',battery:'Long-range support',sapper:'Armored builder'}
+const description:Record<Role,string>={line:'Ranged infantry',rider:'Mobile flanker',battery:'Long-range support',sapper:'Armored builder',walker:'Heavy chassis · 2 armor',guard:'Fast clockwork infantry'}
 
 export function TrainingQueue({s,commit,local}:Props){
  const sites=local?[local]:[...new Set(s.mobilization.queue.map(b=>b.site))]
@@ -71,7 +71,7 @@ export function Assembler({s,commit,local}:Props){
  </select></label>}
  <details className="training-info"><summary>{siteName(s,site)} · {points} training points / turn</summary>
  <p>{Object.entries(sources).filter(([,v])=>v).map(([k,v])=>k+' +'+v).join(' · ')}</p>
- {s.realm.villages[site]?.level===1?<p>Townships train at 1 point per turn. Upgrade to an industrial town to benefit from population, workshops, roads, foundries and military works.</p>:<>
+ {s.realm.villages[site]?.level===1?<p>Base township training is 1 per turn. Upgrade to an industrial town to benefit from population, workshops, roads, foundries and military works.</p>:<>
  <p>Each city trains independently. Spare points go straight to the next unit. {site===CAPITAL?'Barracks, 360 residents and a level 3 workshop each add 1 point.':'A workshop, 180 residents and a working road each add 1 point.'}</p>
  <p>{fast?'Foundry online · Cavalry and artillery cost half the training points.':'A linked foundry halves cavalry and artillery training costs in points.'}</p>
  <b>Military works · +2 points</b>
@@ -81,6 +81,7 @@ export function Assembler({s,commit,local}:Props){
  </details>
  <TrainingQueue s={s} commit={commit} local={site}/>
  <div className="queue-title"><b>Train units</b><span>{site===CAPITAL&&reserve(s)+' in reserve · '}{civilians} civilians</span></div>
+ {recruitXP(s)>0&&<p>New recruits · {recruitXP(s)} XP{recruitXP(s)>=25?' · Seasoned · +1 HP':''}</p>}
  <small>Click to pay and queue. Cancel with × for a full refund. Wages start on deployment.</small>
  <div className="recruit-grid">
  {kinds.filter(k=>canRecruit(s,k)).map(k=>{
@@ -91,7 +92,7 @@ export function Assembler({s,commit,local}:Props){
    return <button key={k} aria-label={'Train '+roles[k].name} disabled={!!error} onClick={()=>enqueue(k)}>
      <span className="training-art"><Miniature kind={k}/><Plus size={18}/></span>
      <strong>{roles[k].name}</strong>
-     <small>{description[k]} · {maxHP[k]} HP</small>
+     <small>{description[k]} · {healthCap(k,recruitXP(s))} HP</small>
      <b>{price} {price===1?'point':'points'} · {eta(turns)}</b>
      <small>{cost} gold · {materials} materials · {supplies} food</small>
      <small>{wages[k]} gold/turn{recruits>0?' · '+recruits+' civilians':''}</small>

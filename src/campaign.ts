@@ -5,7 +5,7 @@ import {warGoal,rivalEngagement,fieldClashes} from './rivalWars'
 import {recordMilestones} from './milestones'
 import {hasPioneer,pioneer} from './pioneers'
 import {initialRival,rivalTurn,legionRoles} from './rivalIndustry'
-import {hasTechnology} from './research'
+import {recoverBlueprint,hasTechnology} from './research'
 import {consumeGoal,trucePrice} from './economy'
 import {remember,isRelic,recordVeterans} from './legacy'
 import {collectFind,isAnomaly} from './expeditions'
@@ -98,10 +98,11 @@ export function upkeepText(s:State,a:Army){
 export function expenses(s:State){
  const villages=Object.values(s.realm.villages),towns=villages.filter(v=>v.status==='Claimed')
  const size=towns.length+s.realm.cities.length
+ const scale=Math.max(0,size-1)**2
  const payroll=s.realm.armies.map(a=>upkeep(s,a))
  return {wages:payroll.reduce((n,u)=>n+u.base,0),field:payroll.reduce((n,u)=>n+u.surcharge,0),
-   administration:towns.reduce((n,v)=>n+2+4*(v.level??0),0)+Math.max(0,size-1)**2,
-   trade:Object.entries(s.realm.villages).filter(([id,v])=>v.trade&&!v.patron&&!blockaded(s,id)).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?(v.specialization===3?15:3):0),0)}
+   administration:hasTechnology(s,'administration')?0:towns.reduce((n,v)=>n+2+4*(v.level??0),0)+Math.ceil(scale/(hasTechnology(s,'civil-service')?2:1)),
+   trade:Object.entries(s.realm.villages).filter(([id,v])=>v.trade&&!v.patron&&!blockaded(s,id)).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?((v.specialization===3?15:3)+(hasTechnology(s,'commerce')?4:0)):0),0)}
 }
 export const fieldNames=['Vale · Quartermaster','Soren · Vanguard','Iris · Engineer']
 export function commander(a:Army){return a.commander??(a.id-1)%3}
@@ -241,7 +242,7 @@ export function claimStores(s:State,id:string){
 export function conquerCapital(s:State,home:string){
  if(s.realm.cities.includes(home))return ''
  s.realm.cities.push(home)
- const stores=awardStores(s,home,true)
+ const stores=awardStores(s,home,true)+recoverBlueprint(s,'capital')
  for(const r of s.campaign.rivals){
    if(r.home===home||r.overlord===home)delete r.overlord
    if(r.home===home||r.allyTarget===home)delete r.allyTarget
@@ -303,6 +304,7 @@ export function exploreSite(s:State,id:string,unit=0){
    else if(roll<.6){n.stock.materials+=180;report='Recovered 180 materials'}
    else {n.stock.data+=90;n.realm.gold+=60;report='Recovered 90 knowledge and 60 gold'}
  }
+ if(isAnomaly(site))report+=recoverBlueprint(n,'anomaly')
  n.log=[site+' · '+report,...n.log].slice(0,30)
  return n
 }
@@ -742,7 +744,7 @@ export function roadImpact(s:State,id:string){
  const v=s.realm.villages[id]
  if(!v?.road)return ''
  const linked=localEconomy(v),base=localEconomy({...v,road:undefined})
- return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+(v.specialization===3?15:3)+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials'+(v.specialization===2?', 3 knowledge':'')+' and friendly road support.'
+ return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+((v.specialization===3?15:3)+(hasTechnology(s,'commerce')?4:0))+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials'+(v.specialization===2?', 3 knowledge':'')+' and friendly road support.'
 }
 export function siteRequirement(s:State,id:string,k:number){
  const resource=s.realm.villages[id]?.installation

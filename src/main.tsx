@@ -18,7 +18,7 @@ import {Treasury} from './Treasury'
 import {growthRate,storedFood} from './game'
 import {Forecast} from './Forecast'
 import {ResearchPanel} from './ResearchPanel'
-import {hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
+import {nextBlueprint,type BlueprintSource,hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
 import {fieldConditions,incomingAttack,ransom,ransomPrice} from './campaign'
 import {GarrisonOrders,PatrolNotice,CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from './CampaignPanel'
@@ -162,6 +162,10 @@ function App(){
  const pendingCompany=pending&&r.armies.find(u=>u.id===pending.company)
  const windowOpen=!!pendingCompany||!!panel&&panel!=='Sector'
  const header=[['Gold',r.gold,goldRate(s),Coins],['Food',s.stock.supplies,storedFood(rate.supplies),Wheat],['Materials',s.stock.materials,rate.materials,Box],['Knowledge',s.stock.data,rate.data,Book]] as const
+ const blueprintHint=(source:BlueprintSource)=>{
+   const id=nextBlueprint(s,source)
+   return id?<small>Recover blueprint · {technology(id)!.name}</small>:null
+ }
  const discovery=s.research.active
  const available=researchChoices(s).filter(key=>!researchBlocked(s,key)).length
  const researchStatus=discovery?technology(discovery.id)!.name+' · '+researchTurns(s)+' turns remaining':available+' available discoveries'
@@ -259,9 +263,10 @@ function App(){
      {prepared.battle?<><p>{unitLabel(unitsLeft(prepared.battle,true))} defending{prepared.battle.fortified?' · Fortified':''}</p>
        <p>Attackers · +1 AP in round 1{prepared.battle.fortified?' · Defenders take −1 damage in H–K':''}</p>
        <AutoResolvePreview state={prepared}/></>:<p>This target is out of reach.</p>}
-     {force?.camp&&<p>Clear the camp for {campBounty(force)} gold and stop future raids from this site. You cannot settle here.</p>}
+     {force?.camp&&<p>Clear the camp for {campBounty(force)} gold and stop future raids from this site. You cannot settle here. {force.kind==='Automata'&&blueprintHint('camp')}</p>}
      {!force&&v&&<InstallationNote v={v}/>}
      {!force&&<CapitalNote id={target}/>}
+     {prepared.battle?.city&&blueprintHint('capital')}
      {!force&&v?.status==="Occupied"&&<p>Defeat the fortified garrison to restore {v.name} and its buildings.</p>}
      {truce&&<p>Attacking breaks your treaty with {ownerName(owner)}.</p>}
      {(v?.trade||v?.protected||!!v?.trust)&&<p>Attacking ends village agreements and resets trust.</p>}
@@ -314,7 +319,7 @@ function App(){
  {reports.filter(f=>f.tile===id).map(f=><p key={f.id}><b>⚔ {f.source} · {f.order} {f.location}</b><br/>{f.detail}{f.contact&&f.contact!==id&&<button onClick={()=>center(f.contact!)}>Locate force →</button>}</p>)}
  {patrol&&<PatrolNotice council={()=>open('Council')} s={s} f={patrol} commit={commit} center={center}/>}
  {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {forceLabel(contact)}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>
-   {contact.camp&&<p>+{campBounty(contact)} gold for clearing this camp. Stops future raids from here. Cannot be settled.</p>}
+   {contact.camp&&<p>+{campBounty(contact)} gold for clearing this camp. Stops future raids from here. Cannot be settled. {contact.kind==='Automata'&&blueprintHint('camp')}</p>}
    {contact.origin&&s.explored.includes(contact.origin)&&<button onClick={()=>center(contact.origin!)}>Locate {s.campaign.camps[contact.origin]?.count?'camp':'ruins'} · {contact.origin}</button>}
    {engage}</section>}
  {known&&s.campaign.camps[id]?.count===0&&<p>Camp ruins · Cleared permanently. Cannot be settled.</p>}
@@ -356,10 +361,11 @@ function App(){
  {d.worked.filter(p=>p.t.id===id).map(p=><p key={id}>Worked by Ironhaven · {p.food} food · {p.production} production · {p.knowledge} knowledge</p>)}
  {land&&<div className="relic"><strong>Land use · {harvest(t,c.land[id]).name}</strong>
  <p>{!influence(s,t)?'Claim this land to cultivate it.':d.worked.some(p=>p.t.id===id)?'Your crew works this tile each turn.':'Yields apply when staffed. Choose Growth in the city to prioritize food.'}</p>
- {(['farm','graze'] as const).map(use=>{
+ {(['farm','graze','fiber'] as const).map(use=>{
+   if(use==='fiber'&&!hasTechnology(s,'agriculture'))return null
    const h=harvest(t,use)
    return <button className="crop" key={use} disabled={!influence(s,t)} aria-pressed={c.land[id]===use} onClick={()=>commit(cultivate(s,id,use))}>
-   <b>{use==='farm'?'Farm':'Graze'} · {h.name}</b><br/>{h.food} food · {h.production} production / turn</button>
+   <b>{use==='farm'?'Farm':use==='fiber'?'Grow fiber':'Graze'} · {h.name}</b><br/>{h.food} food · {h.production} production / turn</button>
  })}</div>}
  {known&&!land&&t.resource&&(site||s.outposts.includes(id)||t.name)&&<p>{names[t.resource]} deposit</p>}
  {s.jobs.filter(j=>j.tile===id).map(j=><p key={j.id}>{titles[j.kind]} · {j.remaining} turns left</p>)}
@@ -379,7 +385,9 @@ function App(){
  {conditions&&<p>{conditions.zone} · {conditions.effect}{!conditions.percent&&' · Normal wages'}</p>}
  {site&&<div className="relic"><b>{online?'Online':'Dormant'} · {facilities[site].benefit}</b>
  <p>{site==='Laboratory'?'A fractured data ring surrounds a sealed research vault.':'A cracked furnace feeds a row of automated presses.'}</p>
- {!online&&<><button disabled={!!restartReason(s,id)} onClick={()=>{commit(restart(s,id));tell(site+' online')}}>Restart · {facilities[site].cost} gold · {facilities[site].materials} materials</button><Forecast s={s} next={restart(s,id)} full/><p>{restartReason(s,id)??'Inside your borders · No Pioneer needed.'}</p></>}</div>}
+ {!online&&site==='Laboratory'&&blueprintHint('lab')}
+ {online&&hasTechnology(s,'electricity')&&<small>Electrified · +3 production while working</small>}
+ {!online&&<><button disabled={!!restartReason(s,id)} onClick={()=>{const n=restart(s,id);commit(n);tell(n.log[0]!==s.log[0]?n.log[0]:site+' online')}}>Restart · {facilities[site].cost} gold · {facilities[site].materials} materials</button><Forecast s={s} next={restart(s,id)} full/><p>{restartReason(s,id)??'Inside your borders · No Pioneer needed.'}</p></>}</div>}
  {!village&&seen.has(id)&&!['water','ridge'].includes(t.terrain)&&(!rivalLand(s,t)||influence(s,t))&&<>
  {checkpointBuilder(s,id)&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&project('outpost',id)}
  {t.resource&&influence(s,t)&&(!site||online)&&!s.extractors.includes(id)&&project('extractor',id)}</>}
@@ -419,7 +427,7 @@ function App(){
  {(workshopReady(s)||needGenerator||s.extractors.length>0)&&<p>Power · {grid.used}/{grid.capacity}{grid.reserved?' · '+grid.reserved+' reserved':''}</p>}
  {needGenerator&&project('generator')}
  {upgradeWorkshop&&project('factory')}
- {upgradeFarm&&<div className="line">Farmland {r.farm}/4 · +15 food per turn<Forecast s={s} next={buildFarm(s)}/><button disabled={r.gold<40} onClick={()=>commit(buildFarm(s))}>Improve · 40 gold</button></div>}
+ {upgradeFarm&&<div className="line">Farmland {r.farm}/4 · +15 food and +2 growth per turn<Forecast s={s} next={buildFarm(s)}/><button disabled={r.gold<40} onClick={()=>commit(buildFarm(s))}>Improve · 40 gold</button></div>}
  {market&&<div className="line">Market · +8 gold per turn<Forecast s={s} next={buildMarket(s)}/><button disabled={r.gold<80} onClick={()=>commit(buildMarket(s))}>Build · 80 gold</button></div>}
  </>}
  {orders}</>}
@@ -433,11 +441,11 @@ function App(){
 
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+companyUnits(u).filter(unit=>unit.kind===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
- <p>{u.walker?'Walker chassis · absorbs 2 damage, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · absorbs 1 damage, slower movement':'Light equipment'}{(hasTechnology(s,'ironsides')||hasTechnology(s,'modular'))&&' · Refits require a friendly settlement and consume the turn.'}</p>
+ <p>{u.walker?'Walker chassis · absorbs 2 damage, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · absorbs 1 damage, slower movement':'Light equipment'}{(hasTechnology(s,'ironsides')||hasTechnology(s,'modular'))&&' · Armor refits require a settlement. Field repairs and refits consume the turn.'}</p>
  {hasTechnology(s,'ironsides')&&<button disabled={!!u.spent||!canRecover(s,u)} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor · double wages'}<Forecast s={s} next={refitCompany(s,u.id,u.heavy?'light':'heavy')}/></button>}
  {hasTechnology(s,'walkers')&&<button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials · double wages<Forecast s={s} next={refitCompany(s,u.id,'walker')}/></button>}
- {hasTechnology(s,'modular')&&<button disabled={refitCompany(s,u.id,'repair')===s} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Fully heal up to two units · 20 materials<Forecast s={s} next={refitCompany(s,u.id,'repair')}/></button>}
- <button disabled={!hasTechnology(s,'militia')||companyUnits(u).length<2} onClick={()=>commit(splitCompany(s,u.id))}>{hasTechnology(s,'militia')?'Split':'Split · needs Organized Militia'}</button>
+ {hasTechnology(s,'modular')&&<button disabled={refitCompany(s,u.id,'repair')===s} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Field repair · Heal up to two units · 20 materials<Forecast s={s} next={refitCompany(s,u.id,'repair')}/></button>}
+ <button disabled={companyUnits(u).length<2} onClick={()=>commit(splitCompany(s,u.id))}>Split</button>
  <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Marshal assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign Marshal · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}

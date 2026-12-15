@@ -10,6 +10,8 @@ import {outcomes} from './realm'
 import type {State} from './game'
 
 const names={
+ walker:['The Colossi','Copper Giants','Titan Guard'],
+ guard:['The Winders','Brass Legion','Springbound'],
  line:['The Copper Guard','Ashfall Regulars','The Last Line'],
  rider:['Black Hussars','The Storm Riders','Ironhaven Lancers'],
  sapper:['The Iron Masons','Trench Saints','The Last Wall'],

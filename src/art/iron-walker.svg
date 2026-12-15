@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#201e1d" stroke-width="3" stroke-linejoin="round">
+ <defs>
+  <linearGradient id="brass" x2=".35" y2="1"><stop stop-color="#fff0ad"/><stop offset=".45" stop-color="#d59b45"/><stop offset="1" stop-color="#733716"/></linearGradient>
+  <linearGradient id="iron" x2=".1" y2="1"><stop stop-color="#9bc5cb"/><stop offset=".39" stop-color="#3e636e"/><stop offset="1" stop-color="#102430"/></linearGradient>
+  <g id="leg">
+   <path fill="url(#iron)" d="M63 62 39 92 25 88 47 54Z"/>
+   <path fill="url(#brass)" d="m28 85 12 1-5 21-12 1Z"/>
+   <path fill="url(#iron)" d="m19 106 17-2 12 9-2 5H13Z"/>
+   <circle cx="33" cy="86" r="12" fill="url(#brass)"/><circle cx="33" cy="86" r="5" fill="#35424b"/>
+  </g>
+ </defs>
+ <ellipse fill="#120d0b" opacity=".42" stroke="none" cx="65" cy="114" rx="57" ry="10"/>
+ <use href="#leg" transform="translate(30 -4) scale(.91)"/><use href="#leg" transform="translate(140 -5) scale(-.9 .9)"/>
+ <use href="#leg"/><use href="#leg" transform="translate(122 3) scale(-1 1)"/>
+ <path fill="url(#brass)" d="M21 47 16 12h15l6 37m2-11L35 6h14l4 30"/>
+ <path fill="url(#iron)" d="M11 11h23v8H13zM31 5h22v8H32zM18 36h39v34H18z"/>
+ <path fill="url(#brass)" d="M32 40 51 18l35 3 21 22-6 23-38 11-29-14Z"/>
+ <path fill="url(#iron)" d="m49 32 33-4 17 13-5 21-32 7-14-11z"/>
+ <path fill="#7effff" d="m61 42 30-6-1 11-28 5z"/>
+ <path fill="#1b292a" d="m69 58 20-5-1 5-19 5z"/>
+ <circle cx="37" cy="54" r="17" fill="url(#iron)"/><circle cx="37" cy="54" r="10" fill="url(#brass)"/>
+ <path fill="url(#brass)" d="M99 34h16l6 17-8 17H99l-4-12Z"/>
+ <path fill="none" stroke="#fff0bf" stroke-width="2" d="m54 22 26 2M19 110h15m45 2h14M49 75l12 4"/>
+</svg>

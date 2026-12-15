@@ -46,7 +46,7 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const v=s.realm.villages[id]
  if(v?.status!=='Claimed')return
  const level=v.level??0
- if(work==='road'?!hasTechnology(s,'roads'):!hasTechnology(s,level?'commerce':'townships'))return
+ if(work==='road'?!hasTechnology(s,'roads'):level&&!hasTechnology(s,'commerce'))return
  if(work==='road'?!level||v.road:level>=2)return
  const road=work==='road'?link(s,id):undefined
  if(work==='road'&&(!road||road.some(tile=>forceAt(s,tile))))return

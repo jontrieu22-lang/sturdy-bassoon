@@ -38,12 +38,13 @@ export function ledger(s:State){
 export const goldRate=(s:State)=>ledger(s).net
 export const reserve=(s:State)=>s.troops-s.realm.armies.reduce((n,a)=>n+a.count,0)
 // Sixth-AP ticks represent half and third turns without floating-point drift.
-export function marchRate(s:State,a:Pick<Army,'count'|'heavy'>){
+export function marchRate(s:State,a:Pick<Army,'count'|'heavy'|'roster'>){
  const size=a.count
  const tier=size<=20?0:size<=40?1:size<=60?2:size<=100?3:size<=150?4:5
  const rates=a.heavy?[12,12,6,3,2,2]:[24,18,12,6,3,2]
  const tech=Number(hasTechnology(s,'logistics'))
- return rates[tier]+tech*(rates[tier]<6?1:6)
+ const corps=hasTechnology(s,'corps')&&a.roster?.length&&a.roster.every(k=>k==='rider')
+ return rates[tier]+tech*(rates[tier]<6?1:6)+(corps?12:0)
 }
 function credit(s:State,a:Army){
  const rate=marchRate(s,a)
@@ -74,7 +75,7 @@ export function mobility(s:State,a:Army){
  const turns=Math.ceil((6-Math.max(0,credit(s,a)-6*a.spent))/rate)
  return left+' AP'+(rate<=6&&!left?' · +1 in '+turns+' turn'+(turns===1?'':'s'):'')
 }
-export function pace(s:State,a:Pick<Army,'count'|'heavy'>){
+export function pace(s:State,a:Pick<Army,'count'|'heavy'|'roster'>){
  const rate=marchRate(s,a)
  return rate>=6?rate/6+' AP/turn':rate===2||rate===3?'1 AP every '+6/rate+' turns':rate+'/6 AP/turn'
 }
@@ -194,7 +195,7 @@ export function buildMarket(s:State){
 }
 export function splitCompany(s:State,id:number){
  const a=s.realm.armies.find(a=>a.id===id)
- if(s.battle||!a||a.count<2||!hasTechnology(s,'militia'))return s
+ if(s.battle||!a||a.count<2)return s
  const units=companyUnits(a)
  if(units.length<2)return s
  // Split at a unit boundary so a single wounded unit cannot become two.

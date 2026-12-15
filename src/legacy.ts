@@ -1,3 +1,4 @@
+import {recoverBlueprint} from './research'
 import {levelAt} from './development'
 import {pioneer} from './pioneers'
 import {cityPlans,CAPITAL,distance,tileById,world,type State,type Tile} from './game'
@@ -102,7 +103,7 @@ export function resolveRelic(s:State,id:string,restore:boolean,unit=0){
  }else if(name==='Titan Works')n.stock.materials+=240
  else if(name==='Glass Meridian')n.realm.gold+=100
  else {n.stock.supplies+=180;n.realm.gold+=45}
- const detail=restore?spec.benefit:spec.salvage
+ const detail=(restore?spec.benefit:spec.salvage)+recoverBlueprint(n,'anomaly')
  remember(n,{title:name+(restore?' restored':' salvaged'),detail,tile:id,company})
  n.log=[name+' · '+detail,...n.log].slice(0,30)
  return n
