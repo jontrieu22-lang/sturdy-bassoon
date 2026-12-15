@@ -15,7 +15,7 @@ export const deployedUnits=(armies:Army[])=>armies.reduce((n,a)=>n+unitGroups(co
 export const extraUnits=(units:number)=>Math.max(0,units-5)
 export const equipmentUpkeep=(units:number)=>5*extraUnits(units)
 export const maxHP:Record<Role,number>={line:10,rider:12,battery:8,sapper:15,walker:18,guard:11}
-export const healthCap=(kind:Role,xp=0)=>maxHP[kind]+Number(xp>=25)
+export const healthCap=(kind:Role,xp=0)=>maxHP[kind]+Number(xp>=25)+Number(xp>=100)
 // Scale offensive output once per living unit, independent of the strategic reserve.
 export const effectiveness=(hp:number,max:number)=>hp<=0?0:.2+.8*Math.min(1,hp/max)
 export const healAmount=(kind:Role,xp=0)=>Math.round(healthCap(kind,xp)*0.2)

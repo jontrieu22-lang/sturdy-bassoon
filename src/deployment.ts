@@ -1,16 +1,16 @@
-import {legendOf} from './experience'
+import {hasLegend} from './experience'
 import type {Battle,Squad} from './battle'
 import {cells,columns} from './battleMap'
 
 export const formations=['Line','Wedge','Spread'] as const
 export function deploymentWidth(b:Battle,unit?:Squad){
- const base=(u?:Squad)=>u?.perks?.includes('Vanguard')?4:3
+ const base=(u?:Squad)=>u?.perks?.includes('Vanguard')?5:3
  if(!unit||unit.enemy)return base(unit)
- const leaders=b.squads.filter(u=>legendOf(u)==='Master Tactician')
+ const leaders=b.squads.filter(u=>hasLegend(u,'Master Tactician'))
  // The extra deployment slots follow the final positions, so placing a unit
  // back in its own lanes frees its slot before the battle starts.
  const used=b.squads.filter(u=>!u.enemy&&u.id!==unit.id&&u.pos%columns>=base(u)).length
- return leaders.length>used&&leaders.some(u=>u.id!==unit.id)?5:base(unit)
+ return leaders.length*3>used&&leaders.some(u=>u.id!==unit.id)?5:base(unit)
 }
 export function canPlace(b:Battle,pos:number,unit?:Squad){
  return !!b.deploying&&Number.isInteger(pos)&&pos>=0&&pos<cells&&pos%columns<deploymentWidth(b,unit)&&!b.walls.includes(pos)&&!b.squads.some(u=>u.pos===pos&&u.enemy)
@@ -39,5 +39,6 @@ export function formation(b:Battle,shape:typeof formations[number]){
  return n
 }
 export function startCombat(b:Battle):Battle{
- return b.deploying?{...b,deploying:false}:b
+ if(!b.deploying)return b
+ return {...b,deploying:false,squads:b.squads.map(u=>u.perks?.includes('Vanguard')?{...u,commandMove:true}:u)}
 }

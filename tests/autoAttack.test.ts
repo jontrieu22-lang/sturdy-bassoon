@@ -152,7 +152,10 @@ it('protects undeployed reserves and keeps wounds on the individual regiments hi
  const n=deserialize(serialize(resolveBattle(report))),army=n.realm.armies[0]
  expect(army.count).toBe(50)
  const units=companyUnits(army)
- for(const r of hits)expect(units.find(u=>u.regiment===r.id)?.hp).toBe(r.after)
+ for(const r of hits){
+   const unit=units.find(u=>u.regiment===r.id)!
+   expect(unit.max-unit.hp).toBe(r.before-r.after)
+ }
  expect(units[8]).toMatchObject({regiment:9,hp:10,xp:0})
  expect(units[9]).toMatchObject({regiment:10,hp:1,xp:0})
  expect(reserve(n)).toBe(5)
