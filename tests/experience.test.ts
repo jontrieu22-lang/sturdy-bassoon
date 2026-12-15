@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {act,grantMove,inRange,maxRange,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
+import {claimPathfinder,reinforce,withdrawUnit,toggleHold,act,grantMove,inRange,maxRange,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
 import {graduate,nextReward,serviceRecord,xpOf} from '../src/experience'
 import {canPlace,place,startCombat} from '../src/deployment'
 import {deserialize,initialState,serialize} from '../src/game'
@@ -20,9 +20,9 @@ it('credits a single assist per contributor and stacks hit, elimination, victory
  hit.squads[0].attacked=false;hit.squads[0].ap=2
  const twice=act(hit,first.id,enemy.pos)
  const won=act(twice,second.id,enemy.pos)
- expect(serviceRecord(won,won.squads[0],true).gains).toEqual({Hit:4,Assist:3,Victory:5})
- expect(serviceRecord(won,won.squads[1],true).gains).toEqual({Hit:2,Elimination:10,Victory:5,Capture:5})
- expect(serviceRecord(won,won.squads[1],false).earned).toBe(17)
+ expect(serviceRecord(won,won.squads[0],true).gains).toEqual({Hit:6,Assist:5,Victory:5})
+ expect(serviceRecord(won,won.squads[1],true).gains).toEqual({Hit:3,Elimination:10,Victory:5,Capture:8})
+ expect(serviceRecord(won,won.squads[1],false).earned).toBe(18)
  expect(first.gains).toBeUndefined()
 })
 it('awards each sapper only its own cover layer and excludes damage that would overkill',()=>{
@@ -34,12 +34,12 @@ it('awards each sapper only its own cover layer and excludes damage that would o
  const full=buildCover(half,second.id,56)
  expect(buildCover(full,first.id,56)).toBe(full)
  const after=nextRound(deserialize(serialize({...initialState(42),battle:full})).battle!)
- expect(after.squads[0].gains).toEqual({Construction:2,Protection:1})
- expect(after.squads[1].gains).toEqual({Upgrade:3,Protection:1})
+ expect(after.squads[0].gains).toEqual({Construction:4,Protection:2})
+ expect(after.squads[1].gains).toEqual({Upgrade:5,Protection:2,Mitigation:1})
  full.squads[1].hp=1
- expect(nextRound(full).squads[0].gains).toEqual({Construction:2})
+ expect(nextRound(full).squads[0].gains).toEqual({Construction:4})
  b.cover=[56]
- expect(nextRound(buildCover(b,first.id,56)).squads[0].gains).toEqual({Upgrade:3,Protection:1})
+ expect(nextRound(buildCover(b,first.id,56)).squads[0].gains).toEqual({Upgrade:5,Protection:2})
 })
 it('applies rank rewards only on exit and blocks missing names and specializations',()=>{
  const {state,b,first,second,enemy}=arena()
@@ -52,7 +52,7 @@ it('applies rank rewards only on exit and blocks missing names and specializatio
  expect(graduate(state.battle,false,{...choices,[first.id]:{nickname:'   '}})).toBeUndefined()
  const retreated=deserialize(serialize(resolveBattle(state,'Retreat',choices)))
  const units=companyUnits(retreated.realm.armies[0])
- expect(units[0]).toMatchObject({xp:50,nickname:'Riveters',hp:11})
+ expect(units[0]).toMatchObject({xp:51,nickname:'Riveters',hp:11})
  expect(units[1]).toMatchObject({xp:100,specialty:'Scout'})
 })
 it('carries promotions into fresh practice maps and resets action and contribution counters',()=>{
@@ -97,8 +97,8 @@ it('offers missed perks to existing Elites, caps choices and keeps them through 
  expect(graduate(b,false,{[first.id]:{picks:{...picks,350:'Courier'}}})).toBeUndefined()
  const decisions={[first.id]:{legend:'Master Tactician' as const,picks,specialty:'Scout' as const}}
  const unit=graduate(b,false,decisions)![0]
- expect(nextReward(unit)).toBeUndefined()
- expect(unitMax(unit)).toBe(11)
+ expect(nextReward(unit)?.xp).toBe(500)
+ expect(unitMax(unit)).toBe(12)
  expect(forecast(b,enemy,unit).armor).toBe(1)
  const saved=deserialize(serialize(resolveBattle(state,'Retreat',decisions)))
  expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({specialty:'Sentinel',legend:'Master Tactician',perks:Object.values(picks)})
@@ -115,11 +115,12 @@ it('allows Courier transit but never occupation, with Pathfinder waiving only th
  expect(route(b,55,second.pos)).toEqual([])
  expect(moveCosts(b,first).has(enemy.pos)).toBe(false)
 })
-it('keeps column D exclusive to Vanguard even on swaps',()=>{
+it('keeps columns D and E exclusive to Vanguard even on swaps',()=>{
  const {b,first,second}=arena()
  b.deploying=true;first.perks=['Vanguard']
  expect(canPlace(b,58,first)).toBe(true)
- expect(canPlace(b,59,first)).toBe(false)
+ expect(canPlace(b,59,first)).toBe(true)
+ expect(canPlace(b,60,first)).toBe(false)
  expect(canPlace(b,58,second)).toBe(false)
  const moved=place(b,first.id,58)
  expect(moved.squads[0].pos).toBe(58)
@@ -137,7 +138,7 @@ it('grants Mentor XP once on victory to allies below Elite and shows the next re
  b.squads.push({...first,id:999,pos:80})
  expect(serviceRecord(b,second).gains.Mentor).toBeUndefined()
  b.squads=b.squads.filter(u=>!u.enemy)
- expect(serviceRecord(b,second).earned).toBe(8)
+ expect(serviceRecord(b,second).earned).toBe(10)
  second.xp=[100]
  expect(serviceRecord(b,second).earned).toBe(5)
 })
@@ -155,7 +156,7 @@ it('requires exactly one Legendary choice at 200, independent of the Elite perks
  expect(forecast(b,second,enemy).standard).toBe(1)
  expect(serviceRecord(b,unit).legendDue).toBe(true)
 })
-it('grants movement only once, without restoring attacks or spending normal AP first',()=>{
+it('grants movement only once in a round, without restoring attacks or spending normal AP first',()=>{
  const {b,first,second,enemy}=arena()
  first.xp=[200];first.legend='Field Commander'
  second.ap=0;second.attacked=true
@@ -175,11 +176,11 @@ it('awards one rounded Inspiration bonus at distance two, even near two leaders'
  first.xp=[200];first.legend='Inspiring Presence';first.pos=54
  second.pos=52;second.gains={Hit:8}
  b.squads.push({...first,id:999,pos:51})
- expect(serviceRecord(b,second).earned).toBe(10)
+ expect(serviceRecord(b,second).earned).toBe(12)
  second.pos=55
  expect(serviceRecord(b,second).earned).toBe(8)
 })
-it('uses one forward slot per tactician for other allies only',()=>{
+it('uses three forward slots per tactician for other allies only',()=>{
  const {b,first,second,enemy}=arena()
  b.deploying=true;enemy.pos=65
  first.xp=[200];first.legend='Master Tactician'
@@ -189,7 +190,11 @@ it('uses one forward slot per tactician for other allies only',()=>{
  expect(canPlace(b,60,second)).toBe(false)
  const moved=place(b,second.id,59)
  expect(moved.squads[1].pos).toBe(59)
- expect(canPlace(moved,70,third)).toBe(false)
+ expect(canPlace(moved,70,third)).toBe(true)
+ const fourth={...second,id:1000,pos:81},fifth={...second,id:1001,pos:88}
+ moved.squads.push(fourth,fifth)
+ const full=place(moved,third.id,70)
+ expect(canPlace(full,92,fifth)).toBe(false)
  expect(canPlace(place(moved,second.id,56),70,third)).toBe(true)
 })
 it.each([1,2])('Last Stand survives a lethal hit at %i HP only once',hp=>{
@@ -242,4 +247,125 @@ it('offers Sharpshooter only to Legendary ranged units',()=>{
    first.role=role
    expect(graduate(b,false,choices)?.[0].legend).toBe('Sharpshooter')
  }
+})
+
+it('Veteran II restores base-range damage without giving free reach or stacking with Eagle Eye',()=>{
+ const {b,first,enemy}=arena()
+ enemy.pos=59;first.xp=[74]
+ expect(forecast(b,first,enemy).drop).toBe(1)
+ first.xp=[75]
+ expect(forecast(b,first,enemy).drop).toBe(0)
+ expect(inRange(b,first,60)).toBe(false)
+ b.hills=[55];enemy.pos=60
+ expect(forecast(b,first,enemy).drop).toBe(1)
+ first.role='rider';first.ap=0;enemy.pos=44
+ expect(forecast(b,first,enemy).charge).toBe(1)
+ first.ap=1
+ expect(forecast(b,first,enemy).charge).toBe(0)
+})
+it('requires a distinct legal second legend at 500 and preserves both across saves',()=>{
+ const {state,b,first}=arena()
+ Object.assign(first,{xp:[497],nickname:'Storm',specialty:'Scout',legend:'Eagle Eye',perks:['Hunter','Guardian','Mentor'],gains:{Hit:3}})
+ expect(graduate(b,false,{})).toBeUndefined()
+ for(const secondLegend of ['Eagle Eye','Juggernaut','Unstoppable','Thunderous Barrage','Fortress Engineer'] as const)
+   expect(graduate(b,false,{[first.id]:{secondLegend}})).toBeUndefined()
+ const decisions={[first.id]:{secondLegend:'Overwatch' as const}}
+ const unit=graduate(b,false,decisions)![0]
+ expect(nextReward(unit)).toBeUndefined()
+ expect(maxRange(b,unit)).toBe(5)
+ const saved=deserialize(serialize(resolveBattle(state,'Retreat',decisions)))
+ expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({legend:'Eagle Eye',secondLegend:'Overwatch',xp:500,max:12})
+})
+it('Vanguard and Pathfinder grant movement only, and Courier discounts the first friendly tile',()=>{
+ const {b,first,enemy}=arena()
+ enemy.pos=65;first.perks=['Vanguard','Pathfinder','Courier']
+ const n=startCombat({...b,deploying:true})
+ expect(n.squads[0].commandMove).toBe(true)
+ const moved=act(n,first.id,58)
+ expect(moved.squads[0]).toMatchObject({ap:2,pos:58,courierUsed:true})
+ const extra=claimPathfinder(moved,first.id)
+ expect(extra.squads[0].commandMove).toBe(true)
+ const back=act(extra,first.id,57)
+ expect(claimPathfinder(back,first.id)).toBe(back)
+ expect(back.squads[0].ap).toBe(2)
+})
+it('Ambusher and Skirmisher trigger once while Hunter depends on enemy health',()=>{
+ const {b,first,enemy}=arena()
+ first.perks=['Hunter','Skirmisher','Ambusher']
+ expect(forecast(b,first,enemy)).toMatchObject({ambush:2,hunter:0})
+ const hit=act(b,first.id,57)
+ expect(hit.squads[0]).toMatchObject({ap:1,attacked:true})
+ enemy.hp=4
+ expect(forecast(hit,hit.squads[0],enemy)).toMatchObject({ambush:0,hunter:1})
+ expect(act(hit,first.id,57)).toBe(hit)
+})
+it('protects allies with Guardian and uses half cover only when stationary',()=>{
+ const {b,first,second,enemy}=arena()
+ second.perks=['Guardian']
+ first.perks=['Entrenched']
+ const hit=forecast(b,enemy,first)
+ expect(hit.screenLoss).toBe(hit.power-Math.round(hit.power*.6))
+ expect(hit.cover).toBe(1)
+ first.moved=true
+ expect(forecast(b,enemy,first).cover).toBe(0)
+})
+it('caps mitigation at six and heals a surviving Resilient unit once',()=>{
+ const {b,first,second,enemy}=arena()
+ first.pos=0;second.role='walker';second.hp=7;second.perks=['Resilient'];second.gains={Mitigation:5}
+ enemy.ap=0;enemy.role='rider'
+ const hit=forecast(b,enemy,second)
+ const after=nextRound(b)
+ expect(after.squads[1]).toMatchObject({hp:7-hit.loss+2,recovered:true,gains:{Mitigation:6}})
+ const next=nextRound(after)
+ expect(next.squads[1].hp).toBe(after.squads[1].hp-forecast(after,after.squads[2],after.squads[1]).loss)
+})
+it('lets Rear Guard leave from the interior and Relief Force fire on arrival',()=>{
+ const {b,second}=arena()
+ expect(withdrawUnit(b,second.id)).toBe(b)
+ second.perks=['Rear Guard']
+ const n=withdrawUnit(b,second.id)
+ expect(n.withdrawn).toHaveLength(1)
+ n.reserve=5;n.waiting=Array(5).fill('line');n.waitingHonors=Array(5).fill({perks:['Relief Force']});n.reinforcing=true
+ const later=reinforce(n,0,56)
+ expect(inRange(later,later.squads.at(-1)!,57)).toBe(true)
+})
+it('fires Overwatch on entry and stops a defeated mover before it can attack',()=>{
+ const {b,first,enemy}=arena()
+ b.squads=[first,enemy];first.xp=[200];first.legend='Overwatch';enemy.pos=60;enemy.hp=2
+ const beats:import('../src/battle').Beat[]=[]
+ const n=nextRound(toggleHold(b,first.id),beats)
+ expect(n.squads).toHaveLength(1)
+ expect(beats.map(x=>x.path)).toEqual([[60,59],[55,59]])
+ expect(n.squads[0].hp).toBe(first.hp)
+})
+it('grants the class bonuses for a killing charge, full sandbags and an absorbed hit',()=>{
+ const {b,first,second,enemy}=arena()
+ second.xp=[200];second.role='rider';second.legend='Unstoppable';second.ap=0;enemy.hp=1
+ expect(act(b,second.id,57).squads[1].ap).toBe(3)
+ second.role='sapper';second.ap=2;second.legend='Fortress Engineer'
+ expect(buildCover(b,second.id,56).fullCover).toContain(56)
+ first.pos=0;second.role='walker';second.legend='Juggernaut';enemy.role='rider';enemy.ap=0
+ const after=nextRound(b)
+ expect(after.squads[1]).toMatchObject({shieldUsed:true,hp:second.hp})
+ expect(forecast(after,after.squads[2],after.squads[1]).loss).toBeGreaterThan(0)
+})
+it('spends the optional barrage only on confirmation and only damages adjacent enemies',()=>{
+ const {b,first,second,enemy}=arena()
+ first.role='battery';first.xp=[200];first.legend='Thunderous Barrage'
+ enemy.pos=59;second.pos=48
+ b.squads.push({...enemy,pos:60,id:900,hp:2},{...enemy,pos:71,id:901})
+ expect(act(b,first.id,59).squads).toHaveLength(5)
+ const n=act(b,first.id,59,[],true)
+ expect(n.squads.find(u=>u.id===900)).toBeUndefined()
+ expect(n.squads[1].hp).toBe(second.hp)
+ expect(n.squads[3].hp).toBe(enemy.hp)
+ expect(n.squads[0].barrageUsed).toBe(true)
+})
+it('refreshes Field Commander every other round',()=>{
+ const {b,first,second,enemy}=arena()
+ first.legend='Field Commander';first.xp=[200];enemy.pos=65
+ const once=nextRound(grantMove(b,first.id,second.id))
+ expect(grantMove(once,first.id,second.id)).toBe(once)
+ const twice=nextRound(once)
+ expect(grantMove(twice,first.id,second.id)).not.toBe(twice)
 })

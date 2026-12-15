@@ -538,7 +538,7 @@ it('credits a sapper for stopping enemy artillery and lets it rebuild destroyed 
  enemy.pos=37;enemy.role='battery';enemy.hp=8;enemy.ap=2
  const after=nextRound(buildCover(b,u.id,u.pos))
  expect(coverLevel(after,33)).toBe(0)
- expect(after.squads[0].gains?.Protection).toBe(1)
+ expect(after.squads[0].gains?.Protection).toBe(2)
  const rebuilt=buildCover(after,u.id,u.pos)
  expect(coverLevel(rebuilt,33)).toBe(1)
  expect(rebuilt.builders?.[33]).toEqual([u.id])
@@ -574,11 +574,13 @@ it('uses the same diagonal as sight and ignores a moving shooter’s previous po
  u.pos=45
  expect(forecast(b,{...u,pos:33},v).screen).toBeUndefined()
 })
-it('lets Sharpshooter bypass screens while retaining terrain, range and armor rules',()=>{
+it('lets Sharpshooter bypass screens and half cover while retaining walls, full cover and armor',()=>{
  const b=demo().battle!,[u,guard]=b.squads,v=b.squads.find(a=>a.enemy)!
  u.pos=33;guard.pos=34;v.pos=37;v.role='sapper';b.squads=[u,guard,v]
  b.bonus=1;b.cover=[37];b.walls=[];u.xp=[200];u.hp=11;u.legend='Sharpshooter'
- expect(forecast(b,u,v)).toMatchObject({screen:34,sharpshooter:true,screenLoss:0,drop:1,cover:1,armor:1,loss:2})
+ expect(forecast(b,u,v)).toMatchObject({screen:34,sharpshooter:true,screenLoss:0,drop:0,cover:0,armor:1,loss:4})
+ b.fullCover=[37]
+ expect(forecast(b,u,v)).toMatchObject({cover:2,loss:2})
  b.walls=[35]
  expect(inRange(b,u,v.pos)).toBe(false)
  u.role='battery'

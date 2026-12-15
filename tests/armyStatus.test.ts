@@ -64,10 +64,12 @@ it('uses combat rank thresholds and reports the fewest XP needed for a promotion
  ])
  expect(status.closest?.code).toBe('M2')
  a.experience=[...Array(5).fill(200),...Array(10).fill(230)]
+ expect(companyHealth(a).closest?.promotion).toEqual({name:'Legendary II',target:250,remaining:20})
+ a.experience=Array(15).fill(500)
  const maxed=companyHealth(a)
  expect(maxed.closest).toBeUndefined()
- expect(maxed.units.every(u=>u.rank==='Legendary'&&!u.promotion)).toBe(true)
- expect(maxed.units[1].xp).toBe(230)
+ expect(maxed.units.every(u=>u.rank==='Immortal'&&!u.promotion)).toBe(true)
+ expect(maxed.units[1].xp).toBe(500)
 })
 
 it('retains regiment numbers through merges, transfers, battles and saves until units earn names',()=>{

@@ -78,6 +78,6 @@ it('keeps units intact when splitting a mixed company',()=>{
  s.realm.armies[0].experience=[...Array(10).fill(0),...Array(5).fill(100)]
  const n=splitCompany(s,1)
  expect(n.realm.armies.map(a=>companyUnits(a).length)).toEqual([2,1])
- expect(companyUnits(n.realm.armies[1])[0]).toMatchObject({kind:'sapper',hp:13,xp:100,nickname:'Masons',specialty:'Sentinel'})
+ expect(companyUnits(n.realm.armies[1])[0]).toMatchObject({kind:'sapper',hp:14,xp:100,nickname:'Masons',specialty:'Sentinel'})
  expect(splitCompany(n,2)).toBe(n)
 })

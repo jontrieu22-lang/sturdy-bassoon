@@ -32,7 +32,7 @@ function PromotionChoice<T extends string>({name,label,options,selected,choose,e
      <div role="status"><strong>{selected} locked in</strong><div>{options[selected]}</div></div>
      <button autoFocus aria-label={'Undo '+selected+' for '+name} onClick={()=>choose()}><Undo2 size={16}/> Undo</button>
    </div>:(Object.keys(options) as T[]).filter(key=>!excluded.includes(key)).map(key=>
-     <button key={key} onClick={()=>choose(key)}>{options===legendaryPerks?
+     <button key={key} onClick={()=>choose(key)}>{options===legendaryPerks||options===perks?
        <span className="legend-option"><b>{key}</b>{options[key]}</span>:key+' · '+options[key]}</button>)}
  </fieldset>
 }
@@ -84,11 +84,11 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
   {outcome==='Victory'&&b.city&&!b.force&&!b.practice&&<><p>Captured stores · +50 gold and +120 materials</p><CapitalNote id={b.target} held/></>}
   {outcome==='Victory'&&force?.kind==='Legion'&&!b.practice&&<p>Rival training pauses for four turns. Its other legions can still march.</p>}
   {village&&(!choice||choice==='Claimed')&&<InstallationNote v={state.realm.villages[b.target]}/>}
-  {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 5 capture XP.</p>
+  {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 8 capture XP.</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
    {!outcome&&cost.gold>0&&<p>Pay {cost.gold} gold and {cost.supplies} supplies. This company loses all remaining movement this turn.</p>}
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Destroyed units are lost permanently.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
-   {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue,legendDue})=>{
+   {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue,legendDue,secondDue})=>{
      const draft=decisions[u.id],specialty=draft?.specialty
      return <article key={u.id}>
       <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name} · {u.hp} HP</b><strong>+{earned} XP</strong></div>
@@ -106,8 +106,10 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
       </div>}
       {choiceDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Specialization" options={specialties}
         selected={specialty} choose={value=>change(u.id,{specialty:value})}/>}
-      {legendDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Legendary perk" options={legendaryPerks} excluded={excludedLegends(u)}
+      {legendDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Legendary perk" options={legendaryPerks} excluded={[...excludedLegends(u),draft?.secondLegend]}
         selected={draft?.legend} choose={value=>change(u.id,{legend:value})}/>}
+      {secondDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="second Legendary perk" options={legendaryPerks}
+        excluded={[...excludedLegends(u),u.legend,draft?.legend]} selected={draft?.secondLegend} choose={value=>change(u.id,{secondLegend:value})}/>}
       {perkDue.map(level=><PromotionChoice key={level} name={draft?.nickname||squadName(u)} label={level+' XP perk'} options={perks}
         selected={draft?.picks?.[level]} excluded={[...(u.perks??[]),...Object.values(draft?.picks??{})]}
         choose={value=>change(u.id,{picks:{...draft?.picks,[level]:value}})}/>)}
