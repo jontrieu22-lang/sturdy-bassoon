@@ -1,3 +1,4 @@
+import {claimIncome} from './resourceSites'
 import {recordMilestones} from './milestones'
 import {output,watchtowers,towerUpkeep} from './development'
 import {healingBonus} from './manpower'
@@ -20,6 +21,7 @@ export function ledger(s:State){
  const income={
    'Population taxes':assessment(s).gold,
    'Capital revenue':8,
+   'Trading depots':claimIncome(s).gold,
    'District commerce':output(s.city,cityPlans,Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
    'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,

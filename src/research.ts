@@ -21,7 +21,7 @@ export const technologies:Technology[]=[
  t('siegecraft','Siegecraft','military',['artillery'],130,['artillery','engineering'],'A selected Sapper or artillery unit spends 2 AP to breach a chosen wall within 3 tiles, once per battle.'),
  t('field-medicine','Field Medicine','military',['militia'],60,['infantry','growth'],'Double base healing for wounded units at friendly settlements.'),
  t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Each township gets a second training point, including existing townships.'),
- t('roads','Road Networks','civilization',['townships'],60,['logistics','mobility'],'Connect towns by road for +25% local output.'),
+ t('roads','Road Networks','civilization',['townships'],60,['logistics','mobility'],'Develop empty land beside cities and townships. Connect resource sites and towns by road for +25% local output.'),
  t('commerce','Commerce','civilization',['roads','steam'],105,['logistics','trade'],'Develop industrial towns. Linked towns each earn 4 extra gold per turn. Export 40 materials for 25 gold.'),
  t('civil-service','Civil Service','civilization',['townships','mathematics'],75,['growth','knowledge'],'Choose town focuses and halve the administration penalty for expanding.'),
  t('frontier-charter','Frontier Charters','civilization',['roads'],100,['exploration','logistics'],'Build checkpoints within five hexes of an established settlement.'),
@@ -284,7 +284,7 @@ export function localOpportunity(s:State,id:string){
  }
  if(id==='mathematics'){
    const lab=s.explored.find(key=>!s.city.online.includes(key)&&facility(tileById(key,s)!)==='Laboratory')
-   if(lab)return 'Restart the lab at '+lab+' once controlled · 60 gold, +15 knowledge per turn.'
+   if(lab)return 'Restart the lab at '+lab+' with a Pioneer or inside your borders · 60 gold, 120 materials, +15 knowledge per turn.'
  }
  if(id==='cavalry'&&s.campaign.forces.some(f=>f.patrol))return 'Recruit fast Couriers at Ironhaven to pursue the roaming patrol.'
  if(id==='field-medicine'&&s.realm.armies.some(a=>a.wounds?.some(Boolean)))return 'Bring wounded units home to heal faster.'

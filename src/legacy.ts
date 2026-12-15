@@ -1,7 +1,7 @@
 import {recoverBlueprint} from './research'
 import {levelAt} from './development'
 import {pioneer} from './pioneers'
-import {cityPlans,CAPITAL,distance,tileById,world,type State,type Tile} from './game'
+import {cityPlans,CAPITAL,SIZE,distance,tileById,world,type State,type Tile} from './game'
 import {seededRandom} from './random'
 import {companyUnits} from './roster'
 import type {Army} from './realm'
@@ -36,12 +36,17 @@ export function remember(s:State,entry:Omit<Entry,'turn'>){
  s.legacy.events.unshift({...entry,turn:s.turn})
 }
 export function reachableLand(s:State){
- const accessible=new Set([CAPITAL])
- for(const id of accessible){
-   const {q,r}=tileById(id,s)!
-   for(const [x,y] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]){
-     const t=tileById((q+x)+','+(r+y),s)
-     if(t&&t.terrain!=='water'&&!t.rival&&!s.realm.villages[t.id]&&!accessible.has(t.id))accessible.add(t.id)
+ // Flood the tile array directly. Map generation runs this pass both before
+ // and after villages are placed, so avoid parsing coordinates per neighbor.
+ const tiles=world(s),queue=[tileById(CAPITAL,s)!],accessible=new Set([CAPITAL])
+ const directions=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
+ for(const {q,r} of queue){
+   for(const [x,y] of directions){
+     if(q+x<0||q+x>=SIZE||r+y<0||r+y>=SIZE)continue
+     const t=tiles[(r+y)*SIZE+q+x]
+     if(t.terrain==='water'||t.rival||accessible.has(t.id)||s.realm.villages[t.id])continue
+     accessible.add(t.id)
+     queue.push(t)
    }
  }
  return accessible

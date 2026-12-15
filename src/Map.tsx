@@ -89,7 +89,8 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      const captured=s.realm.cities.includes(t.id)
      const n=(Math.sin(t.q*237+t.r*47+s.seed)*1271%1+1)%1
      const y=!charted?0:sea?.04:t.terrain==='ridge'?.48:.21+n*.12
-     const land=charted?landscape(t):undefined
+     const poi=charted?s.resourceSites[t.id]:undefined
+     const land=charted&&!poi?landscape(t):undefined
      const base=!charted?0xb4a37f:!live?0x958871:land==='Forest'?0x588349:land?0xb5be59:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
      ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
@@ -283,6 +284,32 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
            const angle=i*2.4+n
            add('rock',x+.6*Math.cos(angle),y+.05,z+.44*Math.sin(angle),.13,.08,.1,[iron,copper,0x566445,shell][i%4],angle)
          }
+       }else if(poi){
+         const accent=s.claims.includes(t.id)?0x5cccef:s.realm.frontier[t.id]?0xdb6653:0xffefbf
+         add('beam',x,y+.05,z,.94,.1,.62,0x4a3831)
+         if(poi==='materials'){
+           // Gantry, lift cage and ore carts.
+           for(const side of [-1,1]){
+             add('beam',x+side*.24,y+.42,z-.04,.09,.86,.13,0x463b31,0,side*.18)
+             add('beam',x+side*.18,y+.46,z,.06,.58,.08,0xb37a46,0,-side*.69)
+             add('rock',x+side*.47,y+.15,z+.1,.22,.18,.25,0x6b7072)
+           }
+           add('beam',x,y+.88,z,.66,.12,.28,0xbf773c)
+           add('beam',x,y+.65,z+.1,.04,.5,.04,0x292931)
+           add('beam',x,y+.36,z+.15,.26,.22,.21,accent)
+         }else if(poi==='data'){
+           add('beam',x,y+.31,z,.46,.58,.46,0x224259)
+           for(let i=0;i<3;i++)add('beam',x,y+.25+i*.16,z,.51,.045,.51,0x50e2e7)
+           add('beam',x,y+.73,z,.05,.38,.05,0x493931)
+           add('rock',x,y+.94,z,.14,.18,.14,accent)
+         }else{
+           add('beam',x,y+.26,z-.13,.67,.38,.43,0xf4d499)
+           add('roof',x,y+.56,z-.13,.56,.32,.39,poi==='gold'?0xb86836:0x406345)
+           for(let i=0;i<5;i++){
+             if(poi==='gold')add('beam',x-.38+i*.19,y+.36,z+.14,.19,.09,.4,i%2?0xb74526:accent)
+             else add('beam',x,y+.1,z+.13+i*.09,.88,.14,.075,i%2?0xa2aa3b:0xedc453)
+           }
+         }
        }else if(land){
          // Leave the foreground open for the chosen crop or herd.
        }else{
@@ -343,6 +370,10 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
            node.onclick=()=>latest.current.onSelect(t.id)
          }
          node.textContent=marks.base
+         if(poi&&!hostile){
+           node.classList.add('resource-mark')
+           node.dataset.held=s.claims.includes(t.id)?'home':s.realm.frontier[t.id]?'rival':'neutral'
+         }
          if(s.campaign.sites[t.id]&&!hostile)node.classList.add(isAnomaly(s.campaign.sites[t.id])?'anomaly':'find')
          if(isRelic(landmark))node.classList.add('ancient')
          if(village?.status==='Occupied')node.classList.add('occupied')

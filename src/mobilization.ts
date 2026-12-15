@@ -34,7 +34,8 @@ export function workingSite(s:State,id:string){
  return influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation
 }
 export function industry(s:State){
- const iron=s.extractors.filter(id=>tileById(id,s)?.resource==='materials'&&workingSite(s,id)).length
+ const iron=s.extractors.filter(id=>tileById(id,s)?.resource==='materials'&&workingSite(s,id)).length+
+   s.claims.filter(id=>s.resourceSites[id]==='materials'&&workingSite(s,id)).length
  const foundries=s.city.online.filter(id=>facility(tileById(id,s)!)==='Foundry'&&workingSite(s,id)).length
  return {iron,foundries}
 }
@@ -45,7 +46,7 @@ export function worksReason(s:State,id:string){
  if(s.mobilization.works.includes(id))return 'Already built'
  if(!hasTechnology(s,'mass-production'))return 'Research Mass Production'
  if(id!==CAPITAL&&!connected(s,id))return 'Connect this town by road'
- if(!industry(s).iron)return 'Operate a materials extractor'
+ if(!industry(s).iron)return 'Operate a mine'
  if(s.realm.gold<worksCost.gold||s.stock.materials<worksCost.materials)return 'Insufficient funds'
 }
 export function buildWorks(s:State,id:string){
@@ -53,7 +54,7 @@ export function buildWorks(s:State,id:string){
  const n=structuredClone(s)
  n.realm.gold-=worksCost.gold;n.stock.materials-=worksCost.materials
  n.mobilization.works.push(id)
- remember(n,{tile:id,title:siteName(n,id)+' opened a military works',detail:'Two extra training points with a working materials extractor and supply link.'})
+ remember(n,{tile:id,title:siteName(n,id)+' opened a military works',detail:'Two extra training points with a working mine and supply link.'})
  return n
 }
 export function capacityAt(s:State,site:string){

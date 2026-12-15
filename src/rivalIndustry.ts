@@ -24,17 +24,18 @@ export function legionRoles(i:number,count:number){
  const order=formations[i]??formations[0]
  return Array.from({length:Math.ceil(count/squadSize)},(_,j)=>order[j%order.length])
 }
-export function deposit(t:Tile){
+export function deposit(t:Tile,s?:State){
+ if(s?.resourceSites[t.id])return s.resourceSites[t.id]
  if(facility(t)==='Foundry')return 'foundry'
  return t.resource
 }
-export const depositBonus={foundry:'faster cavalry and artillery',materials:'+15 materials',supplies:'+15 food',data:'+1 training point'}
+export const depositBonus={gold:'+4 gold',foundry:'faster cavalry and artillery',materials:'+15 materials',supplies:'+15 food',data:'+1 training point'}
 export function rivalOutput(s:State,r:Rival,baseGold:number){
- const assets={foundry:0,materials:0,supplies:0,data:0}
+ const assets={gold:0,foundry:0,materials:0,supplies:0,data:0}
  let blocked=0
  for(const [id,owner] of Object.entries(s.realm.frontier)){
    if(owner!==r.home)continue
-   const kind=deposit(tileById(id,s)!)
+   const kind=deposit(tileById(id,s)!,s)
    if(!kind)continue
    if(!r.pact&&s.realm.armies.some(a=>a.tile===id))blocked++
    else assets[kind]++
@@ -50,7 +51,7 @@ export function rivalOutput(s:State,r:Rival,baseGold:number){
  const fast=assets.foundry>0
  const required=r.training?.units.reduce((n,k)=>n+trainingCost(k,fast),0)??0
  return {points,required,blocked,armies,
-   gold:8+baseGold+Math.floor(r.population/45)+towns*3+sites('mint')*installations.mint.gold-pay,
+   gold:8+baseGold+assets.gold*4+Math.floor(r.population/45)+towns*3+sites('mint')*installations.mint.gold-pay,
    materials:30+(style==='Industrial'?12:0)+assets.materials*15+towns*5+sites('arsenal')*installations.arsenal.materials-equipmentUpkeep(units.length),
    food:12+15*assets.supplies+towns*5-units.length-2*Math.max(0,units.length-3)}
 }

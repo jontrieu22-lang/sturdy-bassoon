@@ -51,7 +51,7 @@ export function connected(s:State,id:string){
    if(seen.has(key))return false
    seen.add(key)
    if(s.realm.villages[key]?.status==='Occupied')return false
-   const path=s.realm.villages[key]?.road
+   const path=s.realm.villages[key]?.road??s.siteRoads[key]
    if(!path||path.some(p=>forceAt(s,p)))return false
    key=path[path.length-1]
  }
@@ -60,7 +60,7 @@ export function connected(s:State,id:string){
 export function friendlyTerritory(s:State,id:string){
  const tile=hex(s,id)
  if(s.realm.villages[id]?.status==='Occupied'||rivalLand(s,tile)&&!influence(s,tile))return false
- if(Object.entries(s.realm.villages).some(([key,v])=>v.road&&connected(s,key)&&v.road.some(p=>dist(s,p,id)<=1)))return true
+ if(roads(s).some(path=>connected(s,path[0])&&path.some(p=>dist(s,p,id)<=1)))return true
  if(!influence(s,tile))return false
  if(dist(s,CAPITAL,id)<=surveyRadius(s)||s.realm.cities.some(city=>dist(s,city,id)<=1)||
     Object.entries(s.realm.villages).some(([key,v])=>v.status==='Claimed'&&dist(s,key,id)<=(v.level??0)))return true
@@ -248,7 +248,13 @@ export function conquerCapital(s:State,home:string){
    if(r.home===home||r.allyTarget===home)delete r.allyTarget
    if(r.home===home){r.pact=0;delete r.siege;delete r.training}
  }
- for(const [id,owner] of Object.entries(s.realm.frontier))if(owner===home)delete s.realm.frontier[id]
+ for(const [id,owner] of Object.entries(s.realm.frontier))if(owner===home){
+   delete s.realm.frontier[id]
+   if(s.resourceSites[id]){
+     s.claims.push(id)
+     if(!s.explored.includes(id))s.explored.push(id)
+   }
+ }
  s.campaign.forces=s.campaign.forces.filter(u=>u.owner!==home)
  for(const [id,v] of Object.entries(s.realm.villages))if(v.patron===home){
    if(v.status==='Occupied')liberate(s,id,'The fall of '+ownerName(home)+' ended the occupation.')
@@ -465,7 +471,7 @@ function localFrontier(s:State,news:string[]){
  const arrival=2+Math.floor(rng()*3)
  const scoutTurn=3+Math.floor(rng()*4)
  const home=hex(s,CAPITAL)
- const open=(t:Tile)=>!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&!hasPioneer(s,t.id)&&
+ const open=(t:Tile)=>!s.claims.includes(t.id)&&!forceAt(s,t.id)&&!s.realm.armies.some(a=>a.tile===t.id)&&!hasPioneer(s,t.id)&&
    !s.realm.villages[t.id]&&!s.outposts.includes(t.id)&&!s.jobs.some(j=>j.tile===t.id)&&!s.campaign.sites[t.id]
  if(s.turn===arrival){
    const village=Object.keys(s.realm.villages)[0]
@@ -563,7 +569,7 @@ function operate(s:State,f:Force,news:string[]){
      return
    }
    if(f.goal!==CAPITAL&&!v&&!s.realm.cities.includes(f.goal)){
-     const asset=s.outposts.includes(f.goal)||s.city.online.includes(f.goal)||s.extractors.includes(f.goal)||roads(s).some(p=>p.includes(f.goal))
+     const asset=s.claims.includes(f.goal)||s.outposts.includes(f.goal)||s.city.online.includes(f.goal)||s.extractors.includes(f.goal)||roads(s).some(p=>p.includes(f.goal))
      if(asset&&(!forceAt(s,f.goal)||f.tile===f.goal)){
        if(!f.occupation){
          f.tile=f.goal;f.occupation=3
@@ -599,7 +605,7 @@ export function objective(s:State,home:string,located:boolean,villages:string[])
    if(interests.length)return nearest(interests)
  }
  if(home===factions[2].home){
-   const site=nearest(s.city.online)??nearest(s.extractors)
+   const site=nearest(s.city.online)??nearest([...s.extractors,...s.claims])
    if(site)return site
    if(interests.length)return nearest(interests)
  }
@@ -670,7 +676,7 @@ function frontier(s:State,news:string[]){
 }
 export function campaignTurn(s:State,news:string[],unpaid=false){
  const events:string[]=[],c=s.campaign
- const links=Object.keys(s.realm.villages).filter(id=>s.realm.villages[id].road)
+ const links=roads(s).map(path=>path[0])
  const before=new Set(links.filter(id=>connected(s,id)))
  if(unpaid)for(const a of [...s.realm.armies]){
    events.push('Company '+a.id+' · Unpaid wages · '+losses(s,a,Math.ceil(a.count*.08)))
@@ -678,7 +684,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  // Frontier signals vary with the world seed and pause while sites await exploration.
  const signal=seededRandom(s.seed^Math.imul(s.turn,0x9e3779b1))
  if(Object.values(c.sites).filter(site=>site==='Vault colony'||site==='Lost metropolis').length<5&&signal()<1/6){
-   const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.realm.villages[t.id]&&!c.camps[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.legacy?.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
+   const candidates=world(s).filter(t=>t.terrain!=='water'&&!t.name&&!s.resourceSites[t.id]&&!s.realm.villages[t.id]&&!c.camps[t.id]&&!forceAt(s,t.id)&&!c.sites[t.id]&&!s.legacy?.sites[t.id]&&!s.realm.armies.some(a=>a.tile===t.id)&&dist(s,t.id,CAPITAL)>=5&&dist(s,t.id,CAPITAL)<=11)
    const rng=seededRandom(s.seed+s.turn)
    const t=candidates[Math.floor(rng()*candidates.length)]
    if(t){
@@ -697,7 +703,10 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
  frontier(s,events)
  localFrontier(s,events)
  raidFromCamp(s,events)
- for(const id of links)if(before.has(id)!==connected(s,id))events.push(s.realm.villages[id].name+' · '+roadImpact(s,id))
+ for(const id of links)if(before.has(id)!==connected(s,id)){
+   const village=s.realm.villages[id]
+   events.push(village?village.name+' · '+roadImpact(s,id):'Site '+id+' · Road bonus '+(connected(s,id)?'restored':'suspended'))
+ }
  for(const f of contested(s))if(f.goal===CAPITAL&&dist(s,f.tile,CAPITAL)<=6&&dist(s,f.tile,CAPITAL)>3)
    events.push(ownerName(f.owner)+' approaching Ironhaven. Reinforce or seek a truce.')
  const seen=visibleTiles(s)

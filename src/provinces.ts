@@ -26,7 +26,7 @@ export const factions=[
   doctrine:'Holds a six-hex border around its capital. Hunts for mints and counters nearby intruders.',
   legacy:'Customs house',reward:'+8 gold per turn'},
  {home:'36,26',name:'Cinderhold',color:'#f394d1',style:'Industrial',income:8,size:36,prize:'relay',
-  doctrine:'Produces 12 extra materials per turn. Targets foundries, extractors and arsenals.',
+  doctrine:'Produces 12 extra materials per turn. Targets foundries, mines and arsenals.',
   legacy:'Blast furnaces',reward:'+24 materials per turn'},
  {home:'22,37',name:'Glassport',color:'#75dfaf',style:'Technologist',income:9,size:25,prize:'relay',
   doctrine:'Seeks relays and knowledge deposits. Gains an extra training point from turn 12.',

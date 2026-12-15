@@ -31,7 +31,7 @@ function route(s:State,from:string,goal:string,launch=false){
      const t=tileById(id,s)
      if(!t||queue.has(id)||t.terrain==='water'||t.name||s.realm.villages[id]||forceAt(s,id)||
         s.realm.armies.some(a=>a.tile===id))continue
-     if(launch&&!first&&(s.campaign.camps[id]||s.campaign.sites[id]||s.legacy?.sites[id]||hasPioneer(s,id)||s.outposts.includes(id)||s.city.online.includes(id)||
+     if(launch&&!first&&(s.campaign.camps[id]||s.resourceSites[id]||s.campaign.sites[id]||s.legacy?.sites[id]||hasPioneer(s,id)||s.outposts.includes(id)||s.city.online.includes(id)||
         s.extractors.includes(id)||s.jobs.some(j=>j.tile===id)))continue
      if(distance(t,target)===1)return first||id
      queue.set(id,first||id)

@@ -117,7 +117,34 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
           if(t.terrain==='water'){g.lineStyle(1,0x244c45,.4);for(let k=-1;k<=1;k++)g.lineBetween(x-13,y+k*8,x+13,y+k*8);}
           const site=facility(t)
 
-          if(landscape(t)){
+          const poi=s.resourceSites[t.id]
+          if(poi){
+            const accent=s.claims.includes(t.id)?0x7ad3ff:s.realm.frontier[t.id]?0xec705e:0xffe9b2
+            g.fillStyle(ink);g.fillRect(x-15,y+5,30,4)
+            if(poi==='materials'){
+              g.lineStyle(3,ink)
+              for(const side of [-1,1]){
+                g.lineBetween(x+side*10,y+5,x+side*5,y-15)
+                g.lineBetween(x+side*8,y+3,x-side*5,y-12)
+              }
+              g.fillStyle(0xae6032);g.fillRect(x-10,y-17,20,5)
+              g.fillStyle(accent);g.fillRect(x-4,y-2,8,7)
+            }else if(poi==='data'){
+              g.fillStyle(0x254452);g.fillRect(x-8,y-10,16,16)
+              g.fillRect(x-1,y-18,3,10)
+              g.fillStyle(0x5cedf3)
+              for(let i=0;i<3;i++)g.fillRect(x-9,y-9+i*5,18,2)
+              g.fillStyle(accent);g.fillCircle(x,y-18,4)
+            }else{
+              g.fillStyle(ink);g.fillRect(x-12,y-6,24,12)
+              g.fillStyle(poi==='gold'?0xb7642c:0x4e6237)
+              g.fillTriangle(x-16,y-5,x,y-17,x+16,y-5)
+              for(let i=0;i<5;i++){
+                g.fillStyle(i%2?accent:poi==='gold'?0xc75127:0xbfad41)
+                g.fillRect(x-15+i*6,y-5,6,7)
+              }
+            }
+          }else if(landscape(t)){
             const forest=landscape(t)==='Forest'
             g.fillStyle(forest?0x628951:0xc1bd68,.85);g.fillPoints(polygon(x,y,R-4),true)
             for(let i=-2;i<=2;i++){
@@ -131,7 +158,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
             }else if(!forest||s.city.land[t.id]==='graze'){
               for(const dx of [-10,9]){g.fillStyle(0xfff2cb);g.fillRect(x+dx-6,y+9,12,7);g.fillStyle(ink);g.fillRect(x+dx+4,y+7,5,6)}
             }
-          }else if(!site&&t.resource){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
+          }else if(!site&&t.resource&&influence(s,t)){const col=t.resource==='materials'?0xcfb078:t.resource==='supplies'?0x91c6bf:0xa7abd7;g.fillStyle(0x423323);g.fillCircle(x,y,12);g.lineStyle(1,col);g.strokeCircle(x,y,12);if(t.resource==='materials'){g.fillStyle(col);g.fillRect(x-5,y-5,10,10);}else if(t.resource==='supplies'){g.fillStyle(col);g.fillTriangle(x,y-8,x-5,y+4,x+5,y+4);g.fillCircle(x,y+3,5);}else{g.lineStyle(2,col);g.strokeRect(x-5,y-5,10,10);}}
           if(s.realm.villages[t.id]||t.id===CAPITAL||s.outposts.includes(t.id)||t.name&&t.rival){const n=t.id===CAPITAL?3:2+(s.realm.villages[t.id]?.level??0);for(let i=0;i<n;i++){const bx=x-16+i*13,by=y+7;g.fillStyle(0x73715a);g.fillRect(bx,by-18,11,18);g.fillStyle(0x343a2d);g.fillTriangle(bx-2,by-18,bx+5,by-27,bx+13,by-18);g.fillStyle(0xe7b55e);g.fillRect(bx+4,by-12,3,4);}}
           if(elevated(t.id===CAPITAL?s.city:s.realm.villages[t.id]?.city,t.id===CAPITAL)){
             g.fillStyle(0x234848);g.fillRect(x-16,y-21,32,5)

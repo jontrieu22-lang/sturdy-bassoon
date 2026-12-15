@@ -394,3 +394,19 @@ div.estate{margin:9px 0}
 .modal .empire-card span>button:not(.close-modal,.add-project){font-size:13px;padding:3px 8px}
 .board .territory-key span+span:before{background:linear-gradient(90deg,#ff7960 20%,#ffd162 20% 40%,#f394d1 40% 60%,#75dfaf 60% 80%,#b99cff 80%);width:20px}
 @media(max-width:610px){.empire-treaties{display:flex;flex-wrap:wrap}.empire-treaties button{flex:1}}
+.hex-mark.resource-mark{background:#30271eee;color:#ffe3a2;border-color:#dab467}
+.hex-mark.resource-mark[data-held=home]{background:#153b4c;color:#c1edff;border-color:#78c8ed}
+.hex-mark.resource-mark[data-held=rival]{background:#672d22;color:#ffdfbb;border-color:#df825f}
+.resource-site>b,.resource-site small{display:block;margin:5px 0}
+.resource-site .site-action:enabled{font-weight:600;color:#122523;background:#eac580;border:1px solid #ffe2a8}
+.resource-site svg{vertical-align:middle}
+.resource-site button:disabled{opacity:.65}
+.resource-browser{margin:16px 0;padding:14px 0;border-block:1px solid #957344}
+.modal .resource-browser h3{margin:0 0 12px}
+.resource-browser .council-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.modal .resource-browser .council-tabs button:not(.close-modal,.add-project){text-transform:capitalize;margin:0;padding:8px 2px}
+.resource-browser .front-grid{max-height:230px;overflow:auto}
+.resource-browser details{margin-top:10px}
+.resource-browser small{display:block;color:#dbd4bb;margin-top:8px}
+.resource-browser summary,.context summary{cursor:pointer;color:#efca8c}
+@media(max-width:520px){.resource-browser .council-tabs{grid-template-columns:repeat(2,1fr)}}

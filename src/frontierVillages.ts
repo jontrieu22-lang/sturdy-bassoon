@@ -12,7 +12,7 @@ export function settleFrontier(s:State){
  if(s.frontierSettled)return
  s.frontierSettled=true
  const villages=s.realm.villages,home=tileById(CAPITAL,s)!
- const unavailable=new Set([...s.explored,...Object.keys(s.campaign.camps),...s.outposts,...s.extractors,...s.jobs.map(j=>j.tile),
+ const unavailable=new Set([...s.explored,...Object.keys(s.resourceSites),...Object.keys(s.campaign.camps),...s.outposts,...s.extractors,...s.jobs.map(j=>j.tile),
    ...Object.keys(s.campaign.sites),...Object.keys(s.legacy?.sites??{}),...Object.keys(s.realm.frontier),
    ...s.campaign.forces.flatMap(f=>[f.tile,f.goal]),...s.realm.armies.map(a=>a.tile)])
  const land=reachableLand(s)

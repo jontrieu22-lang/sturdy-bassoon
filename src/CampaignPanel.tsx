@@ -14,6 +14,8 @@ import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
 import {useState} from 'react'
 import {AutomataRoster} from './AutomataRoster'
+import {workingSite} from './mobilization'
+import {resourceLabels,siteProduction,siteRate} from './resourceSites'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
 import {forceLabel,campBounty,deals,trucePrice,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,fieldNames,ownerName,reorganize,upkeepText,treaty,truce,visibleForce,connected} from './campaign'
 import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
@@ -88,9 +90,17 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
    <small>{isRelic(c.sites[key])?'✧ Landmark':siteKind(c.sites[key])} · {siteAccess(c.sites[key])}</small><br/>
    <b>{c.sites[key]} · {key}</b><br/>{siteDescription(c.sites[key])}<br/>View site →
  </button>)}</div></>}
+ {s.claims.length>0&&<><h3>Operating sites · {s.claims.length}</h3>
+ <div className="front-grid">{s.claims.map(id=>{
+   const lines=siteProduction(s,id)
+   return <button key={id} onClick={()=>center(id)}>
+     <b>{lines.map(l=>l.name).join(' + ')} · {id}</b><br/>
+     {!workingSite(s,id)?'Occupied':lines.map(l=>'+'+siteRate(s,id,l.base)+' '+resourceLabels[l.resource]+'/turn').join(' · ')}
+   </button>
+ })}</div></>}
  {foundry&&<><h3>Near Ironhaven</h3>
  <div className="front-grid">
-   {foundry&&<button onClick={()=>center(foundry.id)}><b>Foundry · {foundry.id}</b><br/>Claim with a checkpoint and restart for +5 production and faster cavalry and artillery training.</button>}
+   {foundry&&<button onClick={()=>center(foundry.id)}><b>Foundry · {foundry.id}</b><br/>Pay 80 gold and 150 materials with a Pioneer to restart for +5 production and faster cavalry and artillery training.</button>}
  </div></>}
  {contacts.some(f=>!f.patrol)&&<p>Select a scout to march and attack in one order. Other forces require an adjacent company. Reserve troops defend Ironhaven.</p>}
  </>:tab==='Rivals'?<>

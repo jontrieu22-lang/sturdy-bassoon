@@ -73,9 +73,9 @@ export function Assembler({s,commit,local}:Props){
  <p>{Object.entries(sources).filter(([,v])=>v).map(([k,v])=>k+' +'+v).join(' · ')}</p>
  {s.realm.villages[site]?.level===1?<p>Base township training is 1 per turn. Upgrade to an industrial town to benefit from population, workshops, roads, foundries and military works.</p>:<>
  <p>Each city trains independently. Spare points go straight to the next unit. {site===CAPITAL?'Barracks, 360 residents and a level 3 workshop each add 1 point.':'A workshop, 180 residents and a working road each add 1 point.'}</p>
- <p>{fast?'Foundry online · Cavalry and artillery cost half the training points.':'A linked foundry halves cavalry and artillery training costs in points.'}</p>
+ <p>{fast?'Foundry online · Cavalry and artillery cost half the training points.':'An active foundry halves cavalry and artillery training costs in points.'}</p>
  <b>Military works · +2 points</b>
- <p>{works?(!iron?'Offline · Restore the materials extractor':!linked?'Offline · Reopen the road':'Operating'):'Requires Mass Production, a materials extractor and a supply link.'}</p>
+ <p>{works?(!iron?'Offline · Restore the mine':!linked?'Offline · Reopen the road':'Operating'):'Requires Mass Production, a mine and a supply link.'}</p>
  {!works&&<><button disabled={!!reason} onClick={()=>commit(buildWorks(s,site))}>Build · {worksCost.gold} gold · {worksCost.materials} materials</button> {reason}</>}
  </>}
  </details>
@@ -102,7 +102,7 @@ export function Assembler({s,commit,local}:Props){
  <button aria-label="Train Pioneer" disabled={!!cannotTrain} onClick={()=>enqueue('pioneer')}>
    <span className="training-art"><span className="pioneer-art" aria-hidden="true"/><Plus size={18}/></span>
    <strong>Pioneer</strong>
-   <small>Explore and build checkpoints</small>
+   <small>Explore and claim resource sites</small>
    <b>{pioneerTraining} points · {eta(Math.ceil((work+pioneerTraining)/points))}</b>
    <small>{pioneerPrice.gold} gold · {pioneerPrice.materials} materials · {pioneerPrice.supplies} food</small>
    <small>1 civilian · Starts on manual</small>
