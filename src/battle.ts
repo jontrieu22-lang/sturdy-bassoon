@@ -487,6 +487,7 @@ function playSide(n:Battle,enemy:boolean,beats?:Beat[]){
  if(enemy)deploy(n,true,true)
  for(const u of n.squads.filter(x=>x.enemy===enemy)){
    if(u.id>=firstArrival)u.attacked=true
+   if(!canAct(n,u))continue
    const opponents=n.squads.filter(x=>x.enemy!==enemy)
    if(!opponents.length)break
    const options=moveCosts(n,u)
@@ -496,7 +497,7 @@ function playSide(n:Battle,enemy:boolean,beats?:Beat[]){
    for(const [pos,cost] of options){
      // Keep the usual one-stride approach, paying the surcharge for a trough.
      if(cost>(enemy===!!n.defending&&n.round===1?2:1)&&role(u)!=='rider'&&!n.troughs.includes(pos))continue
-     const probe={...u,pos,ap:u.ap-cost}
+     const probe={...u,pos,ap:apAfterMove(u,cost)}
      for(const v of opponents){
        const hit=inRange(n,probe,v.pos)
        if(!hit&&cost>1&&!n.troughs.includes(pos))continue
@@ -550,9 +551,10 @@ export const hpLost=(b:Battle)=>b.received?.reduce((sum,r)=>sum+r.before-r.after
 export function damageSummary(b:Battle){
  return (b.received??[]).map(r=>r.name+' '+r.before+'→'+r.after+' HP').join(', ')
 }
-export function simulateBattle(deployment:Battle){
- let b=structuredClone(deployment)
- b.received=[]
+export function simulateBattle(current:Battle){
+ let b=structuredClone(current)
+ // A mid-round handoff keeps the damage ledger from manual play.
+ b.received??=[]
  b.deploying=false
  // No damage or arrivals for a dozen rounds means neither side can
  // reach a target. Break contact without fabricating casualties.

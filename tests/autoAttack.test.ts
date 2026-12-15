@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
-import {attackForecast,autoAttack} from '../src/autoAttack'
-import {act,cells,hpLost,nextRound,beginDefense,beginBattle,remaining,resolveBattle,result,woundedUnits} from '../src/battle'
+import {attackForecast,autoAttack,finishForecast} from '../src/autoAttack'
+import {act,cells,exercise,hpLost,nextRound,withdrawUnit,beginDefense,beginBattle,remaining,resolveBattle,result,woundedUnits} from '../src/battle'
 import {startCombat} from '../src/deployment'
 import {CAPITAL,deserialize,endTurn,initialState,serialize,visibleTiles,type State} from '../src/game'
 import {interceptScout} from '../src/movement'
@@ -168,19 +168,32 @@ it('matches a manual exchange including cover, prior wounds, XP and later healin
  b.cover=[55];b.hills=[];b.troughs=[]
  const [u,v]=b.squads
  u.pos=55;v.pos=56
- let manual=startCombat(b)
+ let manual=nextRound(act(startCombat(b),u.id,v.pos))
+ manual=act(manual,u.id,v.pos)
+ const mid=deserialize(serialize({...p,battle:manual})),before=serialize(mid)
+ expect(hpLost(manual)).toBeGreaterThan(0)
+ expect(manual.squads[0].ap).toBe(0)
+ const preview=finishForecast(mid)!
+ expect(serialize(mid)).toBe(before)
+ expect(preview.damage).toBe(hpLost(preview.battle)-hpLost(manual))
+ // The manual unit has already fired this round. The enemy acts next.
+ manual=nextRound(manual)
  for(let i=0;i<20&&!result(manual);i++){
    manual=act(manual,u.id,v.pos)
    if(!result(manual))manual=nextRound(manual)
  }
  const report=deserialize(serialize(autoAttack(p)))
  expect(result(manual)).toBe('Victory')
+ expect(preview.battle.squads).toEqual(manual.squads)
+ expect(preview.battle.received).toEqual(manual.received)
+ expect(preview.battle.round).toBe(manual.round)
  expect(report.battle!.squads).toEqual(manual.squads)
  expect(report.battle!.received).toEqual(manual.received)
  expect(hpLost(manual)).toBeGreaterThan(0)
  expect(manual.received).toEqual([expect.objectContaining({before:8,after:manual.squads[0].hp})])
  const n=deserialize(serialize(resolveBattle(report)))
  expect(n.realm.armies).toEqual(resolveBattle({...p,battle:manual}).realm.armies)
+ expect(n.realm.armies).toEqual(resolveBattle({...mid,battle:preview.battle}).realm.armies)
  const survivor=companyUnits(n.realm.armies[0])[0]
  expect(survivor.max-survivor.hp).toBe(2+hpLost(manual))
  const healed=companyUnits(endTurn(n).realm.armies[0])[0]
@@ -202,4 +215,49 @@ it('shows defensive damage by source, keeping garrison hits separate from compan
  const wounds=companyUnits(n.realm.armies[0]).reduce((total,u)=>total+u.max-u.hp,0)
  expect(wounds).toBe(hits.filter(r=>r.source===1).reduce((sum,r)=>sum+r.before-r.after,0))
  expect(n.log[0]).toContain(forecast.damage+' HP taken')
+})
+
+it('finishes a live defense only for the current attack and settles it once',()=>{
+ const s=initialState(42),f=force(s,{count:20})
+ s.incoming=[{force:f.id,tile:CAPITAL}]
+ const p=beginDefense(s)
+ expect(finishForecast(p)).toBeUndefined()
+ const mid={...p,battle:nextRound(startCombat(p.battle!))}
+ expect(finishForecast({...mid,incoming:[]})).toBeUndefined()
+ const preview=finishForecast(mid)!
+ expect(preview.battle.autoResolved).toBe(true)
+ expect(preview.outcome).toBe('Victory')
+ const report=deserialize(serialize({...mid,battle:preview.battle}))
+ expect(finishForecast(report)).toBeUndefined()
+ expect(report.incoming).toEqual(s.incoming)
+ const n=resolveBattle(report,undefined,namesFor(report))
+ expect(n.incoming).toBeUndefined()
+ expect(n.campaign.forces).toHaveLength(0)
+ expect(resolveBattle(n)).toBe(n)
+})
+
+it('can hand off at the reinforcement prompt without counting earlier casualties twice',()=>{
+ const s=initialState(42),f=force(s,{count:5})
+ s.troops=50
+ Object.assign(s.realm.armies[0],{count:45,roster:Array(45).fill('line')})
+ const p=beginBattle(s,f.tile,1),b=startCombat(p.battle!)
+ b.squads.shift()
+ const mid=nextRound(b)
+ expect(mid.reinforcing).toBe(true)
+ const preview=finishForecast({...p,battle:mid})!
+ expect(preview.battle.reserve).toBe(0)
+ expect(preview.battle.reinforcing).toBe(false)
+ expect(preview.lost).toBe(0)
+ expect(remaining(preview.battle)).toBe(40)
+ expect(mid.reserve).toBe(5)
+})
+
+it('can finish a practice battle while leaving withdrawn units safe',()=>{
+ const p=exercise(initialState(42),false,42,true),b=startCombat(p.battle!)
+ const mid=withdrawUnit(b,b.squads[0].id)
+ expect(mid.withdrawn).toHaveLength(1)
+ const preview=finishForecast({...p,battle:mid})!
+ expect(preview.battle.withdrawn).toEqual(mid.withdrawn)
+ expect(preview.battle.practice).toBe(true)
+ expect(preview.outcome).toBeTruthy()
 })

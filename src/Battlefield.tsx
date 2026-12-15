@@ -3,8 +3,8 @@ import {AutomatonPiece,AutomataRoster} from './AutomataRoster'
 import type {Automaton} from './automata'
 import {Piece} from './Piece'
 import {CombatGuide,MoveMarks,FieldTour,type TourStep} from './CombatGuide'
-import {autoAttack} from './autoAttack'
-import {AutoResolvePreview} from './AutoResolvePreview'
+import {autoAttack,finishForecast} from './autoAttack'
+import {AutoResolvePreview,FinishBattleDialog} from './AutoResolvePreview'
 import {deploymentWidth,canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage,openLayouts,differentLayout,terrainNotes,type OpenLayout} from './battleMap'
 import {kinds,companyUnits,unitLabel} from './roster'
@@ -12,7 +12,7 @@ import {apAfterMove,movementAP,commandTargets,grantMove,practiceBudget,squadCost
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useLayoutEffect,useRef,useState} from 'react'
-import {Shield,ShieldHalf,Mountain,Waves,Flag,Shuffle,ChevronRight} from 'lucide-react'
+import {FastForward,Shield,ShieldHalf,Mountain,Waves,Flag,Shuffle,ChevronRight} from 'lucide-react'
 import {arrivalTiles,fieldLimit,reinforce,reserveChoices,retreatCost,skipReserves,swapReserve,withdrawUnit,fortifiedCell,columns,maxRange,type Squad,maxHP,artilleryDeadZone,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,unitsLeft,unitMax,result,type Battle} from './battle'
 import {BattleReport} from './BattleReport'
 import {legendaryPerks,legendOf,rank,nextReward,perks,xpOf,total,specialties} from './experience'
@@ -177,6 +177,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const {beat,actor,board,caption,play,skip}=usePlayback()
  const b=beat?.before??state.battle!,outcome=beat?null:result(b)
  const [selected,pick]=useState(0),[leaving,confirm]=useState(false)
+ const [handoff,setHandoff]=useState<ReturnType<typeof finishForecast>>()
  const ours=b.squads.filter(u=>!u.enemy)
  const [reserveIndex,setReserveIndex]=useState(0)
  const [withdrawId,setWithdrawId]=useState(0)
@@ -300,8 +301,13 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  }}>
  <header><div><small>STEEL AND ALLOY · {b.defending?'DEFENSE':'COMPANY '+b.company}</small><h1>{b.defending&&'Defend '}{b.name} <span> / {b.layout??'Old rail yard'}</span></h1></div>
  <div className="round">{deploying?'Deployment':'Round '+b.round}<small>{actor?.enemy?'Enemy turn':outcome||'Your turn'}</small></div>
- {beat?<button onClick={skip}>Skip playback</button>:!b.defending&&<span title={costToLeave.shortfall}><button onClick={()=>confirm(true)} disabled={!!outcome||!!costToLeave.shortfall||!ours.length}>
- <Flag size={15}/> Retreat{costToLeave.gold>0&&<small>{costToLeave.gold} gold · {costToLeave.supplies} supplies</small>}</button></span>}</header>
+ {beat?<button onClick={skip}>Skip playback</button>:<div className="battle-actions">
+   {!deploying&&!outcome&&!leaving&&<button className="finish-battle" onClick={()=>setHandoff(finishForecast(state))}>
+     <FastForward size={16}/> Auto-resolve
+   </button>}
+   {!b.defending&&<span title={costToLeave.shortfall}><button onClick={()=>confirm(true)} disabled={!!outcome||!!costToLeave.shortfall||!ours.length}>
+     <Flag size={15}/> Retreat{costToLeave.gold>0&&<small>{costToLeave.gold} gold · {costToLeave.supplies} supplies</small>}</button></span>}
+ </div>}</header>
  <section className="arena" inert={!!beat}>
  <div className="field">
  <div className="balance"><span>Ironhaven · {ours.length}/{fieldLimit(b)} deployed {b.reserve>0&&'('+(unitsLeft(b)-ours.length)+' reserve)'}</span><span>{b.automata?'Automata':b.name==='Scout'?'Scout':b.force?'Field force':b.city?'Empire':'Village'} · {unitLabel(unitsLeft(b,true))} {b.reinforcements>0&&'('+Math.ceil(b.reinforcements/5)+' reserve)'}</span></div>
@@ -484,6 +490,10 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {b.log.slice(0,3).map((l,i)=><div className="dispatch" key={i}>{l}</div>)}</>}
  </aside>
  </section>
+ {handoff&&<FinishBattleDialog forecast={handoff} cancel={()=>setHandoff(undefined)} finish={()=>{
+   setHandoff(undefined)
+   update(handoff.battle)
+ }}/>}
  <dialog ref={nameDialog} className="combat-guide" aria-label="Rename unit">
   <form onSubmit={e=>{e.preventDefault();if(active)update(renameSquad(b,active.id,draft));nameDialog.current?.close()}}>
    <h2>Unit nickname</h2>
