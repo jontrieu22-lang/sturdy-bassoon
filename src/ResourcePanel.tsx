@@ -2,11 +2,12 @@ import type {ReactNode} from 'react'
 import {Flag,Pickaxe,Route} from 'lucide-react'
 import {roadBonus} from './campaign'
 import {Forecast} from './Forecast'
-import {CAPITAL,blocked,distance,facilities,facility,groundRoutes,influence,jobTitle,quote,restart,restartReason,rivalLand,startJob,tileById,type State,type Tile} from './game'
+import {CAPITAL,blocked,checkpointBuilder,distance,facilities,facility,groundRoutes,influence,jobTitle,quote,restart,restartReason,rivalLand,startJob,tileById,type State,type Tile} from './game'
 import {workingSite} from './mobilization'
-import {hasPioneer,pioneerName,pioneers} from './pioneers'
+import {armyRoutes} from './movement'
+import {pioneerName,pioneers} from './pioneers'
 import {hasTechnology} from './research'
-import {goldLead,claimPrice,claimReason,claimSite,developPlot,developmentPrice,extractionRate,improvements,openPlot,resourceLabels,roadIncrease,siteKinds,siteProduction,siteRate,siteTypes,type SiteKind} from './resourceSites'
+import {goldLead,claimPrice,claimReason,claimSite,developPlot,developmentPrice,extractionRate,improvements,openPlot,resourceLabels,roadIncrease,siteDefenders,siteKinds,siteProduction,siteRate,siteTypes,type SiteKind} from './resourceSites'
 import {buildSiteRoad,siteRoadQuote} from './towns'
 
 type Props={s:State,t:Tile,commit:(s:State)=>void,send:(unit:number)=>void,blueprint:ReactNode}
@@ -14,14 +15,24 @@ type Props={s:State,t:Tile,commit:(s:State)=>void,send:(unit:number)=>void,bluep
 function Claim({s,t,commit,send}:Props){
  const id=t.id,kind=s.resourceSites[id],rival=s.realm.frontier[id]
  const reason=claimReason(s,id)
- const route=!rival&&!influence(s,t)&&!hasPioneer(s,id)&&pioneers(s).flatMap(({unit})=>{
-   const cost=groundRoutes(s,unit).get(id)?.length
-   return cost?[{unit,cost}]:[]
- }).sort((a,b)=>a.cost-b.cost)[0]
+ const routes=[]
+ if(!rivalLand(s,t)&&!influence(s,t)&&!checkpointBuilder(s,id)&&!siteDefenders(s,id)){
+   const scout=pioneers(s).flatMap(({unit})=>{
+     const cost=groundRoutes(s,unit).get(id)?.length
+     return cost?[{unit,cost,name:pioneerName(s,unit)}]:[]
+   }).sort((a,b)=>a.cost-b.cost)[0]
+   const company=s.realm.armies.flatMap(a=>{
+     const cost=a.count>0&&a.roster?.includes('sapper')&&armyRoutes(s,a.id).get(id)?.cost
+     return cost?[{unit:a.id,cost,name:'Company '+a.id+' · Sappers'}]:[]
+   }).sort((a,b)=>a.cost-b.cost)[0]
+   if(scout)routes.push(scout)
+   if(company)routes.push(company)
+ }
  return <section className="relic resource-site">
    <b>+{siteRate(s,id,siteTypes[kind].base)} {resourceLabels[kind]}/turn</b>
-   <p>{rival?'Seizing this site ends your company’s march.':'Production starts immediately. Your Pioneer can leave.'}</p>
-   {reason&&route?<button className="crop" onClick={()=>send(route.unit)}>Send {pioneerName(s,route.unit)} · {route.cost} {route.cost===1?'move':'moves'}</button>:<>
+   <p>{rival?'Seizing this site ends your company’s march.':'Production starts immediately. Your unit can leave.'}</p>
+   {reason&&routes.length?routes.map(({unit,name,cost})=>
+     <button className="crop" key={unit} onClick={()=>send(unit)}>Send {name} · {cost} {cost===1?'move':'moves'}</button>):<>
      <button className="site-action" disabled={!!reason} onClick={()=>commit(claimSite(s,id))}><Flag size={16}/> {rival?'Seize':'Claim'} {siteTypes[kind].name.toLowerCase()} · {claimPrice} gold</button>
      {reason?<small>{reason}</small>:<Forecast s={s} next={claimSite(s,id)}/>}
    </>}
@@ -39,7 +50,7 @@ export function ResourceBrowser({s,kind,select,center}:BrowserProps){
  return <section className="resource-browser">
    <h3>Resource sites</h3>
    <div className="council-tabs">{siteKinds.map(k=><button key={k} aria-pressed={kind===k} className={kind===k?'active':''} onClick={()=>select(k)}>{resourceLabels[k]}</button>)}</div>
-   <p>Send a Pioneer to claim a neutral site for {claimPrice} gold. A working road adds 25%.</p>
+   <p>Send a Pioneer or a company with Sappers to claim a neutral site for {claimPrice} gold. A working road adds 25%.</p>
    <div className="front-grid">{sites.map(({id})=>{
      const owned=s.claims.includes(id),rival=s.realm.frontier[id]
      const occupied=owned&&!workingSite(s,id)

@@ -152,7 +152,7 @@ it('pays stores once for conquest, never on liberation or repeated claims',()=>{
  settleVillage(s,id,'Claimed')
  settleVillage(s,id,'Claimed')
  expect(s.explored.length).toBeGreaterThan(before)
- expect(s.explored.some(tile=>!visibleTiles(s).has(tile))).toBe(true)
+ expect(visibleTiles(s)).toEqual(new Set(s.explored))
  expect(s.realm.gold-gold).toBe(25)
  expect(s.stock.materials-materials).toBe(60)
  const home=s.campaign.rivals[0].home

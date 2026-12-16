@@ -4,15 +4,15 @@ import {contested,forceLabel,objectiveName,ownerName} from './campaign'
 import {squadSize} from './roster'
 
 // A known target can be under threat even when its attacker is in fog.
-// Only a current sighting reveals the company's tile, size or approach.
+// Every surveyed tile keeps reporting contacts after the scouting unit leaves.
 export function fieldReports(s:State){
- const seen=visibleTiles(s),known=new Set(s.explored)
+ const seen=visibleTiles(s)
  const orders=new Set(contested(s).map(f=>f.id))
  return s.campaign.forces.flatMap(f=>{
    if(f.patrol||s.campaign.rivals.some(r=>r.home===f.owner&&r.pact))return []
    const sighted=f.kind==='Core'||seen.has(f.tile)
    const returning=f.origin===f.goal
-   const target=!returning&&f.goal!==f.owner&&(orders.has(f.id)||(!!f.origin||sighted)&&known.has(f.goal)&&f.kind!=='Core'&&f.kind!=='Scout')
+   const target=!returning&&f.goal!==f.owner&&(orders.has(f.id)||(!!f.origin||sighted)&&seen.has(f.goal)&&f.kind!=='Core'&&f.kind!=='Scout')
    if(!sighted&&!target)return []
    const from=tileById(f.tile,s)!,to=tileById(target?f.goal:CAPITAL,s)!
    const range=distance(from,to)

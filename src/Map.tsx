@@ -11,7 +11,7 @@ import {landscape} from './game'
 import {markers} from './markers'
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps} from 'react'
 import * as T from 'three'
-import {facility,CAPITAL,world,tileById,distance,influence,visibleTiles,type Tile} from './game'
+import {facility,CAPITAL,world,tileById,distance,influence,type Tile} from './game'
 import type {MapCommand} from './Atlas'
 export type {MapCommand}
 const Atlas=lazy(()=>import('./Atlas').then(m=>({default:m.WorldMap})))
@@ -75,7 +75,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
    }
  }
  function rebuild(){
-   const {state:s,selected}=latest.current,seen=visibleTiles(s),known=new Set(s.explored),workers=new Set(pioneers(s).map(({p})=>p.tile))
+   const {state:s,selected}=latest.current,known=new Set(s.explored),workers=new Set(pioneers(s).map(({p})=>p.tile))
    meshes.forEach(m=>m.count=0);ids.length=0
    labels.splice(0).forEach(l=>l.node.remove())
    const links=new Map<string,string[]>()
@@ -85,13 +85,13 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      links.set(b,[...links.get(b)??[],a])
    }
    for(const t of world(s)){
-     const {x,z}=pos(t),charted=known.has(t.id),live=seen.has(t.id),sea=charted&&t.terrain==='water'
+     const {x,z}=pos(t),charted=known.has(t.id),sea=charted&&t.terrain==='water'
      const captured=s.realm.cities.includes(t.id)
      const n=(Math.sin(t.q*237+t.r*47+s.seed)*1271%1+1)%1
      const y=!charted?0:sea?.04:t.terrain==='ridge'?.48:.21+n*.12
      const poi=charted?s.resourceSites[t.id]:undefined
      const land=charted&&!poi?landscape(t):undefined
-     const base=!charted?0xb4a37f:!live?0x958871:land==='Forest'?0x588349:land?0xb5be59:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
+     const base=!charted?0xb4a37f:land==='Forest'?0x588349:land?0xb5be59:sea?0x388c99:t.terrain==='ruins'?0x887c68:t.terrain==='ridge'?0x998269:n<.35?0xb29c51:n<.75?0x96a15a:0x799451
      ids.push(t.id);add('tile',x,(y-.55)/2,z,1,y+.55,1,base)
      if(charted){
        for(const key of links.get(t.id)??[]){
@@ -382,7 +382,6 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          if(isRelic(landmark))node.classList.add('ancient')
          if(village?.status==='Occupied')node.classList.add('occupied')
          if(hostile)node.style.background='#832a22'
-         node.style.opacity=live?'1':'.72'
        }
        if(marks.units){
          const node=formationBadge(t.id,marks,(key,worker)=>latest.current.onToken(key,worker))

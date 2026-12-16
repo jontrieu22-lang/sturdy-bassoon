@@ -7,7 +7,7 @@ import {estate} from './provinces'
 import {townBuildings,localEconomy,newTown} from './townCity'
 import {workingSite} from './mobilization'
 import {siteProduction} from './resourceSites'
-import {CAPITAL,distance,tileById,visibleTiles,rivalLand,type State} from './game'
+import {CAPITAL,distance,tileById,discover,rivalLand,type State} from './game'
 import type {Village} from './realm'
 
 export const townNames=['Village','Township','Industrial town']
@@ -113,6 +113,6 @@ export function buildTown(s:State,id:string,work:TownWork,delegated=false){
  recordMilestones(n)
  remember(n,{tile:id,title:v.name+' · '+q.title,detail:q.benefit})
  if(!delegated)n.focusLocked=true
- n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
+ discover(n)
  return n
 }

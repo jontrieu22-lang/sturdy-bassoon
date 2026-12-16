@@ -13,7 +13,7 @@ import {recruitXP,pioneerPrice,pioneerTraining,buildWorks,capacityAt,cancelBatch
 
 type Props={s:State,commit:(next:State)=>void,local?:string}
 const eta=(turns:number)=>turns===1?'Next turn':isFinite(turns)?turns+' turns':'Paused'
-const description:Record<Role,string>={line:'Ranged infantry',rider:'Mobile flanker',battery:'Long-range support',sapper:'Armored builder',walker:'Heavy chassis · 2 armor',guard:'Fast clockwork infantry'}
+const description:Record<Role,string>={line:'Ranged infantry',rider:'Mobile flanker',battery:'Long-range support',sapper:'Claims sites & builds checkpoints',walker:'Heavy chassis · 2 armor',guard:'Fast clockwork infantry'}
 
 export function TrainingQueue({s,commit,local}:Props){
  const sites=local?[local]:[...new Set(s.mobilization.queue.map(b=>b.site))]

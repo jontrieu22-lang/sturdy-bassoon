@@ -1,5 +1,8 @@
 import {seededRandom} from './random'
 export const columns=11,cells=columns*11
+// Staggered elevated positions leave both deployment lanes and the center
+// of every formation open. The pair on the first plot anchors both flanks.
+export const towerPositions=[[2,3],[2,7],[3,1],[3,9],[2,0],[2,10],[3,4],[3,6]].map(([x,y])=>y*columns+x)
 export const range=(a:number,b:number)=>Math.abs(a%columns-b%columns)+Math.abs(Math.floor(a/columns)-Math.floor(b/columns))
 // Each row describes the interior between the two deployment lanes.
 // # wall, + cover, ^ height, ~ trough. Leave continuous routes along both flanks.

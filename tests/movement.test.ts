@@ -1,3 +1,5 @@
+import {visibleForce} from '../src/campaign'
+import {fieldReports} from '../src/intelligence'
 import {reserveStart} from './reserves'
 import {speed} from "../src/realm"
 import {expect,it,vi} from 'vitest'
@@ -86,10 +88,13 @@ it('requires a visible scout and enough movement for the whole intercept',()=>{
  s.realm.armies[0].spent=3
  expect(destinations(s,1).has('27,25')).toBe(false)
  expect(interceptScout(s,1,'27,25')).toBe(s)
- const hidden=scoutState('29,25')
- hidden.explored.push('29,25')
- expect(scoutApproach(hidden,hidden.realm.armies[0],'29,25')).toBeUndefined()
- expect(interceptScout(hidden,1,'29,25')).toBe(hidden)
+ const hidden=scoutState('29,24')
+ hidden.realm.armies[0].tile='27,25'
+ expect(scoutApproach(hidden,hidden.realm.armies[0],'29,24')).toBeUndefined()
+ expect(interceptScout(hidden,1,'29,24')).toBe(hidden)
+ hidden.explored.push('29,24')
+ expect(scoutApproach(hidden,hidden.realm.armies[0],'29,24')).toBeDefined()
+ expect(interceptScout(hidden,1,'29,24').battle?.target).toBe('29,24')
  const adjacent=scoutState('26,25')
  adjacent.realm.armies[0].spent=3
  const retreat=resolveBattle(interceptScout(adjacent,1,'26,25'),'Retreat')
@@ -107,4 +112,16 @@ it('converts old five-person scouts to one individual and persists wounds on ret
  const saved=deserialize(serialize(resolveBattle(battle,'Retreat')))
  const retry=interceptScout(saved,1,'26,25')
  expect(retry.battle!.squads.filter(u=>u.enemy)).toMatchObject([{nickname:'Scout',crew:1,hp:6}])
+})
+
+it('keeps live reports on explored ground after the Pioneer leaves and loses contact beyond it',()=>{
+ const s=deserialize(serialize(moveUnit(endTurn(moveUnit(initialState(42),0,'27,25')),0,CAPITAL)))
+ const scout={tile:'29,25',owner:'19,20',count:1,kind:'Scout' as const,id:s.campaign.serial++,goal:CAPITAL}
+ s.campaign.forces.push(scout)
+ expect(visibleForce(s,'29,25')).toBe(scout)
+ expect(fieldReports(s).find(f=>f.id===scout.id)?.contact).toBe('29,25')
+ scout.tile='0,0'
+ expect(visibleForce(s,'29,25')).toBeUndefined()
+ expect(visibleForce(s,'0,0')).toBeUndefined()
+ expect(fieldReports(s).find(f=>f.id===scout.id)?.contact).toBeUndefined()
 })

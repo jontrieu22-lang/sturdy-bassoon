@@ -419,3 +419,10 @@ div.estate{margin:9px 0}
 .move-hint .army-duty{font-size:14px;padding:5px;max-width:146px}
 .marshal-roster .pioneer-roster>small b{color:#ffdb93}
 @media(max-width:760px){.marshal-roster{grid-template-columns:1fr}.marshal-roster .pioneer-row>div{min-width:114px}.marshal-roster .army-duty{font-size:14px}}
+.pioneer-assignment{padding-bottom:8px}
+.pioneer-assignment .pioneer-row{flex-wrap:wrap}
+.pioneer-area{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pioneer-area label{display:grid;gap:4px;color:#c2d3c5;font:500 14px Barlow,sans-serif}
+.pioneer-area select{min-width:0;width:100%;border:1px solid #797250;border-radius:4px;padding:6px 4px;background:#10231f;color:#ffdea3;font:600 15px Barlow,sans-serif}
+.town-inspector .tower-health{color:#f2d49c;border-top:1px solid #6b614d;margin-top:5px;padding:5px 0}
+.town-inspector .tower-health button{margin:4px 0;font-size:15px}

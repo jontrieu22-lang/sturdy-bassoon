@@ -2,7 +2,7 @@ import {hasTechnology} from './research'
 import {CAPITAL,unlockedBuildings,buildingMaterials,district,cityPlans,startBuilding,type State} from './game'
 import {civiliansAt} from './manpower'
 import {localEconomy,townAt,newTown,manageTown,localPlans} from './townCity'
-import {watchtower,towerMaterials,planAt,buildingType,reservePlot,legacyDeckCost,expansionCost,cityFloors,ringStart,isCenter,buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
+import {watchtower,watchtowers,repairPerHP,towerMaterials,planAt,buildingType,reservePlot,legacyDeckCost,expansionCost,cityFloors,ringStart,isCenter,buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
 
 // Construction uses the local population after enlistment. Preview the exact
 // loss, including any crews that will stop working and the current tax policy.
@@ -29,6 +29,21 @@ export function settlement(s:State,id:string){
  const cost=expansionCost(floors.length)
  const required=home?270:120
  return {home,plans,plots,ground,floors,capacity,cost,upperPlots,deck,raised,filled,required,c,population,workers:Math.floor(population/(home?90:60)),layout}
+}
+
+export function repairTower(s:State,id:string,key:number,slot:number){
+ const v=townAt(s,id)
+ if(s.battle||s.incoming?.length||s.campaign.result||id!==CAPITAL&&(!v?.level||v.status!=='Claimed')||![0,1].includes(slot))return s
+ const tower=watchtowers(settlement(s,id).c).find(t=>t.key===key)
+ if(!tower||tower.next)return s
+ const price=(tower.max-tower.hp[slot])*repairPerHP
+ if(!price||s.stock.materials<price)return s
+ const n=structuredClone(s),lot=settlement(n,id).c.development!.lots[key]
+ lot.towerHP=tower.hp.slice()
+ lot.towerHP[slot]=tower.max
+ n.stock.materials-=price
+ n.log=['Watchtower repaired at '+id+' · −'+price+' materials.',...n.log].slice(0,30)
+ return n
 }
 
 export function develop(s:State,id:string,i:number,action:'build'|'upgrade'|'assign'|'release',plot?:number){

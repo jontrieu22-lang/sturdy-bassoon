@@ -3,7 +3,7 @@ export const residentsPerPoint=60
 export const populationWork=(population:number)=>Math.floor(population/residentsPerPoint)
 
 // Plots are local to a settlement. Plan indices remain stable across old saves.
-type Improvement={plot:number,level:number,work?:number,copyOf?:number,recovery?:number}
+type Improvement={plot:number,level:number,work?:number,copyOf?:number,recovery?:number,towerHP?:number[]}
 export type Development={floors?:number,queue?:number[],lots:Record<number,Improvement>,staff:number[]}
 export type Site={development?:Development,progress:number[],active:number}
 export type Plan=readonly [string,number,string]
@@ -50,7 +50,9 @@ function copyIndex(deck:number,plot:number){
  return id>=watchtower?id+1:id
 }
 export const towerMaterials=100,towerUpkeep=2,guardTurns=2
-const towerPlan:Plan=['Watchtower',40,'2 local Musketeers · '+towerUpkeep+' gold upkeep per turn']
+export const towerMax=(level:number)=>10+2*(level-1)
+export const repairPerHP=5
+const towerPlan:Plan=['Watchtower',40,'2 fixed towers · Musketeer fire with +1 range · '+towerUpkeep+' gold upkeep per turn']
 export const recipe=(c:Site,i:number)=>c.development?.lots[i]?.copyOf??i
 export function planAt(c:Site,plans:readonly Plan[],i:number):Plan{
  if(plans[i]===deckPlan&&c.development?.floors){
@@ -64,14 +66,15 @@ export function buildingType(c:Site,i:number,deck:number){
  const plan=recipe(c,i)
  return plan!==watchtower&&plan>=ringStart(deck)?plan-ringStart(deck):plan
 }
-// Each completed tower owns its guards. Negative battle sources below -1
-// keep them separate from militia, reserves and deployable companies.
+// A plot owns two separate structures. Old guard recovery timers finish
+// normally until that plot first takes part in a fixed-tower defense.
 export function watchtowers(c?:Site){
  return Object.entries(c?.development?.lots??{}).flatMap(([key,lot])=>{
    if(lot.copyOf!==watchtower||!lot.level)return []
-   const capacity=lot.level+1,turns=lot.recovery??0
-   const ready=capacity-Math.ceil(turns/guardTurns)
-   return [{lot,source:-2-lot.plot,capacity,ready,next:turns?(turns-1)%guardTurns+1:0,key:Number(key)}]
+   const max=towerMax(lot.level),turns=lot.recovery??0
+   const legacyReady=lot.level+1-Math.ceil(turns/guardTurns)
+   const hp=lot.towerHP??[legacyReady>0?max:0,legacyReady>1?max:0]
+   return [{lot,source:-2-lot.plot,hp,max,ready:hp.filter(Boolean).length,next:turns?(turns-1)%guardTurns+1:0,key:Number(key)}]
  })
 }
 export function recoverGuards(c?:Site){
@@ -205,7 +208,11 @@ export function advanceConstruction(c:Site,plans:readonly Plan[],production:numb
    if(level){
      const lot=c.development!.lots[i]
      if(work<total)lot.work=work
-     else {lot.level++;delete lot.work}
+     else {
+       if(lot.towerHP)lot.towerHP=lot.towerHP.map(hp=>hp?hp+towerMax(level+1)-towerMax(level):0)
+       lot.level++
+       delete lot.work
+     }
    }else{
      c.progress[i]=work
      if(work===total&&c.development?.lots[i])c.development.lots[i].level=1
@@ -274,6 +281,8 @@ export function validateDevelopment(c:Site,base:readonly Plan[],ground:number[])
       (lot.work!==undefined&&(!upgradeCosts[lot.level-1]||!Number.isInteger(lot.work)||lot.work<0||lot.work>=upgradeCosts[lot.level-1].production)))throw Error('Invalid building')
    if(lot.recovery!==undefined&&(lot.copyOf!==watchtower||!lot.level||!Number.isInteger(lot.recovery)||
       lot.recovery<1||lot.recovery>(lot.level+1)*guardTurns))throw Error('Invalid tower recovery')
+   if(lot.towerHP!==undefined&&(lot.copyOf!==watchtower||!lot.level||lot.recovery!==undefined||
+      !Array.isArray(lot.towerHP)||lot.towerHP.length!==2||lot.towerHP.some(hp=>!Number.isInteger(hp)||hp<0||hp>towerMax(lot.level))))throw Error('Invalid tower health')
    used.add(lot.plot)
  }
  if(!c.progress.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&(v===0||

@@ -46,7 +46,7 @@ import { createRoot } from 'react-dom/client';
 import { Factory, Cpu, Users, Zap, Box, Droplets, Flag, X, Plus, Check, Save, RotateCcw, BookOpen, Shield, Pickaxe, Radio, Crosshair, Home, Compass, Minus, Eye, EyeOff, Navigation } from 'lucide-react';
 import { WorldMap, type MapCommand } from './Map';
 import { CouncilPanel } from './CouncilPanel';
-import { pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, jobTitle, district, availableBuildings, cityPlans, built, priorities, initialState, tileById, CAPITAL, influence, visibleTiles, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
+import { pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, jobTitle, district, availableBuildings, cityPlans, built, priorities, initialState, tileById, CAPITAL, influence, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
@@ -115,7 +115,7 @@ function App(){
  }
  useEffect(()=>{commit(loaded.state)},[])
  useEffect(()=>{if(!note)return;const timer=setTimeout(()=>tell(''),4500);return()=>clearTimeout(timer)},[note])
- const r=s.realm,t=tileById(id,s)!,seen=visibleTiles(s),known=s.explored.includes(id),rate=income(s),a=r.armies.find(v=>v.id===army)
+ const r=s.realm,t=tileById(id,s)!,known=s.explored.includes(id),rate=income(s),a=r.armies.find(v=>v.id===army)
  const mutate=(fn:(n:State)=>void)=>{const n=structuredClone(s);fn(n);commit(n)}
  const visit=(key:string)=>{select(key);open('Sector')}
  const center=(key:string)=>{visit(key);focus('selection')}
@@ -149,7 +149,7 @@ function App(){
  }).sort((a,b)=>Number(b.company.id===army)-Number(a.company.id===army)||a.cost-b.cost):[]
  const nearby=village||enemy||contact?r.armies.filter(u=>distance(tileById(u.tile,s)!,t)===1):[]
  const attacker=nearby.find(u=>u.id===army)??nearby.find(u=>u.spent<speed(s,u))??nearby[0]
- const suggestion=workers.find(({p})=>!claimReason(s,p.tile))?.p.tile
+ const suggestion=[...workers.map(({p})=>p.tile),...r.armies.filter(a=>a.roster?.includes('sapper')).map(a=>a.tile)].find(key=>!claimReason(s,key))
  const d=district(s),c=s.city,active=c.active
  const turns=(i:number)=>{
    const {total,done}=workOrder(c,cityPlans,i)
@@ -214,7 +214,7 @@ function App(){
        const next=orderMove(moving,key)
        select(key)
        if(next.campaign.sites[key]||next.resourceSites[key]||moving>0&&occupants(next,key).companies.length>1)visit(key)
-       else if(moving>0&&(next.realm.villages[key]?.status==="Claimed"||next.realm.armies.find(u=>u.id===moving)?.roster?.includes('sapper')&&!blocked(next,'outpost',key)))visit(key)
+       else if(moving>0&&(next.realm.villages[key]?.status==="Claimed"||next.realm.armies.find(u=>u.id===moving)?.roster?.includes('sapper')&&(facility(tileById(key,next)!)||!blocked(next,'outpost',key))))visit(key)
        else if(moving<=0&&(facility(tileById(key,next)!)||!blocked(next,'outpost',key)))visit(key)
      }else{
        aim(null)
@@ -243,8 +243,9 @@ function App(){
    return <Modal key={force.id} title={'Defend '+name+'?'}>
      <p>Turn {s.turn} · {tile} · {s.incoming!.length} engagement{s.incoming!.length===1?'':'s'} pending</p>
      <div className="defense-line"><Swords/><div><b>{force.owner?ownerName(force.owner)+' ':''}{force.kind}</b><br/>{unitLabel(force.units?.length??Math.ceil(force.count/squadSize))} attacking from {force.tile}</div></div>
-     <div className="defense-line"><Castle/><div><b>Defending {name}</b><br/>{[...defenders.map(a=>'Company '+a.id+' ('+unitLabel(companyUnits(a).length)+')'),base?unitLabel(guards)+' in garrison':'',towerGuards?unitLabel(towerGuards)+' from Watchtowers':''].filter(Boolean).join(' · ')}</div></div>
+     <div className="defense-line"><Castle/><div><b>Defending {name}</b><br/>{[...defenders.map(a=>'Company '+a.id+' ('+unitLabel(companyUnits(a).length)+')'),base?unitLabel(guards)+' in garrison':'',towerGuards?towerGuards+' fixed watchtower'+(towerGuards===1?'':'s'):''].filter(Boolean).join(' · ')}</div></div>
      <p>{advantage(fortified,true)}{pass&&defenders.length>0&&' · Ridge boosts company strength by 40%'}</p>
+     {towerGuards>0&&<p>Watchtowers · {incoming.emplacements.map(t=>t.health+'/'+t.max).join(' · ')} HP. Fixed on high ground. Damage persists after battle.</p>}
      <p>Set your formation and fight to the finish. No retreat during a defense.</p>
      <GarrisonOrders s={s} commit={commit}/>
      <AutoResolvePreview state={prepared}/>
@@ -306,8 +307,9 @@ function App(){
  }} selected={id} command={command} disabled={windowOpen} onSelect={clickTile}/>
  {moving!==null&&<div className="move-hint"><b>{moving>0&&a?'Company '+moving+' · '+mobility(s,a):pioneerName(s,moving)+' · '+pioneer(s,moving)?.moves+'/'+pioneerMoves(s)+' moves'}</b>
  {moving>0&&a&&s.council.marshal.mode==='automate'&&<DutySelect s={s} a={a} commit={next=>{commit(next);aim(moving)}}/>}
- {moving<=0&&scouting(s)&&s.council.marshal.mode==='automate'&&<PioneerSwitch s={s} unit={moving} commit={next=>{commit(next);aim(moving)}}/>}
+ {moving<=0&&(pioneer(s,moving)?.steward?s.council.steward.mode==='automate':scouting(s)&&s.council.marshal.mode==='automate')&&<PioneerSwitch s={s} unit={moving} commit={next=>{commit(next);aim(moving)}}/>}
  <span>{targets.size?moving<=0?`Reach a neutral site · Claim for ${claimPrice} gold`:'Choose a tile · numbers show move cost · ⚔ engage':'No moves available'}</span>
+ {moving<=0&&<button onClick={()=>open('Pioneers')}>Orders</button>}
  <button onClick={()=>visit(id)}>Inspect</button><button onClick={()=>aim(null)}>Cancel</button></div>}
  {moving!==null&&moving>0&&a&&<ArmyPreview s={s} a={a} companies={stack.companies} select={unit=>choose(id,unit)}/>}
  <div className="chart-overlay"/>
@@ -322,7 +324,7 @@ function App(){
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={s.campaign.camps[key]?.count?'#ff482c':r.villages[key]?.installation?'#ffcb42':influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?factionAt(rivalOwner(s,v)??'')?.color??'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {reports.map(report=>{const v=tileById(report.tile,s)!;return <circle key={report.id} cx={v.q+.5} cy={v.r+.5} r="1.65" stroke="#ff795d" fill="none" strokeWidth=".65"/>})}
  {[CAPITAL,id,...workers.map(({p})=>p.tile)].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===1?2:1} fill={i===0?'gold':i===1?'none':'white'} stroke={i===1?'#fff':'none'} strokeWidth=".4"/>})}</svg>
- {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {seen.has(id)?'IN SIGHT':known?'CHARTED':'UNKNOWN'}</small>
+ {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {known?'IN SIGHT':'UNKNOWN'}</small>
  {reports.filter(f=>f.tile===id).map(f=><p key={f.id}><b>⚔ {f.source} · {f.order} {f.location}</b><br/>{f.detail}{f.contact&&f.contact!==id&&<button onClick={()=>center(f.contact!)}>Locate force →</button>}</p>)}
  {patrol&&<PatrolNotice council={()=>open('Council')} s={s} f={patrol} commit={commit} center={center}/>}
  {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {forceLabel(contact)}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>
@@ -396,7 +398,7 @@ function App(){
  }}/>}
  {s.outposts.includes(id)&&<p>Checkpoint · −4 gold per turn</p>}
  {conditions&&stack.companies.length>0&&<p>{conditions.zone} · {conditions.effect}{!conditions.percent&&' · Normal wages'}</p>}
- {!village&&seen.has(id)&&!['water','ridge'].includes(t.terrain)&&(!rivalLand(s,t)||influence(s,t))&&
+ {!village&&known&&!['water','ridge'].includes(t.terrain)&&(!rivalLand(s,t)||influence(s,t))&&
    checkpointBuilder(s,id)&&id!==CAPITAL&&!s.outposts.includes(id)&&!r.cities.includes(id)&&
    (poi||t.resource||site?<details><summary>Military checkpoint</summary>{project('outpost',id)}</details>:project('outpost',id))}
   {enemy&&<><p><b>Held by {ownerName(controller(s,id))}</b> · {garrison(s,id)/squadSize} defenders{garrison(s,id)<60?' · Siege damage':''}<br/>{factionAt(controller(s,id))?.doctrine} Expands every four turns.</p><CapitalNote id={id}/>{engage}</>}</aside>}
@@ -408,7 +410,7 @@ function App(){
  </main>
  {pending&&pendingCompany&&confirmEncounter(pending.target,pendingCompany)}
  {panel&&panel!=='Sector'&&<Modal title={panel==='Town'?village?.name??t.name??panel:panel} wide onClose={close}>
- {panel==='Pioneers'&&<PioneerRoster s={s} commit={commit} council={()=>open('Council')} locate={unit=>{
+ {panel==='Pioneers'&&<PioneerRoster s={s} selected={id} commit={commit} council={()=>open('Council')} locate={unit=>{
    choose(pioneer(s,unit)!.tile,unit);focus('selection')
  }}/>}
  {panel==='Treasury'&&<><button onClick={()=>showResources('gold')}>Gold sites</button><Treasury s={s} commit={commit}/></>}
@@ -443,7 +445,7 @@ function App(){
  {orders}</>}
  {panel==='Research'&&<><button onClick={()=>showResources('data')}>Knowledge sites</button><ResearchPanel s={s} commit={commit}/>{s.extractors.length>0&&s.tech<3&&<><h3>Extraction refinements</h3>{project('research')}</>}{orders}</>}
  {panel==='Armies'&&<>
- {s.turn<=5&&s.frontierMap&&r.armies[0]?.id===1&&<div className="relic"><b>Expeditionary company</b><p>Move alongside a village to engage. A company with Sappers can also build checkpoints.</p>
+ {s.turn<=5&&s.frontierMap&&r.armies[0]?.id===1&&<div className="relic"><b>Expeditionary company</b><p>Move alongside a village to engage. Sappers can also claim sites, restart facilities and build checkpoints.</p>
  <button onClick={()=>{const u=r.armies[0];choose(u.tile,u.id);focus('selection')}}>Command Company {r.armies[0].id}</button></div>}
  {assembler}
  {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {unitLabel(companyUnits(u).length)} · {strength(s,u)} strength · {mobility(s,u)} · {pace(s,u)}</h3>
@@ -460,7 +462,7 @@ function App(){
  <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Field officer assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign field officer · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
- {panel==='Council'&&<>{suggestion&&<div className="line">Claim the site at {suggestion} for {claimPrice} gold.<button onClick={()=>center(suggestion)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
+ {panel==='Council'&&<>{suggestion&&<div className="line">Claim the site at {suggestion} for {claimPrice} gold.<button onClick={()=>center(suggestion)}>Review site</button></div>}<CouncilPanel state={s} selected={id} onChange={commit}/></>}
  {panel==='Orders'&&<><TrainingQueue s={s} commit={commit}/><p>{s.jobs.length}/{hasTechnology(s,'mass-production')?5:4} crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
  {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, rivals and milestones</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · Build your company</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>window.open('?battle=automata','_blank','noopener')}>Practice · Automata cyborgs</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Move a Pioneer onto a neutral resource site. Pay {claimPrice} gold to start production. Open Economy to find sites. Roads boost output by 25%.</p><p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
  {panel==='New world'&&<><p>Replace this world with a new 50 × 50 map? Compete with five empires for 28 villages. Eight raider camps guard the frontier.</p><button onClick={()=>{commit(initialState());pick(0);select(CAPITAL);focus('home');close()}}>Replace world</button></>}

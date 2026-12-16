@@ -5,8 +5,8 @@ import {Forecast} from './Forecast'
 import {CAPITAL,buildingMaterials,civicCost,unlockedBuildings,buildingPaths,district,income,type State} from './game'
 import {goldRate} from './realm'
 import {capacityAt} from './mobilization'
-import {watchtower,watchtowers,towerMaterials,towerUpkeep,guardTurns,buildingType,planAt,levelAt,ringStart,isCenter,floorOf,upperFloor,streetPlot,upperPlans,buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
-import {changeConstruction,develop,settlement,production} from './construction'
+import {watchtower,watchtowers,towerMaterials,towerUpkeep,repairPerHP,buildingType,planAt,levelAt,ringStart,isCenter,floorOf,upperFloor,streetPlot,upperPlans,buildQueue,populationWork,residentsPerPoint,bonusText,districts,output,upgradeCosts,workOrder} from './development'
+import {changeConstruction,repairTower,develop,settlement,production} from './construction'
 import {Townscape} from './Townscape'
 
 const icons=[Wheat,Factory,BookOpen,Compass,Store,Coins,Shield]
@@ -72,7 +72,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    const unlock=path?.[path.indexOf(kind)+1]
    return <button key={j} disabled={s===next} onClick={()=>modal(next)}>
     <b><Icon size={18}/>{name}{placed>0&&<em>{placed} placed</em>}</b><span>{benefitFor(j,true)}</span>
-    {j===watchtower&&<small>{cost} production · Replaces one loss every {guardTurns} turns</small>}
+    {j===watchtower&&<small>{cost} production · Damage persists until repaired{count(watchtower)>=4?' · Eight towers fit on the field. Extra towers fill vacant slots in future battles.':''}</small>}
     {unlock!==undefined&&!recipes.includes(unlock)&&<small>Unlocks {plans[unlock][0]}</small>}
     <strong>{queue.length?'Queue · ~':'Build · ~'}{turns(ahead+cost)} · {materials?materials+' materials':'No upfront cost'}</strong>
     {materials>s.stock.materials?<small>Need {materials-s.stock.materials} more materials</small>:materials>0&&<Forecast s={s} next={next}/>}
@@ -88,9 +88,18 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    return <div className="town-inspector">
     <div><b>{name}{level?' · Level '+level:''}</b>
     {tower?<>
-     <span>{tower.ready} / {tower.capacity} Musketeers ready · {towerUpkeep} gold per turn</span>
-     <small>Defends this settlement only. {level<3?'Upgrade for one more Musketeer.':''}</small>
-     <small>{tower.next?'Next replacement in '+tower.next+(tower.next===1?' turn':' turns'):'Replaces one lost Musketeer every '+guardTurns+' turns.'}</small>
+     <span>{tower.ready} / 2 towers ready · {towerUpkeep} gold per turn</span>
+     <small>Fixed Musketeer fire · 5 tiles. {level<3?'Upgrade for +2 max HP per tower.':''}</small>
+     {tower.hp.map((hp,slot)=>{
+       const price=(tower.max-hp)*repairPerHP
+       return <div className="tower-health" key={slot}>
+         <span>Tower {slot+1} · {hp}/{tower.max} HP</span>
+         {!!price&&!tower.next&&<button disabled={s.stock.materials<price} onClick={()=>modal(repairTower(s,id,i,slot))}>
+           {hp?'Repair':'Rebuild'} tower {slot+1} · {price} materials
+         </button>}
+       </div>
+     })}
+     <small>{tower.next?'Legacy replacement in '+tower.next+' turns':'Damage carries over. Repairs cost '+repairPerHP+' materials per HP.'}</small>
     </>:<span>{benefit}</span>}
     {level>0&&!tower&&<small>Each crew or extra level adds {bonusText(name)} per turn.</small>}
     {level>0&&home&&name==='Workshop'&&hasTechnology(s,'steam')&&<small>Steam Power · +{2*(automated?level:assigned)} production</small>}

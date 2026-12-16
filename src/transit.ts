@@ -1,5 +1,5 @@
 import {connected} from './campaign'
-import {CAPITAL,visibleTiles,type State} from './game'
+import {CAPITAL,discover,type State} from './game'
 import {civiliansAt,changePopulation} from './manpower'
 import {centers,siteName} from './mobilization'
 import {hasTechnology} from './research'
@@ -44,7 +44,7 @@ export function transferByRail(s:State,unit:number,to:string){
  const n=structuredClone(s),a=n.realm.armies.find(a=>a.id===unit)!
  a.tile=to
  a.spent=99
- n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
+ discover(n)
  n.log=['Company '+unit+' arrived by rail at '+siteName(n,to),...n.log].slice(0,30)
  return n
 }

@@ -7,7 +7,7 @@ import {recordVeterans,remember} from './legacy'
 import {hasTechnology,recoverBlueprint} from './research'
 import {takeCommand} from './assignments'
 import {defeatForce,safeDefenses,battleForce,campBounty,forceLabel,incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,forceRoster,breakPact,patrolReward,visibleForce,commander} from './campaign'
-import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
+import {initialState,distance,tileById,discover,world,CAPITAL,type State} from './game'
 import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
 
 import {hasLegend,earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
@@ -16,6 +16,7 @@ export {rotation,squadSize,maxHP}
 import {range,battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
 export {range,columns,cells}
 export type Squad=Honors & {
+ towerMax?:number,
  moved?:boolean,courierUsed?:boolean,pathfinderUsed?:boolean,firstAttackSpent?:boolean,
  recovered?:boolean,shieldUsed?:boolean,barrageUsed?:boolean,commandRound?:number,
  automaton?:Automaton,arrived?:boolean,commandUsed?:boolean,commandMove?:boolean,standUsed?:boolean,source?:number,gains?:Gains,contributors?:number[],crew?:number,built?:boolean,xp?:number[],role?:Role,attacked?:boolean,holding?:boolean,id:number,enemy:boolean,pos:number,hp:number,ap:number}
@@ -23,7 +24,9 @@ export type DamageRecord={id:number,name:string,source?:number,before:number,aft
 export type Battle={
  automata?:boolean,
  received?:DamageRecord[],
- // Company ids are positive. Zero denotes reserves, −1 militia, and lower IDs tower guards.
+ // Company ids are positive. Zero denotes reserves, −1 militia and lower IDs plots.
+ // Keep the original slot even after a tower is removed from the field.
+ towerIds?:{id:number,source:number,slot:number}[],
  reinforcing?:boolean,withdrawn?:Squad[],
  autoResolved?:boolean,defending?:boolean,waitingSources?:number[],initialUnits?:number,initialEnemies?:number,
  equipmentArmor?:number;doctrines?:string[];
@@ -93,7 +96,7 @@ function drawUnit(b:Battle,enemy:boolean,pos:number,size=squadSize){
 }
 export function survivorRoster(b:Battle){return b.squads.concat(b.withdrawn??[])}
 export function fieldLimit(b:Battle){return 8-(b.withdrawn?.length??0)}
-function deployedCount(b:Battle){return b.squads.filter(u=>!u.enemy).length}
+function deployedCount(b:Battle){return b.squads.filter(u=>!u.enemy&&!u.towerMax).length}
 export function retreatCost(s:State){
  const b=s.battle!
  const count=b.deploying||b.practice?0:deployedCount(b)
@@ -128,11 +131,11 @@ function takeReserve(b:Battle,group:ReturnType<typeof reserveChoices>[number],po
 }
 export function swapReserve(b:Battle,id:number,index:number){
  const old=b.squads.find(u=>!u.enemy&&u.id===id),group=reserveChoices(b)[index]
- if(!b.deploying||!old||!group)return b
+ if(!b.deploying||!old||old.towerMax||!group)return b
  const n=structuredClone(b)
  n.squads=n.squads.filter(u=>u.id!==id)
  const incoming=takeReserve(n,group,old.pos)
- if(n.squads.some(u=>!u.enemy&&!canPlace(n,u.pos,u)))return b
+ if(n.squads.some(u=>!u.enemy&&!u.towerMax&&!canPlace(n,u.pos,u)))return b
  incoming.ap=roles[group.kind].ap+(b.defending?0:1)
  const {regiment,nickname,specialty,perks,legend,secondLegend}=old
  n.waitingHonors??=Array(n.reserve).fill(null)
@@ -206,7 +209,7 @@ function mobilize(b:Battle,contact?:Force){
 export function beginDefense(s:State){
  const attack=incomingAttack(s)
  if(!attack||s.battle||s.campaign.result)return s
- const {defenders,base,capital,force,fortified,pass,tile,name,towers}=attack
+ const {defenders,base,capital,force,fortified,pass,tile,name,emplacements}=attack
  const waiting:Role[]=[],waitingSources:number[]=[],waitingXP:number[]=[],waitingWounds:number[]=[],waitingHonors:(Honors|null)[]=[]
  const commands:NonNullable<Battle['commands']>={}
  for(const a of defenders){
@@ -225,8 +228,7 @@ export function beginDefense(s:State){
  }
  guards(ready,0)
  guards(base-ready,-1)
- for(const t of towers)guards(t.ready*squadSize,t.source)
- if(!waiting.length)return s
+ if(!waiting.length&&!emplacements.length)return s
  const terrain=battlefield(s.seed+Math.imul(s.battleNumber??0,0x9e3779b1)+s.turn+force.id,fortified)
  // Player formation controls stay on the left, including the fortified deployment lanes.
  if(fortified)for(const key of ['cover','walls','troughs','hills'] as const)
@@ -238,6 +240,15 @@ export function beginDefense(s:State){
    doctrines:s.research.completed.slice(),researchAbilities:['combined-arms','siegecraft','ai'].filter(id=>hasTechnology(s,id)),usedResearchAbilities:[],
    log:['Hold '+name+' against the '+force.kind+'.']}
  mobilize(b,force)
+ b.towerIds=emplacements.map(({health,max,source,slot,pos})=>{
+   const id=b.serial++
+   // The high ground is real terrain. A ruined tower leaves a usable hill.
+   b.walls=b.walls.filter(p=>p!==pos&&p!==pos+1)
+   for(const key of ['cover','troughs'] as const)b[key]=b[key].filter(p=>p!==pos)
+   if(!b.hills.includes(pos))b.hills.push(pos)
+   b.squads.push({id,source,pos,enemy:false,role:'line',crew:squadSize,hp:health,towerMax:max,ap:roles.line.ap})
+   return {id,source,slot}
+ })
  b.initialUnits=unitsLeft(b)
  return {...s,battle:b,battleNumber:(s.battleNumber??0)+1}
 }
@@ -290,6 +301,7 @@ export function role(u:Squad){return u.role??'line'}
 const callsigns=['Kestrel','Hearth','Falcon','Forge','Ember','Rook','Copper','Storm']
 export const callsign=(id:number)=>callsigns[id-1]??('Reserve '+id)
 export function squadName(u:Squad){
+ if(u.towerMax)return 'Watchtower '+String.fromCharCode(65+u.pos%columns)+(1+Math.floor(u.pos/columns))
  if(u.automaton)return automata[u.automaton].name
  if(u.enemy)return u.nickname||roles[role(u)].name
  const number=u.regiment??u.id
@@ -298,7 +310,7 @@ export function squadName(u:Squad){
 export function isVeteran(u:Squad){
  return xpOf(u)>=50
 }
-export const unitMax=(u:Squad)=>u.automaton?automatonHP(u.automaton):healthCap(role(u),xpOf(u))
+export const unitMax=(u:Squad)=>u.towerMax??(u.automaton?automatonHP(u.automaton):healthCap(role(u),xpOf(u)))
 export function renameSquad(b:Battle,id:number,name:string):Battle{
  const nickname=name.trim().slice(0,22)
  if(!nickname||result(b)||!b.squads.some(u=>u.id===id&&!u.enemy&&isVeteran(u)))return b
@@ -312,7 +324,7 @@ export function armorValue(b:Battle,u:Squad){
  const equipment=u.enemy?0:b.commands?.[u.source??0]?.armor??b.equipmentArmor??0
  return Math.min(3,2*Number(role(u)==='walker')+ancientBonus(b,u)+Number(role(u)==='sapper')+Number(u.specialty==='Sentinel')+equipment+Number(equipment>0&&doctrine(b,'armor-1')))
 }
-export function stride(b:Battle,u:Squad){return Math.max(1,roles[role(u)].move+ancientBonus(b,u)+Number(!u.enemy&&(role(u)==='rider'&&doctrine(b,'cavalry-drill')||role(u)==='battery'&&doctrine(b,'artillery-deployment')))+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
+export function stride(b:Battle,u:Squad){return u.towerMax?0:Math.max(1,roles[role(u)].move+ancientBonus(b,u)+Number(!u.enemy&&(role(u)==='rider'&&doctrine(b,'cavalry-drill')||role(u)==='battery'&&doctrine(b,'artillery-deployment')))+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
 function shotPath(p:number,q:number){
  const tiles:number[]=[]
  const dx=q%columns-p%columns,dy=Math.floor(q/columns)-Math.floor(p/columns)
@@ -339,6 +351,7 @@ export function inRange(b:Battle,u:Squad,pos:number){
 }
 export function canAct(b:Battle,u:Squad){
  if(u.holding)return false
+ if(u.towerMax)return b.squads.some(v=>v.enemy&&inRange(b,u,v.pos))
  return movementAP(u)>0||(role(u)==='rider'&&!u.attacked&&b.squads.some(v=>v.enemy!==u.enemy&&inRange(b,u,v.pos)))
 }
 export function forecast(b:Battle,u:Squad,v:Squad){
@@ -437,7 +450,7 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[],mode:'normal'|'overwatch'
    const hit=entries.find(r=>r.id===v.id)
    if(hit)hit.after=after
    else{
-     const name=(v.source??0)<-1?'Watchtower '+v.id:v.source===-1?'Militia '+v.id:v.source===0?'Reserve '+v.id:squadName(v)
+     const name=v.towerMax?squadName(v):(v.source??0)<-1?'Watchtower '+v.id:v.source===-1?'Militia '+v.id:v.source===0?'Reserve '+v.id:squadName(v)
      entries.push({id:v.id,name,source:v.source,before:v.hp,after})
    }
  }
@@ -445,11 +458,11 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[],mode:'normal'|'overwatch'
  b.log=[squadName(u)+' hit '+squadName(v)+' for '+loss+(lastStand?' · Last Stand!':v.hp?'.':' · unit lost.')+(stripsCover?' '+coverChange+'.':'')+(recover?' Resilient +2 HP.':'')+(blocked?' Juggernaut.':''),...b.log].slice(0,8)
  if(!v.hp)b.squads=b.squads.filter(x=>x.id!==v.id)
 }
-export const movementAP=(u:Squad)=>u.ap+Number(!!u.commandMove)
+export const movementAP=(u:Squad)=>u.towerMax?0:u.ap+Number(!!u.commandMove)
 export const apAfterMove=(u:Squad,cost:number)=>u.ap-Math.max(0,cost-Number(!!u.commandMove))
 export function commandTargets(b:Battle,leader:Squad){
  if(b.reinforcing||b.deploying||result(b)||leader.arrived||leader.commandUsed||leader.holding||!hasLegend(leader,'Field Commander'))return []
- return b.squads.filter(u=>!u.enemy&&!u.holding&&!u.commandMove&&range(leader.pos,u.pos)===1)
+ return b.squads.filter(u=>!u.enemy&&!u.towerMax&&!u.holding&&!u.commandMove&&range(leader.pos,u.pos)===1)
 }
 export function grantMove(b:Battle,id:number,target:number):Battle{
  const leader=b.squads.find(u=>u.id===id)
@@ -462,7 +475,7 @@ export function claimPathfinder(b:Battle,id:number):Battle{
  return {...b,squads:b.squads.map(a=>a===u?{...u,pathfinderUsed:true,commandMove:true}:a)}
 }
 export function moveCosts(b:Battle,u:Squad){
- if(u.holding)return new Map<number,number>()
+ if(u.holding||u.towerMax)return new Map<number,number>()
  const step=stride(b,u)
  const costs=reach(b,u.pos,step*movementAP(u))
  for(const [pos,d] of costs)costs.set(pos,Math.ceil(d/step))
@@ -591,7 +604,7 @@ function playSide(n:Battle,enemy:boolean,beats?:Beat[]){
      continue
    }
    // When a wall blocks the approach, follow the shortest route to a valid attack tile.
-   if(!target){
+   if(!target&&!u.towerMax){
      const {seen,previous}=paths(n,u.pos,Infinity)
      let goal:number|undefined
      for(const [p,d] of seen){
@@ -717,7 +730,16 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
        n.troops-=before.count-army.count
        recordVeterans(n,before,army,b.target)
      }
-     for(const {lot,ready,source} of attack.towers){
+     if(b.towerIds){
+       for(const {id,source,slot} of b.towerIds){
+         const tower=attack.towers.find(t=>t.source===source)
+         if(!tower)continue
+         const hp=tower.lot.towerHP??=tower.hp.slice()
+         hp[slot]=b.squads.find(u=>u.id===id)?.hp??0
+         delete tower.lot.recovery
+       }
+     }else for(const {lot,ready,source} of attack.towers){
+       // Finish a saved battle begun before towers had individual HP.
        const remaining=members.filter(m=>m.source===source).length/squadSize
        if(remaining<ready)lot.recovery=(lot.recovery??0)+(ready-remaining)*guardTurns
      }
@@ -771,7 +793,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
    }
    if(!b.force&&(b.city||choice==='Claimed'))a.tile=b.target
  }
- n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
+ discover(n)
  n.log=[b.name+' · '+(outcome||'Retreat')+' · '+lost+' lost'+damage+salvage,...n.log].slice(0,30)
  if(!b.practice){
    recordVeterans(n,before,a,b.target)
@@ -795,7 +817,7 @@ export function exercise(s:State,ironbridge=false,terrainSeed=s.seed,demo=false)
    n.realm.villages[target].defense=ironbridge?40:35
  }
  n.realm.armies.push({id:n.realm.serial++,tile:hex.id,count:demo?30:20,spent:0,leader:false,heavy:false})
- n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
+ discover(n)
  if(ironbridge){
    const village=n.realm.villages[target]
    village.name="Ironbridge"

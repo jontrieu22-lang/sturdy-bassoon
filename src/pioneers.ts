@@ -1,6 +1,10 @@
 import type {State} from './game'
+import type {SiteKind} from './resourceSites'
 
-export type Pioneer={tile:string,moves:number,auto?:boolean}
+export type StewardAssignment={
+ task:'explore'|'claim',center:string,radius:number,kind:SiteKind|'any',area:'any'|'frontier'|'controlled'
+}
+export type Pioneer={tile:string,moves:number,auto?:boolean,steward?:StewardAssignment}
 
 // Company ids are positive. Keep the original Pioneer at unit 0 for existing
 // saves and append new Pioneers at -1, -2, ... in recruitment order.
@@ -25,7 +29,8 @@ export function assigned(s:State,unit:number){
  return !!p&&(p.auto??unit===0)
 }
 export function managed(s:State,unit:number){
- return scouting(s)&&s.council.marshal.mode==='automate'&&assigned(s,unit)
+ return assigned(s,unit)&&(pioneer(s,unit)?.steward?s.council.steward.mode==='automate':
+   scouting(s)&&s.council.marshal.mode==='automate')
 }
 export function setPioneerAuto(s:State,unit:number,auto:boolean){
  if(!pioneer(s,unit)||s.battle||s.incoming?.length||s.campaign.result)return s

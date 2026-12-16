@@ -18,7 +18,7 @@ export function DutySelect({s,a,commit}:Props&{a:Army}){
  </select>
 }
 
-export function MarshalRoster({s,commit}:Props){
+export function MarshalRoster({s,commit,selected}:Props&{selected?:string}){
  const c=s.council.marshal
  return <div className="marshal-roster">
    <section className="pioneer-roster" aria-label="Army assignments">
@@ -37,14 +37,14 @@ export function MarshalRoster({s,commit}:Props){
      <small><b>Return &amp; reinforce</b> goes home and buys one Musketeer per turn up to 40 troops, while the shared budget allows and income stays positive.</small>
    </section>
    <div>
-     <label className="scouting-direction">Pioneer direction
+     <label className="scouting-direction">Marshal scouting
        <select aria-label="Pioneer direction" value={scouting(s)?c.priority:'standby'}
          onChange={e=>commit(setCouncilOrder(s,'marshal',{priority:e.target.value}))}>
          {Object.entries(leaders.marshal.priorities).filter(([id])=>!['defend','recover'].includes(id)).map(([id,label])=>
            <option key={id} value={id}>{label}</option>)}
        </select>
      </label>
-     <PioneerRoster s={s} commit={commit}/>
+     <PioneerRoster s={s} selected={selected} commit={commit}/>
    </div>
  </div>
 }

@@ -10,7 +10,7 @@ import {claimStores,initiative,conquerCapital,breakPact,commander,friendlyTerrit
 import {controller,garrison,capitalHeld,type Installation} from './provinces'
 import {localEconomy,localTowns} from './townCity'
 import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
-import {cityPlans,maintenance,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
+import {cityPlans,maintenance,built,CAPITAL,distance,tileById,world,discover,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
 export type Army={duty?:Duty,honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,captured:{} as Record<string,import("./townCity").TownCity>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
@@ -113,7 +113,7 @@ export function march(s:State,a:Army,id:string,automated=false){
    recordVeterans(n,a,unit,id)
    remember(n,{tile:id,title:t.name+' captured',detail:'Company '+unit.id+' · '+lossLabel(loss),company:unit.id,rival:id})
  }
- n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
+ discover(n)
  return n
 }
 
@@ -171,7 +171,7 @@ export function confront(s:State,id:string,unit:number,choice:keyof typeof outco
  recordVeterans(n,a,company,id)
  settleVillage(n,id,choice)
  if(choice==='Claimed')company.tile=id
- n.explored=[...new Set([...n.explored,...visibleTiles(n)])]
+ discover(n)
  n.log=[v.name+' · '+choice+' · '+lossLabel(loss),...n.log].slice(0,30)
  return n
 }

@@ -34,7 +34,7 @@ export function formationBadge(id:string,marks:Marks,select:Controls['onToken'])
  if(marks.pioneer){
    const count=marks.workers.length
    const label=count>1?'Choose from '+count+' Pioneers':'Select Pioneer '+(1-marks.workers[0].unit)
-   const worker=button(label+(marks.automated?' · Marshal auto':''),()=>select(id,true))
+   const worker=button(label+(marks.automated?' · Auto':''),()=>select(id,true))
    worker.dataset.tile=id
    worker.dataset.unit=count>1?'pioneers':String(marks.workers[0].unit)
    worker.className='worker'

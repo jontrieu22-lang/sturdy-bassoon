@@ -1,6 +1,5 @@
 import {forceAt,roadBonus} from './campaign'
-import {CAPITAL,distance,facility,influence,rivalLand,tileById,world,type Resource,type State,type Tile} from './game'
-import {hasPioneer} from './pioneers'
+import {CAPITAL,checkpointBuilder,distance,facility,influence,rivalLand,tileById,world,type Resource,type State,type Tile} from './game'
 import {bearing,reachableLand} from './legacy'
 import {seededRandom} from './random'
 import {hasTechnology} from './research'
@@ -55,19 +54,24 @@ export function seedResourceSites(s:State){
  }
 }
 
+export function siteDefenders(s:State,id:string){
+ if(s.campaign.forces.some(f=>f.patrol&&f.goal===id))return 'Clear the Automata patrol first.'
+ if(forceAt(s,id)||s.campaign.camps[id]||s.realm.villages[id])return 'Clear the defenders first.'
+}
+
 export function claimReason(s:State,id:string){
  const t=tileById(id,s)
  if(!t||!s.explored.includes(id)||!s.resourceSites[id])return 'Choose a charted resource site.'
  if(s.battle||s.incoming?.length||s.campaign.result)return 'Finish the current encounter first.'
  if(s.claims.includes(id))return 'Already operating.'
- if(s.campaign.forces.some(f=>f.patrol&&f.goal===id))return 'Clear the Automata patrol first.'
- if(forceAt(s,id)||s.campaign.camps[id]||s.realm.villages[id])return 'Clear the defenders first.'
+ const blocked=siteDefenders(s,id)
+ if(blocked)return blocked
  const rival=s.realm.frontier[id]
  if(rival){
    if(s.campaign.rivals.find(r=>r.home===rival)?.pact)return 'Protected by a truce.'
    if(!occupier(s,id))return 'Move a company here with movement left to seize this site.'
  }else if(rivalLand(s,t))return 'This site belongs to a rival.'
- else if(!influence(s,t)&&!hasPioneer(s,id))return 'Move a Pioneer onto this site.'
+ else if(!influence(s,t)&&!checkpointBuilder(s,id))return 'Move a Pioneer or a company with Sappers onto this site.'
  if(s.realm.gold<claimPrice)return 'Requires '+claimPrice+' gold.'
 }
 function occupier(s:State,id:string){

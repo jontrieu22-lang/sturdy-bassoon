@@ -11,7 +11,7 @@ import {markers} from './markers'
 import {stage,stages} from './realm'
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import { facility,CAPITAL, SIZE, world, tileById, visibleTiles, influence, distance, type State, type Tile } from './game';
+import { facility,CAPITAL, SIZE, world, tileById, influence, distance, type State, type Tile } from './game';
 export type MapCommand = { action: 'home' | 'scout' | 'in' | 'out' | 'selection'; sequence: number };
 const R = 36, DX = Math.sqrt(3)*R, DY = R*1.5, PAD = 100;
 const position = (t: Tile) => ({ x: PAD + DX*(t.q+t.r/2), y: PAD+DY*t.r });
@@ -51,7 +51,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
       const {state:s,selected}=latest.current;
       if(this.lastSeed!==s.seed){this.lastSeed=s.seed;this.focus(CAPITAL);}
       const g=this.ink,c=this.cameras.main;g.clear();for(const l of this.labels)l.destroy();this.labels=[];
-      const visible=visibleTiles(s),explored=new Set(s.explored);
+      const explored=new Set(s.explored);
       const width=c.width/c.zoom,height=c.height/c.zoom;
       // Calculate bounds directly: the camera matrix updates after the scene update.
       const left=c.scrollX+(c.width-width)/2-R*2,right=left+width+R*4,up=c.scrollY+(c.height-height)/2-R*2,down=up+height+R*4;
@@ -71,7 +71,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
       host.current?.querySelectorAll('.flat-handle').forEach(node=>node.remove())
       for(const t of world(s)) {
         const {x,y}=position(t);if(x<left||x>right||y<up||y>down)continue;
-        const known=explored.has(t.id),live=visible.has(t.id);
+        const known=explored.has(t.id);
         if(!known){g.fillStyle(0xbab38b);g.fillPoints(polygon(x,y),true);g.lineStyle(1,0x594d32,.13);g.strokePoints(polygon(x,y),true);}
         else {
           g.fillStyle(t.terrain==='water'?0x83a69b:t.terrain==='ridge'?0xd9ae6c:t.terrain==='ruins'?0xe5bf82:0xedd092);g.fillPoints(polygon(x,y),true);
@@ -208,7 +208,6 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
             place(settlementButton(t.id,marks.settlement,(key,panel)=>latest.current.onSettlement(key,panel)),18)
           }else if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
           if(marks.units)place(formationBadge(t.id,marks,(key,worker)=>latest.current.onToken(key,worker)),marks.base||latest.current.targets.has(t.id)?-18:0)
-          if(!live){g.fillStyle(0x564a37,.4);g.fillPoints(polygon(x,y),true);}
         }
         const cost=latest.current.targets.get(t.id)
         if(cost){

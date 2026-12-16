@@ -1,6 +1,7 @@
 import {automataRoster,upgradeAutomaton,forceUnitMax,type ForceUnit} from './automata'
 import {marchRaid,raidFromCamp,type Raid} from './raids'
 import {watchtowers} from './development'
+import {towerPositions} from './battleMap'
 import {warGoal,rivalEngagement,fieldClashes} from './rivalWars'
 import {recordMilestones} from './milestones'
 import {hasPioneer,pioneer} from './pioneers'
@@ -9,7 +10,7 @@ import {recoverBlueprint,hasTechnology} from './research'
 import {consumeGoal,trucePrice} from './economy'
 import {remember,isRelic,recordVeterans} from './legacy'
 import {collectFind,isAnomaly} from './expeditions'
-import {CAPITAL,surveyRadius,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
+import {CAPITAL,surveyRadius,world,tileById,distance,influence,rivalLand,facility,discover,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
 import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,damageCompany,damagePlan,lossLabel,rotation} from './roster'
 import {takeCommand} from './assignments'
@@ -224,7 +225,7 @@ export function liberate(s:State,id:string,detail:string){
  v.status='Claimed'
  recordMilestones(s)
  delete v.patron
- s.explored=[...new Set([...s.explored,...visibleTiles(s)])]
+ discover(s)
 }
 function awardStores(s:State,id:string,capital=false){
  const gold=capital?50:25,materials=capital?120:60
@@ -235,7 +236,7 @@ function awardStores(s:State,id:string,capital=false){
  return detail
 }
 export function claimStores(s:State,id:string){
- // Recovered maps chart terrain once. Only current vision reveals moving contacts.
+ // Captured charts give permanent visibility just like scouting.
  const center=hex(s,id)
  const charts=world(s).filter(t=>distance(t,center)<=3).map(t=>t.id)
  s.explored=[...new Set([...s.explored,...charts])]
@@ -393,10 +394,19 @@ export function defenseAt(s:State,id:string){
  const pass=hex(s,id).terrain==='ridge'
  const fortified=capital||s.realm.cities.includes(id)||!!local?.level
  const towers=watchtowers(capital?s.city:local?.status==='Claimed'?local.city:s.realm.captured[id])
- const towerGuards=towers.reduce((n,t)=>n+t.ready,0)
- const defense=(base+towerGuards*squadSize+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1))*(fortified?1.15:1)
+ // Keep a damaged pair on its original pads. Extra plots cover vacant pads
+ // in later battles and never displace a mobile unit or a reinforcement.
+ const all=towers.flatMap(({hp,source,max})=>hp.map((health,slot)=>({health,source,max,slot})))
+ const backup=all.slice(towerPositions.length).filter(t=>t.health)
+ const emplacements=towerPositions.flatMap((pos,i)=>{
+   const t=all[i]?.health?all[i]:backup.shift()
+   return t?[{...t,pos}]:[]
+ })
+ const towerGuards=emplacements.length
+ const towerStrength=emplacements.reduce((n,t)=>n+squadSize*t.health/t.max,0)
+ const defense=(base+towerStrength+defenders.reduce((n,u)=>n+strength(s,u),0)*(pass?1.4:1))*(fortified?1.15:1)
  const name=hex(s,id).name??local?.name??id
- return {defenders,capital,local,base,fortified,pass,defense,name,towers,towerGuards}
+ return {defenders,capital,local,base,fortified,pass,defense,name,towers,towerGuards,emplacements}
 }
 export const initiative=1.15
 function queueAttack(s:State,f:Force,id:string){
@@ -732,7 +742,7 @@ export function campaignTurn(s:State,news:string[],unpaid=false){
 }
 export function visibleForce(s:State,id:string){
  const f=forceAt(s,id)
- return f&&(f.kind==='Core'||f.camp&&s.explored.includes(id)||visibleTiles(s).has(id))?f:undefined
+ return f&&(f.kind==='Core'||visibleTiles(s).has(id))?f:undefined
 }
 export function roadBonus(s:State,id:string){
  return roads(s).some(p=>p.includes(id)&&connected(s,p[0]))?1:0

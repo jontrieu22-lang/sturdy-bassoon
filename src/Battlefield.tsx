@@ -17,6 +17,7 @@ import {arrivalTiles,fieldLimit,reinforce,reserveChoices,retreatCost,skipReserve
 import {BattleReport} from './BattleReport'
 import {hasLegend,legendaryPerks,legendOf,rank,nextReward,perks,xpOf,total,specialties} from './experience'
 import type {State} from './game'
+import {TowerArt} from './TowerArt'
 import './battle.css'
 
 function terrain(b:Battle,i:number,u?:Squad){
@@ -124,6 +125,13 @@ function UnitHealth({hp,max}:{hp:number,max:number}){
  </span>
 }
 
+function UnitArt({unit}:{unit:Squad}){
+ if(unit.towerMax)return <svg className="tower-piece" aria-hidden="true" viewBox="-51 -115 102 134">
+   <ellipse cx="0" cy="0" rx="46" ry="15" fill="#1c3437" stroke="#ffdf91" strokeWidth="4"/>
+   <TowerArt damaged={unit.hp*2<=unit.towerMax}/>
+ </svg>
+ return <Miniature kind={role(unit)} enemy={unit.enemy} automaton={unit.automaton}/>
+}
 export function Miniature({kind,enemy=false,automaton}:{kind:Role,enemy?:boolean,automaton?:Automaton}){
  if(automaton)return <AutomatonPiece model={automaton}/>
  if(kind==='walker'||kind==='guard')return <span aria-hidden="true" className={'piece machine '+kind}/>
@@ -188,6 +196,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const [selected,pick]=useState(0),[leaving,confirm]=useState(false)
  const [handoff,setHandoff]=useState<ReturnType<typeof finishForecast>>()
  const ours=b.squads.filter(u=>!u.enemy)
+ const towerCount=ours.filter(u=>u.towerMax).length
  const [reserveIndex,setReserveIndex]=useState(0)
  const [withdrawId,setWithdrawId]=useState(0)
  const reinforcing=!!b.reinforcing&&!beat
@@ -229,7 +238,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    }
  },[deploying,orders,building,b.round,board])
  const moves=active&&!deploying&&!building?moveCosts(b,active):new Map()
- const spec=active&&roles[role(active)]
+ const spec=active&&(active.towerMax?{...roles.line,name:'Fixed watchtower',tip:'Fires like a Musketeer on high ground. Damage lasts until repaired.'}:roles[role(active)])
  const targets=active&&!deploying&&!building?b.squads.filter(v=>v.enemy&&inRange(b,active,v.pos)):[]
  const [hover,point]=useState(-1)
  const [targetPos,setTargetPos]=useState(-1)
@@ -320,7 +329,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  </div>}</header>
  <section className="arena" inert={!!beat}>
  <div className="field">
- <div className="balance"><span>Ironhaven · {ours.length}/{fieldLimit(b)} deployed {b.reserve>0&&'('+(unitsLeft(b)-ours.length)+' reserve)'}</span><span>{b.automata?'Automata':b.name==='Scout'?'Scout':b.force?'Field force':b.city?'Empire':'Village'} · {unitLabel(unitsLeft(b,true))} {b.reinforcements>0&&'('+Math.ceil(b.reinforcements/5)+' reserve)'}</span></div>
+ <div className="balance"><span>{b.defending?b.name:'Ironhaven'} · {ours.length-towerCount}/{fieldLimit(b)} deployed{towerCount>0&&' + '+towerCount+' tower'+(towerCount===1?'':'s')} {b.reserve>0&&'('+(unitsLeft(b)-ours.length)+' reserve)'}</span><span>{b.automata?'Automata':b.name==='Scout'?'Scout':b.force?'Field force':b.city?'Empire':'Village'} · {unitLabel(unitsLeft(b,true))} {b.reinforcements>0&&'('+Math.ceil(b.reinforcements/5)+' reserve)'}</span></div>
  <div className="battle-perk">{b.practice?'Practice · Standard AP for both sides':advantage(b.fortified??b.city,b.defending,b.round)}</div>
  {building&&<div className="build-hint">Choose your tile or an adjacent tile. + builds {instantCover?'full':'half'} cover. ↑ upgrades to full. Uses your attack. {buildButton}</div>}
  <div className="training-board" data-tour={tour} data-dock={tour==='unit'&&student&&student.pos%columns>=4||undefined}>
@@ -356,7 +365,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
       point(i)
       showOrders(!tour&&!target&&!building&&!!active&&i===active.pos)
     }}
-    onFocus={()=>point(i)} title={moves.has(i)?undefined:name+' · '+(u?squadName(u)+' · '+(promotion?promotion+' · ':'')+u.hp+'/'+unitMax(u)+' HP · '+(tooClose?'Too close for artillery · ':''):'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(promotion?promotion+' ':'')+(u?(u.enemy?squadName(u):roles[role(u)].name)+' ':'')+action+(effect?' · '+effect:'')}
+    onFocus={()=>point(i)} title={moves.has(i)?undefined:name+' · '+(u?squadName(u)+' · '+(promotion?promotion+' · ':'')+u.hp+'/'+unitMax(u)+' HP · '+(tooClose?'Too close for artillery · ':''):'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(promotion?promotion+' ':'')+(u?(u.enemy||u.towerMax?squadName(u):roles[role(u)].name)+' ':'')+action+(effect?' · '+effect:'')}
     className={['square',wall&&breachWall===i?'aimed':'',tooClose?'dead-zone':'',target?.pos===i?'aimed':'',buildHere?'build-here':'',full?'full-cover':'',deployTile&&'deploy-tile',fortifiedCell(b,i)?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',cost!==undefined?'walk':'',hit?'strike':'',!sampleArtillery&&u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(reinforcing){
        update(reinforce(b,reserveIndex,i));setReserveIndex(0);selectSquad(b.serial)
@@ -383,7 +392,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(xpOf(u)>=200?'legend ':'')+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
-    <Miniature kind={role(u)} enemy={u.enemy} automaton={u.automaton}/>
+    <UnitArt unit={u}/>
     {promotion&&<RankBadge name={promotion}/>}
     {hasLegend(u,'Standard Bearer')&&<Flag className="legend-standard" aria-label="Legendary standard"/>}
     <UnitHealth hp={u.hp} max={unitMax(u)}/>
@@ -431,7 +440,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    <CombatGuide start={deploying?1:2} campaign={!demo}/>
  </>}
  {reinforcing?<div className="deployment">
- <small>RESERVES · {fieldLimit(b)-ours.length} OPEN</small>
+ <small>RESERVES · {fieldLimit(b)-ours.length+towerCount} OPEN</small>
  <h2>Choose reinforcements</h2>
  <p>Select a reserve, then a teal tile. New arrivals can move now and attack next round. Relief Force can attack immediately.</p>
  <div className="squadlist">{choices.map((u,i)=><button key={i} aria-pressed={reserveIndex===i} onClick={()=>setReserveIndex(i)}>
@@ -444,24 +453,25 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {b.automata&&<AutomataRoster/>}
  {b.layout&&<p><b>{b.layout}</b> · {terrainNotes[b.layout as keyof typeof terrainNotes]}</p>}
  {demo&&<button onClick={()=>setPicking(true)}>Change units</button>}
+ {ours.some(u=>u.towerMax)&&<p>Watchtowers stay fixed on high ground. Select one in combat to fire up to 5 tiles. Damage persists until repaired.</p>}
  <p>Choose a formation or place units individually. Select a unit, then an empty teal tile. Changes cost no AP.</p>
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
  {active&&<p>{squadName(active)} · {spec?.name} {isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</p>}
- {active&&<Experience unit={active}/>}
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
- {active&&choices.length>0&&<label>Swap {squadName(active)} with a reserve
+ {active&&!active.towerMax&&<Experience unit={active}/>}
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{u.towerMax?'Fixed · Range 5':roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
+ {active&&!active.towerMax&&choices.length>0&&<label>Swap {squadName(active)} with a reserve
  <select className="reserve-swap" value="" onChange={e=>{
    const next=swapReserve(b,active.id,Number(e.target.value))
    if(next!==b){update(next);selectSquad(b.serial)}
  }}><option value="" disabled>Choose reserve</option>{choices.map((u,i)=><option key={i} value={i}>{u.name} {roles[u.kind].name} · {u.hp} HP · {u.xp} XP</option>)}</select></label>}
  <button className="advance" onClick={confirmDeployment}>Start battle <ChevronRight size={18}/></button>
  {!b.practice&&<><AutoResolvePreview state={state}/><button onClick={()=>commit(autoAttack(state))}>Auto-resolve</button></>}
- </div>:actor?<><div className="portrait"><Miniature kind={role(actor)} enemy={actor.enemy} automaton={actor.automaton}/></div><small>{actor.automaton?'AUTOMATA':actor.enemy?(b.defending?'ATTACKERS':'DEFENDERS'):'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
- {active&&<div className="portrait"><Miniature kind={role(active)}/></div>}
+ </div>:actor?<><div className="portrait"><UnitArt unit={actor}/></div><small>{actor.automaton?'AUTOMATA':actor.enemy?(b.defending?'ATTACKERS':'DEFENDERS'):'IRONHAVEN'}</small><h2>{caption}</h2></>:<>
+ {active&&<div className="portrait"><UnitArt unit={active}/></div>}
  {active&&<div className="identity"><b>{squadName(active)}</b>{isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</div>}
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
- <Experience unit={active}/>
+ {!active.towerMax&&<Experience unit={active}/>}
  {active.perks?.includes('Pathfinder')&&!active.pathfinderUsed&&<button disabled={active.holding||active.commandMove} onClick={()=>update(claimPathfinder(b,active.id))}>Pathfinder · +1 movement AP once</button>}
  {hasLegend(active,'Overwatch')&&!active.attacked&&(active.holding||canAct(b,active))&&<p>{active.holding?'Overwatch ready':'Hold position to arm Overwatch'}</p>}
  {active.perks?.includes('Entrenched')&&!active.moved&&<p>Entrenched · Stay here for half cover.</p>}
@@ -474,10 +484,10 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <div className="order-status" aria-live="polite">
  {active.holding?<><strong>Holding position</strong><p>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left. Undo hold to resume orders this round.</p></>:<>
  <strong>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left</strong>
- <p>{movementAP(active)?`Move up to ${stride(b,active)} ${stride(b,active)===1?'tile':'tiles'} per AP on open ground.`:'No movement left this round.'}</p>
+ <p>{active.towerMax?'Fixed position · Repair in town after battle.':movementAP(active)?`Move up to ${stride(b,active)} ${stride(b,active)===1?'tile':'tiles'} per AP on open ground.`:'No movement left this round.'}</p>
  <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'Sappers resist the ×1.5 charge. Spend 1 AP if available, then gain 1 movement AP immediately.'}</p>
  {!active.attacked&&(role(active)==='rider'||active.ap>=(role(active)==='battery'?2:1))&&<span>{targets.length?`${targets.length} ${targets.length===1?'enemy is':'enemies are'} in range. Select a marked enemy to preview damage.`:'No enemy in attack range from here.'}</span>}
- {role(active)==='line'&&active.ap===2&&!active.commandMove&&!active.attacked&&<span>Move for 1 AP to keep a shot. Moving for 2 AP leaves no shot.</span>}
+ {!active.towerMax&&role(active)==='line'&&active.ap===2&&!active.commandMove&&!active.attacked&&<span>Move for 1 AP to keep a shot. Moving for 2 AP leaves no shot.</span>}
  {role(active)==='battery'&&<span>Striped tiles are too close. The 5×5 blind spot includes diagonals.</span>}
  </>}
  </div>
@@ -485,7 +495,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  </>}
 
  <p aria-live="polite">{ready.length?ready.length+' of '+ours.length+' units can still act.': 'All units are done. Choose End round when ready.'}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
  <div className="research-tactics">{b.researchAbilities?.includes('siegecraft')&&<label>Breach target (or click a wall)<select aria-label="Breach target" value={breachWall} onChange={e=>setBreachWall(Number(e.target.value))}><option value={-1}>Choose wall</option>{b.walls.map(p=><option key={p} value={p}>Wall · column {p%columns+1}, row {Math.floor(p/columns)+1}</option>)}</select></label>}{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilityReason(b,key,active?.id,breachWall)||researchAbilities[key].description} disabled={!!researchAbilityReason(b,key,active?.id,breachWall)} onClick={()=>update(researchAbility(b,key,active?.id,breachWall))}>{researchAbilities[key].name} · once per battle</button>})}</div>
  {active&&<div className="order-buttons">
    {(active.holding||canAct(b,active))&&<button onClick={()=>hold(active)}>{active.holding?'Undo hold':'Hold position'}</button>}

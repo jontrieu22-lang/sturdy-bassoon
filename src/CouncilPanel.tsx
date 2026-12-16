@@ -1,3 +1,4 @@
+import {stewardTowns} from './stewardTowns'
 import {assigned,pioneers,scouting} from './pioneers'
 import {MarshalRoster} from './MarshalRoster'
 import {target} from './economy'
@@ -7,9 +8,10 @@ import { useMemo } from 'react';
 import { Shield, Factory, Cpu, Check, Pause, UserRound } from 'lucide-react';
 import { councilRoles, leaders, councilPreview, councilPlan, setCouncilOrder, setPersonalFocus, approveAdvice, type State, type CouncilRole, type Resource, type CouncilMode } from './game';
 const roleIcons = {marshal:Shield,steward:Factory,scholar:Cpu};
-export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>void}) {
+export function CouncilPanel({state,onChange,selected}:{state:State;selected?:string;onChange:(s:State)=>void}) {
   const preview=useMemo(()=>councilPreview(state),[state]);
-  const foodCap=enlistFood+(scouting(state)?4*pioneers(state).filter(({unit})=>assigned(state,unit)).length:0)
+  const towns=stewardTowns(state)
+  const foodCap=enlistFood+(scouting(state)?4*pioneers(state).filter(({unit,p})=>!p.steward&&assigned(state,unit)).length:0)
   const anomaly=state.explored.find(id=>state.campaign.sites[id]&&isAnomaly(state.campaign.sites[id]))
   return <div className="council-delegation">
     <h3>End-turn automation</h3>
@@ -17,14 +19,14 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
     {target(state)&&<p>Saving for {target(state)?.name} · Change the reserve in Treasury.</p>}
     <div className="auto-switches">{preview.plans.map(plan=>{
       const role=plan.role,order=state.council[role],enabled=order.mode==='automate'
-      const task={steward:'Manage the economy',scholar:'Research chosen priorities',marshal:'Explore and command armies'}[role]
+      const task={steward:'Economy & Pioneers',scholar:'Research chosen priorities',marshal:'Explore and command armies'}[role]
       return <button key={role} type="button" role="switch" aria-checked={enabled} aria-label={'Automate '+leaders[role].title} onClick={()=>onChange(setCouncilOrder(state,role,{mode:enabled?'off':'automate',skip:false}))}>
         <span>{leaders[role].title} <b>{enabled?'On':'Off'}</b></span>
         <strong>{task}</strong>
         <small>{enabled?plan.summary:order.mode==='advise'?'Advice only':'Manual control'}</small>
       </button>
     })}</div>
-    <MarshalRoster s={state} commit={onChange}/>
+    <MarshalRoster s={state} selected={selected} commit={onChange}/>
     <section className="personal-command"><div><h3><UserRound size={18}/> Your personal command</h3><p>Military 5 · Development 5 · Science 5. Choose one focus for a 5% resource discount on manual projects in that discipline. Your focus locks after your first manual project until the next turn.</p></div><label>Personal focus<select aria-label="Personal focus" value={state.personalFocus} disabled={state.focusLocked} onChange={e=>onChange(setPersonalFocus(state,e.target.value as State['personalFocus']))}><option value="none">No assignment</option><option value="marshal">Military training</option><option value="steward">Development</option><option value="scholar">Research</option></select><small>{state.focusLocked?'Assignment locked this turn':'Choose before commissioning projects'}</small></label></section>
     <p className="council-explainer">Steward → Scholar → Marshal. The preview includes earlier spending. The Marshal issues one order per assigned unit.</p>
     <div className="leader-grid">{councilRoles.map(role=>{
@@ -35,8 +37,17 @@ export function CouncilPanel({state,onChange}:{state:State;onChange:(s:State)=>v
       {role==='marshal'&&(order.budget.materials<materialCosts.line||order.budget.supplies<foodCap)&&<button className="quiet-button" onClick={()=>update({budget:{...order.budget,materials:Math.max(materialCosts.line,order.budget.materials),supplies:Math.max(foodCap,order.budget.supplies)}})}>Allow 60 materials and {foodCap} food for Marshal orders</button>}
       {role==='scholar'&&anomaly&&<p>Suggested Pioneer investigation · {state.campaign.sites[anomaly]} at {anomaly}. Moving a Pioneer manually turns off its automation.</p>}
       {role==='scholar'&&<p>Priority changes affect the next discovery draw, not current choices. Labs favor Lost Technology; foundries favor Industry and Engineering. Extraction remains a separate refinement track.</p>}
-      {role==='steward'&&<p>{{gold:'Trading Post (+5), Exchange (+10 gold/turn), then Market (+8) with Steam power. Only the Market spends gold.',supplies:'Start a Granary and develop food deposits.',materials:'Start a civic Workshop, build extractors and upgrade industry.',towns:'Connect claimed villages and grow them into towns.',balanced:'Connect and grow settlements, then develop food or materials.'}[order.priority]} Generators are built only when required.</p>}
-      {role==='steward'&&['balanced','towns'].includes(order.priority)&&((order.budget.gold??80)<90||order.budget.materials<540||order.budget.supplies<180)&&
+      {role==='steward'&&order.priority==='pioneers'&&<p>Only assigned Pioneers act. Town development stays under your control.</p>}
+      {role==='steward'&&order.priority!=='pioneers'&&<>
+        <label>Town focus<select aria-label="Steward town focus" value={order.focusTown??''} onChange={e=>update({focusTown:e.target.value||undefined})}>
+          <option value="">Any town · Rotate</option>
+          {order.focusTown&&!towns.some(t=>t.id===order.focusTown)&&<option value={order.focusTown}>Unavailable · {order.focusTown}</option>}
+          {towns.map(t=><option key={t.id} value={t.id}>{t.name} · {t.type}</option>)}
+        </select></label>
+        <p>{order.focusTown?'Only the selected settlement receives projects.':'Rotate after each project, skipping unavailable towns.'} Pioneer searches keep their own areas.</p>
+        <p>{{gold:'Build or upgrade Exchanges. Ironhaven also has a Trading Post and Market.',supplies:'Build or upgrade Granaries and develop food around Ironhaven.',materials:'Build or upgrade Workshops. Ironhaven can also develop industry.',towns:'Connect villages by road and grow them into towns.',balanced:'Grow settlements, link roads and improve local buildings.'}[order.priority]}</p>
+      </>}
+      {role==='steward'&&towns.some(t=>(!order.focusTown||order.focusTown===t.id)&&t.type==='Village')&&((order.budget.gold??80)<90||order.budget.materials<540||order.budget.supplies<180)&&
         <button className="quiet-button" onClick={()=>update({budget:{...order.budget,gold:Math.max(90,order.budget.gold??80),materials:Math.max(540,order.budget.materials),supplies:Math.max(180,order.budget.supplies)}})}>
           Raise caps for townships · 90 gold, 540 materials and 180 food
         </button>}

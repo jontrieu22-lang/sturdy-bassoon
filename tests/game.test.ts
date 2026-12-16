@@ -16,7 +16,8 @@ describe('fog and exploration',()=>{
   expect(moveScout(n,'28,25')).toBe(n)
   const home=moveScout(endTurn(n),CAPITAL)
   expect(home.explored).toContain('29,25')
-  expect(visibleTiles(home).has('29,25')).toBe(false)
+  expect(visibleTiles(home).has('29,25')).toBe(true)
+  expect(visibleTiles(deserialize(serialize(home)))).toEqual(new Set(home.explored))
  })
  it('restores two moves each turn and refuses invalid moves',()=>{
   const s=initialState(42)
@@ -26,7 +27,7 @@ describe('fog and exploration',()=>{
  })
  it('blocks water for the Pioneer',()=>{const s=initialState(5);const water=world(s).find(t=>t.terrain==='water'&&distance(t,tileById(CAPITAL,s)!)<=4)!;expect(moveScout(s,water.id)).toBe(s);expect(groundRoutes(s).has(water.id)).toBe(false)});
  it('blocks remote construction before exposing terrain or deposit information',()=>{const s=initialState(42);expect(blocked(s,'outpost','0,0')).toMatch(/Scout/);expect(blocked(s,'extractor','19,20')).toMatch(/Scout/);});
- it('checkpoints hold territory after the Pioneer leaves',()=>{let s=initialState(42);const target='27,25';expect(startJob(s,'outpost',target)).toBe(s);s=startJob(moveScout(s,target),'outpost',target);s=moveScout(endTurn(s),CAPITAL);expect(visibleTiles(s).has('29,25')).toBe(false);s=endTurn(s);expect(s.outposts).toContain(target);expect(visibleTiles(s).has('29,25')).toBe(true)});
+ it('checkpoints hold territory after the Pioneer leaves',()=>{let s=initialState(42);const target='27,25';expect(startJob(s,'outpost',target)).toBe(s);s=startJob(moveScout(s,target),'outpost',target);s=moveScout(endTurn(s),CAPITAL);expect(visibleTiles(s).has('29,25')).toBe(true);expect(influence(s,tileById('28,24',s)!)).toBe(false);s=endTurn(s);expect(influence(s,tileById('28,24',s)!)).toBe(true);expect(s.outposts).toContain(target);expect(visibleTiles(s).has('29,25')).toBe(true)});
 });
 describe('village investments',()=>{
  it('charges once and applies production only after completion',()=>{const s=initialState(42);expect(blocked(s,'factory')).toMatch(/Workshop/);s.city.progress[1]=civicPlans[1][1];const q=startJob(s,'factory');expect(q.stock.materials).toBe(40);expect(q.realm.gold).toBe(60);expect(startJob(q,'factory')).toBe(q);const n=endTurn(endTurn(q));expect(n.factory).toBe(2);expect(n.stock.materials).toBe(120);expect(income(n).materials).toBe(60);});
