@@ -85,13 +85,13 @@ export function destinations(s:State,unit:number){
  return options
 }
 
-export function moveUnit(s:State,unit:number,id:string){
+export function moveUnit(s:State,unit:number,id:string,automated=false){
  if(unit<=0)return moveScout(s,id,unit)
  const route=armyRoutes(s,unit).get(id)
  if(!route)return s
  let state=s
  for(const step of route.path){
-   const next=march(state,state.realm.armies.find(v=>v.id===unit)!,step)
+   const next=march(state,state.realm.armies.find(v=>v.id===unit)!,step,automated)
    if(typeof next==='string')return s
    state=next
  }

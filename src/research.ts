@@ -15,7 +15,7 @@ export const technologies:Technology[]=[
  t('modular','Modular Fabrication','industry',['metallurgy'],80,['manufacturing','armor'],'Add 3 production at Ironhaven. Repair two damaged units anywhere for 20 materials and the company’s turn.'),
  t('automation','Autonomous Factories','industry',['mass-production','computing'],210,['automation','manufacturing'],'Capital Workshops work without staff. Convert materials to food and earn 30 gold per turn.'),
  t('militia','Cadet Academies','military',[],40,['infantry','command'],'New units start with 10 XP. Open officer training, field medicine and infantry upgrades.'),
- t('professional','Professional Armies','military',['militia'],60,['infantry','command'],'Assign a Marshal to one company for +20% strength. Recruits now start Seasoned at 25 XP.'),
+ t('professional','Professional Armies','military',['militia'],60,['infantry','command'],'Assign a field officer to one company for +20% strength. Recruits now start Seasoned at 25 XP.'),
  t('artillery','Field Artillery','military',['militia','metallurgy'],90,['artillery','manufacturing'],'Recruit Arc artillery units with indirect fire.'),
  t('combined-arms','Combined Arms','military',['professional'],120,['command','mobility'],'Once per battle, restore 1 AP to units beside a different friendly unit type.'),
  t('siegecraft','Siegecraft','military',['artillery'],130,['artillery','engineering'],'A selected Sapper or artillery unit spends 2 AP to breach a chosen wall within 3 tiles, once per battle.'),

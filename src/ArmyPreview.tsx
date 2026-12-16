@@ -24,7 +24,7 @@ export function FormationButton({s,a,selected,choose}:{s:State;a:Army;selected:b
    <span>{lead&&<span className="preview-art"><Miniature kind={lead.kind}/></span>}<b>Company {a.id} · {unitLabel(units.length)}{veterans>0&&<span className="service-star" aria-label={veterans+' veterans'}> ★{veterans}</span>}</b><b>{hp}/{max} HP</b></span>
    <HealthBar hp={hp} max={max} label={'Company '+a.id+' health'}/>
    <ExperienceBar unit={closest} summary/>
-   <span>{a.walker?'Walker':a.heavy?'Heavy':'Light'}{a.roster?.includes('sapper')?' · Sappers':''}{a.leader?' · Marshal':''}
+   <span>{a.walker?'Walker':a.heavy?'Heavy':'Light'}{a.roster?.includes('sapper')?' · Sappers':''}{a.leader?' · Officer':''}
      <span>{mobility(s,a)} · {pace(s,a)}</span></span>
  </button>
 }

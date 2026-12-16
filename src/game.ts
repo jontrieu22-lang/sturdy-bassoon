@@ -1,7 +1,8 @@
 import {extractionRate,facilityRates,improvements,seedResourceSites,siteTypes,claimIncome,siteRate,type SiteKind} from './resourceSites'
 import {loadAutomata} from './automata'
 import {recordMilestones} from './milestones'
-import {assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
+import {armyDuty,duties} from './assignments'
+import {scouting,assigned,hasPioneer,managed,pioneer,pioneerName,pioneers,type Pioneer} from './pioneers'
 import {watchtower,recoverGuards,buildingCount,buildingType,levelAt,planAt,plotLayout,catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,capitalPlots,townPlots,output,reservePlot,validateDevelopment,emptyDevelopment} from './development'
 import {deposit,depositBonus,loadRival} from './rivalIndustry'
 import {workingSite,newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
@@ -31,14 +32,14 @@ export type CouncilOrder = { company?:number; autoCombat?:boolean; mode: Council
 export type Council = Record<CouncilRole, CouncilOrder>;
 export const councilRoles: CouncilRole[] = ['steward', 'scholar', 'marshal'];
 export const leaders = {
-  marshal: { name: 'Mara Voss', title: 'Marshal', perk: 'Pathfinder', description: 'Scouting costs 4 food per Pioneer. Journeys share the turn cap and avoid rival territory.', priorities: { defend:'Defend and reinforce', recover:'Regroup and replenish', nearby: 'Chart the frontier', east: 'Explore east', west: 'Explore west', north: 'Explore north', south: 'Explore south' } },
+  marshal: { name: 'Mara Voss', title: 'Marshal', perk: 'Pathfinder', description: 'Choose a direction for Pioneers. Each company follows its own orders above.', priorities: { standby:'Pioneers stay put', defend:'Defend and reinforce', recover:'Regroup and replenish', nearby: 'Chart the frontier', east: 'Explore east', west: 'Explore west', north: 'Explore north', south: 'Explore south' } },
   steward: { name: 'Ivo Calder', title: 'Steward', perk: 'Salvage engineer', description: '10% fewer materials for delegated construction. Develops claimed towns and links roads.', priorities: { balanced: 'Balanced development', towns:'Towns & roads', gold:'Gold income', materials: 'Materials production', supplies: 'Food production' } },
   scholar: { name: 'Dr. Elara Quill', title: 'Scholar', perk: 'Archive specialist', description: 'Priorities favor future discoveries. Delegated breakthroughs progress 25% faster; extraction refinements take one fewer turn.', priorities: { balanced:'Explore all disciplines',industry:'Industry',military:'Military',civilization:'Civilization',engineering:'Engineering',lost:'Lost Technology',extraction:'Extraction refinements',conserve:'Conserve research reserves' } },
 } as const;
 const emptyStock = (): Stock => ({ materials: 0, supplies: 0, data: 0 });
 export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
-  return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
+  return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood+4,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
 export type State = { autoGarrison?:boolean; rivalWars?:boolean; incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; claims: string[]; resourceSites: Record<string,SiteKind>; siteRoads: Record<string,string[]>; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const SIZE = 50;
@@ -445,6 +446,7 @@ export function deserialize(raw: string): State {
     city.growth<0||!Number.isInteger(city.focus)||city.focus<0||city.focus>3))throw Error('Invalid captured city')
   // Discard legacy replacement queues without changing the surviving roster.
   for(const army of s.realm.armies){
+    if(army.duty!==undefined&&army.duty!=='guard'&&army.duty!=='defend'&&(typeof army.duty!=='string'||!Object.hasOwn(duties,army.duty)))throw Error('Invalid company assignment')
     Reflect.deleteProperty(army,'casualties')
     Reflect.deleteProperty(army,'supply')
   }
@@ -536,7 +538,14 @@ export function deserialize(raw: string): State {
 
 export type CouncilPlan = { command?:CommandOrder; researchId?:string; civic?:number; market?:boolean; town?:TownWork; role: CouncilRole; status: 'ready' | 'held' | 'done'; summary: string; reason: string; cost: CouncilStock; kind?: JobKind; tile?: string; flight?: string; journeys?:{unit:number,path:string[]}[] };
 export function setCouncilOrder(s: State, role: CouncilRole, patch: Partial<Pick<CouncilOrder,'company'|'autoCombat'|'mode'|'priority'|'budget'|'reserve'|'skip'>>): State {
-  const n = structuredClone(s); n.council[role] = {...n.council[role],...patch}; validateCouncil(n); return n;
+  const n = structuredClone(s),previous=n.council.marshal
+  if(role==='marshal'&&patch.priority&&previous.company&&['defend','recover'].includes(previous.priority)&&!['defend','recover'].includes(patch.priority)){
+    const a=n.realm.armies.find(u=>u.id===previous.company)
+    if(a)a.duty=armyDuty(n,a)
+    delete previous.company
+    delete previous.autoCombat
+  }
+  n.council[role] = {...n.council[role],...patch}; validateCouncil(n); return n;
 }
 export function setPersonalFocus(s: State, focus: State['personalFocus']): State {
   if(s.focusLocked) return s;
@@ -578,40 +587,86 @@ function scoutDestination(s:State,priority:string,unit:number){
   }
   return best;
 }
-export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
-  const c=s.council[role];
-  const held=(summary:string,reason:string):CouncilPlan=>({role,status:'held',summary,reason,cost:emptyStock()});
-  if(c.acted)return {...held(c.completed || 'Order carried out', 'Executed earlier this turn. One council action per position per turn.'),status:'done',cost:{...c.spent}};
-  if(c.mode==='off')return held('Off','Direct player control.');
-  if(c.skip)return held('Skipped this turn','Your override takes priority.');
-  if(role==='marshal') {
-    if(c.priority==='defend'||c.priority==='recover'){
-      const plan=commandPlan(s),limit=allowance(s,role,plan.cost)
-      return limit?held('Marshal held',limit):plan
-    }
-    const roster=pioneers(s)
-    if(roster.every(({p})=>!p.moves))return held('Pioneers awaiting next turn','You already used their remaining walking range.')
-    const eligible=roster.filter(({unit,p})=>p.moves&&(c.mode==='advise'||assigned(s,unit)&&p.moves===pioneerMoves(s)))
-    if(!eligible.length)return held(roster.some(({p})=>p.moves<pioneerMoves(s))?'Pioneer moved manually':'No Pioneers assigned','Assign a Pioneer in Council to resume automatic scouting.')
-    // Plan in sequence so later routes account for ground the first Pioneer reveals.
-    // Rotate the first assignment to share a limited food allowance across turns.
-    const projected=structuredClone(s),journeys:NonNullable<CouncilPlan['journeys']>=[]
-    const cost=emptyStock()
-    let limit:string|null=null
-    for(let i=0;i<eligible.length;i++){
-      const {unit}=eligible[(s.turn-1+i)%eligible.length]
-      limit=allowance(s,role,{...cost,supplies:cost.supplies+4})
-      if(limit)break
-      const path=scoutDestination(projected,c.priority,unit)
-      if(!path)continue
-      walkPioneer(projected,unit,path)
-      journeys.push({unit,path})
-      cost.supplies+=4
-    }
-    if(!journeys.length)return limit?held('Journey held',limit):held('No safe unexplored route','Change direction or take manual control. Known rival territory is avoided.')
-    const summary=journeys.map(({unit,path})=>pioneerName(s,unit)+' → '+path.at(-1)).join(' · ')
-    return {role,status:'ready',summary,reason:limit??'Pathfinder uses 4 food per journey.',cost,flight:journeys[0].path.at(-1),journeys}
+function pioneerPlan(s:State,projected:State):CouncilPlan{
+  const role='marshal',c=s.council.marshal
+  const held=(summary:string,reason:string):CouncilPlan=>({role,status:'held',summary,reason,cost:emptyStock()})
+  const roster=pioneers(s)
+  if(roster.every(({p})=>!p.moves))return held('Pioneers awaiting next turn','You already used their remaining walking range.')
+  const eligible=roster.filter(({unit,p})=>p.moves&&assigned(s,unit)&&p.moves===pioneerMoves(s))
+  if(!eligible.length)return held(roster.some(({p})=>p.moves<pioneerMoves(s))?'Pioneer moved manually':'No Pioneers assigned','Assign a Pioneer in Council to resume automatic scouting.')
+  // Plan in sequence so later routes account for ground the first Pioneer reveals.
+  // Rotate the first assignment to share a limited food allowance across turns.
+  const journeys:NonNullable<CouncilPlan['journeys']>=[]
+  const cost=emptyStock()
+  let limit:string|null=null
+  for(let i=0;i<eligible.length;i++){
+    const {unit}=eligible[(s.turn-1+i)%eligible.length]
+    limit=allowance(s,role,{...cost,supplies:cost.supplies+4})
+    if(limit)break
+    const path=scoutDestination(projected,c.priority,unit)
+    if(!path)continue
+    walkPioneer(projected,unit,path)
+    journeys.push({unit,path})
+    cost.supplies+=4
   }
+  if(!journeys.length)return limit?held('Journey held',limit):held('No safe unexplored route','Change direction or take manual control. Known rival territory is avoided.')
+  const summary=journeys.map(({unit,path})=>pioneerName(s,unit)+' → '+path.at(-1)).join(' · ')
+  return {role,status:'ready',summary,reason:limit??'Pathfinder uses 4 food per journey.',cost,flight:journeys[0].path.at(-1),journeys}
+}
+
+// Resolve on a copy in order. Later companies see earlier discoveries, combat
+// results and recruitment. The same result drives the preview and turn end.
+type Prepared={plan:CouncilPlan,projected?:State}
+function marshalOrders(s:State):Prepared{
+  const role='marshal'
+  let projected=structuredClone(s)
+  const parts:CouncilPlan[]=[]
+  let cost:CouncilStock=emptyStock()
+  const scout=scouting(s)?pioneerPlan(s,projected):undefined
+  if(scout){
+    parts.push(scout)
+    cost=scout.cost
+    projected.stock.supplies-=cost.supplies
+  }
+  const assigned=s.realm.armies.filter(a=>armyDuty(s,a))
+  for(const {id} of assigned){
+    const a=projected.realm.armies.find(u=>u.id===id)
+    if(!a)continue
+    const plan=commandPlan(projected,a)
+    if(!plan.command){parts.push(plan);continue}
+    const combined={gold:(cost.gold??0)+(plan.cost.gold??0),materials:cost.materials+plan.cost.materials,
+      supplies:cost.supplies+plan.cost.supplies,data:cost.data+plan.cost.data}
+    const limit=allowance(s,role,combined)
+    const next=limit?projected:executeCommand(projected,plan.command)
+    if(next===projected){
+      parts.push({role,status:'held',summary:'Company '+id+' held',reason:limit??'Order unavailable.',cost:emptyStock()})
+      continue
+    }
+    parts.push(plan)
+    projected=next
+    cost=combined
+  }
+  if(!parts.length)return {plan:{role,status:'held',summary:'No company assigned',reason:'Choose a company in Council.',cost}}
+  if(parts.length===1)return {plan:parts[0],projected}
+  const ready=parts.filter(p=>p.status==='ready')
+  const summary=ready.length?ready.map(p=>p.summary).join(' · '):'All assignments held'
+  return {projected,plan:{role,summary,cost,status:ready.length?'ready':'held',journeys:scout?.journeys,flight:scout?.flight,
+    reason:parts.map(p=>p.status==='held'?p.summary+' · '+p.reason:p.reason).join(' ')}}
+}
+function prepareOrder(s: State,role: CouncilRole):Prepared{
+  const c=s.council[role]
+  const held=(summary:string,reason:string):Prepared=>({plan:{role,status:'held',summary,reason,cost:emptyStock()}})
+  if(c.acted)return {plan:{role,summary:c.completed||'Order carried out',reason:'Executed earlier this turn.',status:'done',cost:{...c.spent}}}
+  if(c.mode==='off')return held('Off','Direct player control.')
+  if(c.skip)return held('Skipped this turn','Your override takes priority.')
+  return role==='marshal'?marshalOrders(s):{plan:civicPlan(s,role)}
+}
+export function councilPlan(s:State,role:CouncilRole){
+  return prepareOrder(s,role).plan
+}
+function civicPlan(s:State,role:'steward'|'scholar'):CouncilPlan{
+  const c=s.council[role]
+  const held=(summary:string,reason:string):CouncilPlan=>({role,status:'held',summary,reason,cost:emptyStock()})
   if(role==='steward'){
     const civic=c.priority==='gold'?(!hasCivic(s,5)&&!hasCivic(s,4)?5:4):c.priority==='supplies'?0:c.priority==='materials'?1:undefined
     if(civic!==undefined&&s.city.active===-1&&availableBuildings(s).includes(civic)){
@@ -698,19 +753,11 @@ export function councilPlan(s: State, role: CouncilRole): CouncilPlan {
   }
   return held('Waiting for an eligible project',lastReason);
 }
-function enact(s: State, p: CouncilPlan): State {
+function enact(s: State, {plan:p,projected}: Prepared): State {
   if(p.status!=='ready')return s;
   let n:State;
-  if(p.command){
-    n=executeCommand(s,p.command)
-    if(n===s)return s
-  }
+  if(projected)n=projected
   else if(p.researchId){n=startDiscovery(s,p.researchId,p.role);if(n===s)return s}
-  else if(p.journeys){
-    n=structuredClone(s)
-    for(const {unit,path} of p.journeys)walkPioneer(n,unit,path)
-    n.stock.supplies-=p.cost.supplies
-  }
   else if(p.civic!==undefined){n=startBuilding(s,p.civic);if(n===s)return s}
   else if(p.market){n=structuredClone(s);n.realm.gold-=80;n.realm.market=true}
   else if(p.town&&p.tile){n=buildTown(s,p.tile,p.town,true);if(n===s)return s;}
@@ -725,12 +772,12 @@ function enact(s: State, p: CouncilPlan): State {
 }
 export function councilPreview(s: State): {state: State; plans: CouncilPlan[]} {
   let state=structuredClone(s);const plans:CouncilPlan[]=[];
-  for(const role of councilRoles){const p=councilPlan(state,role);plans.push(p);if(s.council[role].mode==='automate')state=enact(state,p);}
+  for(const role of councilRoles){const p=prepareOrder(state,role);plans.push(p.plan);if(s.council[role].mode==='automate')state=enact(state,p);}
   return {state,plans};
 }
 export function approveAdvice(s: State, role: CouncilRole): State {
   if(s.council[role].mode!=='advise')return s;
-  return enact(s,councilPlan(s,role));
+  return enact(s,prepareOrder(s,role));
 }
 
 export const civicPlans = [

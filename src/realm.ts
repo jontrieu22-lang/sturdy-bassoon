@@ -1,3 +1,4 @@
+import {takeCommand,type Duty} from './assignments'
 import {claimIncome} from './resourceSites'
 import {recordMilestones} from './milestones'
 import {output,watchtowers,towerUpkeep} from './development'
@@ -11,7 +12,7 @@ import {localEconomy,localTowns} from './townCity'
 import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
 import {cityPlans,maintenance,built,CAPITAL,distance,tileById,world,visibleTiles,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
-export type Army={honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
+export type Army={duty?:Duty,honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,captured:{} as Record<string,import("./townCity").TownCity>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
 export type Realm=ReturnType<typeof realm>
 export const stage=skyline
@@ -20,7 +21,7 @@ export function ledger(s:State){
  const villages=localTowns(s)
  const income={
    'Population taxes':assessment(s).gold,
-   'Capital revenue':8,
+   'Capital revenue':12,
    'Gold mines':claimIncome(s).gold,
    'District commerce':output(s.city,cityPlans,Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
@@ -92,7 +93,7 @@ export function study(s:State,b:number){
  const id=legacyBranches[b]?.find(id=>researchChoices(s).includes(id))
  return id?startDiscovery(s,id):s
 }
-export function march(s:State,a:Army,id:string){
+export function march(s:State,a:Army,id:string,automated=false){
  const t=tileById(id,s)
  if(!t||!s.explored.includes(id))return 'Scout this hex first'
  if(distance(tileById(a.tile,s)!,t)!==1)return 'Select an adjacent hex'
@@ -104,6 +105,7 @@ export function march(s:State,a:Army,id:string){
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
  if(enemy&&strength(s,a)*initiative<garrison(s,id)*1.15)return 'Requires '+garrison(s,id)+' strength after initiative and city defense'
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
+ if(!automated)takeCommand(n,unit)
  unit.tile=id;unit.spent+=cost
  if(enemy){
    breakPact(n,controller(n,id));const loss=damageCompany(n,unit,10,true);promote(unit)
@@ -210,6 +212,7 @@ export function splitCompany(s:State,id:number){
    const moved=v.squadNames?.[kind]?.splice(kept)
    if(moved?.length)names[kind]=moved
  }
+ takeCommand(n,v)
  n.realm.armies.push({...v,squadNames:names,honors:v.honors?.splice(cut),wounds:v.wounds?.splice(cut),experience:v.experience?.splice(cut),
    commander:v.commander??(v.id-1)%3,
    roster:v.roster.splice(cut),id:n.realm.serial++,count:v.count-cut,leader:false})

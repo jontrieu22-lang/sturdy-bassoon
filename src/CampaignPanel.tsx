@@ -30,7 +30,7 @@ export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:For
    <b>{active?v.name+(blocked?' · Blockaded':' · ' +remaining+(remaining===1?' turn':' turns')+' to blockade'):'Contested materials'}</b>
    {active&&<p>{blocked?'Trade and trust growth are suspended.':'The patrol threatens trade worth 4 gold per turn. A blockade also stops trust growth.'} Clear it at any time to secure trade.</p>}
    <button className="crop" onClick={()=>center(f.tile)}>Locate patrol · {f.tile}<small>Move a company alongside and win for 90 materials and 25 gold{active?' plus trade':''}.</small></button>
-   {active&&<button className="crop" onClick={council}>Open Marshal orders<small>Choose Defend and reinforce, then assign a company. Automatic battles require opt-in.</small></button>}
+   {active&&<button className="crop" onClick={council}>Open Marshal orders<small>Enable the Marshal and choose Auto-attack for a nearby company.</small></button>}
    {active&&<button className="crop" disabled={s.realm.gold<guardCost||!!s.campaign.result} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.{s.realm.gold<guardCost&&' Need '+(guardCost-s.realm.gold)+' more gold.'}</small><Forecast s={s} next={hireGuard(s,id)}/></button>}
  </section>
 }

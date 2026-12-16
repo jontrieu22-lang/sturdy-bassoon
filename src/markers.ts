@@ -1,3 +1,4 @@
+import {armyDuty} from './assignments'
 import {improvements,siteTypes} from './resourceSites'
 import {estate} from './provinces'
 import {representative,companyHealth} from './armyStatus'
@@ -38,5 +39,6 @@ export function markers(s:State,t:Tile){
     t.name&&s.realm.cities.includes(t.id)?{name:t.name,panel:'Town'}:undefined
   const army=companies.length?(lead?.veteran?'★':'⚔')+companies.length:''
   const units=[pioneer?'Pioneer':'',army,unitCount?String(unitCount):''].filter(Boolean).join(' ')
-  return {settlement,lead,workers,automated:workers.some(({unit})=>managed(s,unit)),companyCount:companies.length,armored:companies.some(a=>a.heavy||a.walker),base,units,army,pioneer,troops,unitCount,important:!!(poi||claimed||developed||historic||force||signal||village||site||post||t.name||job)}
+  const delegated=s.council.marshal.mode==='automate'?companies.filter(a=>armyDuty(s,a)).length:0
+  return {settlement,lead,workers,delegated,automated:workers.some(({unit})=>managed(s,unit)),companyCount:companies.length,armored:companies.some(a=>a.heavy||a.walker),base,units,army,pioneer,troops,unitCount,important:!!(poi||claimed||developed||historic||force||signal||village||site||post||t.name||job)}
 }

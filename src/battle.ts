@@ -5,6 +5,7 @@ import {automata,automatonKinds,automatonHP,type Automaton,type ForceUnit} from 
 import {canPlace,startCombat} from './deployment'
 import {recordVeterans,remember} from './legacy'
 import {hasTechnology,recoverBlueprint} from './research'
+import {takeCommand} from './assignments'
 import {defeatForce,safeDefenses,battleForce,campBounty,forceLabel,incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,forceRoster,breakPact,patrolReward,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,visibleTiles,world,CAPITAL,type State} from './game'
 import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
@@ -168,7 +169,7 @@ export function skipReserves(b:Battle){
  return b.reinforcing&&deployedCount(b)?{...b,reinforcing:false}:b
 }
 
-export function beginBattle(s:State,target:string,company:number,terrainSeed?:number){
+export function beginBattle(s:State,target:string,company:number,terrainSeed?:number,automated=false){
  const a=s.realm.armies.find(u=>u.id===company),t=tileById(target,s),v=s.realm.villages[target]
  if(s.battle||s.incoming?.length||!t||!s.explored.includes(target)||!a||a.count<1||a.spent>=speed(s,a)||distance(tileById(a.tile,s)!,t)!==1)return s
  const contact=visibleForce(s,target)
@@ -186,7 +187,9 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  if(v){n.realm.villages[target].trade=false;n.realm.villages[target].protected=false;n.realm.villages[target].trust=0}
  n.battle=b
  n.battleNumber=(s.battleNumber??0)+1
- n.realm.armies.find(u=>u.id===company)!.spent++
+ const attacker=n.realm.armies.find(u=>u.id===company)!
+ if(!automated)takeCommand(n,attacker)
+ attacker.spent++
  return n
 }
 function mobilize(b:Battle,contact?:Force){

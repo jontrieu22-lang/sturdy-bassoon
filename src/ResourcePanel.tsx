@@ -6,7 +6,7 @@ import {CAPITAL,blocked,distance,facilities,facility,groundRoutes,influence,jobT
 import {workingSite} from './mobilization'
 import {hasPioneer,pioneerName,pioneers} from './pioneers'
 import {hasTechnology} from './research'
-import {claimPrice,claimReason,claimSite,developPlot,developmentPrice,extractionRate,improvements,openPlot,resourceLabels,roadIncrease,siteKinds,siteProduction,siteRate,siteTypes,type SiteKind} from './resourceSites'
+import {goldLead,claimPrice,claimReason,claimSite,developPlot,developmentPrice,extractionRate,improvements,openPlot,resourceLabels,roadIncrease,siteKinds,siteProduction,siteRate,siteTypes,type SiteKind} from './resourceSites'
 import {buildSiteRoad,siteRoadQuote} from './towns'
 
 type Props={s:State,t:Tile,commit:(s:State)=>void,send:(unit:number)=>void,blueprint:ReactNode}
@@ -48,7 +48,7 @@ export function ResourceBrowser({s,kind,select,center}:BrowserProps){
        {owned?occupied?'Occupied':'Yours':rival?'Rival':'Neutral'} · +{occupied?0:siteRate(s,id,siteTypes[kind].base)} {resourceLabels[kind]}/turn
      </button>
    })}</div>
-   {!sites.length&&<p>Explore beyond your borders to locate more sites.</p>}
+   {!sites.length&&<p>{kind==='gold'&&goldLead(s)||'Explore beyond your borders to locate more sites.'}</p>}
    {!!local.length&&<details><summary>Local deposits · {local.length}</summary>
      {local.map(t=><button key={t.id} onClick={()=>center(t.id)}>{facility(t)??improvements[t.resource!]} · {t.id} · {s.extractors.includes(t.id)||s.city.online.includes(t.id)?'Active':'Inspect'}</button>)}
    </details>}

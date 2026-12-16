@@ -55,7 +55,7 @@ A legion that takes a claimed settlement can hold it indefinitely. Its buildings
 
 Select **Gold → Save for** to earmark funds for one project. Your council can spend the surplus. Direct orders can still use the reserve. Wages, repairs and upkeep continue. Estimates use current net income and base costs, before personal discounts, future production, tax rounding and world events.
 
-A new game starts with 100 gold, 240 materials, 240 food and zero knowledge. Before taxes and expenses Ironhaven generates 8 gold, 30 materials and 30 food per turn. The first Granary, Workshop and Trading Post use production alone. About two thirds of the capital's food surplus grows its population. The rest enters stores. In a developed town, residents eat first, then half of the surplus supports local growth and the remainder feeds Ironhaven.
+A new game starts with 100 gold, 240 materials, 240 food and zero knowledge. Before taxes and expenses Ironhaven generates 12 gold, 30 materials and 30 food per turn. The first Granary, Workshop and Trading Post use production alone. About two thirds of the capital's food surplus grows its population. The rest enters stores. In a developed town, residents eat first, then half of the surplus supports local growth and the remainder feeds Ironhaven.
 
 | Unit | Gold | Materials | Food | Gold per turn |
 | --- | ---: | ---: | ---: | ---: |
@@ -63,6 +63,8 @@ A new game starts with 100 gold, 240 materials, 240 food and zero knowledge. Bef
 | Iron Couriers | 40 | 100 | 10 | 4 |
 | Arc Artillery | 50 | 140 | 10 | 5 |
 | Sappers | 35 | 80 | 10 | 3 |
+
+The initial 180 civilians contribute 3 gold in standard taxes on turn one. After 7 gold for the starting army, the first collection nets 8 gold. Check **Gold** for the breakdown and a bearing to a nearby Gold mine. A Trading Post adds 5 gold per turn. Administration costs 2 gold for a claimed village, 4 for a township or 6 for an industrial town. Each holding after the first adds 1 more gold in overhead, counting captured capitals. Civil Service halves that overhead, rounded up. AI Administration removes both charges.
 
 Heavy companies pay double wages. Each field unit beyond five across all companies consumes 5 extra materials per turn. Destroyed units are permanently lost. Training new units requires a new order. In older saves, check the Marshal's caps before delegating recruitment.
 
@@ -156,12 +158,16 @@ Older saves retain their terrain and existing armies. Construction progress scal
 
 Open **Council & delegation** beside Manage village. Every leader starts **Off**. **Advise** proposes a project without spending; **Approve current advice** executes it immediately. **Automate** carries out one eligible order at turn end. You can skip a leader for one turn or switch them off at any time.
 
-- **Mara Voss, Marshal:** choose **Defend and reinforce** or **Regroup and replenish** and assign a company. The Marshal can reinforce up to 40 troops at Ironhaven. Low-risk automatic battles require a separate checkbox and a 40% strength advantage. Manual moves override orders. For **Chart the frontier** or a directional scouting priority, turn on the Marshal, then switch individual Pioneers between **Auto** and **Manual**. Each automatic journey costs 4 food. The Marshal rotates priority when the shared food cap limits scouting. A successful manual move switches only that Pioneer to Manual until you reassign it. Selecting or inspecting a Pioneer leaves its setting alone.
+- **Mara Voss, Marshal** can direct Pioneers and multiple selected companies on the same turn. Enable the Marshal in **Council**, then assign orders there, under **Armies** or on a selected company. New armies start on **Manual**. A successful manual march or attack takes back that company. Splitting or reorganizing companies returns the affected formations to manual control.
+  - **Explore** charts the frontier, avoiding known rivals and visible enemies. Exploring companies still pay field wages and can be attacked.
+  - **Auto-attack** holds position until it can intercept a visible field force. The Marshal requires a 40% strength advantage at the attack position and a simulated win with no unit losses. Damage persists. The Marshal respects truces and leaves attacks on settlements and camps to you.
+  - **Return & reinforce** regroups at Ironhaven and queues one Musketeer per turn up to 40 troops, subject to reserves, spending caps and positive projected income. Existing saves keep previous defense and recruitment permissions.
+  - Choose a direction or **Pioneers stay put** separately. Automatic Pioneer trips cost 4 food each and rotate priority when the cap is tight. Moving a Pioneer yourself switches it to Manual. New games allow 14 food per turn for one Pioneer and one reinforcement. Existing saves keep their caps.
 - **Additional Pioneers** cost 25 gold, 60 materials, 10 food, one local civilian and two training points in the Army Assembler. Each starts on Manual. The Pioneers button opens the roster once you have more than one. Select **Find** to center the map and see movement options.
 - **Ivo Calder, Steward:** prioritizes balanced development, towns, materials, food or gold. Salvage Engineer saves 10% of materials on delegated construction. Only visible, controlled deposits are eligible. The Steward does not recruit troops or found outposts.
 - **Dr. Elara Quill, Scholar:** prioritizes discoveries in one of five disciplines, balances exploration, improves extraction, or conserves knowledge. Priorities bias future discoveries. Archive Specialist advances delegated breakthroughs 25% faster and reduces extraction refinements by one turn.
 
-Set spending caps and reserves for each leader. The Steward can expand township budgets on request. Orders resolve in **Steward → Scholar → Marshal** order **before production income**, using the same validation and forecast as the displayed plan. Each leader can act once per turn, including approved advice. Cancelling a commissioned project refunds resources but does not restore that council action or allowance during the same turn. Reports retain the most recent eight turns and explain executions, advice, and blocked orders.
+Set spending caps and reserves for each leader. The Steward can expand township budgets on request. Orders resolve in **Steward → Scholar → Marshal** order **before production income**, using the same validation and forecast as the displayed plan. Each leader acts once per turn, including approved advice. The Marshal resolves assigned units in sequence within one shared budget. Cancelling a commissioned project refunds resources but does not restore that council action or allowance during the same turn. Reports retain the most recent eight turns and explain executions, advice, and blocked orders.
 
 Personal command has 5 proficiency in every discipline, represented by a 5% resource discount on manual projects in one chosen focus. Choose Development, Military training, or Research before commissioning a manual project. The focus locks on that first manual project and unlocks next turn. Council perks apply only to delegated orders, not to every project in the village.
 

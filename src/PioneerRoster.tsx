@@ -11,11 +11,11 @@ export function PioneerSwitch({s,unit,commit}:Props&{unit:number}){
  </button>
 }
 export function PioneerRoster({s,commit,locate,council}:Props&{locate?:(unit:number)=>void,council?:()=>void}){
- const enabled=scouting(s)&&s.council.marshal.mode==='automate'
+ const enabled=scouting(s)&&s.council.marshal.mode!=='off'
  return <section className="pioneer-roster" aria-label="Pioneer assignments">
    <h3><Compass size={19}/> Frontier scouting</h3>
    {enabled?<p>Each automatic journey costs 4 food from the Marshal’s budget. Move a Pioneer yourself to switch it to manual until you turn Auto back on.</p>:
-     <p>{scouting(s)?'Turn on the Marshal to assign automatic scouting.':'Choose a scouting priority for the Marshal to automate Pioneers.'}</p>}
+     <p>{scouting(s)?'Turn on the Marshal to assign automatic scouting.':'Choose a direction in Council to send out Pioneers.'}</p>}
    {pioneers(s).map(({unit,p})=><div key={unit} className="pioneer-row">
      <div><b>{pioneerName(s,unit)}</b><small>{p.tile} · {p.moves}/{pioneerMoves(s)} moves</small></div>
      {locate&&<button type="button" aria-label={'Find '+pioneerName(s,unit)} onClick={()=>locate(unit)}>Find</button>}

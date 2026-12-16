@@ -12,6 +12,7 @@ import {collectFind,isAnomaly} from './expeditions'
 import {CAPITAL,surveyRadius,world,tileById,distance,influence,rivalLand,facility,visibleTiles,type State,type Tile} from './game'
 import {strength,reserve,speed,mergeMovement,type Army} from './realm'
 import {squadSize,companyWages,effectiveness,maxHP,companyRoster,companyUnits,kinds,damageCompany,damagePlan,lossLabel,rotation} from './roster'
+import {takeCommand} from './assignments'
 import {localEconomy,settleCapitals} from './townCity'
 import {seededRandom} from './random'
 import {beginDefense,resolveBattle,type Role} from './battle'
@@ -98,10 +99,10 @@ export function upkeepText(s:State,a:Army){
 export function expenses(s:State){
  const villages=Object.values(s.realm.villages),towns=villages.filter(v=>v.status==='Claimed')
  const size=towns.length+s.realm.cities.length
- const scale=Math.max(0,size-1)**2
+ const scale=Math.max(0,size-1)
  const payroll=s.realm.armies.map(a=>upkeep(s,a))
  return {wages:payroll.reduce((n,u)=>n+u.base,0),field:payroll.reduce((n,u)=>n+u.surcharge,0),
-   administration:hasTechnology(s,'administration')?0:towns.reduce((n,v)=>n+2+4*(v.level??0),0)+Math.ceil(scale/(hasTechnology(s,'civil-service')?2:1)),
+   administration:hasTechnology(s,'administration')?0:towns.reduce((n,v)=>n+2+2*(v.level??0),0)+Math.ceil(scale/(hasTechnology(s,'civil-service')?2:1)),
    trade:Object.entries(s.realm.villages).filter(([id,v])=>v.trade&&!v.patron&&!blockaded(s,id)).length*4+towns.reduce((n,v)=>n+(v.road&&connected(s,v.road[0])?((v.specialization===3?15:3)+(hasTechnology(s,'commerce')?4:0)):0),0)}
 }
 export const fieldNames=['Vale · Quartermaster','Soren · Vanguard','Iris · Engineer']
@@ -138,6 +139,7 @@ export function reorganize(s:State,from:number,to:number,kind?:Role){
  if(s.battle||s.campaign.result||from===to)return s
  const n=structuredClone(s),units=n.realm.armies,a=units.find(u=>u.id===from),b=units.find(u=>u.id===to)
  if(!a||!b||a.tile!==b.tile)return s
+ takeCommand(n,a);takeCommand(n,b)
  if(!kind){
    units[units.indexOf(b)]=mergedCompany(s,a,b)
    units.splice(units.indexOf(a),1)

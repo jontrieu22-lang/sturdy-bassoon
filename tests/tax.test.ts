@@ -8,7 +8,7 @@ import {enqueueUnit} from '../src/assembly'
 
 it('accounts for opening company wages, carries fractions and defaults older saves to Standard',()=>{
  const s=initialState(42)
- expect(goldRate(s)).toBe(4)
+ expect(goldRate(s)).toBe(8)
  const raw=JSON.parse(serialize(s))
  delete raw.tax
  expect(deserialize(JSON.stringify(raw)).tax).toEqual(initialTax())

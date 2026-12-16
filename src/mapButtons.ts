@@ -46,10 +46,11 @@ export function formationBadge(id:string,marks:Marks,select:Controls['onToken'])
  if(lead){
    const action=marks.companyCount>1?'Choose from '+marks.companyCount+' companies':'Select company'
    const label=[action,unitLabel(marks.unitCount),lead.nickname||lead.designation,roles[lead.kind].name,lead.rank,lead.xp+' XP'].join(' · ')
-   const army=button(label,()=>select(id,false))
+   const army=button(label+(marks.delegated?' · Marshal auto '+marks.delegated+'/'+marks.companyCount:''),()=>select(id,false))
    army.dataset.tile=id
    army.dataset.unit='army'
    army.className='companies'
+   if(marks.delegated)army.classList.add('managed')
    const portrait=document.createElement('span')
    portrait.className='army-portrait'
    portrait.dataset.kind=lead.kind

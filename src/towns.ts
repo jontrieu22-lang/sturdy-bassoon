@@ -97,7 +97,7 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const current=v.road&&!connected(s,id)?{...v,road:undefined}:v
  const before=yields(current),after=yields(road?{...v,road}:developTown(current))
  const asset=!level&&estate(v)
- const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road?'':level?' · Unlock training bonuses':' · '+(asset&&asset.training?2:1)+' training/turn')+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +3 gold/turn':' · +4 gold upkeep/turn')+(asset?' · Includes '+townBuildings[asset.building][0]:'')
+ const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road?'':level?' · Unlock training bonuses':' · '+(asset&&asset.training?2:1)+' training/turn')+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +'+(3+(hasTechnology(s,'commerce')?4:0))+' gold/turn':hasTechnology(s,'administration')?'':' · +2 gold upkeep/turn')+(asset?' · Includes '+townBuildings[asset.building][0]:'')
  return {title,benefit,gold,materials,supplies,road}
 }
 export function buildTown(s:State,id:string,work:TownWork,delegated=false){

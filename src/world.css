@@ -349,7 +349,7 @@
 .modal .pioneer-row button,.move-hint .pioneer-switch{width:auto;margin:0;padding:8px 10px;font:600 15px Barlow,sans-serif;border-radius:5px}
 .pioneer-switch::before{content:'';display:inline-block;width:8px;height:8px;background:currentColor;opacity:.6;border-radius:50%;margin-right:6px}
 .modal .pioneer-switch[aria-checked=true],.move-hint .pioneer-switch[aria-checked=true]{border-color:#93deb5;background:#205344;color:#b5f5cb}
-.board .formation .worker.managed{box-shadow:inset 0 -4px #40bf91}
+.board .formation .worker.managed,.board .formation button.companies.managed{box-shadow:inset 0 -4px #40bf91}
 .training-art .pioneer-art{position:absolute;inset:0;width:65%;height:76%;margin:auto;filter:drop-shadow(1px 3px 2px #101817)}
 .board .formation .worker::before,.pioneer-art{content:"";display:inline-block;background:url('./pioneer.svg') center/contain no-repeat;pointer-events:none;width:21px;height:21px;vertical-align:middle}
 .board [data-detail=far] .formation .worker::before{width:15px;height:15px}
@@ -410,3 +410,12 @@ div.estate{margin:9px 0}
 .resource-browser small{display:block;color:#dbd4bb;margin-top:8px}
 .resource-browser summary,.context summary{cursor:pointer;color:#efca8c}
 @media(max-width:520px){.resource-browser .council-tabs{grid-template-columns:repeat(2,1fr)}}
+.marshal-roster{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start;margin:14px 0}
+.marshal-roster .pioneer-roster{margin:0}
+.marshal-roster>div{display:grid;gap:10px;min-width:0}
+.scouting-direction,.army-order-label{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;color:#ecd098}
+.marshal-roster .pioneer-row{flex-wrap:wrap}
+.army-duty,.scouting-direction select{border:1px solid #8c8059;background:#17352d;color:#ffdea3;font:600 15px Barlow,sans-serif;padding:7px 4px;border-radius:4px;max-width:100%;width:auto}
+.move-hint .army-duty{font-size:14px;padding:5px;max-width:146px}
+.marshal-roster .pioneer-roster>small b{color:#ffdb93}
+@media(max-width:760px){.marshal-roster{grid-template-columns:1fr}.marshal-roster .pioneer-row>div{min-width:114px}.marshal-roster .army-duty{font-size:14px}}

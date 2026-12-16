@@ -1,7 +1,7 @@
 import {forceAt,roadBonus} from './campaign'
 import {CAPITAL,distance,facility,influence,rivalLand,tileById,world,type Resource,type State,type Tile} from './game'
 import {hasPioneer} from './pioneers'
-import {reachableLand} from './legacy'
+import {bearing,reachableLand} from './legacy'
 import {seededRandom} from './random'
 import {hasTechnology} from './research'
 import {speed} from './realm'
@@ -18,6 +18,16 @@ export type SiteKind=keyof typeof siteTypes
 export const siteKinds=Object.keys(siteTypes) as SiteKind[]
 export const claimPrice=15
 export const developmentPrice=120
+
+// Give a bearing without revealing any tiles, forces or exact coordinates in fog.
+export function goldLead(s:State){
+ const home=tileById(CAPITAL,s)!
+ const mines=Object.keys(s.resourceSites).filter(id=>s.resourceSites[id]==='gold'&&!s.claims.includes(id)&&!s.realm.frontier[id])
+ const seen=new Set(s.explored)
+ if(mines.some(id=>seen.has(id)))return 'A neutral Gold mine is charted. Claim it for '+claimPrice+' gold to earn +'+siteTypes.gold.base+' per turn.'
+ const nearest=mines.map(id=>tileById(id,s)!).sort((a,b)=>distance(a,home)-distance(b,home))[0]
+ if(nearest)return 'Prospectors report a Gold mine '+bearing(home,nearest)+' of Ironhaven. Send a Pioneer to survey it.'
+}
 
 // Lay out ready-built sites after settlements and expeditions. Never move a site
 // when a save is reloaded or a cache disappears. Raw plots remain local to towns.

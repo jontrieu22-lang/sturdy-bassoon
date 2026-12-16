@@ -17,7 +17,7 @@ export function pioneerName(s:State,unit:number){
  return s.extraPioneers?.length?'Pioneer '+(1-unit):'Pioneer'
 }
 export function scouting(s:State){
- return !['defend','recover'].includes(s.council.marshal.priority)
+ return !['standby','defend','recover'].includes(s.council.marshal.priority)
 }
 // Old saves with a scouting order keep the original Pioneer assigned.
 export function assigned(s:State,unit:number){

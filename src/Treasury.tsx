@@ -3,6 +3,7 @@ import {turnsToSave} from './forecast'
 import {storedFood,growthRate} from './game'
 import {tradeCaravan} from './expeditions'
 import {councilPreview,income as production,type State} from './game'
+import {goldLead} from './resourceSites'
 import {goldRate,ledger} from './realm'
 import {assessment,changePolicy,policies} from './tax'
 
@@ -18,6 +19,9 @@ export function Treasury({s,commit}:{s:State,commit:(n:State)=>void}){
  }
  return <section className="treasury">
   <div className="balance"><strong>{s.realm.gold} gold</strong><b>{signed(net)} per turn</b></div>
+  <p>Income {Object.values(income).reduce((a,b)=>a+b,0)} · Expenses {Object.values(costs).reduce((a,b)=>a+b,0)} per turn</p>
+  {net<0&&<p>At this rate you can cover {Math.floor(s.realm.gold/-net)} more full turns of upkeep.</p>}
+  {net<10&&<p>{goldLead(s)} A Trading Post earns +5 gold per turn and costs only construction work.</p>}
   <div className="savings-plan">
     <label>Save for<select aria-label="Savings goal" value={s.saving??''} onChange={e=>{
       const next={...s}

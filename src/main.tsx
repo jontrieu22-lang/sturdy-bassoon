@@ -1,5 +1,6 @@
 import {ResourceBrowser,ResourcePanel} from './ResourcePanel'
 import {claimReason,claimPrice,siteTypes,type SiteKind} from './resourceSites'
+import {DutySelect} from './MarshalRoster'
 import {PioneerRoster,PioneerSwitch} from './PioneerRoster'
 import {managed,pioneer,pioneers,pioneerName,scouting} from './pioneers'
 import {InstallationNote,CapitalNote} from './Empire'
@@ -304,6 +305,7 @@ function App(){
    else choose(key,unit)
  }} selected={id} command={command} disabled={windowOpen} onSelect={clickTile}/>
  {moving!==null&&<div className="move-hint"><b>{moving>0&&a?'Company '+moving+' · '+mobility(s,a):pioneerName(s,moving)+' · '+pioneer(s,moving)?.moves+'/'+pioneerMoves(s)+' moves'}</b>
+ {moving>0&&a&&s.council.marshal.mode==='automate'&&<DutySelect s={s} a={a} commit={next=>{commit(next);aim(moving)}}/>}
  {moving<=0&&scouting(s)&&s.council.marshal.mode==='automate'&&<PioneerSwitch s={s} unit={moving} commit={next=>{commit(next);aim(moving)}}/>}
  <span>{targets.size?moving<=0?`Reach a neutral site · Claim for ${claimPrice} gold`:'Choose a tile · numbers show move cost · ⚔ engage':'No moves available'}</span>
  <button onClick={()=>visit(id)}>Inspect</button><button onClick={()=>aim(null)}>Cancel</button></div>}
@@ -445,6 +447,7 @@ function App(){
  <button onClick={()=>{const u=r.armies[0];choose(u.tile,u.id);focus('selection')}}>Command Company {r.armies[0].id}</button></div>}
  {assembler}
  {r.armies.map(u=><div key={u.id} className="unit"><h3>Company {u.id} · {unitLabel(companyUnits(u).length)} · {strength(s,u)} strength · {mobility(s,u)} · {pace(s,u)}</h3>
+ <label className="army-order-label">Marshal {s.council.marshal.mode==='off'?'· Off in Council':s.council.marshal.mode==='advise'?'· Advice only':'· End turn'} <DutySelect s={s} a={u} commit={commit}/></label>
  <CompanyTools s={s} a={u} commit={commit}/>
 
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+companyUnits(u).filter(unit=>unit.kind===k).length).join(" · ")}</p>}
@@ -454,7 +457,7 @@ function App(){
  {hasTechnology(s,'walkers')&&<button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials · double wages<Forecast s={s} next={refitCompany(s,u.id,'walker')}/></button>}
  {hasTechnology(s,'modular')&&<button disabled={refitCompany(s,u.id,'repair')===s} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Field repair · Heal up to two units · 20 materials<Forecast s={s} next={refitCompany(s,u.id,'repair')}/></button>}
  <button disabled={companyUnits(u).length<2} onClick={()=>commit(splitCompany(s,u.id))}>Split</button>
- <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Marshal assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign Marshal · +20%'}</button>
+ <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Field officer assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign field officer · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
  {panel==='Council'&&<>{suggestion&&<div className="line">Claim the site at {suggestion} for {claimPrice} gold.<button onClick={()=>center(suggestion)}>Review site</button></div>}<CouncilPanel state={s} onChange={commit}/></>}
