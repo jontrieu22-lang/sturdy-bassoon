@@ -98,9 +98,13 @@ Open **Armies** or click a settlement’s castle and open **Army Assembler**. Cl
 - **Territory** affects army wages and strength. Friendly settlements, connected checkpoints and working road corridors grant +10% strength at base wages. Neutral ground adds 25% to wages and hostile land adds 50%. Round each company's surcharge to the nearest gold. All companies still pay ordinary food and equipment upkeep. Distance alone never causes damage, though unpaid wages still do. Starting on a working road adds 1 AP, or 2 AP under Quartermaster Vale.
 - **Realm → Rivals** shows each rival's war economy. They pay to raise and maintain legions. Holding an enemy frontier deposit cuts its output until you leave or agree to a truce. You can pay a single threatening legion to withdraw. The payment goes to the rival, who can spend it on another army.
 
-## Five rival empires
+## World size and rival empires
 
-New 50 × 50 worlds put five capitals 11–12 hexes from Ironhaven. Each empire has its own border color. Redridge, Brasswatch and Cinderhold are joined by Glassport, which prioritizes relays, and Westforge, which seeks arsenals and ore. Existing worlds retain their original three capitals, terrain and expansion rules. Try a temporary world at `/?fresh=1` or use **Menu → New world** to replace the saved world.
+**Quick conquest** is the default for new games. On a 21 × 21 map, Redridge, Brasswatch and Cinderhold start 7–8 hexes from Ironhaven. Check **Menu → Realm → Rivals** for scouting directions and progress. Capture all three capitals to win. You can keep playing after victory.
+
+**Grand world** keeps the open-ended 50 × 50 map with five rivals 11–12 hexes away. Glassport and Westforge join the other three empires. Each empire has its own border color.
+
+Existing saves keep their original map and rules. Try Quick conquest at `/?fresh=1` without saving, or choose a size under **Menu → New world** to replace the current world.
 
 Rivals begin paying for small expeditionary armies on turns 4–6. Their targets depend on distance, preferred resources, rival holdings and your expansion. Expect competition over villages on the way to other capitals. A larger empire attracts more attention. Starting on turn 14, rivals that have located Ironhaven can prioritize it directly. Only one legion at a time can choose it as a new objective until turn 32, when two can. Nearby armies can still clash.
 
@@ -116,7 +120,7 @@ Open **Menu → Realm → Rivals** to follow sieges, find scouted capitals and n
 
 ## Choosing where to expand
 
-Open **Menu → Realm → Frontier** for scouting directions from Ironhaven. Each new map rotates three regions around the capital. Three villages in each region hold an installation. Chart one to reveal its name and location. Claim it by conquest or peaceful annexation to collect its bonus. Raids, tribute and trade leave the installation in local hands. Occupation suspends its output.
+Open **Menu → Realm → Frontier** for scouting directions from Ironhaven. Each new map rotates three regions around the capital. Each region has two villages with installations in Quick conquest and three in Grand world. Chart one to reveal its name and location. Claim it by conquest or peaceful annexation to collect its bonus. Raids, tribute and trade leave the installation in local hands. Occupation suspends its output.
 
 | Region | Installation | Extra income per turn | Staffed building when upgraded to a township |
 | --- | --- | --- | --- |
@@ -130,25 +134,25 @@ Frontier marks threatened sites with red rings on the minimap. Select a field re
 
 Each captured capital earns 20 gold per turn. Redridge also adds one training point in Ironhaven, Brasswatch adds 8 gold, Cinderhold adds 24 materials, Glassport adds 12 knowledge and Westforge adds 20 food per turn. Check **Realm → Rivals** for each empire’s targets, industry and truce offers.
 
-**Realm → Milestones** records the first turn of six achievements in any order. These are optional and never end play.
+**Realm → Milestones** records the turn you earn each of six achievements, plus the victory turn in Quick conquest. These are optional and never end play.
 
 ## Play the frontier update
 
 Play is open-ended. You can continue past turn 50, complete research and conquer rival capitals without ending your world. Losing Ironhaven ends play. Find frontier reports, logistics and repairs under Menu → Realm. Select Knowledge or Research to choose a discovery.
 
-Each new 50 × 50 world starts with 180 civilians and 20 troops at Ironhaven. Company 1 starts with two Musketeer units and one Sapper unit. Each draws five people from the strategic reserve, leaving five available. The company costs seven gold and three food per turn in field upkeep. Choose any combination of these opening moves.
+Each new world starts with 180 civilians and 20 troops at Ironhaven. Company 1 starts with two Musketeer units and one Sapper unit. Each draws five people from the strategic reserve, leaving five available. The company costs seven gold and three food per turn in field upkeep. Choose any combination of these opening moves.
 
 - **Explore.** Select a beacon or open Frontier. Any company or the Pioneer can claim a gold cache or visit a contact. Only the Pioneer can investigate a blue anomaly. The chosen unit spends one move on the site. The Pioneer starts with two moves per turn. Reach a nearby anomaly on turn one and search it on turn two. Your company can claim the other site on turn one. The Survey office increases Pioneer movement to three.
 - **Claim a site.** Click **Materials** or open **Ironhaven → Economy**. Select the nearby alloy mine and send your Pioneer or a company with Sappers. Even after the last step you can pay **15 gold** to activate it. The mine produces **12 materials per turn** while you explore elsewhere. Sites require no power, checkpoint or road. Neutral Gold mines cost 15 gold to claim and earn 4 gold per turn, or 5 with a working road. Farmsteads supply 16 food and Research stations supply 8 knowledge per turn. Food goes through the usual growth and storage split.
 - **Develop infrastructure.** Research **Road Networks**. Spend 120 materials to build one permanent resource site on an empty tile beside a city or township. Choose its output in Economy. A road to a connected town costs 20 materials per hex before discounts. It raises site output by 25%, rounded to whole units. If the route is cut, the site keeps its base income. Occupation of the site itself suspends production.
 - **Take rival sites.** Clear defenders and move a company onto a rival resource site. With movement left and no truce, spend 15 gold and the rest of its march to seize it. Taking a capital transfers its remaining frontier sites.
 - **Reclaim ruins.** A Pioneer or a company with Sappers can pay to restart a dormant foundry or laboratory outside your borders. Inside your territory, restart remotely. Foundries cost 80 gold and 150 materials. Labs require Ancient Data Recovery, 60 gold and 120 materials. Checkpoints still extend military support to neighboring tiles for 4 gold per turn.
-- **Find your next settlement.** New worlds have 28 neutral villages. Open **Menu → Realm → Frontier** for directions to the nearest unexplored village or click a charted one to center the map. Older saves add villages and camps only on suitable unexplored land.
-- **Clear a camp.** Four Rogue camps and four Automaton camps take turns launching raids, with the first warning on turn 3. One unit leaves on turn 6, two on turn 18, three on turn 30 and four every 12 turns from turn 42 onward. Intercept a party with a company to earn combat XP. The camp has its own guards. Only one party can be active. Frontier gives three turns of warning. Camps target the nearest settlement held by you or a rival. A successful party takes up to 35 gold and 70 materials and returns to camp. Raiders cannot damage capital integrity. Move a company adjacent, select the camp and choose manual combat or auto-resolve. Victory pays 75 gold for a Rogue camp or 100 for an Automaton camp, once. Clearing a camp permanently cancels its future raids. Existing parties keep marching. Ruins remain passable and cannot be settled or used for checkpoints.
+- **Find your next settlement.** Quick conquest has 12 neutral villages and Grand world has 28. Open **Menu → Realm → Frontier** for directions to the nearest unexplored village or click a charted one to center the map. Older saves add villages and camps only on suitable unexplored land.
+- **Clear a camp.** Rogue and Automaton camps (two of each in Quick conquest and four of each in Grand world) take turns launching raids, with the first warning on turn 3. One unit leaves on turn 6, two on turn 18, three on turn 30 and four every 12 turns from turn 42 onward. Intercept a party with a company to earn combat XP. The camp has its own guards. Only one party can be active. Frontier gives three turns of warning. Camps target the nearest settlement held by you or a rival. A successful party takes up to 35 gold and 70 materials and returns to camp. Raiders cannot damage capital integrity. Move a company adjacent, select the camp and choose manual combat or auto-resolve. Victory pays 75 gold for a Rogue camp or 100 for an Automaton camp, once. Clearing a camp permanently cancels its future raids. Existing parties keep marching. Ruins remain passable and cannot be settled or used for checkpoints.
 - **Deal with a village.** Trade, negotiate protection, or march next door to fight. A roaming Automata patrol can contest a nearby materials deposit during turns 2–4. Defeating it yields 90 materials and 25 gold. A neutral village requesting protection also opens trade for free. Early rival scouts can be intercepted before they locate Ironhaven.
 - **Develop.** Select a plot in Ironhaven and choose a building. A Granary grows the population and unlocks Barracks. A Workshop boosts materials and production, unlocking the Archive and then the Survey office. A Trading Post earns five gold per turn and unlocks the Exchange. The first building usually takes three or four turns at the default citizen priority. Switching projects preserves progress. Research runs independently of construction.
 
-City upgrades appear under **Economy** when relevant. Finish a Workshop to upgrade industry, discover Agriculture to improve farmland, or research Steam Power to build a Market. Generators appear when there is too little spare power for another upgrade or extractor. Find extraction refinements under **Research** after building an extractor.
+City upgrades appear under **Economy** when relevant. Finish a Workshop to upgrade industry, discover Agriculture to improve farmland, or research Steam Power to build a Market. Find extraction refinements under **Research** after building an extractor.
 
 Expeditions can rescue 45 civilians, recover 70 materials and 20 gold, deploy one Musketeer unit, or bank 18 research points. Recovered machinery adds five base production for three turns. A merchant caravan buys 40 food for 20 gold once per turn in the Treasury for three turns, including the turn it arrives.
 
@@ -246,7 +250,9 @@ In practice you have 200 resources. Musketeers cost 25 each. Couriers, Sappers a
 
 ## Research
 
-Open **Research** for 36 breakthroughs and 10 upgrades across Industry, Military Doctrine, Civilization, Engineering and Lost Technology. The [catalog and play guide](docs/research-mvp.md) lists every prerequisite, cost and effect.
+Sell stored food from **Food** or **Gold**. Local buyers pay 8 gold per lot of 40 food. Visiting caravans pay 20 gold for a single lot. Choose one sale per turn.
+
+Open **Research** for 35 breakthroughs and 10 upgrades across Industry, Military Doctrine, Civilization, Engineering and Lost Technology. The [catalog and play guide](docs/research-mvp.md) lists every prerequisite, cost and effect.
 
 - **Discoveries** draws three cards. Specializing encourages follow-ups, while investing across disciplines opens joint projects. Pay 10 gold to keep one random card through redraws. Agriculture stays until completed and Ironsides is an extra choice from turn 10.
 - **Upgrades** stay available once unlocked. Studying one uses your research team and keeps your current cards.

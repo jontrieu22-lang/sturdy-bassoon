@@ -100,6 +100,7 @@ it.each(['Laboratory','Foundry'] as const)('allows a paid restart outside border
  s.stock.materials=5000
  const active=restart(s,t.id)
  expect(active.city.online).toContain(t.id)
+
  expect(active.realm.gold).toBeLessThan(s.realm.gold)
  expect(active.outposts).toEqual([])
  active.scout.tile=CAPITAL

@@ -1,3 +1,4 @@
+import {FoodSale} from './FoodSale'
 import {ResourceBrowser,ResourcePanel} from './ResourcePanel'
 import {claimReason,claimPrice,siteTypes,type SiteKind} from './resourceSites'
 import {DutySelect} from './MarshalRoster'
@@ -46,7 +47,8 @@ import { createRoot } from 'react-dom/client';
 import { Factory, Cpu, Users, Zap, Box, Droplets, Flag, X, Plus, Check, Save, RotateCcw, BookOpen, Shield, Pickaxe, Radio, Crosshair, Home, Compass, Minus, Eye, EyeOff, Navigation } from 'lucide-react';
 import { WorldMap, type MapCommand } from './Map';
 import { CouncilPanel } from './CouncilPanel';
-import { pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, jobTitle, district, availableBuildings, cityPlans, built, priorities, initialState, tileById, CAPITAL, influence, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
+import {bounds,formats,type WorldFormat} from './worldSize'
+import { newWorld,pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, jobTitle, district, availableBuildings, cityPlans, built, priorities, initialState, tileById, CAPITAL, influence, income, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
@@ -57,12 +59,12 @@ import './style.css';
 const KEY='ashfall-save-v2';
 const demo=new URLSearchParams(window.location.search).has("battle")
 const firstPlay = demo|| new URLSearchParams(window.location.search).get('fresh') === '1';
-function loadCampaign(){if(demo&&new URLSearchParams(window.location.search).get("battle")==="automata")return {state:automataExercise(initialState(42),crypto.getRandomValues(new Uint32Array(1))[0]),message:''};if(demo)return {state:exercise(initialState(42),new URLSearchParams(window.location.search).get("battle")==="2",crypto.getRandomValues(new Uint32Array(1))[0],true),message:''};if(firstPlay)return {state:initialState(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:initialState(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:initialState(),message:'The saved world could not be loaded. A new world has been generated.'};}}
+function loadCampaign(){if(demo&&new URLSearchParams(window.location.search).get("battle")==="automata")return {state:automataExercise(initialState(42),crypto.getRandomValues(new Uint32Array(1))[0]),message:''};if(demo)return {state:exercise(initialState(42),new URLSearchParams(window.location.search).get("battle")==="2",crypto.getRandomValues(new Uint32Array(1))[0],true),message:''};if(firstPlay)return {state:newWorld(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:newWorld(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:newWorld(),message:'The saved world could not be loaded. A new world has been generated.'};}}
 const icons={materials:Box,supplies:Droplets,data:Cpu};
-const jobIcons={factory:Factory,research:Cpu,recruit:Users,generator:Zap,outpost:Flag,extractor:Pickaxe};
+const jobIcons={factory:Factory,research:Cpu,recruit:Users,outpost:Flag,extractor:Pickaxe};
 function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:string;onStart:(kind:JobKind,tile?:string)=>void}){
   const Icon=jobIcons[kind],reason=blocked(state,kind,tile),{cost,turns}=quote(state,kind);
-  const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Level 3 adds 1 training point. Requires 15 power.',research:'+10 yield per powered extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',generator:'+80 power capacity for new industry.',outpost:'Controls adjacent tiles. Connected checkpoints grant +10% strength and normal wages. Costs 4 gold per turn.',extractor:`+${15+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn. Requires 5 power.`};
+  const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Level 3 adds 1 training point.',research:'+10 yield per extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',outpost:'Controls adjacent tiles. Connected checkpoints grant +10% strength and normal wages. Costs 4 gold per turn.',extractor:`+${15+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn.`};
   return <article className="project"><div className={`project-art ${kind}`}><Icon size={32} strokeWidth={1}/></div><div className="project-body"><div className="project-heading"><h3>{titles[kind]}</h3><small>{turns} turns</small></div><p>{descriptions[kind]}</p><div className="project-bottom"><div className="costs">{!!cost.gold&&<span title="Gold"><Coins size={15}/>{cost.gold} gold</span>}{(['materials','supplies','data'] as const).filter(k=>cost[k]>0).map(k=>{const I=icons[k];return <span key={k} title={names[k]}><I size={15}/>{cost[k]} <span className="sr-only">{names[k]}</span></span>;})}</div><button className="add-project" disabled={!!reason} aria-label={titles[kind]} title={reason||titles[kind]} onClick={()=>onStart(kind,tile)}><Plus size={18}/></button></div>{!reason&&<Forecast s={state} next={startJob(state,kind,tile)} full/>}{reason&&<span className="reason">{reason}</span>}</div></article>;
 }
 function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose?:()=>void;wide?:boolean}){
@@ -74,6 +76,25 @@ import {canRecover,stages,goldRate,mobility,pace,speed,strength,reserve} from '.
 import {Coins,Wheat,Book,Menu,Castle,Swords} from 'lucide-react'
 import './world.css'
 const names={data:'Knowledge',materials:'Materials',supplies:'Food'}
+function WorldPicker({start}:{start:(format:WorldFormat)=>void}){
+ const [format,choose]=useState<WorldFormat>('quick')
+ return <section className="world-picker">
+   <div role="group" aria-label="World size">
+     {(['quick','grand'] as const).map(key=>{
+       const map=formats[key]
+       return <button key={key} aria-pressed={format===key} onClick={()=>choose(key)}>
+         <span>{map.size} × {map.size}</span>
+         <strong>{map.name}</strong>
+         <b>{key==='quick'?'3 rivals':'5 rivals'} · {map.villages} villages · {map.camps} camps</b>
+         <small>{key==='quick'?'Capture three capitals to win. Keep playing after victory.':'Expand at your own pace on the original, open-ended map.'}</small>
+       </button>
+     })}
+   </div>
+   <p>{firstPlay?'Temporary world. Your saved game stays intact.':'Starting a new world replaces your current save on this device.'}</p>
+   <button className="start-world" onClick={()=>start(format)}>Start {formats[format].name.toLowerCase()}</button>
+ </section>
+}
+
 function App(){
  const [loaded]=useState(loadCampaign),[s,set]=useState(loaded.state),[note,tell]=useState(loaded.message)
  const [resourceTab,setResourceTab]=useState<SiteKind>('materials')
@@ -115,6 +136,7 @@ function App(){
  }
  useEffect(()=>{commit(loaded.state)},[])
  useEffect(()=>{if(!note)return;const timer=setTimeout(()=>tell(''),4500);return()=>clearTimeout(timer)},[note])
+ const map=bounds(s)
  const r=s.realm,t=tileById(id,s)!,known=s.explored.includes(id),rate=income(s),a=r.armies.find(v=>v.id===army)
  const mutate=(fn:(n:State)=>void)=>{const n=structuredClone(s);fn(n);commit(n)}
  const visit=(key:string)=>{select(key);open('Sector')}
@@ -157,10 +179,9 @@ function App(){
    const boosted=Math.min(s.campaign.machinery,Math.ceil(remaining/d.production))
    return boosted+Math.ceil(Math.max(0,remaining-boosted*d.production)/d.normalProduction)
  }
- const grid=power(s)
- const sparePower=grid.capacity-grid.used-grid.reserved
+
  const upgradeWorkshop=workshopReady(s)&&s.factory<4
- const needGenerator=sparePower<(upgradeWorkshop?15:5)
+
  const upgradeFarm=hasTechnology(s,'agriculture')&&r.farm<4
  const market=!r.market&&hasTechnology(s,'steam')
  const idle=active<0&&availableBuildings(s).length>0
@@ -231,7 +252,7 @@ function App(){
  if(s.battle)return <Battlefield demo={demo} state={s} commit={n=>{commit(n);if(!n.battle){
    const returning=n.realm.armies.find(u=>u.id===s.battle!.company)
    if(returning&&s.campaign.forces.some(f=>f.id===s.battle!.force&&f.patrol))choose(returning.tile,returning.id)
-   else {open(n.campaign.result?'Realm':'');select(s.battle!.target)}
+   else {open(n.campaign.result?'Realm':n.campaign.milestones.conquest&&!s.campaign.milestones.conquest?'Conquest victory':'');select(s.battle!.target)}
    focus('selection');tell(n.log[0])
  }}}/>
  const incoming=incomingAttack(s)
@@ -297,8 +318,8 @@ function App(){
  <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>setPending({target:id,company:attacker.id})}>{attacker.spent>=speed(s,attacker)?'No moves left':'Engage · 1 move'}<small>Command battle or auto-resolve</small></button>
  <p>Losses carry over. Defeat the defenders to {contact?'clear the sector.':village?.status==='Occupied'?'liberate the town.':village?'choose the village’s fate.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>
- return <><main className="board"  inert={windowOpen}>
- <WorldMap state={s} targets={targets} onSettlement={(key,destination)=>{
+ return <><main className={s.compact?'board quick':'board'} inert={windowOpen}>
+ <WorldMap key={map.size} state={s} targets={targets} onSettlement={(key,destination)=>{
    aim(null);pick(0);select(key);show('City');open(destination)
  }} onToken={(key,pioneer)=>{
    const unit=tokenUnit(s,key,pioneer)
@@ -320,7 +341,13 @@ function App(){
  {moving===null&&!panel&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0||rumor||expansion?.hint||!!expansion?.found.length)&&
    <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':expansion?.found.length?expansion.found.length+' neutral '+(expansion.found.length===1?'village':'villages'):expansion?.hint?'Village · Scout '+expansion.hint.direction:landmark?'✧ '+s.campaign.sites[landmark]:rumor?'Signal · Search '+rumor.direction:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rivals</span></div>
- <svg className="mini"  viewBox="-2 -2 54 54" aria-label="Charted world" onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),key=[e.clientX-b.left,e.clientY-b.top].map(v=>Math.min(49,Math.max(0,Math.floor(v*54/b.width-2)))).join(',');center(key)}}>
+ <svg className="mini" viewBox={`${map.min-2} ${map.min-2} ${map.size+4} ${map.size+4}`} aria-label="Charted world" onClick={e=>{
+   const transform=e.currentTarget.getScreenCTM()
+   if(!transform)return
+   const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(transform.inverse())
+   const clamp=(v:number)=>Math.min(map.max,Math.max(map.min,Math.floor(v)))
+   center(clamp(x)+','+clamp(y))
+ }}>
  {s.explored.map(key=>{const v=tileById(key,s)!;return <rect key={key} x={v.q} y={v.r} width="1.1" height="1.1" fill={s.campaign.camps[key]?.count?'#ff482c':r.villages[key]?.installation?'#ffcb42':influence(s,v)?'#6ecaff':r.villages[key]?'#fff3ce':rivalLand(s,v)?factionAt(rivalOwner(s,v)??'')?.color??'#ff7960':v.terrain==='water'?'#639493':'#b9ac76'}/>})}
  {reports.map(report=>{const v=tileById(report.tile,s)!;return <circle key={report.id} cx={v.q+.5} cy={v.r+.5} r="1.65" stroke="#ff795d" fill="none" strokeWidth=".65"/>})}
  {[CAPITAL,id,...workers.map(({p})=>p.tile)].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===1?2:1} fill={i===0?'gold':i===1?'none':'white'} stroke={i===1?'#fff':'none'} strokeWidth=".4"/>})}</svg>
@@ -431,13 +458,13 @@ function App(){
   {r.cities.length>0&&<><h3>Captured capitals</h3>{r.cities.map(key=><button key={key} onClick={()=>{select(key);open('Town')}}>{tileById(key,s)?.name} · {r.captured[key].active<0?'Idle':'Building'}</button>)}</>}
   {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level&&v.status==='Claimed').map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
  <button onClick={()=>open('Orders')}>Work orders & turn history</button></div>:tab==='Army Assembler'?assembler:<>
+ {resourceTab==='supplies'&&<FoodSale s={s} commit={commit}/>}
  <ResourceBrowser s={s} kind={resourceTab} select={setResourceTab} center={center}/>
  {header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}
  <p>Food · {rate.supplies} net harvest · {growthRate(s,rate.supplies)} growth after taxes · {storedFood(rate.supplies)} to stores</p>
  {!!(d.labs||d.foundries||s.outposts.length)&&<p>{d.labs} labs · +{d.labKnowledge} knowledge &nbsp; {d.foundries} foundries · +{d.foundryProduction} production &nbsp; {s.outposts.length} checkpoints · −{maintenance*s.outposts.length} gold / turn</p>}
- {(upgradeWorkshop||needGenerator||upgradeFarm||market)&&<h3>Available upgrades</h3>}
- {(workshopReady(s)||needGenerator||s.extractors.length>0)&&<p>Power · {grid.used}/{grid.capacity}{grid.reserved?' · '+grid.reserved+' reserved':''}</p>}
- {needGenerator&&project('generator')}
+ {(upgradeWorkshop||upgradeFarm||market)&&<h3>Available upgrades</h3>}
+
  {upgradeWorkshop&&project('factory')}
  {upgradeFarm&&<div className="line">Farmland {r.farm}/4 · +15 food and +2 growth per turn<Forecast s={s} next={buildFarm(s)}/><button disabled={r.gold<40} onClick={()=>commit(buildFarm(s))}>Improve · 40 gold</button></div>}
  {market&&<div className="line">Market · +8 gold per turn<Forecast s={s} next={buildMarket(s)}/><button disabled={r.gold<80} onClick={()=>commit(buildMarket(s))}>Build · 80 gold</button></div>}
@@ -464,8 +491,12 @@ function App(){
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
  {panel==='Council'&&<>{suggestion&&<div className="line">Claim the site at {suggestion} for {claimPrice} gold.<button onClick={()=>center(suggestion)}>Review site</button></div>}<CouncilPanel state={s} selected={id} onChange={commit}/></>}
  {panel==='Orders'&&<><TrainingQueue s={s} commit={commit}/><p>{s.jobs.length}/{hasTechnology(s,'mass-production')?5:4} crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
- {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, rivals and milestones</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · Build your company</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>window.open('?battle=automata','_blank','noopener')}>Practice · Automata cyborgs</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Move a Pioneer onto a neutral resource site. Pay {claimPrice} gold to start production. Open Economy to find sites. Roads boost output by 25%.</p><p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Capture rival cities by marching into them.</p><p>World {s.seed} · {s.explored.length}/2500 charted · Autosave enabled</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
- {panel==='New world'&&<><p>Replace this world with a new 50 × 50 map? Compete with five empires for 28 villages. Eight raider camps guard the frontier.</p><button onClick={()=>{commit(initialState());pick(0);select(CAPITAL);focus('home');close()}}>Replace world</button></>}
+ {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, rivals and milestones</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · Build your company</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>window.open('?battle=automata','_blank','noopener')}>Practice · Automata cyborgs</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Move a Pioneer onto a neutral resource site. Pay {claimPrice} gold to start production. Open Economy to find sites. Roads boost output by 25%.</p><p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Attack rival capitals from an adjacent hex.{s.compact&&' Capture all three to win. Check Realm → Rivals for scouting directions.'}</p><p>{map.name} · {map.size} × {map.size} · Seed {s.seed} · {s.explored.length}/{map.size*map.size} charted · {firstPlay?'Temporary':'Autosave enabled'}</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
+ {panel==='New world'&&<WorldPicker start={format=>{commit(newWorld(format));pick(0);select(CAPITAL);focus('home');close()}}/>}
+ {panel==='Conquest victory'&&<>
+   <p>You captured all three rival capitals on turn {s.campaign.milestones.conquest}. Ironhaven rules the frontier.</p>
+   <button onClick={close}>Keep playing</button><button onClick={()=>open('New world')}>New world</button>
+ </>}
  </Modal>}
  {(note||honor)&&<div className="toast" role="status">{honor&&<b>{honor}</b>}{honor&&note&&<br/>}{note}</div>}</>
 }

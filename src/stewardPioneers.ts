@@ -1,4 +1,5 @@
-import {canWalk,distance,hexSteps,influence,rivalLand,SIZE,tileById,type State,type Tile} from './game'
+import {bounds,onMap} from './worldSize'
+import {canWalk,distance,hexSteps,influence,rivalLand,tileById,type State,type Tile} from './game'
 import {pioneer,type Pioneer,type StewardAssignment} from './pioneers'
 import {siteDefenders,siteKinds} from './resourceSites'
 
@@ -6,7 +7,7 @@ export const areas={any:'Anywhere',frontier:'Outside borders',controlled:'Inside
 export function validAssignment(s:State,o:StewardAssignment){
  return !!o&&['claim','explore'].includes(o.task)&&typeof o.center==='string'&&
    Array.isArray(s.explored)&&s.explored.includes(o.center)&&!!tileById(o.center,s)&&
-   Number.isInteger(o.radius)&&o.radius>=1&&o.radius<=SIZE&&
+   Number.isInteger(o.radius)&&o.radius>=1&&o.radius<=bounds(s).size&&
    (o.kind==='any'||siteKinds.includes(o.kind))&&Object.hasOwn(areas,o.area)
 }
 export function setPioneerOrder(s:State,unit:number,order:'manual'|'marshal'|StewardAssignment){
@@ -42,7 +43,7 @@ export function stewardRoute(s:State,p:Pioneer,order:StewardAssignment,reserved:
      if(id!==p.tile&&(!claim||order.area!=='controlled')){
        let fresh=0
        for(let q=t.q-2;q<=t.q+2;q++)for(let r=t.r-2;r<=t.r+2;r++){
-         if(q>=0&&r>=0&&q<SIZE&&r<SIZE&&distance(t,{q,r})<=2&&distance(center,{q,r})<=order.radius&&!known.has(q+','+r))fresh++
+         if(onMap(s,q,r)&&distance(t,{q,r})<=2&&distance(center,{q,r})<=order.radius&&!known.has(q+','+r))fresh++
        }
        const score=fresh-Math.ceil(distance(start,t)/p.moves)
        if(fresh&&score>best){frontier=id;best=score}

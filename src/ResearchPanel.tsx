@@ -25,6 +25,7 @@ function Project({s,commit,id}:{id:string}&Props){
    <small>{r.saved===id?'Saved · ':''}{hidden?'Lost design':label(t)}</small>
    <h3>{t.name}</h3>
    <p>{t.unlock}</p>
+   {!reason&&!!r.bank&&<small>{r.bank>=researchTarget(s,id)?'Completes immediately':(researchTarget(s,id)-r.bank)+' points left after applying savings'}</small>}
    {hint&&<p className="local-use">{hint}</p>}
    {!!follow.length&&<small>Leads toward {follow.map(n=>n.name).join(', ')}</small>}
    {t.guaranteedTurn&&<small>Available until researched</small>}
@@ -81,6 +82,7 @@ export function ResearchPanel({s,commit}:Props){
  const counts=[cards.length,upgrades.length,recovered.filter(id=>choices.includes(id)).length,r.completed.length]
  const grid=(ids:string[])=><div className="discovery-grid">{ids.map(id=><Project key={id} id={id} s={s} commit={commit}/>)}</div>
  return <div className="research-hall">
+ <p><strong>{s.research.bank??0} banked research points</strong> · Idle turns save your knowledge output. Starting a project spends only what it needs. Cancelling loses committed points.</p>
  <div className="research-strip">
    <strong><BookOpen size={18}/> {researchRate(s)} knowledge / turn</strong>
    <span>{s.realm.gold} gold{s.campaign.cachePoints>0?' · '+s.campaign.cachePoints+' cached points':''}</span>

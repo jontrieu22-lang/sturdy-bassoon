@@ -1,3 +1,4 @@
+import {bounds} from './worldSize'
 import {industries} from './provinces'
 import {CAPITAL,distance,tileById,world,type State,type Tile} from './game'
 import {bearing,reachableLand} from './legacy'
@@ -20,10 +21,10 @@ export function settleFrontier(s:State){
  const rng=seededRandom(s.seed^0x73ba4)
  const axes=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
  const candidates=world(s).filter(t=>land.has(t.id)&&!unavailable.has(t.id)&&t.terrain==='waste'&&!t.name&&!t.resource&&
-   distance(home,t)>=5&&distance(home,t)<=20&&
+   distance(home,t)>=(s.compact?4:5)&&distance(home,t)<=(s.compact?11:20)&&
    axes.filter(([q,r])=>land.has((t.q+q)+','+(t.r+r))).length>=5)
    .map(tile=>({tile,order:rng()})).sort((a,b)=>a.order-b.order).map(c=>c.tile)
- const open=(t:Tile)=>placed.every(p=>distance(t,p)>=4)
+ const open=(t:Tile)=>placed.every(p=>distance(t,p)>=(s.compact?3:4))
  // Aim for six different directions around the opening and twelve further out.
  // One corridor towards each rival and one frontier between neighboring empires.
  const capitals=s.campaign.rivals.map(r=>tileById(r.home,s)!)
@@ -33,7 +34,7 @@ export function settleFrontier(s:State){
    return {q:home.q+q*(radius-offset)+x*offset,r:home.r+r*(radius-offset)+y*offset}
  }))
  for(const [i,target] of targets.entries()){
-   if(placed.length>=(s.rivalWars?28:36))break
+   if(placed.length>=(s.rivalWars?bounds(s).villages:36))break
    let best:Tile|undefined,nearest=Infinity
    for(const t of candidates){
      const d=distance(t,target)
@@ -44,14 +45,14 @@ export function settleFrontier(s:State){
    villages[best.id]={name:names[i],status:'Neutral',defense:16+Math.floor(rng()*21)}
  }
  const camps=s.campaign.camps
- for(const [i,[q,r]] of (s.rivalWars?[...axes,axes[1],axes[4]]:axes).entries()){
+ for(const [i,[q,r]] of (s.compact?[axes[0],axes[2],axes[3],axes[5]]:s.rivalWars?[...axes,axes[1],axes[4]]:axes).entries()){
    const radius=i>=6?16:6+i
    const target={q:home.q+radius*q,r:home.r+radius*r}
    let best:Tile|undefined,nearest=Infinity
    for(const t of candidates){
      // Keep the first, lone raider close enough for the starting company to intercept.
      const d=distance(t,i===0?home:target)
-     if(d>=nearest||placed.some(p=>distance(t,p)<3)||
+     if(d>=nearest||placed.some(p=>distance(t,p)<(s.compact?2:3))||
         Object.keys(camps).some(id=>distance(t,tileById(id,s)!)<5))continue
      best=t;nearest=d
    }
@@ -90,11 +91,11 @@ export function seedRegions(s:State){
  const sites=Object.entries(s.realm.villages).flatMap(([id,v])=>{
    const t=tileById(id,s)!
    const radius=distance(origin,t)
-   if(v.status!=='Neutral'||v.level||v.installation||radius<5)return []
+   if(v.status!=='Neutral'||v.level||v.installation||radius<(s.compact?4:5))return []
    const y=t.r-origin.r,x=t.q-origin.q+y/2
    return [{v,radius,angle:Math.atan2(y*Math.sqrt(3)/2,x)}]
  })
- for(const range of [7,13,18]){
+ for(const range of s.compact?[5,9]:[7,13,18]){
    for(const [index,kind] of industries.entries()){
      const axis=rotation+index*2*Math.PI/3
      const score=(site:typeof sites[number])=>Math.abs(site.radius-range)+range*(1-Math.cos(site.angle-axis))

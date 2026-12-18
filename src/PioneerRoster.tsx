@@ -1,5 +1,6 @@
 import {Compass} from 'lucide-react'
-import {CAPITAL,SIZE,pioneerMoves,setCouncilOrder,type State} from './game'
+import {bounds} from './worldSize'
+import {CAPITAL,pioneerMoves,setCouncilOrder,type State} from './game'
 import {assigned,pioneer,pioneerName,pioneers,scouting,setPioneerAuto,type StewardAssignment} from './pioneers'
 import {claimPrice,siteTypes} from './resourceSites'
 import {areas,setPioneerOrder} from './stewardPioneers'
@@ -31,7 +32,7 @@ function SearchArea({s,unit,name,order,selected,commit}:Props&{unit:number,name:
    </label>
    <label>Radius
      <select aria-label={name+' radius'} value={order.radius} onChange={e=>update({radius:Number(e.target.value)})}>
-       {Array.from({length:SIZE},(_,i)=><option key={i} value={i+1}>{i+1} {i?'hexes':'hex'}</option>)}
+       {Array.from({length:bounds(s).size},(_,i)=><option key={i} value={i+1}>{i+1} {i?'hexes':'hex'}</option>)}
      </select>
    </label>
    {order.task==='claim'&&<>
@@ -61,7 +62,7 @@ export function PioneerRoster({s,commit,locate,council,selected}:Props&{locate?:
      const current=assigned(s,unit)?p.steward?.task??'marshal':'manual'
      function change(value:string){
        if(value==='claim'||value==='explore'){
-         commit(setPioneerOrder(s,unit,{center:p.tile,radius:value==='claim'?6:SIZE,kind:'any',area:'any',...p.steward,task:value}))
+         commit(setPioneerOrder(s,unit,{center:p.tile,radius:value==='claim'?6:bounds(s).size,kind:'any',area:'any',...p.steward,task:value}))
        }else if(value==='marshal'||value==='manual')commit(setPioneerOrder(s,unit,value))
      }
      return <div key={unit} className="pioneer-assignment">

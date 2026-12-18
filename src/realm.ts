@@ -127,7 +127,7 @@ export function populate(s:State){
  const first=near[s.seed%near.length]
  const sites=first?[first]:[]
  for(const t of candidates.sort((a,b)=>score(a)-score(b))){
-   if(sites.length>=names.length)break
+   if(sites.length>=(s.compact?6:names.length))break
    if(distance(home,t)<6||sites.some(v=>distance(v,t)<6))continue
    sites.push(t)
  }

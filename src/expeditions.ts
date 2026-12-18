@@ -56,7 +56,7 @@ export function seedExpeditions(s:State){
  place(second,pick(['Derelict machinery','Vault colony']))
  // Spread hidden finds across the rest of the world without revealing their positions.
  const distant=available.filter(t=>distance(t,home)>=5)
- for(let tries=0;tries<400&&placed.length<62;tries++){
+ for(let tries=0;tries<400&&placed.length<(s.compact?12:62);tries++){
    const tile=pick(distant)
    if(tile&&placed.every(other=>distance(tile,other)>=4))place(tile,pick(names))
  }
@@ -79,5 +79,17 @@ export function tradeCaravan(s:State){
  n.campaign.traded=n.turn
  n.stock.supplies-=40
  n.realm.gold+=20
+ return n
+}
+
+// Local buyers share the caravan's once-per-turn trade allowance.
+export function sellFood(s:State,amount:number){
+ if(s.battle||s.incoming?.length||s.campaign.result||s.campaign.traded===s.turn||
+    !Number.isSafeInteger(amount)||amount<40||amount%40||amount>s.stock.supplies)return s
+ const n=structuredClone(s)
+ n.stock.supplies-=amount
+ n.realm.gold+=amount/5
+ n.campaign.traded=n.turn
+ n.log=['Sold '+amount+' food for '+amount/5+' gold.',...n.log].slice(0,30)
  return n
 }

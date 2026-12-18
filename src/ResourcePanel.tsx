@@ -97,11 +97,11 @@ export function ResourcePanel(props:Props&{preferred:SiteKind}){
  return <section className="relic resource-site">
    {active.map(line=><b key={line.name}>{line.name} · {working?'+'+siteRate(s,id,line.base)+' '+resourceLabels[line.resource]+'/turn':'Production suspended'}</b>)}
    {kind==='Foundry'&&!offline&&working&&<p>Faster cavalry and artillery training.</p>}
-   {kind&&!offline&&working&&hasTechnology(s,'electricity')&&<small>Electrified · +3 production</small>}
+
    {build&&resource&&<>
      <button className="crop" disabled={!!reason} onClick={()=>commit(startJob(s,'extractor',id))}>
        <Pickaxe size={15}/> <b>{jobTitle(s,'extractor',id)} · {cost.materials} materials</b>
-       <small>+{siteRate(s,id,extractionRate(s))} {resourceLabels[resource]}/turn · {turns} turn · 5 power</small>
+       <small>+{siteRate(s,id,extractionRate(s))} {resourceLabels[resource]}/turn · {turns} turn</small>
      </button>
      {reason?<small>{reason}</small>:<Forecast s={s} next={startJob(s,'extractor',id)}/>}
    </>}

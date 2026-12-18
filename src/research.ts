@@ -31,13 +31,12 @@ export const technologies:Technology[]=[
  t('terrain','All-terrain Drives','engineering',['cavalry'],65,['mobility','exploration'],'Companies cross ridges for 1 movement instead of 2.'),
  t('logistics','Imperial Railways','engineering',['cavalry','roads'],105,['logistics','mobility'],'Transfer an entire company between connected towns in one turn. Gain march speed across the empire.'),
  t('bridges','Mobile Bridges','engineering',['terrain','metallurgy'],125,['engineering','exploration'],'Pioneers and companies can cross water.'),
- t('walkers','Armored Walkers','engineering',['ironsides','electricity'],195,['armor','energy'],'Train armored, 18 HP Walkers or refit a company for 100 materials. Refits double wages and slow marches.'),
+ t('walkers','Armored Walkers','engineering',['ironsides','steam'],195,['armor','energy'],'Train armored, 18 HP Walkers or refit a company for 100 materials. Refits double wages and slow marches.'),
  t('mathematics','Ancient Data Recovery','lost',[],40,['knowledge'],'Restart laboratories to recover blueprints. Gain 8 knowledge per turn.'),
  t('chemistry','Biochemistry','lost',['mathematics','agriculture'],65,['food','knowledge'],'Gain 15 food per turn and +1 HP healing at settlements. Convert 30 knowledge into 50 food.'),
- t('electricity','Electrification','lost',['mathematics','steam'],105,['energy','engineering'],'Add 40 power capacity. Online foundries and laboratories each add 3 capital production.'),
  t('computing','Computing','lost',['mathematics'],120,['knowledge','automation'],'Survey a radius of five around the Pioneer for 30 knowledge. Gain 20 knowledge per turn.'),
  t('autonomous','Autonomous Machinery','lost',['computing','mass-production'],180,['automation','engineering'],'Automated military works gain 2 training points. Automated logistics halve field wage surcharges.'),
- t('ai','Recovered AI','lost',['autonomous','electricity'],300,['automation','command'],'Double training at every production center. Restore one unit’s AP once per battle without refreshing attacks. Gain 40 gold per turn.'),
+ t('ai','Recovered AI','lost',['autonomous'],300,['automation','command'],'Double training at every production center. Restore one unit’s AP once per battle without refreshing attacks. Gain 40 gold per turn.'),
  t('mechanized','Mechanized Mass Production','industry',['mass-production','professional'],145,['manufacturing','command'],'Double the training points from Barracks and military works.'),
  t('corps','Mechanized Cavalry Corps','military',['cavalry','professional'],105,['mobility','command'],'Companies made only of Couriers gain 2 extra march AP per turn.'),
  t('metro','Metropolitan Manufacturing','civilization',['steam','civil-service'],115,['manufacturing','growth'],'Linked town Workshops add 1 training point each, even before industrialization.'),
@@ -60,8 +59,8 @@ const improvements:Technology[]=[
 technologies.forEach(t=>t.kind='breakthrough')
 technologies.push(...improvements)
 export const technology=(id:string)=>technologies.find(t=>t.id===id)
-export const legacyBranches=[['agriculture','metallurgy','steam','mass-production','automation'],['militia','professional','logistics','ironsides','autonomous'],['mathematics','chemistry','electricity','computing','ai']]
-export type Research={blueprints?:string[];revision?:number;saved?:string;completed:string[];offers:string[];seed:number;cycles:number;operationTurn:number;active?:{id:string;progress:number;total:number;cost:{materials:number;supplies:number;data:number;gold:number};delegated:boolean}}
+export const legacyBranches=[['agriculture','metallurgy','steam','mass-production','automation'],['militia','professional','logistics','ironsides','autonomous'],['mathematics','chemistry','','computing','ai']]
+export type Research={bank?:number;blueprints?:string[];revision?:number;saved?:string;completed:string[];offers:string[];seed:number;cycles:number;operationTurn:number;active?:{id:string;progress:number;total:number;cost:{materials:number;supplies:number;data:number;gold:number};delegated:boolean}}
 export const hasTechnology=(s:State,id:string)=>!!s.research?.completed.includes(id)||legacyBranches.some((branch,i)=>branch.indexOf(id)>=0&&branch.indexOf(id)<s.realm.levels[i])
 export function researchContext(s:State){const d=district(s);return {labs:d.labs,foundries:d.foundries,priority:s.council.scholar.priority}}
 // Recovered designs stay available outside the three-card draw.
@@ -148,7 +147,14 @@ export function startDiscovery(s:State,id:string,actor?:CouncilRole):State{
  const n=structuredClone(s),cost={materials:0,supplies:0,data:0,gold:0}
  n.research.active={id,progress:0,total:researchTarget(s,id,actor),cost,delegated:actor==='scholar'}
  if(!actor)n.focusLocked=true
- n.log=[`${technology(id)!.name} research commissioned.`,...n.log].slice(0,30);return n
+ const a=n.research.active
+ const spend=Math.min(a.total,n.research.bank??0)
+ if(spend)n.research.bank!-=spend
+ a.progress=spend
+ const messages=[technology(id)!.name+' research commissioned.']
+ finishDiscovery(n,messages)
+ n.log=[...messages.reverse(),...n.log].slice(0,30)
+ return n
 }
 export function cancelDiscovery(s:State):State{
  if(!s.research.active||s.battle)return s
@@ -156,13 +162,21 @@ export function cancelDiscovery(s:State):State{
  n.stock.data+=a.cost.data;n.realm.gold+=a.cost.gold;delete n.research.active
  n.log=[`${technology(a.id)!.name} cancelled. Progress discarded.`,...n.log].slice(0,30);return n
 }
-export function advanceResearch(s:State,messages:string[]){
- const a=s.research.active;if(!a)return
+export function advanceResearch(s:State,messages:string[],output=income(s).data){
+ const a=s.research.active
+ if(!a){
+   if(s.research.completed.length<technologies.length)s.research.bank=(s.research.bank??0)+Math.max(0,output)
+   return
+ }
  const points=a.progress+researchRate(s,a.delegated)
  const bonus=Math.min(s.campaign.cachePoints,Math.max(0,a.total-points))
  s.campaign.cachePoints-=bonus
  a.progress=Math.min(a.total,points+bonus)
- if(a.progress<a.total)return
+ finishDiscovery(s,messages)
+}
+function finishDiscovery(s:State,messages:string[]){
+ const a=s.research.active
+ if(!a||a.progress<a.total)return
  if(s.research.saved===a.id)delete s.research.saved
  s.research.completed.push(a.id);delete s.research.active
  if(a.id==='automation'&&s.city.development){
@@ -175,7 +189,7 @@ export function advanceResearch(s:State,messages:string[]){
 export function migrateResearch(s:State){
  if(!Array.isArray(s.realm.levels)||s.realm.levels.length!==3||!s.realm.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=5))throw Error('Invalid legacy research levels.')
  const complete=new Set<string>();const add=(id:string)=>{if(complete.has(id))return;technology(id)!.requires.forEach(add);complete.add(id)}
- legacyBranches.forEach((branch,i)=>branch.slice(0,s.realm.levels[i]).forEach(add))
+ legacyBranches.forEach((branch,i)=>branch.slice(0,s.realm.levels[i]).filter(Boolean).forEach(add))
  // Previously usable systems remain available in old campaigns.
  for(const id of ['cavalry','artillery','ironsides','townships','roads','commerce','civil-service','mathematics','agriculture'])add(id)
  s.research=initialResearch(s,[...complete])
@@ -184,6 +198,20 @@ export function migrateResearch(s:State){
 const oldPoints:Record<string,number>={'metallurgy': 80, 'steam': 140, 'mass-production': 240, 'modular': 180, 'automation': 480, 'professional': 80, 'artillery': 140, 'combined-arms': 200, 'siegecraft': 260, 'field-medicine': 100, 'roads': 90, 'commerce': 180, 'civil-service': 120, 'frontier-charter': 180, 'relief': 240, 'ironsides': 120, 'terrain': 120, 'logistics': 160, 'bridges': 240, 'walkers': 480, 'chemistry': 100, 'electricity': 180, 'computing': 240, 'autonomous': 400, 'ai': 800, 'laser-1': 50, 'laser-2': 90, 'cavalry-drill': 50, 'artillery-ammunition': 60, 'artillery-deployment': 70, 'counter-battery': 110, 'fortifications': 60, 'armor-1': 70, 'factory-1': 60, 'medical-1': 60}
 export function migrateCatalog(s:State){
  const r=s.research
+ if(r&&Array.isArray(r.completed)&&Array.isArray(r.offers)){
+   const offered=r.offers.includes('electricity')
+   r.completed=r.completed.filter(id=>id!=='electricity')
+   r.offers=r.offers.filter(id=>id!=='electricity')
+   if(r.saved==='electricity'){delete r.saved;s.realm.gold+=saveCardCost}
+   if(r.active?.id==='electricity'){
+     const a=r.active
+     if(!Number.isSafeInteger(a.progress)||a.progress<0||a.progress>=a.total||a.total>180)throw Error('Invalid progress')
+     r.bank=(r.bank??0)+a.progress
+     s.stock.data+=a.cost.data;s.realm.gold+=a.cost.gold
+     delete r.active
+   }
+   if(r.revision===3&&(offered||'generators' in s)&&r.completed.every(id=>technology(id)))for(const t of eligible(r))if(r.offers.length<3&&!r.offers.includes(t.id))r.offers.push(t.id)
+ }
  if(!r||r.revision===3)return
  if(r.revision!==undefined&&r.revision!==2&&r.revision!==1)throw Error('Unknown research revision')
  if(!Array.isArray(r.completed)||!Array.isArray(r.offers)||new Set(r.offers).size!==r.offers.length||
@@ -218,7 +246,7 @@ export function migrateCatalog(s:State){
 export function validateResearch(s:State){
  const r=s.research,int=(x:unknown)=>Number.isSafeInteger(x)&&(x as number)>=0
  const ids=(a:unknown):a is string[]=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(id=>typeof id==='string'&&technology(id))
- if(!r||!ids(r.completed)||!ids(r.offers)||!int(r.seed)||r.seed>4294967295||!int(r.cycles)||!int(r.operationTurn)||r.operationTurn>s.turn||!r.completed.every(id=>technology(id)!.requires.every(req=>r.completed.includes(req)))||r.offers.length!==Math.min(3,eligible(r).length)||!r.offers.every(id=>eligible(r).some(t=>t.id===id)))throw Error('Invalid research catalog or offers.')
+ if(!r||!int(r.bank??0)||!ids(r.completed)||!ids(r.offers)||!int(r.seed)||r.seed>4294967295||!int(r.cycles)||!int(r.operationTurn)||r.operationTurn>s.turn||!r.completed.every(id=>technology(id)!.requires.every(req=>r.completed.includes(req)))||r.offers.length!==Math.min(3,eligible(r).length)||!r.offers.every(id=>eligible(r).some(t=>t.id===id)))throw Error('Invalid research catalog or offers.')
  if(r.blueprints!==undefined&&(!ids(r.blueprints)||r.blueprints.some(id=>!archives.includes(id))))throw Error('Invalid blueprints')
  if(r.saved!==undefined&&(!r.offers.includes(r.saved)||r.saved==='agriculture'))throw Error('Invalid saved discovery.')
  // Prepaid saves retain their original target and cancellation refund.
