@@ -49,7 +49,7 @@ Choose one project at a time. Every turn contributes the empire’s knowledge pr
 |---|---|---|---:|---|
 | Township Charters | Draw | None | 40 | Each township gets a second training point, including existing townships. |
 | Road Networks | Draw | Township Charters | 60 | Connect towns by road for +25% local output. |
-| Commerce | Draw | Road Networks + Steam Power | 105 | Develop industrial towns. Linked towns each earn 4 extra gold per turn. Export 40 materials for 25 gold. |
+| Commerce | Draw | Road Networks + Steam Power | 105 | Upgrade all Trading Posts to Exchanges (+10 gold instead of +5). Develop industrial towns. Linked towns each earn 4 extra gold per turn. Export 40 materials for 25 gold. |
 | Civil Service | Draw | Township Charters + Ancient Data Recovery | 75 | Choose town focuses and halve the administration penalty for expanding. |
 | Frontier Charters | Draw | Road Networks | 100 | Build checkpoints within five hexes of an established settlement. |
 | Resettlement | Draw | Civil Service + Agriculture | 95 | Move 30 residents between developed settlements for 30 food. |

@@ -45,7 +45,7 @@ export function CouncilPanel({state,onChange,selected}:{state:State;selected?:st
           {towns.map(t=><option key={t.id} value={t.id}>{t.name} · {t.type}</option>)}
         </select></label>
         <p>{order.focusTown?'Only the selected settlement receives projects.':'Rotate after each project, skipping unavailable towns.'} Pioneer searches keep their own areas.</p>
-        <p>{{gold:'Build or upgrade Exchanges. Ironhaven also has a Trading Post and Market.',supplies:'Build or upgrade Granaries and develop food around Ironhaven.',materials:'Build or upgrade Workshops. Ironhaven can also develop industry.',towns:'Connect villages by road and grow them into towns.',balanced:'Grow settlements, link roads and improve local buildings.'}[order.priority]}</p>
+        <p>{{gold:'Develop trade buildings and the Market. Commerce converts Trading Posts to Exchanges.',supplies:'Build or upgrade Granaries and develop food around Ironhaven.',materials:'Build or upgrade Workshops. Ironhaven can also develop industry.',towns:'Connect villages by road and grow them into towns.',balanced:'Grow settlements, link roads and improve local buildings.'}[order.priority]}</p>
       </>}
       {role==='steward'&&towns.some(t=>(!order.focusTown||order.focusTown===t.id)&&t.type==='Village')&&((order.budget.gold??80)<90||order.budget.materials<540||order.budget.supplies<180)&&
         <button className="quiet-button" onClick={()=>update({budget:{...order.budget,gold:Math.max(90,order.budget.gold??80),materials:Math.max(540,order.budget.materials),supplies:Math.max(180,order.budget.supplies)}})}>

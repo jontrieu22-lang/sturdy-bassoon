@@ -1,5 +1,5 @@
 import {hasTechnology} from './research'
-import {CAPITAL,unlockedBuildings,buildingMaterials,district,cityPlans,startBuilding,type State} from './game'
+import {CAPITAL,unlockedBuildings,buildingMaterials,district,capitalPlans,startBuilding,type State} from './game'
 import {civiliansAt} from './manpower'
 import {localEconomy,townAt,newTown,manageTown,localPlans} from './townCity'
 import {watchtower,watchtowers,repairPerHP,towerMaterials,planAt,buildingType,reservePlot,legacyDeckCost,expansionCost,cityFloors,ringStart,isCenter,buildQueue,queueBuilding,capitalPlots,townPlots,levelAt,plotLayout,upgradeCosts,emptyDevelopment} from './development'
@@ -21,7 +21,7 @@ export function settlement(s:State,id:string){
  const home=id===CAPITAL,v=townAt(s,id)
  const c=home?s.city:v?.city??newTown()
  const population=civiliansAt(s,id)
- const plans=home?cityPlans:localPlans,ground=home?capitalPlots:townPlots
+ const plans=home?capitalPlans(s):localPlans,ground=home?capitalPlots:townPlots
  const deck=ground.length,floors=cityFloors(c,ground),raised=floors.length>1
  const plots=floors.flat(),upperPlots=plots.slice(deck),layout=plotLayout(c,plots)
  const capacity=floors[floors.length-1].length
