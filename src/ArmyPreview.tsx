@@ -1,3 +1,4 @@
+import {RankBadge} from './RankBadge'
 import {ExperienceBar} from './ExperienceBar'
 import {companyHealth,representative} from './armyStatus'
 import {useState} from 'react'
@@ -61,7 +62,7 @@ export function ArmyPreview({s,a,companies,select}:PreviewProps){
          return <div className="preview-row" key={start}>
            <span className="preview-art"><Miniature kind={kind}/></span>
            <div>
-             <div className="preview-label"><b>{veteran&&<span className="service-star" aria-hidden="true">★ </span>}{name}</b><span>{hp}/{max} HP</span></div>
+             <div className="preview-label"><b><RankBadge name={rank}/>{name}</b><span>{hp}/{max} HP</span></div>
              <HealthBar hp={hp} max={max} label={code+' '+name+' health'}/>
              <ExperienceBar unit={unit}/>
              <small><b>{code}</b> · {roles[kind].name} · <span className={veteran?'service-star':''}>{rank}</span></small>

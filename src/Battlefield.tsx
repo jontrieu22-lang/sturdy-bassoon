@@ -1,4 +1,4 @@
-import {RankBadge} from './RankBadge'
+import {RankBadge,RankKey} from './RankBadge'
 import {AutomatonPiece,AutomataRoster} from './AutomataRoster'
 import type {Automaton} from './automata'
 import {Piece} from './Piece'
@@ -348,7 +348,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    const zone=!sampleArtillery&&!building&&!deploying&&active&&inRange(b,active,i)
    const hit=active&&u?.enemy&&zone?forecast(b,active,u).loss:0
    const name=String.fromCharCode(65+i%columns)+(1+Math.floor(i/columns))
-   const promotion=u&&isVeteran(u)?rank(xpOf(u)).name:undefined
+   const promotion=u&&!u.enemy&&!u.towerMax?rank(xpOf(u)).name:undefined
    const hill=b.hills.includes(i),trough=b.troughs.includes(i)
    const effect=terrain(b,i,u??active)
    const Icon=full?Shield:cover?ShieldHalf:hill?Mountain:Waves
@@ -432,7 +432,8 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  </div>
  {!reinforcing&&!deploying&&!beat&&<div className="board-help">Hover or tap the selected unit for orders · <span className="mouse-help">Hover to preview movement</span><span className="touch-help">Tap a tile to preview, then tap again to move</span></div>}
  <div className="prediction" aria-live="polite">{reinforcing?<b>Place {choices[reserveIndex]?.name||roles[choices[reserveIndex]?.kind]?.name} on a teal tile. {choices[reserveIndex]?.relief?'Relief Force · Can attack now.':'Move only this round.'}</b>:building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:prediction&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-prediction.loss}</b> {prediction.detail}</>:active?<b>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
- <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span>{b.squads.some(isVeteran)&&<span><RankBadge name="Veteran"/>Veteran <RankBadge name="Elite"/>Elite <RankBadge name="Legendary"/>Legendary <RankBadge name="Immortal"/>Immortal</span>}<span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
+ <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
+ <RankKey/>
  </div>
  <aside aria-label="Unit orders">
  {!reinforcing&&!beat&&!outcome&&<>
@@ -444,7 +445,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <h2>Choose reinforcements</h2>
  <p>Select a reserve, then a teal tile. New arrivals can move now and attack next round. Relief Force can attack immediately.</p>
  <div className="squadlist">{choices.map((u,i)=><button key={i} aria-pressed={reserveIndex===i} onClick={()=>setReserveIndex(i)}>
- <span>{u.name||roles[u.kind].name} · {u.hp} HP{u.relief&&" · Relief Force"}</span><span>{roles[u.kind].name} · {u.xp} XP</span></button>)}</div>
+ <span><RankBadge name={rank(u.xp).name}/>{u.name||roles[u.kind].name} · {u.hp} HP{u.relief&&" · Relief Force"}</span><span>{roles[u.kind].name} · {u.xp} XP</span></button>)}</div>
  <button className="advance" disabled={!ours.length} onClick={()=>{setReserveIndex(0);update(skipReserves(b))}}>Finish reinforcements</button>
  </div>:deploying?<div className="deployment">
  <small>DEPLOYMENT · A–{String.fromCharCode(64+deploymentWidth(b,active))}</small>
@@ -458,7 +459,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
  {active&&<p>{squadName(active)} · {spec?.name} {isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</p>}
  {active&&!active.towerMax&&<Experience unit={active}/>}
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{u.towerMax?'Fixed · Range 5':roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span><RankBadge name={rank(xpOf(u)).name}/>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{u.towerMax?'Fixed · Range 5':roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  {active&&!active.towerMax&&choices.length>0&&<label>Swap {squadName(active)} with a reserve
  <select className="reserve-swap" value="" onChange={e=>{
    const next=swapReserve(b,active.id,Number(e.target.value))
@@ -495,7 +496,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  </>}
 
  <p aria-live="polite">{ready.length?ready.length+' of '+ours.length+' units can still act.': 'All units are done. Choose End round when ready.'}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span><RankBadge name={rank(xpOf(u)).name}/>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
  <div className="research-tactics">{b.researchAbilities?.includes('siegecraft')&&<label>Breach target (or click a wall)<select aria-label="Breach target" value={breachWall} onChange={e=>setBreachWall(Number(e.target.value))}><option value={-1}>Choose wall</option>{b.walls.map(p=><option key={p} value={p}>Wall · column {p%columns+1}, row {Math.floor(p/columns)+1}</option>)}</select></label>}{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilityReason(b,key,active?.id,breachWall)||researchAbilities[key].description} disabled={!!researchAbilityReason(b,key,active?.id,breachWall)} onClick={()=>update(researchAbility(b,key,active?.id,breachWall))}>{researchAbilities[key].name} · once per battle</button>})}</div>
  {active&&<div className="order-buttons">
    {(active.holding||canAct(b,active))&&<button onClick={()=>hold(active)}>{active.holding?'Undo hold':'Hold position'}</button>}
