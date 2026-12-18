@@ -34,7 +34,7 @@ export const technologies:Technology[]=[
  t('walkers','Armored Walkers','engineering',['ironsides','electricity'],195,['armor','energy'],'Train armored, 18 HP Walkers or refit a company for 100 materials. Refits double wages and slow marches.'),
  t('mathematics','Ancient Data Recovery','lost',[],40,['knowledge'],'Restart laboratories to recover blueprints. Gain 8 knowledge per turn.'),
  t('chemistry','Biochemistry','lost',['mathematics','agriculture'],65,['food','knowledge'],'Gain 15 food per turn and +1 HP healing at settlements. Convert 30 knowledge into 50 food.'),
- t('electricity','Electrification','lost',['mathematics','steam'],105,['energy','engineering'],'Add 40 power capacity. Online foundries and laboratories each add 3 capital production.'),
+ t('electricity','Electrification','lost',['mathematics','steam'],105,['energy','engineering'],'Gain 3 base production at Ironhaven, plus 3 for each working foundry or laboratory.'),
  t('computing','Computing','lost',['mathematics'],120,['knowledge','automation'],'Survey a radius of five around the Pioneer for 30 knowledge. Gain 20 knowledge per turn.'),
  t('autonomous','Autonomous Machinery','lost',['computing','mass-production'],180,['automation','engineering'],'Automated military works gain 2 training points. Automated logistics halve field wage surcharges.'),
  t('ai','Recovered AI','lost',['autonomous','electricity'],300,['automation','command'],'Double training at every production center. Restore one unit’s AP once per battle without refreshing attacks. Gain 40 gold per turn.'),

@@ -1,3 +1,4 @@
+import {power} from '../src/game'
 import {expect,it} from 'vitest'
 import {learn} from './researchFixtures'
 import {CAPITAL,blocked,deserialize,distance,district,endTurn,facility,groundRoutes,income,influence,initialState,moveScout,restart,restartReason,serialize,startJob,tileById,visibleTiles,world} from '../src/game'
@@ -100,6 +101,12 @@ it.each(['Laboratory','Foundry'] as const)('allows a paid restart outside border
  s.stock.materials=5000
  const active=restart(s,t.id)
  expect(active.city.online).toContain(t.id)
+ for(const state of [s,active]){
+   const baseline=learn(structuredClone(state),'steam')
+   const upgraded=learn(structuredClone(baseline),'electricity')
+   expect(power(upgraded).capacity).toBe(power(baseline).capacity)
+   expect(district(upgraded).production-district(baseline).production).toBe(state===active?6:3)
+ }
  expect(active.realm.gold).toBeLessThan(s.realm.gold)
  expect(active.outposts).toEqual([])
  active.scout.tile=CAPITAL

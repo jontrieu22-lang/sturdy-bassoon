@@ -191,7 +191,7 @@ export function quote(s: State, kind: JobKind, actor?: CouncilRole): { cost: Cou
   return { cost: { materials, supplies, data,...(gold?{gold}:{}) }, turns };
 }
 const powerShortage='More power needed. Build a generator in Ironhaven → Economy.'
-export const power = (s: State) => ({ reserved:s.jobs.reduce((n,j)=>n+(j.kind==='factory'?15:j.kind==='extractor'?5:0),0), used: 20 + s.factory * 15 + s.extractors.length * 5, capacity: s.generators * 80 + (hasTechnology(s,'electricity')?40:0) });
+export const power = (s: State) => ({ reserved:s.jobs.reduce((n,j)=>n+(j.kind==='factory'?15:j.kind==='extractor'?5:0),0), used: 20 + s.factory * 15 + s.extractors.length * 5, capacity: s.generators * 80 });
 export function income(s: State): Stock {
   const sites=claimIncome(s)
   const rate: Stock = { materials: 10 + s.factory * 20 + sites.materials, supplies: 30 - Math.ceil(s.troops / 10) + sites.supplies, data: 12 + sites.data };
@@ -911,7 +911,7 @@ export function district(s:State){
     else foundryProduction+=amount
   }
   const foundries=online.length-labs
-  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'modular')?3:0)+(hasTechnology(s,'steam')?extra.workshopCrews*2:0)+(hasTechnology(s,'electricity')?online.length*3:0)+(restored(s,'Titan Works')?5:0)+foundryProduction+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
+  const base=1+populationWork(s.civilians)+extra.production+(hasTechnology(s,'modular')?3:0)+(hasTechnology(s,'steam')?extra.workshopCrews*2:0)+(hasTechnology(s,'electricity')?3*(1+online.length):0)+(restored(s,'Titan Works')?5:0)+foundryProduction+(built(s,1)?4:0)+worked.reduce((v,p)=>v+p.production,0)
   const normalProduction=adjusted(base,'production',s.tax.index)
   const production=s.campaign.machinery?adjusted(base+5,'production',s.tax.index):normalProduction
   const food=extra.food+worked.reduce((v,p)=>v+p.food,0)
