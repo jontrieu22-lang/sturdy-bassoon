@@ -19,7 +19,7 @@ export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,comm
  return <>
  <div className="capital-summary">{v.captured?'Captured capital':townNames[v.level!]} · {c.population} residents · {v.captured?'Network hub':linked?'Connected by road':v.road?'Road disrupted':'No road'}</div>
  {v.road&&<p>{roadImpact(s,id)}</p>}
- <div className="council-tabs">{(v.captured?['City','Economy']:['City','Development','Economy','Armies']).map(name=><button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
+ <div className="council-tabs">{(v.captured?['City','Economy','Armies']:['City','Development','Economy','Armies']).map(name=><button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
  <InstallationNote v={v}/>
  <div className="civic">
  {tab==='Armies'?<Assembler s={s} commit={commit} local={id}/>:tab==='City'?<>

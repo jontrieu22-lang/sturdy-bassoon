@@ -1,3 +1,4 @@
+import {specialized} from './strategy'
 import {takeCommand,type Duty} from './assignments'
 import {claimIncome} from './resourceSites'
 import {recordMilestones} from './milestones'
@@ -48,7 +49,8 @@ export function marchRate(s:State,a:Pick<Army,'count'|'heavy'|'roster'>){
  const rates=a.heavy?[12,12,6,3,2,2]:[24,18,12,6,3,2]
  const tech=Number(hasTechnology(s,'logistics'))
  const corps=hasTechnology(s,'corps')&&a.roster?.length&&a.roster.every(k=>k==='rider')
- return rates[tier]+tech*(rates[tier]<6?1:6)+(corps?12:0)
+ const courier=specialized(s,'cavalry')&&!a.heavy&&size<=40&&a.roster?.includes('rider')
+ return (courier?6:0)+rates[tier]+tech*(rates[tier]<6?1:6)+(corps?12:0)
 }
 function credit(s:State,a:Army){
  const rate=marchRate(s,a)
@@ -104,7 +106,7 @@ export function march(s:State,a:Army,id:string,automated=false){
  const cost=t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1
  if(a.spent+cost>speed(s,a))return 'Insufficient movement'
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
- if(enemy&&strength(s,a)*initiative<garrison(s,id)*1.15)return 'Requires '+garrison(s,id)+' strength after initiative and city defense'
+ if(enemy&&strength(s,a)*initiative<garrison(s,id,a)*1.15)return 'Requires '+garrison(s,id,a)+' strength after initiative and city defense'
  const n=structuredClone(s),unit=n.realm.armies.find(u=>u.id===a.id)!
  if(!automated)takeCommand(n,unit)
  unit.tile=id;unit.spent+=cost

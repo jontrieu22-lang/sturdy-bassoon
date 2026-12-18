@@ -1,3 +1,4 @@
+import {nextProject} from './strategy'
 import {bounds,onMap,type WorldFormat} from './worldSize'
 import {develop} from './construction'
 import {developmentPlan} from './stewardTowns'
@@ -45,7 +46,7 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood+4,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { compact?:boolean; autoGarrison?:boolean; rivalWars?:boolean; incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; civilians: number; troops: number; outposts: string[]; claims: string[]; resourceSites: Record<string,SiteKind>; siteRoads: Record<string,string[]>; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
+export type State = { compact?:boolean; autoSkirmishes?:boolean; autoGarrison?:boolean; rivalWars?:boolean; incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; civilians: number; troops: number; outposts: string[]; claims: string[]; resourceSites: Record<string,SiteKind>; siteRoads: Record<string,string[]>; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
 export const surveyRadius=(s:State)=>1+Math.min(2,buildingCount(s.city,civicPlans,3))
@@ -349,14 +350,14 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   if(n.turn===10&&!hasTechnology(n,'ironsides'))messages.push('Ironsides is now available as a guaranteed research choice.');
   if(defense==='ask')n.incoming=[]
   campaignTurn(n,messages,unpaid)
-  if(defense==='ask'&&n.autoGarrison&&n.incoming?.length){
+  if(defense==='ask'&&(n.autoGarrison||n.autoSkirmishes)&&n.incoming?.length){
     const before=n.incoming.length
     const held=safeDefenses(n)
     const resolved=before-(held.incoming?.length??0)
     if(resolved){
       Object.assign(n,held)
       if(!held.incoming)delete n.incoming
-      messages.unshift('Garrison held '+resolved+' attack'+(resolved===1?'':'s')+' without losses. See Realm reports.')
+      messages.unshift((n.autoSkirmishes?'Automatically repelled ':'Garrison held ')+resolved+' attack'+(resolved===1?'':'s')+' without losses. See Realm reports.')
     }
   }
   for(const id of n.explored)if(!s.explored.includes(id)&&isRelic(n.campaign.sites[id]))messages.push(n.campaign.sites[id]+' discovered at '+id+'.')
@@ -420,6 +421,7 @@ export function deserialize(raw: string): State {
   const factions=empires(s)
   s.campaign??=campaign(!!s.rivalWars,s.compact)
   s.campaign.camps??={}
+  if(s.autoSkirmishes!==undefined&&typeof s.autoSkirmishes!=='boolean')throw Error('Invalid skirmish setting')
   if(s.autoGarrison!==undefined&&typeof s.autoGarrison!=='boolean')throw Error('Invalid garrison setting')
   const raid=s.campaign.raid
   if(raid!==undefined&&(!raid||!s.campaign.camps[raid.origin]?.count||typeof raid.goal!=='string'||!tileById(raid.goal,s)||
@@ -769,7 +771,7 @@ function civicPlan(s:State,role:'steward'|'scholar'):CouncilPlan{
   }
   if(role==='scholar'&&c.priority==='conserve')return held('Conserving knowledge','Research spending is paused by your priority.');
   if(role==='scholar'&&c.priority!=='extraction'){
-    const priority=(id:string)=>Number(technology(id)!.discipline===c.priority)*4+Number(!!localOpportunity(s,id))+Number(technology(id)!.kind==='breakthrough')*2
+    const priority=(id:string)=>Number(id===nextProject(s.research))*3+Number(technology(id)!.discipline===c.priority)*4+Number(!!localOpportunity(s,id))+Number(technology(id)!.kind==='breakthrough')*2
     const choices=researchChoices(s).sort((a,b)=>priority(b)-priority(a))
     let reason='No discoveries available.'
     for(const id of choices){

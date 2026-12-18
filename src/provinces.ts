@@ -1,5 +1,6 @@
 import type {State} from './game'
-import type {Village} from './realm'
+import {specialized} from './strategy'
+import type {Army,Village} from './realm'
 
 // A surviving installation works as soon as its village is held. The ordinary
 // building inside it becomes usable, staffable and upgradeable at township rank.
@@ -44,9 +45,25 @@ export const capitalHeld=(s:State,i:number)=>s.realm.cities.includes(s.campaign.
 export const controller=(s:State,home:string)=>s.campaign.rivals.find(r=>r.home===home)?.overlord??home
 // A besieged capital loses one defending unit per six points of damage.
 export const siegeLimit=36
-export function garrison(s:State,id:string){
+// Defeating a legion exposes its home until the existing recruitment pause ends.
+export function exposedUntil(s:State,id:string){
+ const r=s.campaign.rivals.find(r=>r.home===id)
+ if(!r?.rebuildUntil||r.rebuildUntil<=s.turn||r.overlord||s.realm.cities.includes(id))return
+ return r.rebuildUntil-1
+}
+export function counterattacks(s:State){
+ return s.campaign.rivals.flatMap(r=>{
+   const through=exposedUntil(s,r.home)
+   return through&&!r.pact?[{home:r.home,name:factionAt(r.home)!.name,through}]:[]
+ }).sort((a,b)=>a.through-b.through)
+}
+export function bombardment(s:State,a?:Army){
+ return specialized(s,'artillery')&&!!a?.roster?.includes('battery')
+}
+export function garrison(s:State,id:string,a?:Army){
  const damage=s.campaign.rivals.find(r=>r.home===id)?.siege??0
- return 60-5*Math.floor(damage/6)
+ const absent=Math.floor(damage/6)+(exposedUntil(s,id)?2:0)+(bombardment(s,a)?2:0)
+ return 5*Math.max(3,12-absent)
 }
 export function frontierPriority(home:string,kind?:string){
  if(!kind)return 0

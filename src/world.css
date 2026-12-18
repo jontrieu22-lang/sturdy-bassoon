@@ -435,3 +435,15 @@ div.estate{margin:9px 0}
 .modal .world-picker small{text-transform:none;letter-spacing:0;color:#c2d3c5;font:15px/1.35 Barlow,sans-serif}
 .modal .world-picker .start-world{margin:0;background:#caa563;color:#122220;font-weight:bold}
 @media(max-width:620px){.world-picker [role="group"]{grid-template-columns:1fr}.modal .world-picker [role="group"] button{padding:12px;gap:5px}}
+
+/* Research paths and time-limited counterattacks */
+.strategy{display:grid;gap:8px;background:#0f211fc2;border:1px solid #796b47;padding:13px 15px;margin:14px 0;line-height:1.35}
+.strategy b,.strategies strong{color:#f2d08f}
+.strategy small{display:block;color:#c2d3c6;font-size:14px}
+.strategies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.modal .strategies button{display:flex;align-items:stretch;flex-direction:column;gap:6px;text-align:left;background:#213633;color:#d8d8c9;border:1px solid #68664f;margin:0;padding:11px;font-size:15px;line-height:1.3}
+.strategies strong{display:flex;gap:7px;align-items:center;font-size:17px}
+.strategies small{margin-top:auto;color:#cbbc91}
+.modal .strategies button:hover,.modal .strategies button[aria-pressed=true]{border-color:#edc783;background:#33463a;box-shadow:inset 0 -2px #edc783}
+.board .war-status.opportunity,.modal .exposed-capital{background:#234638;color:#ffe3a3;border:1px solid #d5b562}
+@media(max-width:620px){.strategies{grid-template-columns:1fr}.modal .strategies button{padding:9px;gap:3px}.board .war-status.opportunity{width:max-content;max-width:72vw;white-space:normal}}

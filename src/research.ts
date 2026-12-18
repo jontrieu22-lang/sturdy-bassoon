@@ -1,3 +1,4 @@
+import {nextProject,pathBonus,pathKeys,type Path} from './strategy'
 import {planAt} from './development'
 import type {State, CouncilRole} from './game'
 import {cityPlans,facility,district, income, world, tileById, CAPITAL} from './game'
@@ -60,7 +61,7 @@ technologies.forEach(t=>t.kind='breakthrough')
 technologies.push(...improvements)
 export const technology=(id:string)=>technologies.find(t=>t.id===id)
 export const legacyBranches=[['agriculture','metallurgy','steam','mass-production','automation'],['militia','professional','logistics','ironsides','autonomous'],['mathematics','chemistry','','computing','ai']]
-export type Research={bank?:number;blueprints?:string[];revision?:number;saved?:string;completed:string[];offers:string[];seed:number;cycles:number;operationTurn:number;active?:{id:string;progress:number;total:number;cost:{materials:number;supplies:number;data:number;gold:number};delegated:boolean}}
+export type Research={path?:Path;bank?:number;blueprints?:string[];revision?:number;saved?:string;completed:string[];offers:string[];seed:number;cycles:number;operationTurn:number;active?:{id:string;progress:number;total:number;cost:{materials:number;supplies:number;data:number;gold:number};delegated:boolean}}
 export const hasTechnology=(s:State,id:string)=>!!s.research?.completed.includes(id)||legacyBranches.some((branch,i)=>branch.indexOf(id)>=0&&branch.indexOf(id)<s.realm.levels[i])
 export function researchContext(s:State){const d=district(s);return {labs:d.labs,foundries:d.foundries,priority:s.council.scholar.priority}}
 // Recovered designs stay available outside the three-card draw.
@@ -108,10 +109,17 @@ export function drawResearch(r:Research,context:{labs:number;foundries:number;pr
  return n
 }
 export function initialResearch(s:State,completed:string[]=[]):Research{return drawResearch({revision:3,completed,offers:[],seed:(s.seed^0x52455345)>>>0,cycles:0,operationTurn:0},researchContext(s))}
-export const researchChoices=(s:State)=>[...s.research.offers,
+export function researchChoices(s:State){
+ const next=nextProject(s.research)
+ const offered=s.research.offers
+ return [...next&&!offered.includes(next)?[next]:[],...offered,
  ...(s.research.blueprints??[]).filter(id=>ready(s.research,technology(id)!)),
  ...upgradeChoices(s.research),...technologies.filter(t=>t.guaranteedTurn&&s.turn>=t.guaranteedTurn&&!hasTechnology(s,t.id)).map(t=>t.id)]
-export const researchRate=(s:State,delegated=s.research.active?.delegated??false)=>Math.max(1,Math.floor(income(s).data*(delegated?1.25:1)))
+}
+export const researchRate=(s:State,delegated=s.research.active?.delegated??false)=>{
+ const bonus=s.research.active&&s.research.active.id===nextProject(s.research)?pathBonus:0
+ return Math.max(1,Math.floor(income(s).data*(delegated?1.25:1)))+bonus
+}
 export function researchTurns(s:State){
  const a=s.research.active
  return a?Math.max(1,Math.ceil((a.total-a.progress-s.campaign.cachePoints)/researchRate(s))):0
@@ -179,6 +187,7 @@ function finishDiscovery(s:State,messages:string[]){
  if(!a||a.progress<a.total)return
  if(s.research.saved===a.id)delete s.research.saved
  s.research.completed.push(a.id);delete s.research.active
+ if(s.research.completed.length===1)messages.push('Choose a specialization in Research.')
  if(a.id==='automation'&&s.city.development){
    s.city.development.staff=s.city.development.staff.filter(i=>planAt(s.city,cityPlans,i)[0]!=='Workshop')
  }
@@ -247,6 +256,7 @@ export function validateResearch(s:State){
  const r=s.research,int=(x:unknown)=>Number.isSafeInteger(x)&&(x as number)>=0
  const ids=(a:unknown):a is string[]=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(id=>typeof id==='string'&&technology(id))
  if(!r||!int(r.bank??0)||!ids(r.completed)||!ids(r.offers)||!int(r.seed)||r.seed>4294967295||!int(r.cycles)||!int(r.operationTurn)||r.operationTurn>s.turn||!r.completed.every(id=>technology(id)!.requires.every(req=>r.completed.includes(req)))||r.offers.length!==Math.min(3,eligible(r).length)||!r.offers.every(id=>eligible(r).some(t=>t.id===id)))throw Error('Invalid research catalog or offers.')
+ if(r.path!==undefined&&(!pathKeys.includes(r.path)||!r.completed.length))throw Error('Invalid specialization.')
  if(r.blueprints!==undefined&&(!ids(r.blueprints)||r.blueprints.some(id=>!archives.includes(id))))throw Error('Invalid blueprints')
  if(r.saved!==undefined&&(!r.offers.includes(r.saved)||r.saved==='agriculture'))throw Error('Invalid saved discovery.')
  // Prepaid saves retain their original target and cancellation refund.

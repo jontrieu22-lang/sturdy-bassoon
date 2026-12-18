@@ -10,7 +10,7 @@ export function AutoResolvePreview({state}:{state:State}){
 
 type Forecast=NonNullable<ReturnType<typeof finishForecast>>
 
-function Prediction({forecast,started=false}:{forecast:Forecast,started?:boolean}){
+export function Prediction({forecast,started=false}:{forecast:Forecast,started?:boolean}){
  const {lost,damage,enemyLost,outcome}=forecast
  return <div className="auto-resolve-preview">
    <strong>Auto-resolve · {outcome==='Repelled'?'Stalemate':outcome}</strong>
