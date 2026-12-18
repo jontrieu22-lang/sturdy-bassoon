@@ -138,7 +138,7 @@ export function swapReserve(b:Battle,id:number,index:number){
  const incoming=takeReserve(n,group,old.pos)
  if(n.squads.some(u=>!u.enemy&&!u.towerMax&&!canPlace(n,u.pos,u)))return b
  incoming.ap=roles[group.kind].ap+(b.defending?0:1)
- const {regiment,nickname,specialty,perks,legend,secondLegend,reviewedXP}=old
+ const {regiment,nickname,specialty,perks,legend,secondLegend,additionalLegends,reviewedXP}=old
  n.waitingHonors??=Array(n.reserve).fill(null)
  n.waitingWounds??=Array(n.reserve).fill(0)
  n.waitingXP??=Array(n.reserve).fill(0)
@@ -146,7 +146,7 @@ export function swapReserve(b:Battle,id:number,index:number){
    n.waiting!.push(role(old))
    n.waitingXP.push(old.xp?.[i]??0)
    n.waitingSources?.push(old.source!)
-   n.waitingHonors.push({regiment,nickname,specialty,perks,legend,secondLegend,reviewedXP})
+   n.waitingHonors.push({regiment,nickname,specialty,perks,legend,secondLegend,additionalLegends,reviewedXP})
    n.waitingWounds.push(unitMax(old)-old.hp)
    n.reserve++
  }
@@ -376,13 +376,14 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const ignoresCover=terrainCover===1&&hasLegend(u,'Sharpshooter')
  const cover=ignoresCover?0:entrenched?1:terrainCover
  const fort=Number(v.enemy!==!!b.defending&&fortifiedCell(b,v.pos))
- const condition=effectiveness(u.hp,unitMax(u))
+ const condition=hasLegend(u,'Steady Nerves')?1:effectiveness(u.hp,unitMax(u))
+ const crossfire=Number(hasLegend(u,'Crossfire')&&!!v.contributors?.some(id=>id!==u.id))
  const ambush=!u.firstAttackSpent&&u.perks?.includes('Ambusher')?2:0
  const hunter=v.hp*2<unitMax(v)&&u.perks?.includes('Hunter')?1:0
  const classBonus=!u.moved&&u.perks?.includes('Marksman')?'Marksman':
    (u.tilesMoved??0)>=4&&u.perks?.includes('Shock Cavalry')?'Shock Cavalry':
    u.perks?.includes('Swarm Tactics')&&b.squads.some(a=>a.enemy===u.enemy&&a.id!==u.id&&role(a)==='guard'&&range(a.pos,v.pos)===1)?'Swarm Tactics':undefined
- const power=Math.round(base*multiplier*condition)+veteran+standard+counter+charge+ambush+hunter+Number(!!classBonus)
+ const power=Math.round(base*multiplier*condition)+veteran+standard+counter+charge+ambush+hunter+crossfire+Number(!!classBonus)
  // Use the sight line for both teams. A simulated move leaves the shooter's old tile empty.
  const screens=kind==='rider'?[]:shotPath(u.pos,v.pos).map(tile=>b.squads.find(a=>a.pos===tile&&a.hp>0&&a.id!==u.id))
  const guardian=screens.find(a=>a?.enemy===v.enemy&&a.perks?.includes('Guardian'))
@@ -394,11 +395,11 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const blocked=!v.shieldUsed&&hasLegend(v,'Juggernaut')
  const lastStand=!blocked&&rawLoss>=v.hp&&!v.standUsed&&hasLegend(v,'Last Stand')
  const loss=blocked?0:lastStand?v.hp-1:rawLoss
- const stripsCover=kind==='battery'&&terrainCover>0
+ const stripsCover=(kind==='battery'||hasLegend(u,'Breach'))&&terrainCover>0
  const coverChange=stripsCover?(terrainCover===2?'Full → half cover':'Half cover removed'):''
  const screenText=sharpshooter?'Sharpshooter · screen ignored':guardian?'Guardian · −40% power':'Unit in line · −25% power'
- const detail=[classBonus&&'+1 '+classBonus,u.chainReady&&'Chain Charge · half damage',ambush&&'+2 Ambusher',hunter&&'+1 Hunter',charge&&'+1 Veteran II',blocked&&'Juggernaut · hit blocked',ignoresCover&&'Sharpshooter · half cover ignored',entrenched&&'Entrenched',lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',screen!==undefined&&screenText,counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(hasLegend(u,'Eagle Eye')?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense',coverChange].filter(Boolean).join(' · ')
- return {classBonus,uncapped,charge,ambush,hunter,ignoresCover,terrainCover,entrenched,screenText,blocked,loss,screen,screenLoss,sharpshooter,counter,lastStand,stripsCover,coverChange,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
+ const detail=[crossfire&&'+1 Crossfire',classBonus&&'+1 '+classBonus,u.chainReady&&'Chain Charge · half damage',ambush&&'+2 Ambusher',hunter&&'+1 Hunter',charge&&'+1 Veteran II',blocked&&'Juggernaut · hit blocked',ignoresCover&&'Sharpshooter · half cover ignored',entrenched&&'Entrenched',lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',screen!==undefined&&screenText,counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(hasLegend(u,'Eagle Eye')?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense',coverChange].filter(Boolean).join(' · ')
+ return {crossfire,classBonus,uncapped,charge,ambush,hunter,ignoresCover,terrainCover,entrenched,screenText,blocked,loss,screen,screenLoss,sharpshooter,counter,lastStand,stripsCover,coverChange,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
 export type Beat={before:Battle,actor:number,path:number[],loss:number,blocked?:boolean,lastStand?:boolean}
@@ -419,6 +420,7 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[],mode:'normal'|'overwatch'
    u.ap=role(u)==='rider'?Math.max(0,u.ap-1)+1:0
    if(!u.firstAttackSpent&&u.perks?.includes('Skirmisher'))u.ap++
    if(loss===v.hp&&hasLegend(u,'Unstoppable'))u.ap+=2
+   if(mode==='normal'&&!u.moved&&hasLegend(u,'Quickstep'))u.ap++
    u.firstAttackSpent=true
    u.chainReady=loss===v.hp&&!u.chainUsed&&hasLegend(u,'Chain Charge')
    if(u.chainReady)u.chainUsed=true
@@ -433,6 +435,9 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[],mode:'normal'|'overwatch'
  if(!u.enemy&&loss){
    earn(u,'Hit')
    if(loss===v.hp){
+     if(!u.gains?.Elimination&&hasLegend(u,'Rally')){
+       for(const ally of b.squads)if(!ally.enemy&&!ally.towerMax&&range(ally.pos,u.pos)===1)ally.commandMove=true
+     }
      earn(u,'Elimination')
      for(const ally of b.squads)if(!ally.enemy&&ally!==u&&v.contributors?.includes(ally.id))earn(ally,'Assist')
      if(unitsLeft(b,true)===1&&!b.force)b.captor=u.id
@@ -672,6 +677,7 @@ export function nextRound(b:Battle,beats?:Beat[]){
    u.attacked=false
    if(u.commandUsed&&n.round>=(u.commandRound??1)+2)delete u.commandUsed
    delete u.tilesMoved;delete u.chainReady;delete u.moved;delete u.courierUsed;delete u.arrived;delete u.commandMove;delete u.holding;delete u.built
+   if(u.hp*2<unitMax(u)&&hasLegend(u,'Second Wind'))u.commandMove=true
  }
  n.log=[(b.defending?'Attackers':'Defenders')+' acted · '+unitLabel(before-unitsLeft(n))+' lost.',...n.log].slice(0,8)
  return n
@@ -731,7 +737,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  const roster=survivorRoster(b)
  const members=survivors.flatMap(u=>{
    const original=roster.find(x=>x.id===u.id)!
-   const honors:Honors|null=u.regiment||u.nickname||u.specialty||u.reviewedXP!==undefined?{regiment:u.regiment,nickname:u.nickname,specialty:u.specialty,perks:u.perks,legend:u.legend,secondLegend:u.secondLegend,reviewedXP:u.reviewedXP}:null
+   const honors:Honors|null=u.regiment||u.nickname||u.specialty||u.reviewedXP!==undefined?{regiment:u.regiment,nickname:u.nickname,specialty:u.specialty,perks:u.perks,legend:u.legend,secondLegend:u.secondLegend,additionalLegends:u.additionalLegends,reviewedXP:u.reviewedXP}:null
    return Array.from({length:u.crew??squadSize},()=>({source:u.source,kind:role(u),wound:unitMax(original)-u.hp,xp:xpOf(u),honors}))
  })
  members.push(...waiting.map((kind,i)=>({source:b.waitingSources?.[i],kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0,honors:b.waitingHonors?.[i]??null})))
@@ -967,8 +973,8 @@ export function continuePractice(s:State,decisions:Decisions,seed:number){
  let index=0
  for(const unit of next.battle!.squads){
    if(unit.enemy)continue
-   const {xp,nickname,specialty,perks,legend,secondLegend,reviewedXP,regiment,id}=survivors[index++]
-   Object.assign(unit,{xp,nickname,specialty,perks,legend,secondLegend,reviewedXP,regiment:regiment??id})
+   const {xp,nickname,specialty,perks,legend,secondLegend,additionalLegends,reviewedXP,regiment,id}=survivors[index++]
+   Object.assign(unit,{xp,nickname,specialty,perks,legend,secondLegend,additionalLegends,reviewedXP,regiment:regiment??id})
    unit.hp=unitMax(unit)
  }
  return next

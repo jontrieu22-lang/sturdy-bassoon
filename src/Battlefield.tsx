@@ -55,8 +55,8 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
    panel.current?.focus({preventScroll:true})
    panel.current?.scrollIntoView({block:'nearest'})
  },[target.pos])
- const {classBonus,charge,ambush,hunter,screenText,ignoresCover,base,multiplier,condition,power,counter,screen,screenLoss,sharpshooter,veteran,standard,drop,cover,coverChange,fort,armor,loss}=forecast(battle,attacker,target)
- const moveBonus=Number(role(attacker)==='rider')+Number(!attacker.firstAttackSpent&&attacker.perks?.includes('Skirmisher'))+2*Number(hasLegend(attacker,'Unstoppable')&&loss===target.hp)
+ const {crossfire,classBonus,charge,ambush,hunter,screenText,ignoresCover,base,multiplier,condition,power,counter,screen,screenLoss,sharpshooter,veteran,standard,drop,cover,coverChange,fort,armor,loss}=forecast(battle,attacker,target)
+ const moveBonus=Number(!attacker.moved&&hasLegend(attacker,'Quickstep'))+Number(role(attacker)==='rider')+Number(!attacker.firstAttackSpent&&attacker.perks?.includes('Skirmisher'))+2*Number(hasLegend(attacker,'Unstoppable')&&loss===target.hp)
  const adjusted=power-screenLoss-drop-cover-fort-armor
  return <div ref={panel} className={'attack-preview '+(below?'below':'above')} role="group" tabIndex={-1} aria-label="Attack preview"
   style={{left:'clamp(0px, calc('+center+'% - 112px), 100% - 224px)',
@@ -72,11 +72,12 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
   <dl className="damage-rows">
    <div><dt>Base damage</dt><dd>{base}</dd></div>
    {multiplier>1&&<div><dt>Cavalry bonus</dt><dd>{base} × 1.5 = {Math.round(base*multiplier)}</dd></div>}
-   {condition<1&&<div><dt>Wounded</dt><dd>{Math.round(condition*100)}% → {power-veteran-standard-counter-charge-ambush-hunter-Number(!!classBonus)}</dd></div>}
+   {condition<1&&<div><dt>Wounded</dt><dd>{Math.round(condition*100)}% → {power-veteran-standard-counter-charge-ambush-hunter-crossfire-Number(!!classBonus)}</dd></div>}
    {role(attacker)==='rider'&&role(target)==='sapper'&&<div><dt>Charge resisted</dt><dd>No bonus</dd></div>}
    {!!veteran&&<div><dt>Veteran</dt><dd>+1</dd></div>}
    {!!charge&&<div><dt>Veteran II charge</dt><dd>+1</dd></div>}
    {!!ambush&&<div><dt>Ambusher</dt><dd>+2</dd></div>}
+   {!!crossfire&&<div><dt>Crossfire</dt><dd>+1</dd></div>}
    {classBonus&&<div><dt>{classBonus}</dt><dd>+1</dd></div>}
    {attacker.chainReady&&<div><dt>Chain Charge</dt><dd>Half damage</dd></div>}
    {!!hunter&&<div><dt>Hunter</dt><dd>+1</dd></div>}
@@ -111,7 +112,7 @@ function Experience({unit}:{unit:Squad}){
    {xp>=75&&<div>Veteran II · {role(unit)==='rider'?'+1 damage at 0 AP':'Full damage at base maximum range'}</div>}
    {unit.specialty&&<div>{unit.specialty} · {specialties[unit.specialty]}</div>}
    {unit.perks?.map(p=><div key={p}>{p} · {perks[p]}</div>)}
-   {[legend,unit.secondLegend].map(key=>key&&<div key={key} className="legend-info"><b>★ {key}</b> · {legendaryPerks[key]}
+   {[legend,unit.secondLegend,...(unit.additionalLegends??[])].map(key=>key&&<div key={key} className="legend-info"><b>★ {key}</b> · {legendaryPerks[key]}
      {key==='Field Commander'&&unit.commandUsed&&' Recharging.'}
      {((key==='Last Stand'&&unit.standUsed)||(key==='Thunderous Barrage'&&unit.barrageUsed)||(key==='Juggernaut'&&unit.shieldUsed))&&' Used this battle.'}</div>)}
  </div>

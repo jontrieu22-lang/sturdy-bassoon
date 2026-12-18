@@ -5,7 +5,7 @@ import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
 import {hpLost,retreatCost,survivorRoster,continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Battle,type Squad} from './battle'
-import {goldChances,graduate,ranks,serviceRecord,specialties,rank,abilityText,applyPick,promotionOffer,replacements,exclusiveRole,isGold,fitsRole,type Ability,type Pick,type Promotion,type Decision,type Decisions} from './experience'
+import {goldChances,graduate,ranks,serviceRecord,specialties,rank,abilityText,applyPick,promotionOffer,exclusiveRole,isGold,fitsRole,type Pick,type Promotion,type Decision,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
 
@@ -36,28 +36,20 @@ function Locked({label,value,description,undo}:{label:string,value:string,descri
 function PerkHand({b,u,level,again,choose,reroll}:{
  b:Battle,u:Squad,level:Promotion,again:boolean,choose:(pick:Pick)=>void,reroll:()=>void
 }){
- const [pending,inspect]=useState<Ability>()
  const {first,other,canReroll}=promotionOffer(b,u,level)
  const cards=again?other:first
  const stars=cards.filter(isGold).length
  return <fieldset className="perk-hand">
   <legend>{rank(level).name} · {level} XP</legend>
-  {pending?<><p>Choose a perk to replace with <b>{pending}</b>.</p>
-    {replacements(u,pending).map(key=><button key={key} onClick={()=>choose({key:pending,replace:key})}>
-      <span className="legend-option"><b>Replace {key}</b>{abilityText(key)}</span>
-    </button>)}
-    <button onClick={()=>inspect(undefined)}>Back to choices</button></>:<>
-   <p>Choose one perk. {level<200?goldChances[level]+"% chance of a ★ Distinguished perk.":stars+" guaranteed ★ Distinguished "+(stars===1?"perk.":"perks.")}</p>
+   <p>Choose one permanent perk. {level<200?goldChances[level]+"% chance of a ★ Distinguished perk.":stars+" guaranteed ★ Distinguished "+(stars===1?"perk.":"perks.")}</p>
    {cards.map(key=>{
-     const full=replacements(u,key).length>0
      return <button className={isGold(key)?'gold-perk':undefined} key={key}
-       onClick={()=>full?inspect(key):choose({key})}>
+       onClick={()=>choose({key})}>
        <span className="legend-option">
          <b>{isGold(key)&&<span aria-label="Distinguished">★ </span>}{key}
            {fitsRole(u,key)&&<span className="role-fit">{exclusiveRole(key)?roles[role(u)].name:'Class fit'}</span>}
          </b>
          {abilityText(key)}
-         {full&&<span className="replace-hint">Replace a {isGold(key)?'gold':'regular'} perk ›</span>}
        </span>
      </button>
    })}
@@ -65,9 +57,7 @@ function PerkHand({b,u,level,again,choose,reroll}:{
     {canReroll?<button type="button" className="perk-reroll" disabled={again} onClick={reroll}>
       <Shuffle size={15}/>{again?'Reroll used':'Reroll · 1 free'}
     </button>:<span>All eligible perks shown</span>}
-    <button onClick={()=>choose('keep')}>Keep current perks</button>
    </div>
-  </>}
  </fieldset>
 }
 
@@ -89,7 +79,7 @@ function Training({b,u,levels,draft={},change}:{
    }
    const keep=pick==='keep'
    sections.push(<Locked key={level} label={rank(level).name+' · '+level+' XP'} value={keep?'Current perks':pick.key}
-     description={keep?'No change.':(pick.replace?'Replaces '+pick.replace+'. ':'')+abilityText(pick.key)}
+     description={keep?'No change.':abilityText(pick.key)}
      undo={()=>change({picks:prior})}/>)
    picks[level]=pick
    trained=next

@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest'
 import {armorValue,overclock,claimPathfinder,reinforce,withdrawUnit,toggleHold,act,grantMove,inRange,maxRange,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
-import {applyPick,promotionOffer,goldCount,isGold,exclusiveRole,learned,type Promotion,type Decision,eligibleLegends,fitsRole,graduate,nextReward,serviceRecord,xpOf} from '../src/experience'
+import {hasLegend,applyPick,promotionOffer,goldCount,isGold,exclusiveRole,learned,type Promotion,type Decision,eligibleLegends,fitsRole,graduate,nextReward,serviceRecord,xpOf} from '../src/experience'
 import {canPlace,place,startCombat} from '../src/deployment'
 import {deserialize,initialState,serialize} from '../src/game'
 import {companyUnits} from '../src/roster'
@@ -91,7 +91,7 @@ it('migrates legacy victories once for armies and current battles',()=>{
  expect(restored.realm.armies[0].experience?.[0]).toBe(100)
  expect(restored.battle!.squads[0]).toMatchObject({hp:11,xp:Array(5).fill(50)})
 })
-it('offers missed perks to existing Elites, caps choices and keeps them through campaign saves',()=>{
+it('offers missed perks to existing Elites, rejects repeats and keeps them through campaign saves',()=>{
  const {state,b,first,enemy}=arena()
  first.xp=[450];first.nickname='Fox';first.specialty='Sentinel'
  const perk=promotionOffer(b,first,150).first.find(k=>!isGold(k))!
@@ -447,16 +447,56 @@ it('activates lucky gold immediately and saves it before the naming milestone',(
  expect(unit).toMatchObject({xp:26,reviewedXP:26})
  expect(unit?.nickname).toBeFalsy()
 })
-it('requires an explicit same-tier swap at capacity and lets the unit keep its build',()=>{
+it('offers three distinct choices through nine lucky promotions for every role',()=>{
+ for(const role of ['line','sapper','battery','rider','walker','guard'] as const){
+   const {state,b,first}=arena()
+   first.role=role
+   let unit=first
+   const levels=[25,50,75,100,150,200,250,350,500] as const
+   for(const level of levels){
+     // Vary the battlefield between promotions to exercise the rare all-gold path.
+     for(let i=0;i<2000;i++){
+       b.hills=[i%121,Math.floor(i/121)]
+       if(promotionOffer(b,unit,level).first.some(isGold))break
+     }
+     const {first:hand,other}=promotionOffer(b,unit,level)
+     for(const cards of [hand,other]){
+       expect(new Set(cards).size).toBe(3)
+       expect(cards.every(k=>!learned(unit).includes(k))).toBe(true)
+     }
+     const key=hand.find(isGold)!
+     expect(key).toBeDefined()
+     unit=applyPick(b,unit,level,{key})!
+     expect(applyPick(b,unit,level,{key})).toBeUndefined()
+   }
+   expect(new Set(learned(unit)).size).toBe(9)
+   for(const key of learned(unit))expect(isGold(key)&&hasLegend(unit,key)).toBe(true)
+   Object.assign(first,unit,{xp:[500],reviewedXP:500,nickname:'Falcon',specialty:'Scout'})
+   const saved=deserialize(serialize(resolveBattle(state,'Retreat')))
+   expect(learned(companyUnits(saved.realm.armies[0]).find(u=>u.nickname==='Falcon')!)).toEqual(learned(unit))
+ }
+})
+it('adds a fifth regular perk without losing any prior abilities',()=>{
  const {b,first}=arena()
- first.perks=['Ambusher','Guardian'];first.legend='Eagle Eye';first.secondLegend='Last Stand'
- const hand=promotionOffer(b,first,350).first
- expect(new Set(hand).size).toBe(3)
- const key=hand[0]
- expect(applyPick(b,first,350,{key})).toBeUndefined()
- expect(applyPick(b,first,350,{key,replace:'Guardian'})).toBeUndefined()
- expect(applyPick(b,first,350,'keep')).toBe(first)
- expect(learned(applyPick(b,first,350,{key,replace:'Last Stand'})!)).toEqual(['Ambusher','Guardian','Eagle Eye',key])
+ first.perks=['Ambusher','Guardian','Vanguard','Resilient']
+ first.legend='Eagle Eye';first.secondLegend='Last Stand'
+ const key=promotionOffer(b,first,150).first.find(k=>!isGold(k))!
+ const next=applyPick(b,first,150,{key})!
+ expect(next.perks).toEqual([...first.perks,key])
+ expect(learned(next)).toEqual(expect.arrayContaining(learned(first)))
+})
+it('combines new support and combat perks beyond the old slot limit',()=>{
+ const {b,first,second,enemy}=arena()
+ first.legend='Steady Nerves';first.secondLegend='Crossfire'
+ first.additionalLegends=['Breach','Rally','Quickstep','Second Wind']
+ first.hp=2;enemy.hp=1;enemy.contributors=[second.id];b.cover=[57]
+ expect(forecast(b,first,enemy)).toMatchObject({condition:1,crossfire:1,stripsCover:true})
+ const n=act(b,first.id,57)
+ expect(n.cover).toEqual([])
+ expect(n.squads[0].ap).toBe(1)
+ expect(n.squads[1].commandMove).toBe(true)
+ enemy.pos=65;enemy.ap=0
+ expect(nextRound(b).squads[0].commandMove).toBe(true)
 })
 it('checks stationary perks and the reduced artillery blind spot',()=>{
  const {b,first,enemy}=arena()

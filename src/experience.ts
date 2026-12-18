@@ -39,6 +39,12 @@ export const perks={
 } as const
 export type Perk=keyof typeof perks
 export const legendaryPerks={
+ 'Steady Nerves':'Wounds no longer reduce your attack power.',
+ 'Second Wind':'Start each new round below half health with 1 extra movement AP.',
+ Rally:'On your first elimination, adjacent allies gain 1 movement AP for this round. Does not stack with another free move.',
+ Quickstep:'Strike without moving to gain 1 movement AP after the attack.',
+ Crossfire:'+1 damage against a target already hit by another ally this battle.',
+ Breach:'Your strikes strip one layer of cover after impact.',
  'Chain Charge':'Once per battle, your first elimination allows a second strike at half damage this round.',
  'Field Architect':'Your first new barricade each battle also builds half cover on open tiles above and below it.',
  Overclock:'Once per battle, trade 2 HP for 2 AP before attacking.',
@@ -63,11 +69,11 @@ const exclusive:Partial<Record<Perk|Legend,Role>>={
 }
 // Retired abilities stay in the description tables and combat rules for existing saves.
 export const regularPool:readonly Perk[]=['Marksman','Shock Cavalry','Rapid Construction','Close Support','Anchored','Swarm Tactics','Vanguard','Pathfinder','Entrenched','Skirmisher','Ambusher','Resilient','Guardian']
-export const legendPool:readonly Legend[]=['Chain Charge','Field Architect','Overclock','Sharpshooter','Eagle Eye','Standard Bearer','Field Commander','Overwatch','Unstoppable','Thunderous Barrage','Juggernaut','Last Stand']
+export const legendPool:readonly Legend[]=['Steady Nerves','Second Wind','Rally','Quickstep','Crossfire','Breach','Chain Charge','Field Architect','Overclock','Sharpshooter','Eagle Eye','Standard Bearer','Field Commander','Overwatch','Unstoppable','Thunderous Barrage','Juggernaut','Last Stand']
 export function eligibleLegends(u:Squad){
  const role=u.role??'line'
  return legendPool.filter(k=>(!exclusive[k]||exclusive[k]===role)&&
-   !(role==='rider'&&(k==='Eagle Eye'||k==='Sharpshooter')))
+   !(role==='battery'&&k==='Breach')&&!(role==='rider'&&(k==='Eagle Eye'||k==='Sharpshooter')))
 }
 const fits:Record<Role,readonly (Perk|Legend)[]>={
  line:['Entrenched','Skirmisher','Guardian','Overwatch','Sharpshooter','Eagle Eye'],
@@ -84,8 +90,8 @@ export const exclusiveRole=(key:Ability)=>exclusive[key]
 export const fitsRole=(u:Squad,key:Ability)=>exclusive[key]===(u.role??'line')||fits[u.role??'line'].includes(key)
 export type Promotion=Exclude<typeof ranks[number]['xp'],0>
 export const goldChances:Record<Promotion,number>={25:2,50:5,75:10,100:20,150:40,200:100,250:100,350:100,500:100}
-export type Honors={reviewedXP?:number,legend?:Legend,secondLegend?:Legend,regiment?:number,nickname?:string,specialty?:keyof typeof specialties,perks?:Perk[]}
-export type Pick={key:Ability,replace?:Ability}|'keep'
+export type Honors={reviewedXP?:number,legend?:Legend,secondLegend?:Legend,additionalLegends?:Legend[],regiment?:number,nickname?:string,specialty?:keyof typeof specialties,perks?:Perk[]}
+export type Pick={key:Ability}|'keep'
 export type Decision={nickname?:string,specialty?:Honors['specialty'],picks?:Partial<Record<Promotion,Pick>>,rerolled?:Partial<Record<Promotion,true>>}
 export type Decisions=Record<number,Decision>
 
@@ -101,7 +107,7 @@ export function goldCount(level:Promotion,roll:number){
  return level>=350?3:level>=250?2:level>=200?1:Number(roll*100<goldChances[level])
 }
 export function learned(u:Honors):Ability[]{
- return [...(u.perks??[]),...(u.legend?[u.legend]:[]),...(u.secondLegend?[u.secondLegend]:[])]
+ return [...(u.perks??[]),...(u.legend?[u.legend]:[]),...(u.secondLegend?[u.secondLegend]:[]),...(u.additionalLegends??[])]
 }
 export function promotionOffer(b:Battle,u:Squad,level:Promotion){
  const random=promotionRandom(b,u,level)
@@ -122,23 +128,19 @@ export function promotionOffer(b:Battle,u:Squad,level:Promotion){
  const other=draw(first)
  return {first,other,canReroll:other.some(k=>!first.includes(k))}
 }
-export function replacements(u:Honors,key:Ability){
- const group=learned(u).filter(k=>isGold(k)===isGold(key))
- return group.length>=2?group:[]
-}
 export function applyPick(b:Battle,u:Squad,level:Promotion,pick:Pick,again=false):Squad|undefined{
  if(pick==='keep')return u
  const {first,other,canReroll}=promotionOffer(b,u,level)
  if(again&&!canReroll||!(again?other:first).includes(pick.key))return
- const options=replacements(u,pick.key)
- if(options.length?(!pick.replace||!options.includes(pick.replace)):pick.replace!==undefined)return
- const keys=learned(u).filter(k=>k!==pick.replace).concat(pick.key)
- const [legend,secondLegend]=keys.filter(isGold)
- return {...u,perks:keys.filter(k=>!isGold(k)),legend,secondLegend}
+ if(!isGold(pick.key))return {...u,perks:[...(u.perks??[]),pick.key]}
+ // Preserve the original save fields for existing units and older campaign clients.
+ if(!u.legend)return {...u,legend:pick.key}
+ if(!u.secondLegend)return {...u,secondLegend:pick.key}
+ return {...u,additionalLegends:[...(u.additionalLegends??[]),pick.key]}
 }
 // Old, unreviewed Legendary saves retain their standard until the first review.
 export const legendOf=(u:Squad)=>u.legend??(u.reviewedXP===undefined&&xpOf(u)>=200?'Standard Bearer':undefined)
-export const hasLegend=(u:Squad,key:Legend)=>legendOf(u)===key||u.secondLegend===key
+export const hasLegend=(u:Squad,key:Legend)=>legendOf(u)===key||u.secondLegend===key||!!u.additionalLegends?.includes(key)
 export const nextReward=(u:Squad)=>nextRank(xpOf(u))
 export const awards={Hit:3,Elimination:10,Assist:5,Construction:4,Upgrade:5,Protection:2,Mitigation:1,Capture:8,Victory:5,Mentor:5}
 export type Gains=Partial<Record<keyof typeof awards|'Inspiration',number>>
