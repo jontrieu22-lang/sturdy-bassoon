@@ -112,9 +112,9 @@ export function initialResearch(s:State,completed:string[]=[]):Research{return d
 export function researchChoices(s:State){
  const next=nextProject(s.research)
  const offered=s.research.offers
- return [...next&&!offered.includes(next)?[next]:[],...offered,
- ...(s.research.blueprints??[]).filter(id=>ready(s.research,technology(id)!)),
- ...upgradeChoices(s.research),...technologies.filter(t=>t.guaranteedTurn&&s.turn>=t.guaranteedTurn&&!hasTechnology(s,t.id)).map(t=>t.id)]
+ const designs=(s.research.blueprints??[]).filter(id=>ready(s.research,technology(id)!))
+ const guaranteed=technologies.filter(t=>t.guaranteedTurn&&s.turn>=t.guaranteedTurn&&!hasTechnology(s,t.id)).map(t=>t.id)
+ return [...new Set([...(next?[next]:[]),...offered,...designs,...upgradeChoices(s.research),...guaranteed])]
 }
 export const researchRate=(s:State,delegated=s.research.active?.delegated??false)=>{
  const bonus=s.research.active&&s.research.active.id===nextProject(s.research)?pathBonus:0

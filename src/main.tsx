@@ -203,6 +203,7 @@ function App(){
  const opening=counterattacks(s)[0]
  const exposed=exposedUntil(s,id)
  const danger=!!occupied||reports.length>0||raidDue>0
+ const alert=s.campaign.fort<100||danger
  const patrol=s.campaign.forces.find(f=>f.patrol&&(f.tile===id||f.patrol===id||f.goal===id))
  const finds=s.explored.filter(key=>s.campaign.sites[key])
  const landmark=finds.find(key=>isRelic(s.campaign.sites[key]))
@@ -302,7 +303,7 @@ function App(){
      {!force&&v&&<InstallationNote v={v}/>}
      {!force&&<CapitalNote id={target}/>}
      {prepared.battle?.city&&exposedUntil(s,target)&&<p>Exposed through turn {exposedUntil(s,target)} · Two fewer defenders.</p>}
-     {prepared.battle?.city&&bombardment(s,company)&&<p>Artillery specialization · Two fewer defenders.</p>}
+     {prepared.battle?.city&&bombardment(s,company)&&<p>Artillery specialization · One fewer defender.</p>}
      {prepared.battle?.city&&blueprintHint('capital')}
      {!force&&v?.status==="Occupied"&&<p>Defeat the fortified garrison to restore {v.name} and its buildings.</p>}
      {truce&&<p>Attacking breaks your treaty with {ownerName(owner)}.</p>}
@@ -346,11 +347,11 @@ function App(){
  <header><b>Steel and Alloy</b>{header.map(([name,value,delta,Icon])=><button className="stock" key={name} title={name} onClick={()=>{if(name==='Gold')return open('Treasury');if(name==='Knowledge')return open('Research');showResources(name==='Food'?'supplies':'materials')}}><Icon size={18}/><span>{name}<strong>{value} <em>{delta>=0?'+':''}{delta}</em></strong></span></button>)}
  <button className="people" aria-label="Council and end-turn automation" title={enabled.length?'Automatic orders · '+enabled.map(role=>leaders[role].title).join(', '):'Set up end-turn automation'} onClick={()=>open('Council')}><span> Council </span>{enabled.length>0&&<em className="auto-count">Auto {enabled.length}</em>}{['Mara Voss','Ivo Calder','Elara Quill'].map((name,i)=><svg viewBox="0 0 40 40" key={name} width="32"><title>{name}</title><circle cx="20" cy="20" r="19" fill={['#884739','#96753e','#416b6b'][i]} stroke="#edca83"/><path fill="#192c2c" d="M5 32Q20 17 35 32Q21 45 5 32"/><path fill={['#d7a074','#ae734a','#edbd84'][i]} d="M12 13Q20 3 28 13L26 24L20 29L14 24Z"/><path fill={i===2?'#eee0bc':'#322421'} d={['M8 14L12 7H28L32 14Z','M11 16Q10 3 23 6L30 13L17 11ZM13 20L20 25L27 20L23 30H17Z','M10 24Q5 7 21 5Q33 6 30 24L20 11Z'][i]}/><path stroke="#432e20" d="M15 17h3m4 0h3m-7 6h4"/></svg>)}</button><button aria-label="Menu" onClick={()=>open('Menu')}><Menu/></button></header>
  <div className="tools">{(['in','out','home','scout'] as const).map((k,i)=>{const I=[Plus,Minus,Home,Compass][i];return <button key={k} aria-label={['Zoom in','Zoom out','Center village','Find Pioneer'][i]} onClick={()=>{if(k==='scout'&&workers.length>1){open('Pioneers');return}if(k==='scout')visit(s.scout.tile);focus(k)}}><I size={18}/></button>})}</div>
- {moving===null&&!panel&&opening&&!raidDue&&!occupied&&<button className="war-status opportunity" onClick={()=>center(opening.home)}>
+ {moving===null&&!panel&&opening&&<button className={'war-status opportunity'+(alert?' secondary':'')} onClick={()=>center(opening.home)}>
    Counterattack {opening.name} · {opening.through===s.turn?'Last turn':'Through turn '+opening.through} →
  </button>}
- {moving===null&&(!opening||!!raidDue||!!occupied)&&(s.campaign.fort<100||danger)&&<button className="war-status alert" onClick={()=>open('Realm')}>{raid&&raidDue?raidSize(raid.departure)+'-unit raid leaves in '+raidDue+(raidDue===1?' turn · ':' turns · '):occupied?occupied.name+' occupied · ':reports.length?'⚔ '+reports[0].location+' · ':''}Ironhaven {s.campaign.fort}%</button>}
- {moving===null&&!panel&&!opening&&!danger&&s.campaign.fort===100&&(localPatrol||finds.length>0||rumor||expansion?.hint||!!expansion?.found.length)&&
+ {moving===null&&alert&&<button className="war-status alert" onClick={()=>open('Realm')}>{raid&&raidDue?raidSize(raid.departure)+'-unit raid leaves in '+raidDue+(raidDue===1?' turn · ':' turns · '):occupied?occupied.name+' occupied · ':reports.length?'⚔ '+reports[0].location+' · ':''}Ironhaven {s.campaign.fort}%</button>}
+ {moving===null&&!panel&&!opening&&!alert&&(localPatrol||finds.length>0||rumor||expansion?.hint||!!expansion?.found.length)&&
    <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':expansion?.found.length?expansion.found.length+' neutral '+(expansion.found.length===1?'village':'villages'):expansion?.hint?'Village · Scout '+expansion.hint.direction:landmark?'✧ '+s.campaign.sites[landmark]:rumor?'Signal · Search '+rumor.direction:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rivals</span></div>
  <svg className="mini" viewBox={`${map.min-2} ${map.min-2} ${map.size+4} ${map.size+4}`} aria-label="Charted world" onClick={e=>{
@@ -442,7 +443,7 @@ function App(){
    (poi||t.resource||site?<details><summary>Military checkpoint</summary>{project('outpost',id)}</details>:project('outpost',id))}
   {enemy&&<><p><b>Held by {ownerName(controller(s,id))}</b> · {garrison(s,id,attacker)/squadSize} defenders
   {exposed&&<><br/>Exposed through turn {exposed} · −2 defenders</>}
-  {bombardment(s,attacker)&&<><br/>Artillery · −2 defenders</>}
+  {bombardment(s,attacker)&&<><br/>Artillery · −1 defender</>}
   {s.campaign.rivals.some(r=>r.home===id&&(r.siege??0)>=6)&&' · Siege damage'}<br/>{factionAt(controller(s,id))?.doctrine} Expands every four turns.</p><CapitalNote id={id}/>{engage}</>}</aside>}
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} title={i===3?researchStatus:undefined} onClick={()=>{if(i===0)city();else if(i===1)locatePioneer();else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[skyline(s)],workers.length>1?'Pioneers · '+workers.length:'Pioneer · '+s.scout.moves,'Armies','Research'][i]}{i===2&&s.mobilization.queue.length>0&&<em className="auto-count">{s.mobilization.queue.length} queued</em>}{i===3&&(discovery||available>0)&&<em className="auto-count">{discovery?Math.floor(100*discovery.progress/discovery.total)+'%':available}</em>}</button>)}</nav>
  <button className="turn" onClick={()=>s.campaign.result?open('Realm'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>

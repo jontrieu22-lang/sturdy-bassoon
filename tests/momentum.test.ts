@@ -98,7 +98,7 @@ it('combines artillery with temporary exposure in the actual capital battle',()=
  discover(s)
  expect(beginBattle(s,id,a.id).battle?.defense).toBe(50)
  a.roster!.fill('battery',0,5)
- expect(beginBattle(s,id,a.id).battle?.defense).toBe(40)
+ expect(beginBattle(s,id,a.id).battle?.defense).toBe(45)
 })
 
 it('opens a local training queue at a captured capital and charts the remaining Quick targets',()=>{

@@ -62,7 +62,7 @@ export function bombardment(s:State,a?:Army){
 }
 export function garrison(s:State,id:string,a?:Army){
  const damage=s.campaign.rivals.find(r=>r.home===id)?.siege??0
- const absent=Math.floor(damage/6)+(exposedUntil(s,id)?2:0)+(bombardment(s,a)?2:0)
+ const absent=Math.floor(damage/6)+(exposedUntil(s,id)?2:0)+Number(bombardment(s,a))
  return 5*Math.max(3,12-absent)
 }
 export function frontierPriority(home:string,kind?:string){

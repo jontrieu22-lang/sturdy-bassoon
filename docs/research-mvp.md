@@ -11,6 +11,16 @@ Choose one project at a time. Every turn contributes the empire’s knowledge pr
 - Choose an unlocked upgrade at any time the research team is free. Finishing it leaves every discovery in place. Cancelling any project discards progress without rerolling.
 - The Lost Technology discipline includes discoveries drawn normally and four recovered designs. The Lost Technology tab holds the latter. The first restart of a laboratory favors AI Administration, an anomaly favors Ancient War Machines, an Automaton camp favors Combat Automata and a conquered capital favors Recovered AI. Repeated sources yield different missing designs. Only the Pioneer can explore anomalies. Either outcome at a relic grants a design while any remain.
 
+## Specializations
+
+After your first breakthrough, select a specialization to preview its projects and confirm it to commit for the rest of the game. The next unfinished project on the path stays available alongside the random draw. Studying that project adds eight points per turn after any Scholar bonus. Idle turns bank only regular knowledge. Other technologies remain available through their usual rules.
+
+| Specialization | Projects in order | Empire bonus |
+| --- | --- | --- |
+| Cavalry | Mechanical Cavalry → All-terrain Drives | Mechanical Cavalry gives light companies with an Iron Courier and up to eight units one extra march AP. |
+| Industry | Metallurgy → Steam Power → Mass Production | Steam Power adds one training point per turn at each training center with at least one Workshop. |
+| Artillery | Cadet Academies → Metallurgy → Field Artillery → Siegecraft | Field Artillery removes one defender from a rival capital when your attacking company has Arc artillery. This stacks with the two missing defenders after a legion defeat. |
+
 ## Three routes to try
 
 1. **Move the front.** Take Township Charters and Road Networks, then combine them with Mechanical Cavalry for Imperial Railways. Open a fresh company’s controls to move it to another developed settlement on the same unblocked network. Rail travel uses the whole turn.

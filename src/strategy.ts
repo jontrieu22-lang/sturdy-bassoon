@@ -9,7 +9,7 @@ export const paths={
  industry:{name:'Industry',route:['metallurgy','steam','mass-production'],signature:'steam',
    effect:'Each training center with a Workshop gains 1 training point per turn.'},
  artillery:{name:'Artillery',route:['militia','metallurgy','artillery','siegecraft'],signature:'artillery',
-   effect:'Bring Arc artillery to a capital assault to remove two defending units.'}
+   effect:'Bring Arc artillery to a capital assault to remove one defending unit.'}
 }
 export type Path=keyof typeof paths
 export const pathKeys=Object.keys(paths) as Path[]

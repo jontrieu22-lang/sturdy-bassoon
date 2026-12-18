@@ -13,7 +13,7 @@ import {deposit,depositBonus,loadRival} from './rivalIndustry'
 import {workingSite,newMobilization,train,validateMobilization,type Mobilization} from './mobilization'
 import {isRelic,seedLegacy,restored,remember,type Legacy} from './legacy'
 import {commandPlan,executeCommand,type Order as CommandOrder} from './command'
-import {controller,siegeLimit,empires,capitalHeld,frontierPriority,installations} from './provinces'
+import {exposedUntil,controller,siegeLimit,empires,capitalHeld,frontierPriority,installations} from './provinces'
 import {settleFrontier,seedRegions} from './frontierVillages'
 import {seedExpeditions} from './expeditions'
 import {balance,consumeGoal,plans,resources,target,type Goal} from './economy'
@@ -357,7 +357,7 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
     if(resolved){
       Object.assign(n,held)
       if(!held.incoming)delete n.incoming
-      messages.unshift((n.autoSkirmishes?'Automatically repelled ':'Garrison held ')+resolved+' attack'+(resolved===1?'':'s')+' without losses. See Realm reports.')
+      messages.unshift((n.autoSkirmishes?'Automatically repelled ':'Garrison held ')+resolved+' attack'+(resolved===1?'':'s')+' without losing units. See Realm reports.')
     }
   }
   for(const id of n.explored)if(!s.explored.includes(id)&&isRelic(n.campaign.sites[id]))messages.push(n.campaign.sites[id]+' discovered at '+id+'.')
@@ -555,6 +555,10 @@ export function deserialize(raw: string): State {
   if(!Array.isArray(history.events)||!history.events.every(e=>e&&integer(e.turn,1)&&typeof e.title==='string'&&typeof e.detail==='string'&&typeof e.tile==='string'&&tileById(e.tile,s))||
      !history.sites||!Object.entries(history.sites).every(([id,r])=>tileById(id,s)&&r&&isRelic(r.name)&&typeof r.restored==='boolean'&&!s.campaign.sites[id])||
      !history.treaties||!Object.values(history.treaties).every(n=>integer(n)))throw Error('Invalid realm history')
+  // Older saves can already have a captured capital or a rival rebuilding.
+  for(const {home} of s.campaign.rivals){
+    if(((s.compact&&s.realm.cities.length)||exposedUntil(s,home))&&!s.explored.includes(home))s.explored.push(home)
+  }
   return s;
 }
 

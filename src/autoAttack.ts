@@ -37,11 +37,11 @@ export function routineWin(s:State,prediction:ReturnType<typeof attackForecast>)
 }
 
 export function resolveAttack(s:State,prediction=attackForecast(s)):State{
- if(!prediction||s.battle?.defending||!routineWin(s,prediction))return prediction?{...s,battle:prediction.battle}:s
- const n=resolveBattle({...s,battle:prediction.battle})
- if(!n.battle&&!n.campaign.reports.some(line=>line==='T'+n.turn+' · '+n.log[0])){
-   n.campaign.reports=['T'+n.turn+' · '+n.log[0],...n.campaign.reports].slice(0,24)
- }
+ if(!prediction)return s
+ const report={...s,battle:prediction.battle}
+ if(s.battle?.defending||!routineWin(s,prediction))return report
+ const n=resolveBattle(report)
+ if(!n.battle)n.campaign.reports=['T'+n.turn+' · '+n.log[0],...n.campaign.reports].slice(0,24)
  return n
 }
 
