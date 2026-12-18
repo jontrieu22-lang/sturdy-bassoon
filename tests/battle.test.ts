@@ -28,7 +28,7 @@ it('cover reduces damage and attacking ends an activation',()=>{
  expect(n.squads.find(x=>x.id===v.id)?.hp).toBe(7)
  expect(act(n,u.id,v.pos)).toBe(n)
 })
-it('can finish a complete battle, choose spoils and preserve casualties',()=>{
+it('automatically claims the village after a manual victory and preserves casualties',()=>{
  const s=demo()
  let b=s.battle!
  for(let round=0;round<25&&!result(b);round++){
@@ -45,13 +45,15 @@ it('can finish a complete battle, choose spoils and preserve casualties',()=>{
    b=nextRound(b)
  }
  expect(result(b)).toBe('Victory')
- const ended=resolveBattle({...s,battle:b},'Raided')
- expect(ended.realm.gold).toBe(175)
- expect(ended.realm.villages[b.target].raidTurns).toBe(10)
+ const ended=resolveBattle({...s,battle:b})
+ expect(ended.realm.gold).toBe(s.realm.gold+25)
+ expect(ended.stock.materials).toBe(s.stock.materials+60)
+ expect(ended.realm.villages[b.target].status).toBe('Claimed')
+ expect(ended.realm.armies[0].tile).toBe(b.target)
  expect(ended.troops).toBe(remaining(b))
  expect(ended.battle).toBeUndefined()
  expect(reserve(ended)).toBe(0)
- expect(resolveBattle(ended,'Raided')).toBe(ended)
+ expect(resolveBattle(ended)).toBe(ended)
 })
 it('supports defeat and retreat without claiming a village',()=>{
  const s=demo()

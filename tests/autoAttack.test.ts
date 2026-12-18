@@ -5,6 +5,7 @@ import {startCombat} from '../src/deployment'
 import {CAPITAL,deserialize,endTurn,initialState,serialize,visibleTiles,type State} from '../src/game'
 import {interceptScout} from '../src/movement'
 import {companyUnits} from '../src/roster'
+import {serviceRecord} from '../src/experience'
 import {reserve} from '../src/realm'
 import {newTown} from '../src/townCity'
 import type {Force} from '../src/campaign'
@@ -23,31 +24,46 @@ function force(s:State,fields:Partial<Force>={}){
  s.campaign.forces.push(f)
  return f
 }
-it.each(['Claimed','Subjugated','Raided'] as const)('preserves the %s choice through a saved auto-resolve report',choice=>{
+it('claims a village once when a saved auto-resolve victory is finalized',()=>{
  const {s,id}=village()
- s.realm.villages[id].trade=true
  const prepared=beginBattle(s,id,1)
  const prediction=attackForecast(prepared)!
  expect(prediction.outcome).toBe('Victory')
  expect(prediction.damage).toBeGreaterThan(0)
  expect(prepared.battle!.received).toBeUndefined()
- expect(s.realm.villages[id].trade).toBe(true)
+ expect(s.realm.villages[id].status).toBe('Neutral')
  expect(s.realm.armies[0].spent).toBe(0)
  const report=deserialize(serialize(autoAttack(prepared)))
  expect(autoAttack(report)).toBe(report)
- expect(resolveBattle(report)).toBe(report)
  expect(report.battle).toEqual(prediction.battle)
- const n=resolveBattle(report,choice,namesFor(report))
- expect(n.realm.villages[id]).toMatchObject({status:choice,trade:false})
+ const n=resolveBattle(report,undefined,namesFor(report))
+ expect(n.realm.villages[id].status).toBe('Claimed')
+ expect(n.log[0]).toContain('Claimed')
+ const b=report.battle!,captor=b.squads.find(u=>u.id===b.captor)!
+ const {xp,gains}=serviceRecord(b,captor,true)
+ expect(gains.Capture).toBe(8)
+ expect(n.realm.armies[0].experience).toContain(xp)
  const army=n.realm.armies[0]
- expect(army).toMatchObject({count:15-prediction.lost*5,spent:1,tile:choice==='Claimed'?id:'27,25'})
+ expect(army).toMatchObject({count:15-prediction.lost*5,spent:1,tile:id})
  expect(army.experience!.every(xp=>xp>=5)).toBe(true)
  expect(prediction.damage).toBe(report.battle!.received!.reduce((total,h)=>total+h.before-h.after,0))
- expect(n.realm.gold-s.realm.gold).toBe(choice==='Raided'?75:choice==='Claimed'?25:0)
- expect(n.stock.materials-s.stock.materials).toBe(choice==='Claimed'?60:0)
+ expect(n.realm.gold-s.realm.gold).toBe(25)
+ expect(n.stock.materials-s.stock.materials).toBe(60)
  expect(n.troops).toBe(s.troops-prediction.lost*5)
  expect(n.legacy?.events.some(e=>e.detail.includes(prediction.damage+' HP taken'))).toBe(true)
- expect(resolveBattle(n,choice)).toBe(n)
+ expect(resolveBattle(n)).toBe(n)
+})
+it('leaves the garrison and ownership intact after a field victory on the same tile',()=>{
+ const {s,id}=village()
+ force(s,{tile:id,kind:'Scout',count:1})
+ const n=resolveBattle(autoAttack(beginBattle(s,id,1)))
+ expect(n.battle).toBeUndefined()
+ expect(n.campaign.forces).toHaveLength(0)
+ expect(n.realm.villages[id]).toEqual(s.realm.villages[id])
+ expect(n.realm.gold).toBe(s.realm.gold)
+ expect(n.stock.materials).toBe(s.stock.materials)
+ expect(n.realm.armies[0].tile).not.toBe(id)
+ expect(beginBattle(n,id,1).battle?.name).toBe(s.realm.villages[id].name)
 })
 it('uses the approach and attack movement for a scout and breaks a truce only on commit',()=>{
  const s=initialState(42),f=force(s,{kind:'Scout',count:1,tile:'27,25'})
@@ -70,7 +86,7 @@ it('awards patrol salvage once and preserves promotion choices',()=>{
  const n=resolveBattle(report,undefined,names)
  expect(n.realm.gold-s.realm.gold).toBe(25)
  expect(n.stock.materials-s.stock.materials).toBe(90)
- expect(n.realm.villages[partner].trade).toBe(true)
+ expect(n.realm.villages[partner].status).toBe('Neutral')
  expect(n.realm.armies[0].honors?.[0]?.nickname).toMatch(/Guard/)
  expect(autoAttack(n)).toBe(n)
 })

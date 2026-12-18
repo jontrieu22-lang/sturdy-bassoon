@@ -139,7 +139,7 @@ it('applies Trading Post income and Barracks prices only after construction',()=
  expect(quote(s,order)).toMatchObject({materials:140,cost:48})
  expect(assemble(s,order).realm.gold).toBe(s.realm.gold-48)
 })
-it('keeps patrol combat optional and awards salvage and village trade only for victory',()=>{
+it('keeps patrol combat optional and awards salvage without claiming a village',()=>{
  let s=initialState(42)
  while(s.turn<4&&!s.campaign.forces.some(f=>f.patrol))s=endTurn(s)
  const f=s.campaign.forces.find(f=>f.patrol)!
@@ -155,7 +155,7 @@ it('keeps patrol combat optional and awards salvage and village trade only for v
  const win=resolveBattle(clash)
  expect(win.realm.gold).toBe(s.realm.gold+25)
  expect(win.stock.materials).toBe(s.stock.materials+90)
- expect(win.realm.villages[f.patrol!].trade).toBe(true)
+ expect(win.realm.villages[f.patrol!].status).toBe('Neutral')
  expect(win.campaign.forces.some(x=>x.id===f.id)).toBe(false)
 })
 it('preserves legacy map generation, armies, and fractional progress across reloads',()=>{

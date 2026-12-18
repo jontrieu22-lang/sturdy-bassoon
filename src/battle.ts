@@ -8,7 +8,7 @@ import {hasTechnology,recoverBlueprint} from './research'
 import {takeCommand} from './assignments'
 import {defeatForce,safeDefenses,battleForce,campBounty,forceLabel,incomingAttack,finishDefense,breach,type Force,liberate,conquerCapital,forceRoster,breakPact,patrolReward,visibleForce,commander} from './campaign'
 import {initialState,distance,tileById,discover,world,CAPITAL,type State} from './game'
-import {type Army,reserve,speed,strength,outcomes,settleVillage} from './realm'
+import {type Army,reserve,speed,strength,settleVillage} from './realm'
 
 import {hasLegend,earn,graduate,score,xpOf,type Honors,type Gains,type Decisions} from './experience'
 import {numberRecruits,regimentLabel,effectiveness,healthCap,maxHP,unitHP,unitGroups,kinds,rotation,squadSize,companyRoster,companyUnits,unitLabel} from './roster'
@@ -187,7 +187,6 @@ export function beginBattle(s:State,target:string,company:number,terrainSeed?:nu
  if(commander(a)===2)b.stride=3
  const n=structuredClone(s)
  breakPact(n,contact?.owner??v?.patron??controller(s,target))
- if(v){n.realm.villages[target].trade=false;n.realm.villages[target].protected=false;n.realm.villages[target].trust=0}
  n.battle=b
  n.battleNumber=(s.battleNumber??0)+1
  const attacker=n.realm.armies.find(u=>u.id===company)!
@@ -675,14 +674,21 @@ export function simulateBattle(current:Battle){
  b.log=[result(b)+' · '+hpLost(b)+' HP taken',...b.log].slice(0,8)
  return b
 }
-export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',decisions:Decisions={},deferPromotions=false){
+// A field force can stand on a village without being its garrison.
+export function capturedSettlement(s:State){
+ const b=s.battle
+ if(!b||b.force||b.defending||b.practice||result(b)!=='Victory')return
+ if(b.city)return 'city'
+ const status=s.realm.villages[b.target]?.status
+ if(status==='Occupied')return 'liberation'
+ if(status==='Neutral')return 'village'
+}
+export function resolveBattle(s:State,action?:'Retreat',decisions:Decisions={},deferPromotions=false){
  const b=s.battle
  if(!b)return s
  const outcome=result(b)
- const liberation=!b.force&&s.realm.villages[b.target]?.status==='Occupied'
- if(liberation&&outcome==='Victory')choice='Claimed'
- if(!outcome&&(b.defending||choice!=='Retreat'))return s
- if(outcome==='Victory'&&!b.force&&!b.city&&(!choice||choice==='Retreat'))return s
+ if(!outcome&&(b.defending||action!=='Retreat'))return s
+ const capture=capturedSettlement(s)
  const damage=b.received?' · '+hpLost(b)+' HP taken':''
  const breakdown=damage+(b.received?.length?' · '+damageSummary(b):'')
  const n=structuredClone(s),a=n.realm.armies.find(u=>u.id===b.company)
@@ -694,7 +700,7 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
    n.stock.supplies-=cost.supplies
  }
  const waiting=b.waiting??(a?companyRoster(a).slice(a.count-b.reserve):[])
- const survivors=graduate(b,!b.force&&(b.city||choice==='Claimed'),decisions,deferPromotions)
+ const survivors=graduate(b,!!capture,decisions,deferPromotions)
  if(!survivors)return s
  const roster=survivorRoster(b)
  const members=survivors.flatMap(u=>{
@@ -782,16 +788,15 @@ export function resolveBattle(s:State,choice?:keyof typeof outcomes|'Retreat',de
  restore(a,members)
  if(!outcome&&!b.deploying&&!b.practice)a.spent=speed(n,a)
  n.troops-=before.count-a.count
- if(outcome==='Victory'){
-   if(b.city){
+ if(capture){
+   if(capture==='city'){
      salvage=' · '+conquerCapital(n,b.target)
-   }else if(liberation){
+   }else if(capture==='liberation'){
      liberate(n,b.target,'Company '+a.id+' drove out the garrison. Residents returned to work.')
-   }else if(!b.force&&choice&&choice!=='Retreat'){
-     const stores=settleVillage(n,b.target,choice)
-     if(stores)salvage=' · '+stores
+   }else{
+     salvage=' · Claimed · '+settleVillage(n,b.target)
    }
-   if(!b.force&&(b.city||choice==='Claimed'))a.tile=b.target
+   a.tile=b.target
  }
  discover(n)
  n.log=[b.name+' · '+(outcome||'Retreat')+' · '+lost+' lost'+damage+salvage,...n.log].slice(0,30)

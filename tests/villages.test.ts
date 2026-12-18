@@ -6,7 +6,7 @@ import {buildTown} from '../src/towns'
 import {learn} from './researchFixtures'
 import {expect,it} from 'vitest'
 import {initialState,endTurn,income,serialize,deserialize,influence,tileById,distance,world,CAPITAL} from '../src/game'
-import {confront,goldRate,march} from '../src/realm'
+import {confront,march} from '../src/realm'
 import {destinations} from '../src/movement'
 function setup(){
  const s=reserveStart(42),id=Object.keys(s.realm.villages)[0],v=tileById(id,s)!
@@ -19,29 +19,25 @@ it('shows an encounter before combat and applies each reward only once',()=>{
  const {s,id,v}=setup()
  expect(destinations(s,1).get(id)).toBe('Encounter')
  expect(typeof march(s,s.realm.armies[0],id)).toBe('string')
- const claimed=confront(s,id,1,'Claimed')
+ const claimed=confront(s,id,1)
  expect(influence(claimed,v)).toBe(true)
  expect(world(s).filter(t=>influence(claimed,t)&&!influence(s,t))).toEqual([v])
  // The village exports food. The field surcharge is paid in gold.
  expect(income(claimed).supplies-income(s).supplies).toBe(12)
  expect(claimed.realm.cities).toHaveLength(0)
- const subject=confront(s,id,1,'Subjugated')
- expect(goldRate(subject)-goldRate(s)).toBe(6)
- const raid=confront(s,id,1,'Raided')
- expect(raid.realm.gold-s.realm.gold).toBe(75)
- for(const n of [raid,claimed,subject]){
-   expect(n.troops).toBe(20)
-   expect(n.realm.armies[0].spent).toBe(1)
-   expect(confront(n,id,1,'Raided')).toBe(n)
-   expect(deserialize(serialize(n))).toEqual(n)
- }
+ expect(claimed.realm.gold-s.realm.gold).toBe(25)
+ expect(claimed.stock.materials-s.stock.materials).toBe(60)
+ expect(claimed.troops).toBe(20)
+ expect(claimed.realm.armies[0]).toMatchObject({spent:1,tile:id})
+ expect(confront(claimed,id,1)).toBe(claimed)
+ expect(deserialize(serialize(claimed))).toEqual(claimed)
 })
 it('rejects weak or distant companies',()=>{
  const {s,id}=setup()
  s.realm.armies[0].count=5
- expect(confront(s,id,1,'Claimed')).toBe(s)
+ expect(confront(s,id,1)).toBe(s)
  s.realm.armies[0].count=20;s.realm.armies[0].tile=CAPITAL
- expect(confront(s,id,1,'Claimed')).toBe(s)
+ expect(confront(s,id,1)).toBe(s)
 })
 it('expands only undefeated empires and never grows villages',()=>{
  let s=initialState(42)
@@ -58,7 +54,7 @@ it('expands only undefeated empires and never grows villages',()=>{
 })
 it('heals a visiting company on a claim without generating extra troops',()=>{
  const {s,id}=setup()
- const n=confront(s,id,1,'Claimed'),a=n.realm.armies[0]
+ const n=confront(s,id,1),a=n.realm.armies[0]
  a.wounds=Array(a.count).fill(4)
  const next=endTurn(n),healed=next.realm.armies[0]
  expect(healed.tile).toBe(id)
@@ -68,7 +64,7 @@ it('heals a visiting company on a claim without generating extra troops',()=>{
 })
 it('removes legacy village hires and improvements on load, keeping the army and its town intact',()=>{
  const {s,id}=setup()
- const n=confront(s,id,1,'Claimed')
+ const n=confront(s,id,1)
  const saved=JSON.parse(serialize(n))
  Object.assign(saved.realm.villages[id],{specialty:'battery',recruits:5,yard:true,depot:true})
  const restored=deserialize(JSON.stringify(saved))
@@ -81,9 +77,8 @@ it('unlocks plots, roads and the standard training queue only after the township
  s.stock.materials=2400;s.realm.gold=500;s.stock.supplies=1000
  const v=s.realm.villages[id]
  expect(v).not.toHaveProperty('specialty')
- v.trade=true
  expect(enqueueUnit(s,'line',id)).toBe(s)
- v.trade=false;v.status='Claimed'
+ v.status='Claimed'
  expect(centers(s)).not.toContain(id)
  expect(capacityAt(s,id).points).toBe(0)
  expect(enqueueUnit(s,'line',id)).toBe(s)
@@ -107,16 +102,15 @@ it('unlocks plots, roads and the standard training queue only after the township
  expect(capacityAt(industrial,id).points).toBe(3)
  expect(endTurn(industrial).mobilization.queue).toHaveLength(0)
 })
-it('restores village defenses for a second raid after exactly ten turns',()=>{
+it.each(['Raided','Subjugated'])('keeps a previously %s village without paying new rewards on load',status=>{
  const {s,id}=setup()
- let n=confront(s,id,1,'Raided')
- for(let left=10;left>0;left--){
-   expect(n.realm.villages[id].raidTurns).toBe(left)
-   expect(confront(n,id,1,'Raided')).toBe(n)
-   n=endTurn(deserialize(serialize(n)))
- }
- expect(n.realm.villages[id].status).toBe('Neutral')
- const again=confront(n,id,1,'Raided')
- expect(again.realm.gold).toBe(n.realm.gold+75)
- expect(again.realm.villages[id].raidTurns).toBe(10)
+ const saved=JSON.parse(serialize(s))
+ Object.assign(saved.realm.villages[id],{status,raids:1,raidTurns:1,trade:false,protected:false,trust:0})
+ const restored=deserialize(JSON.stringify(saved))
+ expect(restored.realm.villages[id]).toEqual({...s.realm.villages[id],status:'Claimed'})
+ expect(restored.campaign.milestones.outreach).toBe(s.turn)
+ expect(restored.realm.gold).toBe(s.realm.gold)
+ expect(restored.stock).toEqual(s.stock)
+ expect(deserialize(serialize(restored))).toEqual(restored)
+ expect(endTurn(restored).realm.villages[id].status).toBe('Claimed')
 })

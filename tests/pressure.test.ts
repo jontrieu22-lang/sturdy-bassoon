@@ -1,7 +1,7 @@
 import {deployed} from './reserves'
 import {it,expect} from 'vitest'
 import {initialState,deserialize,serialize,endTurn} from '../src/game'
-import {blockaded,expenses,guardCost,hireGuard,treaty,threatened} from '../src/campaign'
+import {expenses} from '../src/campaign'
 import {storedFood,setCouncilOrder,councilPlan,approveAdvice,councilPreview,CAPITAL,world,facility,income} from '../src/game'
 import {factions,objective,specialize,truce,connected,forceStrength,contested} from '../src/campaign'
 import {localOpportunity} from '../src/research'
@@ -13,35 +13,28 @@ import {buildTown} from '../src/towns'
 function opening(){
  let s=initialState(42)
  const id=Object.keys(s.realm.villages)[0]
- while(s.turn<5&&!threatened(s,id))s=endTurn(s)
+ while(s.turn<5&&!s.campaign.forces.some(f=>f.patrol))s=endTurn(s)
  return {s,id}
 }
-it('warns for three full decisions, suspends income and trust, and restores trade once',()=>{
+it('contests the material vein without changing neutral village income or control',()=>{
  const {s,id}=opening()
- s.realm.gold=300
- const start=treaty(treaty(s,id,'trade'),id,'protect')
- const later=endTurn(endTurn(start))
- expect(expenses(later).trade).toBe(4)
- const cut=deserialize(serialize(endTurn(later)))
- expect(blockaded(cut,id)).toBe(true)
- expect(expenses(cut).trade).toBe(0)
- expect(endTurn(cut).realm.villages[id].trust).toBe(2)
- expect(treaty(cut,id,'annex')).toBe(cut)
- const open=hireGuard(cut,id)
- expect(expenses(open).trade).toBe(4)
- expect(open.realm.gold).toBe(cut.realm.gold-guardCost)
- expect(open.stock).toEqual(cut.stock)
- expect(hireGuard(open,id)).toBe(open)
- expect(treaty(endTurn(open),id,'annex').realm.villages[id].status).toBe('Claimed')
+ const patrol=s.campaign.forces.find(f=>f.patrol)!
+ expect(patrol.tile).toBe(patrol.goal)
+ expect(patrol.goal).not.toBe(id)
+ expect(patrol).not.toHaveProperty('blockadeTurn')
+ let next=s
+ for(let i=0;i<4;i++)next=endTurn(next,'auto')
+ expect(next.realm.villages[id]).toEqual(s.realm.villages[id])
+ expect(expenses(next).trade).toBe(0)
+ expect(next.log.join(' ')).not.toMatch(/blockad|trust/i)
 })
-it('prevents an ordinary purchase from bypassing the blockade and retires obsolete warnings',()=>{
- const {s,id}=opening()
- const cut=endTurn(endTurn(endTurn(s)))
- expect(treaty(cut,id,'trade')).toBe(cut)
- expect(hireGuard(cut,id).realm.villages[id].trade).toBe(true)
- cut.realm.villages[id].status='Claimed'
- expect(threatened(cut,id)).toBeUndefined()
- expect(hireGuard(cut,id)).toBe(cut)
+it('retires older agreements and patrol timers without granting a free village',()=>{
+ const {s,id}=opening(),old=JSON.parse(serialize(s))
+ Object.assign(old.realm.villages[id],{trade:true,protected:true,trust:3})
+ old.campaign.forces.find((f:{patrol?:string})=>f.patrol).blockadeTurn=s.turn+3
+ const restored=deserialize(JSON.stringify(old))
+ expect(restored).toEqual(s)
+ expect(expenses(restored).trade).toBe(0)
 })
 
 
@@ -53,7 +46,7 @@ it('keeps manual command, separate combat consent, and a review threshold for th
  expect(approveAdvice(n,'marshal')).toBe(n)
  n=setCouncilOrder(n,'marshal',{autoCombat:true})
  const attack=approveAdvice(n,'marshal')
- expect(attack.realm.villages[id].trade).toBe(true)
+ expect(attack.realm.villages[id].status).toBe('Neutral')
  expect(attack.stock.materials).toBe(s.stock.materials+90)
  expect(attack.realm.gold).toBe(s.realm.gold+25)
  expect(attack.realm.armies[0].experience?.some(xp=>xp>5)).toBe(true)
@@ -62,7 +55,7 @@ it('keeps manual command, separate combat consent, and a review threshold for th
  n.realm.armies[0].spent++
  expect(approveAdvice(n,'marshal')).toBe(n)
  n.realm.armies[0].spent=0
- threatened(n,id)!.count=30
+ n.campaign.forces.find(f=>f.patrol)!.count=30
  expect(councilPlan(n,'marshal').summary).toMatch(/High risk/)
  expect(approveAdvice(n,'marshal')).toBe(n)
 })
@@ -129,12 +122,13 @@ it('targets distinct interests and lifts a road occupation after a truce',()=>{
  expect(contested(linked)).toEqual([])
 })
 
-it('prioritizes the village over a scout and replays the same end turn after reloading',()=>{
+it('prioritizes the patrol over a scout and replays the same end turn after reloading',()=>{
  const {s,id}=opening()
  const n=setCouncilOrder(s,'marshal',{mode:'automate',priority:'defend',autoCombat:true,company:1})
  n.campaign.forces.push({kind:'Scout',id:203,goal:CAPITAL,tile:'26,25',owner:factions[0].home,count:1})
  const next=endTurn(n)
- expect(next.realm.villages[id].trade).toBe(true)
+ expect(next.campaign.forces.some(f=>f.patrol)).toBe(false)
+ expect(next.realm.villages[id].status).toBe('Neutral')
  expect(next).toEqual(endTurn(deserialize(serialize(n))))
 })
 it('uses charted opportunities and keeps uncharted sites off discovery cards',()=>{

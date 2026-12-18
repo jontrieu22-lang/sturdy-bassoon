@@ -50,7 +50,7 @@ export function warGoal(s:State,r:Rival,from:string,usual:string){
  }
  for(const [id,v] of Object.entries(s.realm.villages)){
    if(v.patron===home||v.status!=='Neutral'&&v.status!=='Claimed')continue
-   const playerSite=v.status==='Claimed'||v.protected||v.trade
+   const playerSite=v.status==='Claimed'
    const prize=v.installation===kind?7:v.installation?4:0
    const contested=range(s,id,CAPITAL)<=8?3:0
    const pressure=v.patron&&v.patron===leader?5:playerSite&&player>=2?4:0
@@ -130,7 +130,7 @@ function absorb(s:State,winner:string,loser:Rival,news:string[]){
 export function rivalEngagement(s:State,f:Force,r:Rival,news:string[]){
  const v=s.realm.villages[f.goal],capital=s.campaign.rivals.find(x=>x.home===f.goal)
  const next=()=>{f.goal=warGoal(s,r,f.tile,CAPITAL)}
- if(v?.patron===f.owner||capital&&!active(s,capital)||v&&['Subjugated','Raided'].includes(v.status)){
+ if(v?.patron===f.owner||capital&&!active(s,capital)){
    next();return true
  }
  if(range(s,f.tile,f.goal)>1)return false
@@ -148,7 +148,7 @@ export function rivalEngagement(s:State,f:Force,r:Rival,news:string[]){
    }
    return true
  }
- if(!v||v.protected||v.status==='Claimed')return false
+ if(!v||v.status==='Claimed')return false
  const old=v.patron
  const defense=Math.ceil(v.defense*(old ? .46 : .28))
  if(forceStrength(f)<defense){
@@ -158,7 +158,7 @@ export function rivalEngagement(s:State,f:Force,r:Rival,news:string[]){
  }
  wound(s,f,Math.ceil(defense*.65))
  if(!f.count)return true
- v.patron=f.owner;v.trade=false;v.trust=0
+ v.patron=f.owner
  if(!old)v.defense+=5
  const title=ownerName(f.owner)+(old?' seized ':' took ')
  if(s.explored.includes(f.goal)){

@@ -149,8 +149,8 @@ it('pays stores once for conquest, never on liberation or repeated claims',()=>{
  const s=initialState(42),id=Object.keys(s.realm.villages)[0]
  const [gold,materials]=[s.realm.gold,s.stock.materials]
  const before=s.explored.length
- settleVillage(s,id,'Claimed')
- settleVillage(s,id,'Claimed')
+ settleVillage(s,id)
+ settleVillage(s,id)
  expect(s.explored.length).toBeGreaterThan(before)
  expect(visibleTiles(s)).toEqual(new Set(s.explored))
  expect(s.realm.gold-gold).toBe(25)

@@ -26,7 +26,6 @@ export function ledger(s:State){
    'Gold mines':claimIncome(s).gold,
    'District commerce':output(s.city,capitalPlans(s),Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
-   'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
    'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'?localEconomy(v).gold:0),0),
    'Market':8*Number(s.realm.market),
    'Exchanges':10*Number(built(s,4))+10*Number(built(s,5)&&exchangesOpen(s)),
@@ -102,7 +101,7 @@ export function march(s:State,a:Army,id:string,automated=false){
  if(distance(tileById(a.tile,s)!,t)!==1)return 'Select an adjacent hex'
  if(forceAt(s,id))return 'Enemy company present'
  if(t.terrain==='water'&&!hasTechnology(s,'bridges'))return 'Water blocks the march'
- if(['Neutral','Occupied'].includes(s.realm.villages[id]?.status))return 'Choose how to engage this village'
+ if(['Neutral','Occupied'].includes(s.realm.villages[id]?.status))return 'Defeat the village defenders first'
  const cost=t.terrain==='ridge'&&!hasTechnology(s,'terrain')?2:1
  if(a.spent+cost>speed(s,a))return 'Insufficient movement'
  const enemy=t.rival&&!s.realm.cities.includes(id)&&t.name
@@ -120,7 +119,7 @@ export function march(s:State,a:Army,id:string,automated=false){
  return n
 }
 
-export type Village={captured?:boolean,installation?:Installation,specialization?:number,trade?:boolean,protected?:boolean,trust?:number,raids?:number,patron?:string,city?:import("./townCity").TownCity,road?:string[],level?:number,raidTurns?:number,name:string,defense:number,status:'Neutral'|'Occupied'|'Claimed'|'Subjugated'|'Raided'}
+export type Village={captured?:boolean,installation?:Installation,specialization?:number,patron?:string,city?:import("./townCity").TownCity,road?:string[],level?:number,name:string,defense:number,status:'Neutral'|'Occupied'|'Claimed'}
 export function populate(s:State){
  const names=['Hearth','Plover','Brindle','Cairn','Sable','Fallow','Talus','Rook','Wick','Thorn','Glade','Briar','Pearl','Cove','Knoll','Moor','Vale','Gale']
  const home=tileById(CAPITAL,s)!
@@ -136,25 +135,15 @@ export function populate(s:State){
  }
  sites.forEach((t,i)=>s.realm.villages[t.id]={name:names[i],defense:i?16+((s.seed+t.q+t.r)%21):15,status:'Neutral'})
 }
-export const outcomes={
- Claimed:'Claim · +25 gold, +60 materials and local maps · +12 food per turn, healing and township access',
- Subjugated:'Subjugate · +6 gold per turn in tribute',
- Raided:'Raid · 75 gold now, recover in 10 turns'
-} as const
-export function settleVillage(s:State,id:string,choice:keyof typeof outcomes){
+export function settleVillage(s:State,id:string){
  const village=s.realm.villages[id]
- if(village.status!=='Neutral')return ''
- const stores=choice==='Claimed'?claimStores(s,id):''
+ if(village?.status!=='Neutral')return ''
+ const stores=claimStores(s,id)
  breakPact(s,village.patron)
- remember(s,{tile:id,title:village.name+' · '+choice,detail:outcomes[choice],rival:village.patron})
- village.status=choice
- if(choice==='Claimed')recordMilestones(s)
- village.trade=false;village.protected=false;village.trust=0;delete village.patron
- if(choice==='Raided')village.raids=(village.raids??0)+1
- if(choice==='Raided'){
-   s.realm.gold+=75
-   village.raidTurns=10
- }
+ remember(s,{tile:id,title:village.name+' · Claimed',detail:stores,rival:village.patron})
+ village.status='Claimed'
+ delete village.patron
+ recordMilestones(s)
  return stores
 }
 export function attackReason(s:State,id:string,a?:Army){
@@ -165,17 +154,17 @@ export function attackReason(s:State,id:string,a?:Army){
  if(strength(s,a)*initiative<v.defense||a.count<=3)return 'Company too weak.'
  return null
 }
-export function confront(s:State,id:string,unit:number,choice:keyof typeof outcomes){
+export function confront(s:State,id:string,unit:number){
  const a=s.realm.armies.find(u=>u.id===unit)
  if(!a||attackReason(s,id,a))return s
  const n=structuredClone(s),v=n.realm.villages[id],company=n.realm.armies.find(u=>u.id===unit)!
  const loss=damageCompany(n,company,3,true);company.spent++
  promote(company)
  recordVeterans(n,a,company,id)
- settleVillage(n,id,choice)
- if(choice==='Claimed')company.tile=id
+ settleVillage(n,id)
+ company.tile=id
  discover(n)
- n.log=[v.name+' · '+choice+' · '+lossLabel(loss),...n.log].slice(0,30)
+ n.log=[v.name+' · Claimed · '+lossLabel(loss),...n.log].slice(0,30)
  return n
 }
 

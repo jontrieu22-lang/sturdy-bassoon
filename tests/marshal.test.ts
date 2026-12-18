@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest'
 import {armyDuty,setArmyDuty} from '../src/assignments'
 import {beginBattle} from '../src/battle'
-import {expenses,reorganize,threatened} from '../src/campaign'
+import {expenses,reorganize} from '../src/campaign'
 import {CAPITAL,councilPlan,councilPreview,approveAdvice,deserialize,endTurn,initialState,serialize,setCouncilOrder,tileById,type State} from '../src/game'
 import {markers} from '../src/markers'
 import {moveUnit} from '../src/movement'
@@ -73,14 +73,14 @@ it('separates advice from approval and shares reserves and spending caps across 
 it('automates a safe interception once and leaves manual neighbors, truces and high-risk fights alone',()=>{
  let s=companies()
  const village=Object.keys(s.realm.villages)[0]
- while(s.turn<5&&!threatened(s,village))s=endTurn(s,'auto')
+ while(s.turn<5&&!s.campaign.forces.find(f=>f.patrol))s=endTurn(s,'auto')
  s=setCouncilOrder(s,'marshal',{mode:'automate',priority:'standby'})
 
  s=setArmyDuty(s,1,'intercept')
- const f=threatened(s,village)!
+ const f=s.campaign.forces.find(f=>f.patrol)!
  const n=councilPreview(s).state
- expect(threatened(n,village)).toBeUndefined()
- expect(n.realm.villages[village].trade).toBe(true)
+ expect(n.campaign.forces.find(f=>f.patrol)).toBeUndefined()
+ expect(n.realm.villages[village].status).toBe('Neutral')
  expect(n.realm.armies[0].duty).toBe('intercept')
  expect(n.realm.armies[1]).toEqual(s.realm.armies[1])
  expect(n.realm.gold).toBe(s.realm.gold+25)
@@ -93,7 +93,7 @@ it('automates a safe interception once and leaves manual neighbors, truces and h
  expect(battle.battle).toBeDefined()
  expect(battle.realm.armies[0].duty).toBeUndefined()
  const danger=structuredClone(s)
- threatened(danger,village)!.count=100
+ danger.campaign.forces.find(f=>f.patrol)!.count=100
  expect(councilPlan(danger,'marshal').summary).toMatch(/High risk/)
  f.owner=s.campaign.rivals[0].home
  s.campaign.rivals[0].pact=5

@@ -1,9 +1,11 @@
 // Deterministic action policies. Run via npm run benchmark > results.log or vite-node directly for JSON.
 import {execFileSync} from 'node:child_process'
-import {CAPITAL,storedFood,initialState,endTurn,availableBuildings,startBuilding,setCouncilOrder,councilRoles,world,influence,facility,restart,startJob,built,income} from '../src/game'
-import {truce,contested,hireGuard,threatened,treaty,visibleForce,exploreSite,connected} from '../src/campaign'
+import {CAPITAL,distance,tileById,storedFood,initialState,endTurn,availableBuildings,startBuilding,setCouncilOrder,councilRoles,world,influence,facility,restart,startJob,built,income} from '../src/game'
+import {truce,contested,visibleForce,exploreSite,connected} from '../src/campaign'
 import {buildTown} from '../src/towns'
-import {moveUnit} from '../src/movement'
+import {moveUnit,armyRoutes} from '../src/movement'
+import {beginBattle,resolveBattle} from '../src/battle'
+import {attackForecast} from '../src/autoAttack'
 import {isAnomaly} from '../src/expeditions'
 import {researchChoices,startDiscovery} from '../src/research'
 import {assemble} from '../src/assembly'
@@ -59,10 +61,22 @@ function simulate(seed:number,style:string){
        const id=(style==='military'?['militia','cavalry','artillery']:['roads','townships','commerce','mathematics','steam','agriculture']).find(k=>choices.includes(k))??choices[0]
        if(id)s=startDiscovery(s,id)
      }
-     if((settler||style==='trader'||style==='diplomat')&&threatened(s,village))s=hireGuard(s,village)
      if(style==='diplomat')for(const force of contested(s))s=truce(s,force.owner)
      if(style!=='military'){
-       if(!settler||s.realm.villages[village].trade||t>6)for(const k of ['trade','protect','annex'] as const)s=treaty(s,village,k)
+       if(t>=2&&s.realm.villages[village].status==='Neutral'){
+         const company=s.realm.armies[0]
+         if(company){
+           const distanceToVillage=(id:string)=>distance(tileById(id,s)!,tileById(village,s)!)
+           const step=[...armyRoutes(s,company.id).keys()].sort((a,b)=>distanceToVillage(a)-distanceToVillage(b))[0]
+           if(step&&distanceToVillage(step)<distanceToVillage(company.tile))s=moveUnit(s,company.id,step)
+           const attack=beginBattle(s,village,company.id)
+           const forecast=attackForecast(attack)
+           if(forecast?.outcome==='Victory'){
+             s=resolveBattle({...attack,battle:forecast.battle},undefined,{},true)
+             fights++
+           }
+         }
+       }
        for(const k of ['road','grow'] as const)s=buildTown(s,village,k)
      }
      if(t<=5)for(const tile of world(s))if(tile.resource&&(!settler||tile.resource==='materials')&&influence(s,tile))s=startJob(s,'extractor',tile.id)
@@ -70,9 +84,9 @@ function simulate(seed:number,style:string){
      if(style==='military'?t%5===0:style==='builder'&&[10,15,20].includes(t))s=assemble(s,{line:3,rider:0,battery:0})
      actions.push([t,s.city.active,s.research.active?.id,s.realm.villages[village].status,s.realm.armies.length,s.jobs.map(j=>j.tile)].join('/'))
    }
-   const patrol=threatened(s,village)
+   const patrol=s.campaign.forces.find(f=>f.patrol)
    s=endTurn(s,'auto')
-   if(patrol&&s.campaign.forces.every(f=>f.id!==patrol.id)&&s.realm.villages[village].trade)secured++
+   if(patrol&&s.campaign.forces.every(f=>f.id!==patrol.id))secured++
    fights+=(s.log[0].match(/held against|breached|Company attacked|pillaged/gi)??[]).length
    if(s.councilReports[0].entries.some(e=>e.includes('Executed')&&e.includes('Intercept ')))fights++
  }

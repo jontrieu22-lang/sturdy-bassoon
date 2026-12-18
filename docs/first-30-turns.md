@@ -2,6 +2,8 @@
 
 **Status** · Implemented on dev for playtesting. See the [balance review and remaining playtests](playtest-results.md). Human playtest targets are still open.
 
+**Village update** · Conquest now claims villages automatically. The trade, protection and blockade options in the original playtest below have been retired. Automata patrols guard deposits and still award salvage.
+
 **Goal** · By turn 30, players can tell a story about a place they chose to protect, an army they care about, or an opportunity they gave up. They have a reason to take turn 31.
 
 Keep the sandbox open-ended. Turn numbers are observation points for designers. The player gets no mandatory quest order, scripted invasion schedule or victory deadline.

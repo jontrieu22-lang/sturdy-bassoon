@@ -27,7 +27,7 @@ function forecast(s:State){
 export const skirmishLimit=3,skirmishDamage=5
 
 // The same simulated result drives the preview and the campaign outcome.
-// Never skip a settlement choice, a promotion decision or a practice battle.
+// Never skip a settlement report, a promotion decision or a practice battle.
 export function routineWin(s:State,prediction:ReturnType<typeof attackForecast>){
  const b=s.battle
  return !!(s.autoSkirmishes&&b?.deploying&&!b.practice&&b.force&&

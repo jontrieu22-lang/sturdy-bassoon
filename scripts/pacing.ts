@@ -52,7 +52,7 @@ function opening(seed:number,tower:boolean){
      if(!b.battle)continue
      const n=autoAttack(b)
      if(result(n.battle!)!=='Victory')continue
-     s=resolveBattle(n,'Claimed',{},true)
+     s=resolveBattle(n,undefined,{},true)
      attacks++
    }
    const count=s.research.completed.length

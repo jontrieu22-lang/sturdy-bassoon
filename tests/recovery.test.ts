@@ -28,12 +28,12 @@ it('heals surviving units only at friendly settlements after auto-resolve',()=>{
  const s=exercise(initialState(42)),id=s.battle!.target
  delete s.battle
  s.realm.armies[0].spent=0
- const n=confront(s,id,1,'Claimed')
+ const n=confront(s,id,1)
  const hp=(state:typeof n)=>companyUnits(state.realm.armies[0]).at(-1)!.hp
  expect(n.troops).toBe(20)
  expect(hp(n)).toBe(2)
  expect(hp(endTurn(n))).toBe(4)
- n.realm.villages[id].status='Raided'
+ n.realm.villages[id].status='Neutral'
  expect(hp(endTurn(n))).toBe(2)
  n.realm.cities.push('19,20')
  n.realm.armies[0].tile='19,20'

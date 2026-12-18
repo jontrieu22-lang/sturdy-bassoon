@@ -316,17 +316,6 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
   }
   for(const v of towns){
     advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]),n.tax.index)
-    if(v.status!=='Raided')continue
-    v.raidTurns=(v.raidTurns??10)-1
-    if(v.raidTurns<=0){
-      delete v.raidTurns
-      v.status='Neutral'
-      if((v.raids??0)>=2){
-        const patron=n.campaign.rivals.find(r=>!r.overlord&&!n.realm.cities.includes(r.home))
-        if(patron){v.patron=patron.home;v.defense+=10;messages.push(v.name+' sought imperial protection.')}
-      }
-      messages.push(v.name+' recovered and can be raided again.')
-    }
   }
   if(n.campaign.machinery)n.campaign.machinery--
   if(n.campaign.caravan)n.campaign.caravan--
@@ -437,6 +426,7 @@ export function deserialize(raw: string): State {
   }
   // Old scouts stored a five-person crew. Keep any damage from a prior intercept.
   for(const f of s.campaign.forces){
+    Reflect.deleteProperty(f,'blockadeTurn')
     if(f.regroupUntil!==undefined&&(!Number.isSafeInteger(f.regroupUntil)||f.kind!=='Legion'))throw Error('Invalid legion recovery')
     if(f.kind!=='Scout')continue
     f.count=1
@@ -471,9 +461,15 @@ export function deserialize(raw: string): State {
     for(const a of s.realm.armies)numberRecruits(s,a)
   }else if(!Number.isSafeInteger(s.nextRegiment)||s.nextRegiment<1)throw Error('Invalid regiment counter')
   if(!s.realm.villages){s.realm.villages={};populate(s)}
-  // Retire the village hire pool without touching town specializations or deployed units.
+  // Previous victories now count as claims. Never award captured stores twice.
+  let migratedVictory=false
   for(const v of Object.values(s.realm.villages)){
-    for(const key of ['specialty','recruits','yard','depot'])Reflect.deleteProperty(v,key)
+    if(['Subjugated','Raided'].includes(v.status)){
+      v.status='Claimed'
+      delete v.patron
+      migratedVictory=true
+    }
+    for(const key of ['specialty','recruits','yard','depot','trade','protected','trust','raids','raidTurns'])Reflect.deleteProperty(v,key)
   }
   const oldOpening=!s.city?.planVersion
   s.city ??= cityState();
@@ -551,6 +547,7 @@ export function deserialize(raw: string): State {
   s.campaign.milestones??={}
   if(typeof s.campaign.milestones!=='object'||Array.isArray(s.campaign.milestones)||
      Object.values(s.campaign.milestones).some(t=>!integer(t,1)||t>s.turn))throw Error('Invalid milestones')
+  if(migratedVictory)recordMilestones(s)
   const history=s.legacy!
   if(!Array.isArray(history.events)||!history.events.every(e=>e&&integer(e.turn,1)&&typeof e.title==='string'&&typeof e.detail==='string'&&typeof e.tile==='string'&&tileById(e.tile,s))||
      !history.sites||!Object.entries(history.sites).every(([id,r])=>tileById(id,s)&&r&&isRelic(r.name)&&typeof r.restored==='boolean'&&!s.campaign.sites[id])||

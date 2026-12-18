@@ -6,6 +6,8 @@ The reference for this implementation is the seeded run from the source snapshot
 
 Run `npm run --silent benchmark > /tmp/results.json` and `python3 scripts/summary.py /tmp/results.json`. Results include build, seed, opening, project choices, balances, output, territory, troop counts, surviving veterans and milestone snapshots. Supply `WORLDS=1` for a short replay. Each opening uses the same sequence of seeds. A run ends on defeat or at the beginning of turn 50.
 
+The figures below predate automatic village capture. The current benchmark sends companies to attack village defenders and tracks patrol victories separately.
+
 ## Automated findings
 
 The integrated run at `eac548f` exercised seven opening policies over 30 seeds, through turn 50. The final pass at `c00393b` restored conservative Steward caps and reran the affected council policies. Both builds used the same simulator decisions. A one-seed replay matched the five unaffected policies, and all 120 battle results repeated. No human playtest outcomes are inferred.

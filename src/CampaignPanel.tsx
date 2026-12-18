@@ -4,7 +4,7 @@ import {siteName} from './mobilization'
 import {hasTechnology} from './research'
 import {raidSize,raidTarget} from './raids'
 import {coalition,leadingEmpire} from './rivalWars'
-import {counterattacks,garrison,siegeLimit,empires,estate,bonusText} from './provinces'
+import {counterattacks,garrison,siegeLimit,empires} from './provinces'
 import {FrontierIntel,Milestones} from './Empire'
 import {expansionTargets} from './frontierVillages'
 import {rivalOutput} from './rivalIndustry'
@@ -18,21 +18,17 @@ import {AutomataRoster} from './AutomataRoster'
 import {workingSite} from './mobilization'
 import {resourceLabels,siteProduction,siteRate} from './resourceSites'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
-import {forceLabel,campBounty,deals,trucePrice,roadImpact,blockaded,threatened,hireGuard,guardCost,type Force,mergedCompany,repair,commander,expenses,fieldNames,ownerName,reorganize,upkeepText,treaty,truce,visibleForce,connected} from './campaign'
+import {forceLabel,campBounty,trucePrice,roadImpact,type Force,mergedCompany,repair,commander,expenses,fieldNames,ownerName,reorganize,upkeepText,truce,visibleForce,connected} from './campaign'
 import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
 
 type Props={s:State;commit:(s:State)=>void}
-export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:Force,center:(id:string)=>void}&Props){
- const id=f.patrol!,v=s.realm.villages[id],active=threatened(s,id),blocked=blockaded(s,id)
- const remaining=(f.blockadeTurn??s.turn)-s.turn
+export function PatrolNotice({f,center,council}:{council:()=>void,f:Force,center:(id:string)=>void}){
  return <section className="relic patrol-notice">
-   <b>{active?v.name+(blocked?' · Blockaded':' · ' +remaining+(remaining===1?' turn':' turns')+' to blockade'):'Contested materials'}</b>
-   {active&&<p>{blocked?'Trade and trust growth are suspended.':'The patrol threatens trade worth 4 gold per turn. A blockade also stops trust growth.'} Clear it at any time to secure trade.</p>}
-   <button className="crop" onClick={()=>center(f.tile)}>Locate patrol · {f.tile}<small>Move a company alongside and win for 90 materials and 25 gold{active?' plus trade':''}.</small></button>
-   {active&&<button className="crop" onClick={council}>Open Marshal orders<small>Enable the Marshal and choose Auto-attack for a nearby company.</small></button>}
-   {active&&<button className="crop" disabled={s.realm.gold<guardCost||!!s.campaign.result} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.{s.realm.gold<guardCost&&' Need '+(guardCost-s.realm.gold)+' more gold.'}</small><Forecast s={s} next={hireGuard(s,id)}/></button>}
+   <b>Automata guard the materials at {f.goal}</b>
+   <button className="crop" onClick={()=>center(f.tile)}>Locate patrol · {f.tile}<small>Move a company alongside and win for 90 materials and 25 gold.</small></button>
+   <button className="crop" onClick={council}>Open Marshal orders<small>Enable the Marshal and choose Auto-attack for a nearby company.</small></button>
  </section>
 }
 export function SkirmishOrders({s,commit}:Props){
@@ -81,7 +77,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  {held.map(([key,v])=><button className="crop occupied-town" key={key} onClick={()=>center(key)}>
    <b>{v.name} under {ownerName(v.patron!)} occupation</b><small>Retake the town or negotiate a withdrawal →</small>
  </button>)}
- {contacts.filter(f=>f.patrol).map(f=><PatrolNotice council={council} key={f.id} s={s} f={f} center={center} commit={commit}/>)}
+ {contacts.filter(f=>f.patrol).map(f=><PatrolNotice council={council} key={f.id} f={f} center={center}/>)}
  <FrontierIntel s={s} center={center} commit={commit}/>
  {(camps.some(f=>f.kind==='Automata')||contacts.some(f=>f.kind==='Automata'))&&<AutomataRoster/>}
  {camps.length>0&&<section><h3>Raider camps · {camps.length} charted</h3>
@@ -153,8 +149,8 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  </>:tab==='Milestones'?<Milestones s={s}/>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} wages · −{e.field} field surcharge · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
  <p>Friendly territory grants +10% strength at normal wages. Neutral ground adds 25% to wages and enemy land adds 50%, rounded per company. Unpaid wages cause attrition. Settlements, connected checkpoints and working roads extend friendly support. Start a turn on a working road for +1 AP.</p>
- <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each trade village adds 4 gold per turn and each linked settlement adds 3. A Trading depot adds 12 more while its road is connected. Township specialties depend on nearby terrain.</p>
- {Object.entries(s.realm.villages).filter(([,v])=>v.road||v.trade).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {v.trade?blockaded(s,id)?'Blockaded':'Trade partner':roadImpact(s,id)}</button>)}
+ <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each linked settlement adds 3 gold per turn. A Trading depot adds 12 more while its road is connected. Township specialties depend on nearby terrain.</p>
+ {Object.entries(s.realm.villages).filter(([,v])=>v.road).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {roadImpact(s,id)}</button>)}
  {s.realm.armies.map(a=><div key={a.id} className="line"><span>Company {a.id} · {upkeepText(s,a)}</span> <button onClick={()=>center(a.tile)}>Locate</button></div>)}
  </>:tab==='Chronicle'?<section className="chronicle">
  <h3>Ironhaven · World {s.seed}</h3>
@@ -168,17 +164,6 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
    </article>
  })}
  </section>:c.reports.length?c.reports.map((line,i)=><p key={i}>{line}</p>):<p>No dispatches yet.</p>}
- </section>
-}
-export function Diplomacy({s,id,commit}:Props&{id:string}){
- const v=s.realm.villages[id],g=s.realm.gold,asset=estate(v)
- if(blockaded(s,id))return <p>Clear the blockade to resume negotiations.</p>
- if(v.patron)return <p>Under {ownerName(v.patron)} protection. Defeat the defenders or conquer their patron.</p>
- return <section>
- {!v.trade?<button className="crop" disabled={g<30} onClick={()=>commit(treaty(s,id,'trade'))}>Open trade · 30 gold<small>+4 gold/turn · Opens protection talks</small><Forecast s={s} next={treaty(s,id,'trade')}/></button>:
- !v.protected?<button className="crop" disabled={g<45} onClick={()=>commit(treaty(s,id,'protect'))}>Offer protection · 45 gold<small>Defend this trading partner for three turns to unlock annexation.</small><Forecast s={s} next={treaty(s,id,'protect')}/></button>:
- <button className="crop" disabled={g<deals.annex||(v.trust??0)<3} onClick={()=>commit(treaty(s,id,'annex'))}>Peaceful annexation · {deals.annex} gold<small>Trust {Math.min(3,v.trust??0)}/3 · +12 food{asset&&' and '+bonusText(asset)}, −2 administration and −4 trade gold per turn, plus empire size costs</small><Forecast s={s} next={treaty(s,id,'annex')} full/></button>}
- <p>{v.trade?'Attacking ends trade. ':''}A second raid sends survivors to a rival for protection.</p>
  </section>
 }
 export function MergeCompanies({s,companies,preferred,onMerge}:{

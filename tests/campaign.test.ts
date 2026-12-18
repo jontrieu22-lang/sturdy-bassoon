@@ -6,8 +6,8 @@ import {it,expect} from 'vitest'
 import {availableBuildings,startBuilding,initialState,CAPITAL,serialize,deserialize,endTurn,world,facility,income} from '../src/game'
 import {assemble} from '../src/assembly'
 import {beginBattle,resolveBattle,roles,role,nextRound} from '../src/battle'
-import {checkResult,connected,expenses,exploreSite,promote,reorganize,repair,specialize,treaty,truce,visibleForce} from '../src/campaign'
-import {reserve,strength,speed,refreshMarch} from '../src/realm'
+import {checkResult,connected,expenses,exploreSite,promote,reorganize,repair,specialize,truce,visibleForce} from '../src/campaign'
+import {settleVillage,reserve,strength,speed,refreshMarch} from '../src/realm'
 import {buildTown} from '../src/towns'
 import {destinations} from '../src/movement'
 
@@ -97,14 +97,12 @@ it('applies the new march rate immediately and never grants banked moves on a me
  s.realm.armies[1].marchCredit=8
  expect(reorganize(s,1,2).realm.armies[0].marchCredit).toBe(4)
 })
-it('annexes after three protected turns and can specialize a linked town',()=>{
- const s=army(),id=Object.keys(s.realm.villages)[0]
- let n=treaty(treaty(s,id,'trade'),id,'protect')
- expect(expenses(n).trade).toBe(4)
- expect(treaty(n,id,'annex')).toBe(n)
- for(let i=0;i<3;i++)n=endTurn(n)
- n=treaty(n,id,'annex')
+it('earns trade through a linked town after conquest',()=>{
+ let n=army()
+ const id=Object.keys(n.realm.villages)[0]
+ settleVillage(n,id)
  expect(n.realm.villages[id].status).toBe('Claimed')
+ expect(expenses(n).trade).toBe(0)
  n.stock.materials=1000
  n=specialize(buildTown(buildTown(n,id,'grow'),id,'road'),id,3)
  expect(expenses(n).trade).toBe(15)

@@ -25,8 +25,8 @@ import {ResearchPanel} from './ResearchPanel'
 import {nextBlueprint,type BlueprintSource,hasTechnology,refitCompany,researchChoices,researchTurns,researchBlocked,technology} from './research'
 import {buildFarm,buildMarket,splitCompany,assignCommander} from './realm'
 import {fieldConditions,incomingAttack,ransom,ransomPrice} from './campaign'
-import {SkirmishOrders,GarrisonOrders,PatrolNotice,CampaignPanel,CompanyTools,MergeCompanies,Diplomacy} from './CampaignPanel'
-import {campBounty,forceLabel,visibleForce,exploreSite,ownerName,reorganize} from './campaign'
+import {SkirmishOrders,GarrisonOrders,PatrolNotice,CampaignPanel,CompanyTools,MergeCompanies} from './CampaignPanel'
+import {villageStores,campBounty,forceLabel,visibleForce,exploreSite,ownerName,reorganize} from './campaign'
 import {TownPanel} from './TownPanel'
 import {townNames} from './towns'
 import {VillageDevelopment} from './VillageDevelopment'
@@ -204,15 +204,13 @@ function App(){
  const exposed=exposedUntil(s,id)
  const danger=!!occupied||reports.length>0||raidDue>0
  const alert=s.campaign.fort<100||danger
- const patrol=s.campaign.forces.find(f=>f.patrol&&(f.tile===id||f.patrol===id||f.goal===id))
+ const patrol=s.campaign.forces.find(f=>f.patrol&&(f.tile===id||f.goal===id))
  const finds=s.explored.filter(key=>s.campaign.sites[key])
  const landmark=finds.find(key=>isRelic(s.campaign.sites[key]))
  const rumor=!finds.length&&signal(s)
  const expansion=s.turn>5?expansionTargets(s):undefined
  const historic=s.legacy?.sites[id]
  const localPatrol=s.campaign.forces.find(f=>f.patrol)
- const request=localPatrol?.patrol?r.villages[localPatrol.patrol]:undefined
- const wantsHelp=request?.status==='Neutral'&&!request.patron&&localPatrol?.blockadeTurn
  const enabled=councilRoles.filter(role=>s.council[role].mode==='automate')
  const reporting=councilRoles.filter(role=>s.council[role].mode!=='off')
  const end=()=>{
@@ -307,7 +305,7 @@ function App(){
      {prepared.battle?.city&&blueprintHint('capital')}
      {!force&&v?.status==="Occupied"&&<p>Defeat the fortified garrison to restore {v.name} and its buildings.</p>}
      {truce&&<p>Attacking breaks your treaty with {ownerName(owner)}.</p>}
-     {(v?.trade||v?.protected||!!v?.trust)&&<p>Attacking ends village agreements and resets trust.</p>}
+     {!force&&v?.status==='Neutral'&&<p>Victory automatically claims {v.name} and grants {villageStores.gold} gold, {villageStores.materials} materials and local maps.</p>}
      <div className="engage-actions"><button onClick={cancel}>Cancel</button>
        {prepared.battle&&<><button onClick={()=>fight(true)}>{quick?'Resolve & return to map':'Auto-resolve'}</button><button onClick={()=>fight(false)}>Command battle</button></>}
      </div>
@@ -326,7 +324,7 @@ function App(){
  {nearby.length>1&&<select aria-label="Attacking company" value={attacker.id} onChange={e=>pick(Number(e.target.value))}>{nearby.map(u=><option key={u.id} value={u.id}>Company {u.id} · {unitLabel(companyUnits(u).length)}</option>)}</select>}
  {attacker?<><p>Company {attacker.id} · {unitLabel(companyUnits(attacker).length)} against {Math.ceil((contact?.count??village?.defense??garrison(s,id,attacker))/squadSize)}</p>
  <button className="crop" disabled={attacker.spent>=speed(s,attacker)} onClick={()=>setPending({target:id,company:attacker.id})}>{attacker.spent>=speed(s,attacker)?'No moves left':'Engage · 1 move'}<small>Command battle or auto-resolve</small></button>
- <p>Losses carry over. Defeat the defenders to {contact?'clear the sector.':village?.status==='Occupied'?'liberate the town.':village?'choose the village’s fate.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
+ <p>Losses carry over. Defeat the defenders to {contact?'clear the sector.':village?.status==='Occupied'?'liberate the town.':village?'claim the village.':'capture the city.'}</p></>:<><p>Move a company to a neighboring hex to attack.</p><button onClick={()=>open('Armies')}>Manage armies</button></>}
  </div>
  return <><main className={s.compact?'board quick':'board'} inert={windowOpen}>
  <WorldMap key={map.size} state={s} targets={targets} onSettlement={(key,destination)=>{
@@ -352,7 +350,7 @@ function App(){
  </button>}
  {moving===null&&alert&&<button className="war-status alert" onClick={()=>open('Realm')}>{raid&&raidDue?raidSize(raid.departure)+'-unit raid leaves in '+raidDue+(raidDue===1?' turn · ':' turns · '):occupied?occupied.name+' occupied · ':reports.length?'⚔ '+reports[0].location+' · ':''}Ironhaven {s.campaign.fort}%</button>}
  {moving===null&&!panel&&!opening&&!alert&&(localPatrol||finds.length>0||rumor||expansion?.hint||!!expansion?.found.length)&&
-   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?wantsHelp?request.name+(wantsHelp>s.turn?' · Blockade in '+(wantsHelp-s.turn)+(wantsHelp-s.turn===1?' turn':' turns'):' · Blockaded'):'Contested materials':expansion?.found.length?expansion.found.length+' neutral '+(expansion.found.length===1?'village':'villages'):expansion?.hint?'Village · Scout '+expansion.hint.direction:landmark?'✧ '+s.campaign.sites[landmark]:rumor?'Signal · Search '+rumor.direction:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
+   <button className="war-status" onClick={()=>open('Realm')}>{localPatrol?'Contested materials':expansion?.found.length?expansion.found.length+' neutral '+(expansion.found.length===1?'village':'villages'):expansion?.hint?'Village · Scout '+expansion.hint.direction:landmark?'✧ '+s.campaign.sites[landmark]:rumor?'Signal · Search '+rumor.direction:'◇ '+finds.length+' expedition '+(finds.length===1?'site':'sites')} · Frontier →</button>}
  <div className="territory-key"><span>Yours</span><span>Rivals</span></div>
  <svg className="mini" viewBox={`${map.min-2} ${map.min-2} ${map.size+4} ${map.size+4}`} aria-label="Charted world" onClick={e=>{
    const transform=e.currentTarget.getScreenCTM()
@@ -366,7 +364,7 @@ function App(){
  {[CAPITAL,id,...workers.map(({p})=>p.tile)].map((key,i)=>{const v=tileById(key,s)!;return <circle key={i} cx={v.q+.5} cy={v.r+.5} r={i===1?2:1} fill={i===0?'gold':i===1?'none':'white'} stroke={i===1?'#fff':'none'} strokeWidth=".4"/>})}</svg>
  {panel==='Sector'&&<aside className="context"><button className="dismiss" aria-label="Close" onClick={close}><X size={16}/></button><small>SECTOR {id} · {known?'IN SIGHT':'UNKNOWN'}</small>
  {reports.filter(f=>f.tile===id).map(f=><p key={f.id}><b>⚔ {f.source} · {f.order} {f.location}</b><br/>{f.detail}{f.contact&&f.contact!==id&&<button onClick={()=>center(f.contact!)}>Locate force →</button>}</p>)}
- {patrol&&<PatrolNotice council={()=>open('Council')} s={s} f={patrol} commit={commit} center={center}/>}
+ {patrol&&<PatrolNotice council={()=>open('Council')} f={patrol} center={center}/>}
  {contact&&<section className="relic"><b>⚔ {ownerName(contact.owner)} · {forceLabel(contact)}{!scout&&' × '+Math.ceil(contact.count/squadSize)}</b>
    {contact.camp&&<p>+{campBounty(contact)} gold for clearing this camp. Stops future raids from here. Cannot be settled. {contact.kind==='Automata'&&blueprintHint('camp')}</p>}
    {contact.origin&&s.explored.includes(contact.origin)&&<button onClick={()=>center(contact.origin!)}>Locate {s.campaign.camps[contact.origin]?.count?'camp':'ruins'} · {contact.origin}</button>}
@@ -397,13 +395,12 @@ function App(){
  {village&&village.status!=='Occupied'&&<section className="relic">
  <b>◇ {townNames[village.level??0]} · {village.patron?ownerName(village.patron):village.status}</b>
  <InstallationNote v={village}/>
- {village.status==='Neutral'&&<p>Claim to heal here. Upgrade to a township to build and train units.</p>}
  <VillageDevelopment s={s} id={id} commit={commit} manage={()=>open("Town")}/>
- {village.status==='Neutral'?<>
- <Diplomacy s={s} id={id} commit={commit}/>
+ {village.status==='Neutral'&&<>
+ <p>Claimed villages provide food and heal troops at turn end. Upgrade to a township to build and train units.</p>
  <p>Village defense · {Math.ceil(village.defense/squadSize)} units</p>
- {engage}
- </>:<p>{village.status==='Claimed'?null:village.status==='Subjugated'?'Pays 6 gold each turn.':'Raided · '+(village.raidTurns??10)+' turns until recovery. Defeat the defenders again for 75 gold.'}</p>}
+ {!contact&&engage}
+ </>}
  </section>}
  {asset&&!poi&&<section className="relic"><b>{ownerName(r.frontier[id])} · {depositBonus[asset]}</b>
  <p>{s.campaign.rivals.find(x=>x.home===r.frontier[id])?.pact?'Truce protects this deposit.':r.armies.some(a=>a.tile===id)?'Output blocked while your company holds this tile.':'Station a company here to interrupt production.'}</p></section>}

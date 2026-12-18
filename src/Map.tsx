@@ -209,7 +209,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          }
          const bannerX=x+(industrial?-.62:0)
          add('beam',bannerX,y+.53,z,.055,1.06,.055,0x4c3323)
-         add('beam',bannerX+.19,y+.94,z,.38,.22,.04,village?({Neutral:0xfff2cd,Occupied:0xb7321e,Claimed:0x14515a,Subjugated:0xe4ae3a,Raided:0x655851})[village.status]:t.rival&&!captured?0xb7321e:0x14515a)
+         add('beam',bannerX+.19,y+.94,z,.38,.22,.04,village?({Neutral:0xfff2cd,Occupied:0xb7321e,Claimed:0x14515a})[village.status]:t.rival&&!captured?0xb7321e:0x14515a)
        }else if(s.outposts.includes(t.id)&&!site){
          add('beam',x+.15,y+.21,z,.53,.42,.48,0xbc8656)
          add('roof',x+.15,y+.52,z,.49,.27,.49,0x236056)

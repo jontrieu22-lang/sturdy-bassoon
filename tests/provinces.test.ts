@@ -3,7 +3,7 @@ import {CAPITAL,deserialize,endTurn,income,initialState,serialize,visibleTiles,w
 import {regionalLeads} from '../src/frontierVillages'
 import {capacityAt} from '../src/mobilization'
 import {ledger,settleVillage} from '../src/realm'
-import {conquerCapital,liberate,objective,siteRequirement,treaty} from '../src/campaign'
+import {conquerCapital,liberate,objective,siteRequirement} from '../src/campaign'
 import {fieldReports} from '../src/intelligence'
 import {industries,installations,factions,frontierPriority,type Installation} from '../src/provinces'
 import {rivalOutput} from '../src/rivalIndustry'
@@ -46,7 +46,7 @@ it.each(industries)('awards the %s yield on claim and restores a single staffed 
  s.realm.gold=s.stock.materials=s.stock.supplies=5000
  const outputs=()=>[income(s).materials,ledger(s).income['Town commerce'],income(s).data]
  const before=outputs()
- settleVillage(s,id,'Claimed')
+ settleVillage(s,id)
  expect(outputs().map((v,i)=>v-before[i])).toEqual(kind==='mint'?[0,5,0]:kind==='relay'?[0,0,6]:[12,0,0])
  expect(capacityAt(s,id).points).toBe(0)
  if(kind!=='mint')expect(siteRequirement(s,id,i)).toBe('')
@@ -60,7 +60,7 @@ it.each(industries)('awards the %s yield on claim and restores a single staffed 
 })
 it('stops paying the player during occupation and keeps milestones after losing a holding',()=>{
  const s=initialState(42),id=find(s,'mint')
- for(const kind of industries)settleVillage(s,find(s,kind),'Claimed')
+ for(const kind of industries)settleVillage(s,find(s,kind))
  expect(s.campaign.milestones.regions).toBe(1)
  const before=ledger(s).income['Town commerce']
  Object.assign(s.realm.villages[id],{status:'Occupied',patron:factions[1].home})
@@ -106,19 +106,19 @@ it('shows only charted objectives and live contacts, and suppresses truced legio
  expect(fieldReports(s)).toEqual([])
 })
 
-it('grants the same installation by annexation and excludes tribute and looting',()=>{
- const s=initialState(5),id=find(s,'mint')
+it('takes a rival-backed village and its installation only once',()=>{
+ const s=initialState(5),id=find(s,'mint'),rival=s.campaign.rivals[0]
  s.explored.push(id)
- Object.assign(s.realm.villages[id],{trade:true,protected:true,trust:3})
- const joined=treaty(s,id,'annex')
- expect(joined.campaign.milestones.outreach).toBe(1)
- expect(ledger(joined).income['Town commerce']).toBe(5)
- for(const choice of ['Subjugated','Raided'] as const){
-   const n=structuredClone(s)
-   settleVillage(n,id,choice)
-   expect(ledger(n).income['Town commerce']).toBe(0)
-   expect(n.campaign.milestones).toEqual({})
- }
+ s.realm.villages[id].patron=rival.home
+ rival.pact=3
+ settleVillage(s,id)
+ expect(s.realm.villages[id].patron).toBeUndefined()
+ expect(rival.pact).toBe(0)
+ expect(s.campaign.milestones.outreach).toBe(1)
+ expect(ledger(s).income['Town commerce']).toBe(5)
+ const claimed=structuredClone(s)
+ expect(settleVillage(s,id)).toBe('')
+ expect(s).toEqual(claimed)
 })
 it('records border changes on charted tiles only',()=>{
  const s=initialState(42)

@@ -113,7 +113,7 @@ it('pays once for an auto-resolved raid and permanently prevents settlement and 
  expect(result(report.battle!)).toBe('Victory')
  expect(report.realm.gold).toBe(s.realm.gold)
  const names=Object.fromEntries(report.battle!.squads.filter(u=>!u.enemy).map(u=>[u.id,{nickname:'Guard '+u.id}]))
- const n=reload(resolveBattle(report,'Claimed',names))
+ const n=reload(resolveBattle(report,undefined,names))
  expect(n.realm.gold).toBe(s.realm.gold+75)
  expect(n.realm.armies[0].tile).toBe(from)
  expect(n.realm.villages[id]).toBeUndefined()
