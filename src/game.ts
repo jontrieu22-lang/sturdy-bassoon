@@ -1,3 +1,4 @@
+import {bounds,onMap,type WorldFormat} from './worldSize'
 import {develop} from './construction'
 import {developmentPlan} from './stewardTowns'
 import {stewardRoute,validAssignment} from './stewardPioneers'
@@ -44,31 +45,32 @@ export function initialCouncil(): Council {
   const order = (priority: string, budget: Stock): CouncilOrder => ({ mode: 'off', priority, budget, reserve: { materials: 60, supplies: 100, data: 10 }, spent: emptyStock(), acted: false, skip: false });
   return { marshal: order('nearby', {materials:materialCosts.line,supplies:enlistFood+4,data:0}), steward: order('balanced', {materials:200,supplies:40,data:0}), scholar: order('balanced', {materials:80,supplies:0,data:160}) };
 }
-export type State = { autoGarrison?:boolean; rivalWars?:boolean; incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; claims: string[]; resourceSites: Record<string,SiteKind>; siteRoads: Record<string,string[]>; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
-export const SIZE = 50;
+export type State = { compact?:boolean; autoGarrison?:boolean; rivalWars?:boolean; incoming?:{force:number,tile:string}[]; mobilization:Mobilization; saving?:Goal; legacy?:Legacy; contributionXP?:boolean; frontierMap?:boolean; frontierSettled?:boolean; battleNumber?:number; tax:ReturnType<typeof initialTax>; campaign:Campaign; battle?:import('./battle').Battle; city:ReturnType<typeof cityState>; realm: Realm; research: Research; version: 3; council: Council; personalFocus: CouncilRole | 'none'; focusLocked: boolean; councilReports: { turn: number; entries: string[] }[]; seed: number; explored: string[]; scout: Pioneer; nextRegiment?:number; extraPioneers?: Pioneer[]; turn: number; stock: Stock; factory: number; tech: number; generators: number; civilians: number; troops: number; outposts: string[]; claims: string[]; resourceSites: Record<string,SiteKind>; siteRoads: Record<string,string[]>; extractors: string[]; jobs: Job[]; nextId: number; log: string[] };
 export const CAPITAL = '25,25';
 export const SCOUT_MOVES = 2;
 export const surveyRadius=(s:State)=>1+Math.min(2,buildingCount(s.city,civicPlans,3))
 export const pioneerMoves=(s:State)=>SCOUT_MOVES+surveyRadius(s)-1
 export const distance = (a: Pick<Tile, 'q' | 'r'>, b: Pick<Tile, 'q' | 'r'>) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 const cache = new Map<number, Tile[]>();
-export function world(s: Pick<State, 'seed'|'frontierMap'|'rivalWars'>): Tile[] {
-  const key=s.seed+(s.frontierMap?2**32:0)+(s.rivalWars?2**33:0)
+export function world(s: Pick<State, 'seed'|'frontierMap'|'rivalWars'|'compact'>): Tile[] {
+  const key=s.seed+(s.frontierMap?2**32:0)+(s.rivalWars?2**33:0)+(s.compact?2**34:0)
   const cached = cache.get(key); if (cached) return cached;
   const random = seededRandom(s.seed)
-  const result: Tile[] = Array.from({ length: SIZE * SIZE }, (_, i) => {
-    const q = i % SIZE, r = Math.floor(i / SIZE), n = random(), deposit = random();
+  const {size,min}=bounds(s)
+  const at=(q:number,r:number)=>result[(r-min)*size+q-min]
+  const result: Tile[] = Array.from({ length: size * size }, (_, i) => {
+    const q = min+i%size, r = min+Math.floor(i/size), n = random(), deposit = random();
     const terrain: Tile['terrain'] = n < .13 ? 'water' : n < .3 ? 'ridge' : n < .38 ? 'ruins' : 'waste';
     return { id: `${q},${r}`, q, r, terrain, resource: terrain === 'water' || terrain === 'ridge' ? undefined : deposit < .1 ? 'supplies' : deposit < .23 ? 'materials' : deposit < .29 ? 'data' : undefined };
   });
   // A viable opening: a walkable village perimeter, with all three resource types.
   for (const t of result) if (distance(t, {q:25,r:25}) <= 2) { t.terrain = 'waste'; t.rival = false; }
-  const home = result[25 * SIZE + 25]; home.name = 'Ironhaven'; home.resource = undefined;
+  const home = at(25,25); home.name = 'Ironhaven'; home.resource = undefined;
   const neighbors = [[26,25],[25,26],[24,26],[24,25],[25,24],[26,24]];
   const offset = Math.floor(random() * 6);
-  (['materials','supplies','data'] as Resource[]).forEach((type, i) => { const [q,r] = neighbors[(offset + i * 2) % 6]; const t = result[r * SIZE + q]; t.resource = type; if(type === 'data') t.terrain = 'ruins'; });
+  (['materials','supplies','data'] as Resource[]).forEach((type, i) => { const [q,r] = neighbors[(offset + i * 2) % 6]; const t = at(q,r); t.resource = type; if(type === 'data') t.terrain = 'ruins'; });
   const [fq,fr]=neighbors[offset]
-  result[(2*fr-25)*SIZE+2*fq-25].terrain='ruins'
+  at(2*fq-25,2*fr-25).terrain='ruins'
   const pasture=result.find(t=>distance(t,home)===2&&!t.resource&&t.terrain==='waste')
   if(pasture)pasture.resource='supplies'
   if(s.frontierMap){
@@ -77,7 +79,7 @@ export function world(s: Pick<State, 'seed'|'frontierMap'|'rivalWars'>): Tile[] 
     const sector=Math.floor(random()*6)
     const radial=(steps:number,turn:number,side=0)=>{
       const [q,r]=neighbors[turn%6], [x,y]=neighbors[(turn+1)%6]
-      return result[(home.r+steps*(r-home.r)+side*(y-home.r))*SIZE+home.q+steps*(q-home.q)+side*(x-home.q)]
+      return at(home.q+steps*(q-home.q)+side*(x-home.q),home.r+steps*(r-home.r)+side*(y-home.r))
     }
     for(const i of [0,3,1]){
       const tile=radial(1,sector+i,1)
@@ -95,14 +97,16 @@ export function world(s: Pick<State, 'seed'|'frontierMap'|'rivalWars'>): Tile[] 
       t.rival = true
       if(s.rivalWars&&t.terrain==='water')t.terrain='waste'
     }
-    Object.assign(result[r * SIZE + q], { terrain:'waste', name, resource:undefined });
+    Object.assign(at(q,r), { terrain:'waste', name, resource:undefined });
   }
   if (cache.size >= 4) cache.delete(cache.keys().next().value!);
   cache.set(key, result); return result;
 }
-export function tileById(id: string, s: Pick<State, 'seed'|'frontierMap'|'rivalWars'>): Tile | undefined {
+export function tileById(id: string, s: Pick<State, 'seed'|'frontierMap'|'rivalWars'|'compact'>): Tile | undefined {
   const [q,r] = id.split(',').map(Number);
-  return Number.isInteger(q) && Number.isInteger(r) && q >= 0 && r >= 0 && q < SIZE && r < SIZE && id === `${q},${r}` ? world(s)[r * SIZE + q] : undefined;
+  if(!Number.isInteger(q)||!Number.isInteger(r)||!onMap(s,q,r)||id!==`${q},${r}`)return
+  const {size,min}=bounds(s)
+  return world(s)[(r-min)*size+q-min]
 }
 export function rivalOwner(s:State,t:Tile){
   const owner=s.realm.frontier[t.id]??s.realm.villages[t.id]?.patron
@@ -141,8 +145,11 @@ export function visibleTiles(s:State){
   return discoveryRange(s,new Set(s.explored))
 }
 export function discover(s:State){s.explored=[...visibleTiles(s)]}
-export function initialState(seed = crypto.getRandomValues(new Uint32Array(1))[0]): State {
-  const s: State = { rivalWars:true, mobilization:newMobilization(), contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], claims: [], resourceSites: {}, siteRoads: {}, extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
+// The original seeded scenario and tactical exercises use the full world.
+export function initialState(seed?:number):State{return newWorld('grand',seed)}
+export function newWorld(format:WorldFormat='quick',seed=crypto.getRandomValues(new Uint32Array(1))[0]):State{
+  const compact=format==='quick'
+  const s: State = { ...(compact?{compact:true}:{}),rivalWars:true, mobilization:newMobilization(), contributionXP:true, frontierMap:true, tax:initialTax(), campaign:campaign(true,compact), city:cityState(), realm: realm(), version: 3, research: {completed:[],offers:[],seed:seed>>>0,cycles:0,operationTurn:0}, council: initialCouncil(), personalFocus: 'none', focusLocked: false, councilReports: [], seed: seed >>> 0, explored: [], scout: {tile:CAPITAL,moves:SCOUT_MOVES}, turn: 1, stock: { materials: 240, supplies: 240, data: 0 }, factory: 1, tech: 0, generators: 1, civilians: 180, troops: 20, outposts: [], claims: [], resourceSites: {}, siteRoads: {}, extractors: [], jobs: [], nextId: 1, log: ['A village of 200 survivors. Beyond the watchfires, the world is unknown.'] };
   populate(s);seedExpeditions(s);seedLegacy(s);settleFrontier(s);seedRegions(s);seedResourceSites(s);s.research=initialResearch(s);discover(s); return s;
 }
 export function scoutBlocked(s: State, id: string, unit=0): string | null {
@@ -165,7 +172,7 @@ export function moveScout(s:State,id:string,unit=0):State{
   const n=structuredClone(s),takeover=managed(s,unit)
   walkPioneer(n,unit,groundRoutes(s,unit).get(id)!)
   if(takeover)pioneer(n,unit)!.auto=false
-  n.log=[pioneerName(s,unit)+' surveyed sector '+id+'. '+n.explored.length+' of 2,500 hexes charted.'+(takeover?' Auto off.':''),...n.log].slice(0,30)
+  n.log=[pioneerName(s,unit)+' surveyed sector '+id+'. '+n.explored.length+' of '+world(s).length+' hexes charted.'+(takeover?' Auto off.':''),...n.log].slice(0,30)
   return n
 }
 export const titles: Record<JobKind, string> = { factory: 'Upgrade workshop', research: 'Research extraction', recruit: 'Train 25 troops', generator: 'Build generator', outpost: 'Build checkpoint', extractor: 'Build extractor' };
@@ -410,8 +417,9 @@ export function deserialize(raw: string): State {
     s.battle.cover=s.battle.cover.map(widen)
     s.battle.hills=[];s.battle.troughs=[]
   }
+  if(s.compact!==undefined&&(typeof s.compact!=='boolean'||s.compact&&(!s.frontierMap||!s.rivalWars)))throw Error('Invalid world format')
   const factions=empires(s)
-  s.campaign??=campaign(!!s.rivalWars)
+  s.campaign??=campaign(!!s.rivalWars,s.compact)
   s.campaign.camps??={}
   if(s.autoGarrison!==undefined&&typeof s.autoGarrison!=='boolean')throw Error('Invalid garrison setting')
   const raid=s.campaign.raid
@@ -519,7 +527,7 @@ export function deserialize(raw: string): State {
   if (!s.jobs.every(j => j && Object.hasOwn(titles, j.kind) && integer(j.id, 1) && j.id < s.nextId && integer(j.total, 1) && integer(j.remaining, 1) && j.remaining <= j.total && j.cost && (j.cost.gold===undefined||integer(j.cost.gold)) && ['materials', 'supplies', 'data'].every(k => integer(j.cost[k as Resource])) && (!['outpost', 'extractor'].includes(j.kind) || typeof j.tile === 'string' && tiles.some(t => t.id === j.tile && validLand(t))))) throw new Error('This save contains invalid projects.');
   if(s.extraPioneers!==undefined&&!Array.isArray(s.extraPioneers))throw Error('Invalid Pioneer roster')
   if(pioneers(s).some(({p})=>!p||!tileById(p.tile,s)||!integer(p.moves)||p.moves>pioneerMoves(s)||
-    (p.auto!==undefined&&typeof p.auto!=='boolean')||(p.steward!==undefined&&!validAssignment(s,p.steward)))|| !Array.isArray(s.explored) || s.explored.length > SIZE * SIZE || new Set(s.explored).size !== s.explored.length || !s.explored.every(id => typeof id === 'string' && tileById(id,s)) || ![...discoveryRange(s)].every(id=>s.explored.includes(id))) throw new Error('Invalid exploration data.');
+    (p.auto!==undefined&&typeof p.auto!=='boolean')||(p.steward!==undefined&&!validAssignment(s,p.steward)))|| !Array.isArray(s.explored) || s.explored.length > world(s).length || new Set(s.explored).size !== s.explored.length || !s.explored.every(id => typeof id === 'string' && tileById(id,s)) || ![...discoveryRange(s)].every(id=>s.explored.includes(id))) throw new Error('Invalid exploration data.');
   validateSiteRoads(s)
   if(s.council?.steward?.priority==='power')s.council.steward.priority='balanced'
   validateCouncil(s);
@@ -590,7 +598,7 @@ function scoutDestination(s:State,priority:string,unit:number){
     const t=tileById(id,s)!,steps=path.length
     if(!steps||hasPioneer(s,id))continue
     let fresh=0;
-    for(let dq=-2;dq<=2;dq++)for(let dr=-2;dr<=2;dr++){const q=t.q+dq,r=t.r+dr;if(q>=0&&r>=0&&q<SIZE&&r<SIZE&&distance(t,{q,r})<=2&&!known.has(`${q},${r}`))fresh++;}
+    for(let dq=-2;dq<=2;dq++)for(let dr=-2;dr<=2;dr++){const q=t.q+dq,r=t.r+dr;if(onMap(s,q,r)&&distance(t,{q,r})<=2&&!known.has(`${q},${r}`))fresh++;}
     const direction=priority==='east'?t.q-from.q:priority==='west'?from.q-t.q:priority==='north'?from.r-t.r:priority==='south'?t.r-from.r:0;
     if(priority!=='nearby'&&direction<0)continue;
     const score=fresh*10+direction*3-steps;

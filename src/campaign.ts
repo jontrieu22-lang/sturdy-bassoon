@@ -26,8 +26,8 @@ export type Force={raidOwner?:string,regroupUntil?:number,camp?:true,origin?:str
 export type Camp=Force & {camp:true,kind:'Raiders'|'Automata'}
 export const forceLabel=(f:Force)=>f.camp?(f.kind==='Raiders'?'Rogue camp':'Automaton camp'):f.kind
 export const campBounty=(f:Force)=>f.kind==='Raiders'?75:100
-export function campaign(rivalWars=true){
- return {raid:undefined as Raid|undefined,regions:false,milestones:{} as Record<string,number>,cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:empires({rivalWars}).map(f=>initialRival(f.home)),
+export function campaign(rivalWars=true,compact=false){
+ return {raid:undefined as Raid|undefined,regions:false,milestones:{} as Record<string,number>,cachePoints:0,machinery:0,caravan:0,traded:0,repaired:0,fort:100,serial:1,forces:[] as Force[],camps:{} as Record<string,Camp>,rivals:empires({rivalWars,compact}).map(f=>initialRival(f.home)),
   sites:{} as Record<string,string>,reports:[] as string[],result:'',awakened:false,cores:0}
 }
 export type Campaign=ReturnType<typeof campaign>

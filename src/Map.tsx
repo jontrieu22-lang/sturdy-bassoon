@@ -1,3 +1,4 @@
+import {bounds} from './worldSize'
 import {pioneers} from './pioneers'
 import {visibleDecks} from './development'
 import {formationBadge,settlementButton} from './mapButtons'
@@ -424,9 +425,10 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
  canvas.onpointerdown=e=>{if(!latest.current.disabled){canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,target.x,target.z]}}
  canvas.onpointermove=e=>{
    if(!drag)return
-   target.z=T.MathUtils.clamp(drag[3]-(e.clientY-drag[1])/scale/Math.sin(tilt),-37.5,36)
+   const {min,max}=bounds(latest.current.state)
+   target.z=T.MathUtils.clamp(drag[3]-(e.clientY-drag[1])/scale/Math.sin(tilt),1.5*(min-25),1.5*(max-25))
    const shift=target.z/3
-   target.x=T.MathUtils.clamp(drag[2]-(e.clientX-drag[0])/scale,Math.sqrt(3)*(shift-25),Math.sqrt(3)*(shift+24));draw()
+   target.x=T.MathUtils.clamp(drag[2]-(e.clientX-drag[0])/scale,Math.sqrt(3)*(shift+min-25),Math.sqrt(3)*(shift+max-25));draw()
  }
  canvas.onpointercancel=()=>{drag=undefined}
  canvas.onpointerup=e=>{

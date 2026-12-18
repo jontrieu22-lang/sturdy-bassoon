@@ -392,6 +392,7 @@ div.estate{margin:9px 0}
 .empire-treaties{display:grid;min-width:155px}
 .empire-treaties small{display:block;margin-top:3px;color:#f5d68c}
 .modal .empire-card span>button:not(.close-modal,.add-project){font-size:13px;padding:3px 8px}
+.board.quick .territory-key span+span:before{background:linear-gradient(90deg,#ff7960 33%,#ffd162 33% 67%,#f394d1 67%)}
 .board .territory-key span+span:before{background:linear-gradient(90deg,#ff7960 20%,#ffd162 20% 40%,#f394d1 40% 60%,#75dfaf 60% 80%,#b99cff 80%);width:20px}
 @media(max-width:610px){.empire-treaties{display:flex;flex-wrap:wrap}.empire-treaties button{flex:1}}
 .hex-mark.resource-mark{background:#30271eee;color:#ffe3a2;border-color:#dab467}
@@ -426,3 +427,11 @@ div.estate{margin:9px 0}
 .pioneer-area select{min-width:0;width:100%;border:1px solid #797250;border-radius:4px;padding:6px 4px;background:#10231f;color:#ffdea3;font:600 15px Barlow,sans-serif}
 .town-inspector .tower-health{color:#f2d49c;border-top:1px solid #6b614d;margin-top:5px;padding:5px 0}
 .town-inspector .tower-health button{margin:4px 0;font-size:15px}
+.world-picker [role="group"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.modal .world-picker [role="group"] button{margin:0;text-align:left;display:grid;gap:8px;padding:18px;background:#172d2a;color:#e7ddc4}
+.modal .world-picker [aria-pressed="true"]{border-color:#ffdb8c;box-shadow:inset 0 0 0 1px #ffdb8c;background:#20473f}
+.world-picker strong{font:24px Georgia,serif;color:#f6dc9f}
+.world-picker span{font-size:16px;color:#b7d5c9}
+.modal .world-picker small{text-transform:none;letter-spacing:0;color:#c2d3c5;font:15px/1.35 Barlow,sans-serif}
+.modal .world-picker .start-world{margin:0;background:#caa563;color:#122220;font-weight:bold}
+@media(max-width:620px){.world-picker [role="group"]{grid-template-columns:1fr}.modal .world-picker [role="group"] button{padding:12px;gap:5px}}

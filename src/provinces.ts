@@ -37,8 +37,9 @@ export const factions=[
 ] as const
 // The location of a capital doubles as its permanent save ID.
 const classic=['5,7','43,12','37,43'].map((home,i)=>({...factions[i],home}))
-export const empires=(s:{rivalWars?:boolean})=>s.rivalWars?factions:classic
-export const factionAt=(id:string)=>factions.find(f=>f.home===id)??classic.find(f=>f.home===id)
+const quick=['21,22','33,20','22,33'].map((home,i)=>({...factions[i],home}))
+export const empires=(s:{rivalWars?:boolean,compact?:boolean})=>s.compact?quick:s.rivalWars?factions:classic
+export const factionAt=(id:string)=>factions.find(f=>f.home===id)??quick.find(f=>f.home===id)??classic.find(f=>f.home===id)
 export const capitalHeld=(s:State,i:number)=>s.realm.cities.includes(s.campaign.rivals[i]?.home)
 export const controller=(s:State,home:string)=>s.campaign.rivals.find(r=>r.home===home)?.overlord??home
 // A besieged capital loses one defending unit per six points of damage.
@@ -49,11 +50,10 @@ export function garrison(s:State,id:string){
 }
 export function frontierPriority(home:string,kind?:string){
  if(!kind)return 0
- const empire=factionAt(home)
- if(empire)home=empire.home
- if(home===factions[0].home&&kind==='supplies')return 3
- if(home===factions[4].home&&kind==='materials')return 4
- if((home===factions[1].home||home===factions[3].home)&&kind==='data')return 3
- if(home===factions[2].home)return kind==='foundry'?4:kind==='materials'?3:1
+ const style=factionAt(home)?.style
+ if(style==='Expansionist'&&kind==='supplies')return 3
+ if(style==='Opportunist'&&kind==='materials')return 4
+ if((style==='Isolationist'||style==='Technologist')&&kind==='data')return 3
+ if(style==='Industrial')return kind==='foundry'?4:kind==='materials'?3:1
  return 1
 }

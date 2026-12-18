@@ -8,7 +8,7 @@ import {FrontierIntel,Milestones} from './Empire'
 import {expansionTargets} from './frontierVillages'
 import {rivalOutput} from './rivalIndustry'
 import {Forecast} from './Forecast'
-import {signal,isRelic} from './legacy'
+import {signal,isRelic,bearing} from './legacy'
 import {ExperienceBar} from './ExperienceBar'
 import {companyHealth} from './armyStatus'
 import {siteDescription,siteKind,siteAccess} from './expeditions'
@@ -58,6 +58,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  return <section className="campaign">
  <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?'Ironhaven fell':'Capital integrity · '+c.fort+'/100'}</h3>
  <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials<Forecast s={s} next={repair(s)}/></button>}</div>
+ {s.compact&&<button className="crop" onClick={()=>setTab('Rivals')}><b>{c.milestones.conquest?'Conquest victory · Turn '+c.milestones.conquest:'Quick conquest · '+s.realm.cities.length+'/3 rival capitals'}</b><small>{c.milestones.conquest?'Continue building your empire.':'Capture all three capitals to win. View rivals →'}</small></button>}
  <div className="council-tabs">{['Frontier','Rivals','Milestones','Logistics','Reports','Chronicle'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
  <GarrisonOrders s={s} commit={commit}/>
@@ -122,7 +123,8 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  const clients=s.explored.filter(id=>s.realm.villages[id]?.patron===r.home).length
  return <article className="line empire-card" key={f.home} style={{borderLeftColor:f.color}}>
  <span><b style={{color:f.color}}>{f.name}</b> · {f.style}<br/>{status}
- {s.explored.includes(r.home)&&<button onClick={()=>center(r.home)}>Locate →</button>}
+ {s.explored.includes(r.home)?<button onClick={()=>center(r.home)}>Locate →</button>:
+   s.compact&&<small className="rival-memory">Scout {bearing(home,tileById(r.home,s)!)} of Ironhaven.</small>}
  {!fallen&&<>
  {!!r.siege&&<small className="rival-memory">Capital defenses · {siegeLimit-r.siege}/{siegeLimit} · Smaller garrison as defenses fall</small>}
  {!!targets.length&&<small className="rival-memory">Marching against {targets.map(ownerName).join(', ')}</small>}

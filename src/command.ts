@@ -1,7 +1,8 @@
 import {beginBattle,damageSummary,resolveBattle} from './battle'
 import {attackForecast} from './autoAttack'
 import {armyDuty} from './assignments'
-import {CAPITAL,SIZE,distance,tileById,rivalOwner,type State,type CouncilPlan} from './game'
+import {onMap} from './worldSize'
+import {CAPITAL,distance,tileById,rivalOwner,type State,type CouncilPlan} from './game'
 import {projectedDeployment} from './mobilization'
 import {assemble,quote} from './assembly'
 import {armyRoutes,moveUnit} from './movement'
@@ -24,7 +25,7 @@ function surveyRoute(s:State,a:Army,routes:ReturnType<typeof armyRoutes>){
    const adjacent:string[]=[]
    for(const [dq,dr] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]){
      const x=q+dq,y=r+dr,key=x+','+y
-     if(x>=0&&x<SIZE&&y>=0&&y<SIZE&&!known.has(key))adjacent.push(key)
+     if(onMap(s,x,y)&&!known.has(key))adjacent.push(key)
    }
    return adjacent
  }

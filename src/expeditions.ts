@@ -56,7 +56,7 @@ export function seedExpeditions(s:State){
  place(second,pick(['Derelict machinery','Vault colony']))
  // Spread hidden finds across the rest of the world without revealing their positions.
  const distant=available.filter(t=>distance(t,home)>=5)
- for(let tries=0;tries<400&&placed.length<62;tries++){
+ for(let tries=0;tries<400&&placed.length<(s.compact?12:62);tries++){
    const tile=pick(distant)
    if(tile&&placed.every(other=>distance(tile,other)>=4))place(tile,pick(names))
  }

@@ -11,7 +11,8 @@ import {markers} from './markers'
 import {stage,stages} from './realm'
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import { facility,CAPITAL, SIZE, world, tileById, influence, distance, type State, type Tile } from './game';
+import {bounds} from './worldSize'
+import { facility,CAPITAL, world, tileById, influence, distance, type State, type Tile } from './game';
 export type MapCommand = { action: 'home' | 'scout' | 'in' | 'out' | 'selection'; sequence: number };
 const R = 36, DX = Math.sqrt(3)*R, DY = R*1.5, PAD = 100;
 const position = (t: Tile) => ({ x: PAD + DX*(t.q+t.r/2), y: PAD+DY*t.r });
@@ -35,7 +36,8 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
       this.borders=borderLayer(host.current!)
       this.events.once('destroy',this.borders.remove)
       scene.current=this; this.ink=this.add.graphics();
-      this.cameras.main.setBounds(0,0,DX*SIZE*1.5+PAD*2,DY*SIZE+PAD*2);
+      const {size,min}=bounds(latest.current.state)
+      this.cameras.main.setBounds(DX*min*1.5,DY*min,DX*size*1.5+PAD*2,DY*size+PAD*2);
       this.cameras.main.setZoom(1.34); this.focus(CAPITAL); this.paint();
       this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{ if(latest.current.disabled)return; this.dragging=true; this.dragStart={x:p.x,y:p.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY}; });
       this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{ if(!this.dragging || latest.current.disabled)return; const c=this.cameras.main; c.setScroll(this.dragStart.scrollX-(p.x-this.dragStart.x)/c.zoom,this.dragStart.scrollY-(p.y-this.dragStart.y)/c.zoom); this.dirty=true; });
@@ -231,5 +233,5 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
   },[]);
   useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected,controls.targets]);
   useEffect(()=>{const sc=scene.current;if(!sc)return;if(command.action==='home')sc.focus(CAPITAL);if(command.action==='scout')sc.focus(latest.current.state.scout.tile);if(command.action==='selection')sc.focus(latest.current.selected);if(command.action==='in')sc.zoom(.2);if(command.action==='out')sc.zoom(-.2);},[command]);
-  return <div className="map-canvas" ref={host} role="group" aria-label="Scrollable 50 by 50 hex world with fog of war. Drag to pan and scroll to zoom. Use sector coordinates and the scout controls for keyboard navigation."/>;
+  return <div className="map-canvas" ref={host} role="group" aria-label={`Scrollable ${bounds(state).size} by ${bounds(state).size} hex world with fog of war. Drag to pan and scroll to zoom. Use sector coordinates and the scout controls for keyboard navigation.`}/>;
 }

@@ -12,7 +12,8 @@ export function milestones(s:State){
    {id:'network',title:'Trade league',goal:'Link two towns by working roads',value:towns.filter(([id,v])=>v.road&&connected(s,id)).length,target:2},
    {id:'regions',title:'Three provinces',goal:'Hold an arsenal, a mint and a relay at once',value:industries.filter(k=>sites.has(k)).length,target:3},
    {id:'industry',title:'Industrial power',goal:'Hold an industrial town',value:towns.filter(([,v])=>v.level===2).length,target:1},
-   {id:'capital',title:'Seat of power',goal:'Capture a rival capital',value:s.realm.cities.length,target:1}
+   {id:'capital',title:'Seat of power',goal:'Capture a rival capital',value:s.realm.cities.length,target:1},
+   ...s.compact?[{id:'conquest',title:'Conquest victory',goal:'Hold all three rival capitals',value:s.campaign.rivals.filter(r=>s.realm.cities.includes(r.home)).length,target:s.campaign.rivals.length}]:[]
  ].map(m=>({...m,earned:s.campaign.milestones[m.id]}))
 }
 
