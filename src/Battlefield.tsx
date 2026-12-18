@@ -431,7 +431,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    skip={endTour} advance={advanceTour}/>}
  </div>
  {!reinforcing&&!deploying&&!beat&&<div className="board-help">Hover or tap the selected unit for orders · <span className="mouse-help">Hover to preview movement</span><span className="touch-help">Tap a tile to preview, then tap again to move</span></div>}
- <div className="prediction" aria-live="polite">{reinforcing?<b>Place {choices[reserveIndex]?.name||roles[choices[reserveIndex]?.kind]?.name} on a teal tile. {choices[reserveIndex]?.relief?'Relief Force · Can attack now.':'Move only this round.'}</b>:building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:prediction&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-prediction.loss}</b> {prediction.detail}</>:active?<b>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
+ <div className="prediction" aria-live="polite">{reinforcing?<b>Place {choices[reserveIndex]?.name||roles[choices[reserveIndex]?.kind]?.name} on a teal tile. {choices[reserveIndex]?.relief?'Can attack on arrival.':'Move only this round.'}</b>:building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:prediction&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-prediction.loss}</b> {prediction.detail}</>:active?<b>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
  <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
  <RankKey/>
  </div>
@@ -443,9 +443,9 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {reinforcing?<div className="deployment">
  <small>RESERVES · {fieldLimit(b)-ours.length+towerCount} OPEN</small>
  <h2>Choose reinforcements</h2>
- <p>Select a reserve, then a teal tile. New arrivals can move now and attack next round. Relief Force can attack immediately.</p>
+ <p>Select a reserve, then a teal tile. New arrivals can move now and attack next round. Veteran II and higher can attack immediately.</p>
  <div className="squadlist">{choices.map((u,i)=><button key={i} aria-pressed={reserveIndex===i} onClick={()=>setReserveIndex(i)}>
- <span><RankBadge name={rank(u.xp).name}/>{u.name||roles[u.kind].name} · {u.hp} HP{u.relief&&" · Relief Force"}</span><span>{roles[u.kind].name} · {u.xp} XP</span></button>)}</div>
+ <span><RankBadge name={rank(u.xp).name}/>{u.name||roles[u.kind].name} · {u.hp} HP{u.relief&&" · Can attack now"}</span><span>{roles[u.kind].name} · {u.xp} XP</span></button>)}</div>
  <button className="advance" disabled={!ours.length} onClick={()=>{setReserveIndex(0);update(skipReserves(b))}}>Finish reinforcements</button>
  </div>:deploying?<div className="deployment">
  <small>DEPLOYMENT · A–{String.fromCharCode(64+deploymentWidth(b,active))}</small>

@@ -114,7 +114,7 @@ export function reserveChoices(b:Battle){
    const honors=b.waitingHonors?.slice(start,start+size).find(Boolean)
    const xp=score(b.waitingXP?.slice(start,start+size))
    const hp=unitHP(kind,b.waitingWounds?.slice(start,start+size)??[],xp)
-   return {start,size,kind,hp,xp,relief:honors?.perks?.includes('Relief Force'),name:(b.waitingSources?.[start]??0)<-1?'Watchtower':honors?.nickname||honors?.regiment&&regimentLabel(kind,honors.regiment)}
+   return {start,size,kind,hp,xp,relief:xp>=75||honors?.perks?.includes('Relief Force'),name:(b.waitingSources?.[start]??0)<-1?'Watchtower':honors?.nickname||honors?.regiment&&regimentLabel(kind,honors.regiment)}
  })
 }
 function takeReserve(b:Battle,group:ReturnType<typeof reserveChoices>[number],pos:number){
@@ -257,12 +257,13 @@ export function fortifiedCell(b:Battle,pos:number){
 }
 // Movement follows open grid paths.
 // A trough adds a whole AP (one stride) to the normal walking distance.
+const canPassAllies=(u:Squad)=>u.perks?.includes('Pathfinder')||u.perks?.includes('Courier')
 function paths(b:Battle,origin:number,limit:number,movement=true){
  const seen=new Map([[origin,0]]),previous=new Map<number,number>()
  const blocked=new Set(b.walls)
  const unit=b.squads.find(u=>u.pos===origin)
  const extra=movement&&unit&&!unit.perks?.includes('Pathfinder')?stride(b,unit):0
- const passAllies=movement&&unit?.perks?.includes('Courier')
+ const passAllies=movement&&unit&&canPassAllies(unit)
  if(movement)for(const u of b.squads)if(!passAllies||u.enemy!==unit?.enemy)blocked.add(u.pos)
  const freeTransit=passAllies&&!unit?.courierUsed?new Set(b.squads.filter(a=>a!==unit&&a.enemy===unit?.enemy).map(a=>a.pos)):undefined
  const discounted=new Set<number>()
@@ -483,7 +484,7 @@ export function moveCosts(b:Battle,u:Squad){
 }
 function walk(b:Battle,u:Squad,p:number,beats?:Beat[],cost=1){
  const path=route(b,u.pos,p)
- if(u.perks?.includes('Courier')&&path.slice(1).some(pos=>b.squads.some(a=>a.pos===pos)))u.courierUsed=true
+ if(canPassAllies(u)&&path.slice(1).some(pos=>b.squads.some(a=>a.pos===pos)))u.courierUsed=true
  u.moved=true
  // Interrupt movement at the first tile inside an armed unit's firing arc.
  const watchers=u.enemy?b.squads.filter(a=>!a.enemy&&a.holding&&!a.attacked&&hasLegend(a,'Overwatch')):[]

@@ -5,7 +5,7 @@ import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
 import {hpLost,retreatCost,survivorRoster,continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Squad} from './battle'
-import {graduate,ranks,serviceRecord,specialties,perks,legendaryPerks,excludedLegends,type Decisions} from './experience'
+import {graduate,ranks,serviceRecord,specialties,perks,legendaryPerks,remainingLegends,legendOffer,regularOffer,fitsRole,type Promotion,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
 
@@ -22,8 +22,8 @@ function suggestion(u:Squad,value?:string){
  return list[(list.indexOf(value??'')+1)%list.length]
 }
 
-function PromotionChoice<T extends string>({name,label,options,selected,choose,excluded=[]}:{
- name:string,label:string,options:Record<T,string>,selected?:T,choose:(value?:T)=>void,excluded?:(T|undefined)[]
+function PromotionChoice<T extends string>({name,label,options,selected,choose,offer,reroll,recommended,exhausted}:{
+ name:string,label:string,options:Record<T,string>,selected?:T,choose:(value?:T)=>void,offer?:T[],exhausted?:boolean,reroll?:()=>void,recommended?:(key:T)=>boolean
 }){
  return <fieldset className={selected?'specialty-locked':undefined}>
    <legend>{selected?label+' confirmed':label==='Specialization'?'Choose a specialization':'Choose a '+label}</legend>
@@ -31,9 +31,14 @@ function PromotionChoice<T extends string>({name,label,options,selected,choose,e
      <CircleCheck aria-hidden="true" size={26}/>
      <div role="status"><strong>{selected} locked in</strong><div>{options[selected]}</div></div>
      <button autoFocus aria-label={'Undo '+selected+' for '+name} onClick={()=>choose()}><Undo2 size={16}/> Undo</button>
-   </div>:(Object.keys(options) as T[]).filter(key=>!excluded.includes(key)).map(key=>
+   </div>:<>
+    {(offer??Object.keys(options) as T[]).map(key=>
      <button key={key} onClick={()=>choose(key)}>{options===legendaryPerks||options===perks?
-       <span className="legend-option"><b>{key}</b>{options[key]}</span>:key+' · '+options[key]}</button>)}
+       <span className="legend-option"><b>{key}{recommended?.(key)&&<span className="role-fit">Class fit</span>}</b>{options[key]}</span>:key+' · '+options[key]}</button>)}
+    {offer&&(exhausted?<p>All eligible perks shown</p>:<button type="button" className="perk-reroll" disabled={!reroll} onClick={reroll}>
+      <Shuffle size={15}/>{reroll?'Reroll · 1 free':'Reroll used'}
+    </button>)}
+   </>}
  </fieldset>
 }
 
@@ -90,6 +95,9 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Destroyed units are lost permanently.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
    {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue,legendDue,secondDue})=>{
      const draft=decisions[u.id],specialty=draft?.specialty
+     const name=draft?.nickname||squadName(u)
+     const reroll=(level:Promotion)=>draft?.rerolled?.[level]?undefined:
+       ()=>change(u.id,{rerolled:{...draft?.rerolled,[level]:true}})
      return <article key={u.id}>
       <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name} · {u.hp} HP</b><strong>+{earned} XP</strong></div>
       <div className="xp-line"><span><RankBadge name={current.name}/>{current.name}</span><span>{xp} XP total</span></div>
@@ -106,13 +114,18 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
       </div>}
       {choiceDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Specialization" options={specialties}
         selected={specialty} choose={value=>change(u.id,{specialty:value})}/>}
-      {legendDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Legendary perk" options={legendaryPerks} excluded={[...excludedLegends(u),draft?.secondLegend]}
-        selected={draft?.legend} choose={value=>change(u.id,{legend:value})}/>}
-      {secondDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="second Legendary perk" options={legendaryPerks}
-        excluded={[...excludedLegends(u),u.legend,draft?.legend]} selected={draft?.secondLegend} choose={value=>change(u.id,{secondLegend:value})}/>}
-      {perkDue.map(level=><PromotionChoice key={level} name={draft?.nickname||squadName(u)} label={level+' XP perk'} options={perks}
-        selected={draft?.picks?.[level]} excluded={[...(u.perks??[]),...Object.values(draft?.picks??{})]}
-        choose={value=>change(u.id,{picks:{...draft?.picks,[level]:value}})}/>)}
+      {perkDue.map((level,i)=>{
+        if(i&&!draft?.picks?.[150])return null
+        return <PromotionChoice key={level} name={name} label={level+' XP perk'} options={perks}
+          offer={regularOffer(b,u,level,draft)} recommended={key=>fitsRole(u,key)} reroll={reroll(level)}
+          selected={draft?.picks?.[level]} choose={value=>change(u.id,{picks:level===150?{150:value}:{...draft?.picks,250:value}})}/>
+      })}
+      {legendDue&&<PromotionChoice name={name} label="Legendary perk" options={legendaryPerks}
+        offer={legendOffer(b,u,200,draft)} recommended={key=>fitsRole(u,key)} reroll={reroll(200)}
+        selected={draft?.legend} choose={value=>change(u.id,{legend:value,secondLegend:undefined})}/>}
+      {secondDue&&(!legendDue||draft?.legend)&&<PromotionChoice name={name} label="second Legendary perk" options={legendaryPerks}
+        offer={legendOffer(b,u,500,draft)} exhausted={remainingLegends(u,500,draft).length<=3} recommended={key=>fitsRole(u,key)} reroll={reroll(500)}
+        selected={draft?.secondLegend} choose={value=>change(u.id,{secondLegend:value})}/>}
      </article>
    })}
    {b.practice&&outcome!=='Defeat'&&<p>Continue with surviving units at full HP. Refreshing resets practice progress.</p>}
