@@ -1,3 +1,4 @@
+import {choosePath,nextProject,paths,pathKeys,pathBonus,specialized,type Path} from './strategy'
 import {useState} from 'react'
 import {BookOpen,Factory,Shield,Landmark,Cog,CircuitBoard,LockKeyhole} from 'lucide-react'
 import {CAPITAL,setCouncilOrder,type State} from './game'
@@ -13,6 +14,36 @@ const label=(t:Technology)=>archives.includes(t.id)?'Recovered design':t.kind===
 const names=(ids:string[])=>ids.map(id=>technology(id)!.name).join(' + ')
 const goods={materials:'materials',data:'knowledge',supplies:'food'}
 
+const symbols={cavalry:Cog,industry:Factory,artillery:Shield}
+function Specialization({s,commit}:Props){
+ const [pick,select]=useState<Path>()
+ const r=s.research,next=nextProject(r)
+ if(!r.completed.length)return <small>Complete a breakthrough to choose a specialization.</small>
+ if(r.path){
+   const path=paths[r.path]
+   return <section className="strategy">
+     <b>{path.name} specialization · {specialized(s,r.path)?'Active':'Requires '+technology(path.signature)!.name}</b>
+     <span>{path.effect}</span>
+     {next&&<small>Next · {technology(next)!.name} stays available and gains +{pathBonus} research per turn.</small>}
+   </section>
+ }
+ return <section className="strategy">
+   <b>Choose one specialization for this world</b>
+   <small>Your next project on this path stays available and gets +{pathBonus} research per turn. You can still research every technology.</small>
+   <div className="strategies" role="group" aria-label="Specializations">
+     {pathKeys.map(key=>{
+       const path=paths[key],Icon=symbols[key]
+       return <button key={key} aria-pressed={pick===key} onClick={()=>select(key)}>
+         <strong><Icon size={17}/> {path.name}</strong><span>{path.effect}</span>
+         <small>{hasTechnology(s,path.signature)?'Ready now':'After '+technology(path.signature)!.name}</small>
+       </button>
+     })}
+   </div>
+   {pick&&<><small>{paths[pick].route.map(id=>(hasTechnology(s,id)?'✓ ':'')+technology(id)!.name).join(' → ')}</small>
+     <button onClick={()=>commit(choosePath(s,pick))}>Commit to {paths[pick].name} · Permanent</button></>}
+ </section>
+}
+
 function Project({s,commit,id}:{id:string}&Props){
  const t=technology(id)!,r=s.research,Icon=icons[t.discipline]
  const missing=t.requires.filter(key=>!hasTechnology(s,key))
@@ -22,7 +53,7 @@ function Project({s,commit,id}:{id:string}&Props){
  const hint=localOpportunity(s,id)
  return <article className={'discovery-card project '+t.discipline}>
    <div className="project-meta"><Icon size={22}/>{disciplines[t.discipline]}<strong aria-label={researchTarget(s,id)+' knowledge'}><BookOpen size={15}/>{researchTarget(s,id)}</strong></div>
-   <small>{r.saved===id?'Saved · ':''}{hidden?'Lost design':label(t)}</small>
+   <small>{r.saved===id?'Saved · ':''}{id===nextProject(r)?'Specialization · +'+pathBonus+' per turn':hidden?'Lost design':label(t)}</small>
    <h3>{t.name}</h3>
    <p>{t.unlock}</p>
    {!reason&&!!r.bank&&<small>{r.bank>=researchTarget(s,id)?'Completes immediately':(researchTarget(s,id)-r.bank)+' points left after applying savings'}</small>}
@@ -33,7 +64,7 @@ function Project({s,commit,id}:{id:string}&Props){
      {hidden||missing.length?<span><LockKeyhole size={14}/> {reason}</span>:
        <button disabled={!!reason} onClick={()=>commit(startDiscovery(s,id))}>{r.active?.id===id?'In progress':'Research '+t.name}</button>}
      {reason&&!r.active&&!hidden&&!missing.length&&<small>{reason}</small>}
-     {r.active?.id!==id&&r.offers.includes(id)&&(r.saved===id
+     {r.active?.id!==id&&r.offers.includes(id)&&(id!==nextProject(r)||id===r.saved)&&(r.saved===id
        ?<button onClick={()=>commit(releaseCard(s))}>Release card · no refund</button>
        :!r.saved&&id!=='agriculture'&&<button disabled={s.realm.gold<saveCardCost} onClick={()=>commit(saveCard(s,id))}>Save for {saveCardCost} gold</button>)}
    </div>
@@ -97,6 +128,7 @@ export function ResearchPanel({s,commit}:Props){
    {pages.map((page,i)=><button key={page} aria-pressed={view===page} onClick={()=>setView(page)}>{page} ({counts[i]})</button>)}
  </div>
  {view==='Discoveries'&&<>
+   <Specialization s={s} commit={commit}/>
    <p>Choose one project. Each breakthrough draws up to three cards. Save a card for {saveCardCost} gold to keep it across draws.</p>
    {cards.length?grid(cards):<p>All drawn discoveries complete. Check Upgrades and Lost Technology for remaining projects.</p>}
    <div className="research-settings"><label>Scholar priority<select aria-label="Research priority" value={s.council.scholar.priority} onChange={e=>commit(setCouncilOrder(s,'scholar',{priority:e.target.value}))}>{Object.entries({balanced:'All disciplines',...disciplines,extraction:'Extraction refinements',conserve:'Conserve reserves'}).map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>

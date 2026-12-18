@@ -17,7 +17,7 @@ import {takeCommand} from './assignments'
 import {localEconomy,settleCapitals} from './townCity'
 import {seededRandom} from './random'
 import {beginDefense,resolveBattle,type Role} from './battle'
-import {autoAttack,attackForecast} from './autoAttack'
+import {autoAttack,attackForecast,routineWin} from './autoAttack'
 import {roads} from './towns'
 
 import {empires,factionAt,factions,estate} from './provinces'
@@ -246,7 +246,11 @@ export function conquerCapital(s:State,home:string){
  if(s.realm.cities.includes(home))return ''
  s.realm.cities.push(home)
  settleCapitals(s)
- const stores=awardStores(s,home,true)+recoverBlueprint(s,'capital')
+ let stores=awardStores(s,home,true)+recoverBlueprint(s,'capital')
+ if(s.compact&&s.realm.cities.length===1){
+   for(const r of s.campaign.rivals)if(!s.explored.includes(r.home))s.explored.push(r.home)
+   stores+=' · Rival capitals charted. Train reinforcements here under Armies.'
+ }
  for(const r of s.campaign.rivals){
    if(r.home===home||r.overlord===home)delete r.overlord
    if(r.home===home||r.allyTarget===home)delete r.allyTarget
@@ -383,7 +387,8 @@ export function defeatForce(s:State,f:Force){
  const rival=s.campaign.rivals.find(r=>r.home===f.owner)
  if(!rival)return ''
  rival.rebuildUntil=s.turn+5
- const detail=ownerName(f.owner)+' pauses training for 4 turns. Training resumes on turn '+rival.rebuildUntil+'.'
+ if(!s.explored.includes(rival.home))s.explored.push(rival.home)
+ const detail=ownerName(f.owner)+' exposed through turn '+(rival.rebuildUntil-1)+' · 2 fewer defenders. Training resumes on turn '+rival.rebuildUntil+'.'
  remember(s,{tile:f.tile,title:ownerName(f.owner)+' regrouping',detail,rival:rival.home})
  return detail
 }
@@ -460,14 +465,16 @@ export function finishDefense(s:State,news:string[]){
  s.campaign.reports=[...news.map(e=>'T'+s.turn+' · '+e),...s.campaign.reports].slice(0,24)
  s.log=[news.join(' '),...s.log].slice(0,30)
 }
-// Only delegate a lossless forecast without any field companies present.
-// Resolve the simulated battle itself to preserve units, damage and reports.
+// Preserve the existing garrison order separately from field skirmishes.
 export function safeDefenses(s:State){
- while(s.autoGarrison&&!s.battle&&s.incoming?.length){
+ while((s.autoGarrison||s.autoSkirmishes)&&!s.battle&&s.incoming?.length){
    const a=incomingAttack(s)
-   if(!a||a.defenders.length||!a.base||!(a.capital||a.local?.status==='Claimed'||s.realm.cities.includes(a.tile)))break
+   if(!a)break
+   const garrison=s.autoGarrison&&!a.defenders.length&&a.base&&
+     (a.capital||a.local?.status==='Claimed'||s.realm.cities.includes(a.tile))
+   if(!garrison&&!s.autoSkirmishes)break
    const prepared=beginDefense(s),forecast=attackForecast(prepared)
-   if(forecast?.outcome!=='Victory'||forecast.lost!==0)break
+   if(forecast?.outcome!=='Victory'||forecast.lost!==0||(!garrison&&!routineWin(prepared,forecast)))break
    s=resolveBattle({...prepared,battle:forecast.battle},undefined,{},true)
  }
  return s

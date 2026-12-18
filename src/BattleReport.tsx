@@ -1,5 +1,5 @@
 import {InstallationNote,CapitalNote} from './Empire'
-import {battleForce,campBounty} from './campaign'
+import {battleForce,campBounty,ownerName} from './campaign'
 import {RankBadge} from './RankBadge'
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
@@ -141,8 +141,8 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
   {force?.camp&&outcome==='Victory'&&<p>Camp cleared · +{campBounty(force)} gold. No more raids will start here. The ruins cannot be settled.</p>}
   {patrol&&outcome==='Victory'&&<p>Company {b.company} · +90 materials · +25 gold{partner&&partner.status==='Neutral'&&!partner.patron&&' · '+partner.name+' trade active (+4 gold/turn)'}</p>}
   {liberation&&<p>{b.name} is free. Production, trade and recruitment can resume.</p>}
-  {outcome==='Victory'&&b.city&&!b.force&&!b.practice&&<><p>Captured stores · +50 gold and +120 materials</p><CapitalNote id={b.target} held/></>}
-  {outcome==='Victory'&&force?.kind==='Legion'&&!b.practice&&<p>Rival training pauses for four turns. Its other legions can still march.</p>}
+  {outcome==='Victory'&&b.city&&!b.force&&!b.practice&&<><p>Captured stores · +50 gold and +120 materials</p><CapitalNote id={b.target} held/>{state.compact&&!state.realm.cities.length&&<p>Captured maps reveal the other capitals. Open Armies here to train reinforcements.</p>}</>}
+  {outcome==='Victory'&&force?.kind==='Legion'&&!b.practice&&<p>{ownerName(force.owner)} exposed through turn {state.turn+4} · Two fewer capital defenders while training is paused. Other legions can still march.</p>}
   {village&&(!choice||choice==='Claimed')&&<InstallationNote v={state.realm.villages[b.target]}/>}
   {village&&!choice?<><p>Choose the village’s fate to review promotions. Claiming it earns the unit that defeated the last defender 8 capture XP.</p>
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>

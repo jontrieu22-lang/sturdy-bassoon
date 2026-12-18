@@ -72,7 +72,7 @@ export function Assembler({s,commit,local}:Props){
  <details className="training-info"><summary>{siteName(s,site)} · {points} training points / turn</summary>
  <p>{Object.entries(sources).filter(([,v])=>v).map(([k,v])=>k+' +'+v).join(' · ')}</p>
  {s.realm.villages[site]?.level===1?<p>Base township training is 1 per turn. Upgrade to an industrial town to benefit from population, workshops, roads, foundries and military works.</p>:<>
- <p>Each city trains independently. Spare points go straight to the next unit. {site===CAPITAL?'Barracks, 360 residents and a level 3 workshop each add 1 point.':'A workshop, 180 residents and a working road each add 1 point.'}</p>
+ <p>Each city trains independently. Spare points go straight to the next unit. {site===CAPITAL?'Barracks, 360 residents and a level 3 workshop each add 1 point.':s.realm.cities.includes(site)?'Captured capitals start with 3 points. Add Workshops or grow to 180 residents to train faster.':'A workshop, 180 residents and a working road each add 1 point.'}</p>
  <p>{fast?'Foundry online · Cavalry and artillery cost half the training points.':'An active foundry halves cavalry and artillery training costs in points.'}</p>
  <b>Military works · +2 points</b>
  <p>{works?(!iron?'Offline · Restore the mine':!linked?'Offline · Reopen the road':'Operating'):'Requires Mass Production, a mine and a supply link.'}</p>

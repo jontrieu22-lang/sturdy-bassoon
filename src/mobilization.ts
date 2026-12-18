@@ -4,7 +4,8 @@ import {pioneerMoves,cityPlans,CAPITAL,built,facility,influence,tileById,type St
 import {connected,forceAt,mergedCompany} from './campaign'
 import {remember} from './legacy'
 import {civiliansAt,changePopulation} from './manpower'
-import {townBuildings} from './townCity'
+import {specialized} from './strategy'
+import {townAt,townBuildings} from './townCity'
 import {numberRecruits,prices,materialCosts,enlistFood,kinds,squadSize} from './roster'
 import {hasTechnology} from './research'
 import type {Role} from './battle'
@@ -24,12 +25,12 @@ export type Mobilization={queue:Batch[],works:string[]}
 export const newMobilization=():Mobilization=>({queue:[],works:[]})
 function trainingSite(s:State,id:string){
  const level=s.realm.villages[id]?.level
- return id===CAPITAL||level===1||level===2
+ return id===CAPITAL||s.realm.cities.includes(id)||level===1||level===2
 }
 export function centers(s:State){
- return [CAPITAL,...Object.keys(s.realm.villages).filter(id=>trainingSite(s,id)&&s.realm.villages[id].status==='Claimed')]
+ return [CAPITAL,...s.realm.cities,...Object.keys(s.realm.villages).filter(id=>trainingSite(s,id)&&s.realm.villages[id].status==='Claimed')]
 }
-export function siteName(s:State,id:string){return s.realm.villages[id]?.name??'Ironhaven'}
+export function siteName(s:State,id:string){return townAt(s,id)?.name??'Ironhaven'}
 export function workingSite(s:State,id:string){
  return influence(s,tileById(id,s)!)&&!forceAt(s,id)?.occupation
 }
@@ -42,7 +43,7 @@ export function industry(s:State){
 export const worksCost={gold:140,materials:420,supplies:0}
 export function worksReason(s:State,id:string){
  if(!centers(s).includes(id))return 'Requires a controlled production center'
- if(id!==CAPITAL&&s.realm.villages[id].level!==2)return 'Upgrade to an industrial town'
+ if(id!==CAPITAL&&townAt(s,id)?.level!==2)return 'Upgrade to an industrial town'
  if(s.mobilization.works.includes(id))return 'Already built'
  if(!hasTechnology(s,'mass-production'))return 'Research Mass Production'
  if(id!==CAPITAL&&!connected(s,id))return 'Connect this town by road'
@@ -58,7 +59,7 @@ export function buildWorks(s:State,id:string){
  return n
 }
 export function capacityAt(s:State,site:string){
- const v=s.realm.villages[site],home=site===CAPITAL
+ const v=townAt(s,site),home=site===CAPITAL
  const held=home||trainingSite(s,site)&&v.status==='Claimed'
  const industrial=v?.level===2
  const linked=home||connected(s,site)
@@ -67,6 +68,8 @@ export function capacityAt(s:State,site:string){
  const works=s.mobilization.works.includes(site)
  const sources={
    Base:home?2:1,
+   'Captured capital':v?.captured?2:0,
+   'Industry specialization':Number(specialized(s,'industry')&&(home?built(s,1):workshops>0)),
    'Township Charters':Number(!home&&hasTechnology(s,'townships')),
    'AI Administration':Number(!home&&hasTechnology(s,'administration')),
    'Metropolitan Manufacturing':!home&&linked&&hasTechnology(s,'metro')?workshops:0,
@@ -75,7 +78,7 @@ export function capacityAt(s:State,site:string){
    Barracks:home?Number(built(s,6))+output(s.city,cityPlans,Math.floor(s.civilians/90)).training:0,
    Population:Number((home||industrial)&&civiliansAt(s,site)>=(home?360:180)),
    Industry:home?Number(s.factory>=3):industrial?workshops:0,
-   Road:Number(industrial&&linked),
+   Road:Number(industrial&&!v.captured&&linked),
    'Military works':works&&linked&&iron?2:0,
    'Autonomous machinery':works&&linked&&iron&&hasTechnology(s,'autonomous')?2:0
  }
@@ -167,7 +170,7 @@ export function validateMobilization(s:State){
  const {works,queue}=s.mobilization
  const positive=(v:number)=>Number.isSafeInteger(v)&&v>=0
  const ids=new Set(s.realm.armies.map(a=>a.id))
- if(!Array.isArray(works)||works.some(id=>id!==CAPITAL&&s.realm.villages[id]?.level!==2)||new Set(works).size!==works.length||!Array.isArray(queue))throw Error('Invalid training centers')
+ if(!Array.isArray(works)||works.some(id=>id!==CAPITAL&&townAt(s,id)?.level!==2)||new Set(works).size!==works.length||!Array.isArray(queue))throw Error('Invalid training centers')
  for(const b of queue){
    if(!b||!trainingSite(s,b.site)||!positive(b.id)||!b.id||b.id>=s.realm.serial||ids.has(b.id)||
      !Array.isArray(b.units)||!positive(b.trained)||b.trained>=b.units.length||

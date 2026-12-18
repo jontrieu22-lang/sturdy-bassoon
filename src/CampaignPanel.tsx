@@ -1,9 +1,10 @@
+import {skirmishLimit,skirmishDamage} from './autoAttack'
 import {railStops,transferByRail} from './transit'
 import {siteName} from './mobilization'
 import {hasTechnology} from './research'
 import {raidSize,raidTarget} from './raids'
 import {coalition,leadingEmpire} from './rivalWars'
-import {siegeLimit,empires,estate,bonusText} from './provinces'
+import {counterattacks,garrison,siegeLimit,empires,estate,bonusText} from './provinces'
 import {FrontierIntel,Milestones} from './Empire'
 import {expansionTargets} from './frontierVillages'
 import {rivalOutput} from './rivalIndustry'
@@ -34,11 +35,17 @@ export function PatrolNotice({s,f,commit,center,council}:{council:()=>void,f:For
    {active&&<button className="crop" disabled={s.realm.gold<guardCost||!!s.campaign.result} onClick={()=>commit(hireGuard(s,id))}>Hire guards · {guardCost} gold<small>Secure trade immediately. No battle or salvage.{s.realm.gold<guardCost&&' Need '+(guardCost-s.realm.gold)+' more gold.'}</small><Forecast s={s} next={hireGuard(s,id)}/></button>}
  </section>
 }
-export function GarrisonOrders({s,commit}:Props){
+export function SkirmishOrders({s,commit}:Props){
  return <label className="garrison-orders">
+   <input type="checkbox" checked={!!s.autoSkirmishes} onChange={e=>commit({...s,autoSkirmishes:e.target.checked})}/>
+   <span>Fast skirmishes<small>Automatically defend against up to {skirmishLimit} enemies on a win with no units lost and at most {skirmishDamage} HP taken. Skip the report for similar field attacks you confirm. Promotion choices still pause play.</small></span>
+ </label>
+}
+export function GarrisonOrders({s,commit}:Props){
+ return <><SkirmishOrders s={s} commit={commit}/><label className="garrison-orders">
    <input type="checkbox" checked={!!s.autoGarrison} onChange={e=>commit({...s,autoGarrison:e.target.checked})}/>
    <span>Auto-resolve safe garrison defenses<small>Applies to future battles when no field army is present and the forecast shows a win with no unit losses.</small></span>
- </label>
+ </label></>
 }
 export function CampaignPanel({s,commit,center,council}:{council:()=>void,center:(id:string)=>void}&Props){
  const [tab,setTab]=useState('Frontier')
@@ -59,6 +66,10 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  <div className="front-banner"><small>TURN {s.turn} · IRONHAVEN</small><h3>{c.result?'Ironhaven fell':'Capital integrity · '+c.fort+'/100'}</h3>
  <progress value={c.fort} max={100}/>{!c.result&&c.fort<100&&<button disabled={s.stock.materials<160||c.repaired===s.turn} onClick={()=>commit(repair(s))}>Repair +20 · 160 materials<Forecast s={s} next={repair(s)}/></button>}</div>
  {s.compact&&<button className="crop" onClick={()=>setTab('Rivals')}><b>{c.milestones.conquest?'Conquest victory · Turn '+c.milestones.conquest:'Quick conquest · '+s.realm.cities.length+'/3 rival capitals'}</b><small>{c.milestones.conquest?'Continue building your empire.':'Capture all three capitals to win. View rivals →'}</small></button>}
+ {counterattacks(s).map(({home,name,through})=><button key={home} className="crop exposed-capital" onClick={()=>center(home)}>
+   <b>Counterattack {name} · {through===s.turn?'Last turn':'Through turn '+through} →</b>
+   <small>{garrison(s,home)/5} defenders · Two fewer while training is paused. Locate capital.</small>
+ </button>)}
  <div className="council-tabs">{['Frontier','Rivals','Milestones','Logistics','Reports','Chronicle'].map(k=><button key={k} className={k===tab?'active':''} onClick={()=>setTab(k)}>{k}</button>)}</div>
  {tab==='Frontier'?<>
  <GarrisonOrders s={s} commit={commit}/>

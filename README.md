@@ -90,11 +90,12 @@ Open **City** in Ironhaven or **Manage** in a claimed township. Choose a plot an
 
 ## From industry to expansion
 
-Open **Armies** or click a settlement’s castle and open **Army Assembler**. Click a unit portrait to pay for it and add it to that city’s queue. Ironhaven draws from reserves first. Townships and industrial towns draw from their own populations. The blue bars show training progress. Click **×** to refund that order and return its recruits. Only the cancelled unit loses progress.
+Open **Armies** or click a settlement’s castle and open **Army Assembler**. Click a unit portrait to pay for it and add it to that city’s queue. Ironhaven draws from reserves first. Townships, industrial towns and captured capitals draw recruits from their own populations. The blue bars show training progress. Click **×** to refund that order and return its recruits. Only the cancelled unit loses progress.
 
 - **Training** starts at two points per turn in Ironhaven. Musketeers and Sappers cost one point each, Iron Couriers cost two and Arc artillery costs four. A linked foundry halves the cost of Couriers and artillery. Barracks, a level 3 workshop and 360 residents each add a point.
 - **Deployment** happens as each unit finishes. Spare points go to the next order immediately. Try ordering two Musketeers followed by artillery. At two points per turn, both Musketeers deploy next turn and the artillery joins them two turns later. A new company forms if the previous one leaves town, reaches 40 troops or the queue empties before you place the next order. Previously saved bulk orders still deploy together.
 - **Townships** train independently at one point per turn, plus one with Township Charters. Upgrading to an **industrial town** keeps the queue and unlocks one extra point each for a local Workshop, 180 residents and a working road, plus access to linked foundries. Occupation pauses orders until liberation. After Mass Production, open the training details in Armies to build military works for 140 gold and 420 materials. They add two points while connected to a working materials extractor.
+- **Captured capitals** start with three training points per turn. Open **Armies** at the city to recruit and deploy reinforcements there. Each city has its own queue. Your first capture in Quick conquest also reveals the other capital tiles.
 - **Territory** affects army wages and strength. Friendly settlements, connected checkpoints and working road corridors grant +10% strength at base wages. Neutral ground adds 25% to wages and hostile land adds 50%. Round each company's surcharge to the nearest gold. All companies still pay ordinary food and equipment upkeep. Distance alone never causes damage, though unpaid wages still do. Starting on a working road adds 1 AP, or 2 AP under Quartermaster Vale.
 - **Realm → Rivals** shows each rival's war economy. They pay to raise and maintain legions. Holding an enemy frontier deposit cuts its output until you leave or agree to a truce. You can pay a single threatening legion to withdraw. The payment goes to the rival, who can spend it on another army.
 
@@ -110,7 +111,7 @@ Rivals begin paying for small expeditionary armies on turns 4–6. Their targets
 
 Redridge favors independent villages. Brasswatch stays within a six-hex region to defend its interests unless called into a coalition. Cinderhold produces 12 extra materials per turn and targets industrial sites. Glassport races for relays and adds a training point from turn 12. Westforge looks for weakened rivals and capitals without a field army.
 
-Destroying a legion pauses that empire’s recruitment and existing training for the next four turns. Already deployed legions keep moving. A legion that breaches Ironhaven must wait two turns before it can attack again. Check **Realm → Rivals** for recovery dates.
+Destroying a legion reveals its capital and pauses that empire’s recruitment and existing training for the next four turns. The capital has two fewer defenders until training resumes. Select **Counterattack** on the map or in **Realm** to locate the opening. A victory on turn 10 gives you through turn 14 to attack. Already deployed legions keep moving. A legion that breaches Ironhaven must wait two turns before it can attack again. Check **Realm → Rivals** for recovery dates.
 
 A village claimed in combat yields 25 gold, 60 materials and local maps of the terrain within three hexes. Every tile revealed by scouting, recovered maps or surveys stays visible, including changes to ownership and enemy movements. Fog covers only unexplored land. A captured capital yields 50 gold and 120 materials immediately alongside its permanent bonuses. Liberation and peaceful annexation do not give captured stores.
 
@@ -225,6 +226,8 @@ On a shared tile, click the castle or settlement name for town management. The P
 
 The army badge shows the unit with the most XP on that tile. Ties favor higher base attack power, then higher maximum HP. Hover for its name and rank. The main number counts units and a small red counter marks multiple companies. Select a company on the map to preview its health, strength, territory, wage cost and unit ranks. Recruits receive a regiment number such as 1st Laser or 3rd Sapper. The number stays with the unit across battles and transfers. At 50 XP a Veteran earns a nickname and the Rename option. The blue bar under each unit’s health shows total XP against the next rank threshold and how much more the unit needs. Folded cards and shared tiles highlight the unit closest to promotion. Legendary units keep earning XP at max rank. Veterans and higher ranks show a gold star and their saved name or current battle callsign. Use the arrows to switch between companies on the same tile. Click the company heading to fold the preview.
 
+**Fast skirmishes** is a separate opt-in under **Menu → Realm → Frontier**. It automatically handles a defense against up to three enemies when the forecast shows victory, no units lost, at most five total HP taken and no promotion decisions. You still confirm outgoing attacks. Choose **Resolve & return to map** to skip the report for a qualifying field attack, or command it manually. Camps, village decisions and capital assaults keep the battle report. XP and damage persist.
+
 **Attacking** begins when you select a company and click ⚔, or choose **Engage** in the sector panel. Review the movement cost, predicted result and troop losses. **Cancel** leaves movement and agreements intact. **Command battle** opens deployment. You can choose **Auto-resolve** at either step.
 
 **Finishing a battle early** works during attacks, defenses and practice. On your turn, choose **Auto-resolve** above the board to preview additional losses. **Keep playing** or Escape returns to the same turn. **Finish battle** skips to the report with damage, casualties and XP from the entire fight. You still choose promotions and what to do with a captured village.
@@ -253,6 +256,8 @@ In practice you have 200 resources. Musketeers cost 25 each. Couriers, Sappers a
 Sell stored food from **Food** or **Gold**. Local buyers pay 8 gold per lot of 40 food. Visiting caravans pay 20 gold for a single lot. Choose one sale per turn.
 
 Open **Research** for 35 breakthroughs and 10 upgrades across Industry, Military Doctrine, Civilization, Engineering and Lost Technology. The [catalog and play guide](docs/research-mvp.md) lists every prerequisite, cost and effect.
+
+After one breakthrough you can commit to **Cavalry**, **Industry** or **Artillery** in Research. The choice is permanent for that world. Your next project along that path stays available and gains eight extra research points per turn. Other technologies stay open.
 
 - **Discoveries** draws three cards. Specializing encourages follow-ups, while investing across disciplines opens joint projects. Pay 10 gold to keep one random card through redraws. Agriculture stays until completed and Ironsides is an extra choice from turn 10.
 - **Upgrades** stay available once unlocked. Studying one uses your research team and keeps your current cards.
