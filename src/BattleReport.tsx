@@ -4,8 +4,8 @@ import {RankBadge} from './RankBadge'
 import {unitLabel} from './roster'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {CircleCheck,Medal,Shuffle,Undo2} from 'lucide-react'
-import {hpLost,retreatCost,survivorRoster,continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Squad} from './battle'
-import {graduate,ranks,serviceRecord,specialties,perks,legendaryPerks,remainingLegends,legendOffer,regularOffer,fitsRole,type Promotion,type Decisions} from './experience'
+import {hpLost,retreatCost,survivorRoster,continuePractice,resolveBattle,result,roles,role,squadName,unitsLeft,woundedUnits,type Battle,type Squad} from './battle'
+import {goldChances,graduate,ranks,serviceRecord,specialties,rank,abilityText,applyPick,promotionOffer,replacements,exclusiveRole,isGold,fitsRole,type Ability,type Pick,type Promotion,type Decision,type Decisions} from './experience'
 import {outcomes} from './realm'
 import type {State} from './game'
 
@@ -22,24 +22,79 @@ function suggestion(u:Squad,value?:string){
  return list[(list.indexOf(value??'')+1)%list.length]
 }
 
-function PromotionChoice<T extends string>({name,label,options,selected,choose,offer,reroll,recommended,exhausted}:{
- name:string,label:string,options:Record<T,string>,selected?:T,choose:(value?:T)=>void,offer?:T[],exhausted?:boolean,reroll?:()=>void,recommended?:(key:T)=>boolean
-}){
- return <fieldset className={selected?'specialty-locked':undefined}>
-   <legend>{selected?label+' confirmed':label==='Specialization'?'Choose a specialization':'Choose a '+label}</legend>
-   {selected?<div className="specialty-summary">
-     <CircleCheck aria-hidden="true" size={26}/>
-     <div role="status"><strong>{selected} locked in</strong><div>{options[selected]}</div></div>
-     <button autoFocus aria-label={'Undo '+selected+' for '+name} onClick={()=>choose()}><Undo2 size={16}/> Undo</button>
-   </div>:<>
-    {(offer??Object.keys(options) as T[]).map(key=>
-     <button key={key} onClick={()=>choose(key)}>{options===legendaryPerks||options===perks?
-       <span className="legend-option"><b>{key}{recommended?.(key)&&<span className="role-fit">Class fit</span>}</b>{options[key]}</span>:key+' · '+options[key]}</button>)}
-    {offer&&(exhausted?<p>All eligible perks shown</p>:<button type="button" className="perk-reroll" disabled={!reroll} onClick={reroll}>
-      <Shuffle size={15}/>{reroll?'Reroll · 1 free':'Reroll used'}
-    </button>)}
-   </>}
+function Locked({label,value,description,undo}:{label:string,value:string,description:string,undo:()=>void}){
+ return <fieldset className="specialty-locked">
+   <legend>{label} confirmed</legend>
+   <div className="specialty-summary">
+    <CircleCheck aria-hidden="true" size={26}/>
+    <div role="status"><strong>{value} locked in</strong>{description}</div>
+    <button autoFocus aria-label={'Undo '+value} onClick={undo}><Undo2 size={16}/> Undo</button>
+   </div>
  </fieldset>
+}
+
+function PerkHand({b,u,level,again,choose,reroll}:{
+ b:Battle,u:Squad,level:Promotion,again:boolean,choose:(pick:Pick)=>void,reroll:()=>void
+}){
+ const [pending,inspect]=useState<Ability>()
+ const {first,other,canReroll}=promotionOffer(b,u,level)
+ const cards=again?other:first
+ const stars=cards.filter(isGold).length
+ return <fieldset className="perk-hand">
+  <legend>{rank(level).name} · {level} XP</legend>
+  {pending?<><p>Choose a perk to replace with <b>{pending}</b>.</p>
+    {replacements(u,pending).map(key=><button key={key} onClick={()=>choose({key:pending,replace:key})}>
+      <span className="legend-option"><b>Replace {key}</b>{abilityText(key)}</span>
+    </button>)}
+    <button onClick={()=>inspect(undefined)}>Back to choices</button></>:<>
+   <p>Choose one perk. {level<200?goldChances[level]+"% chance of a ★ Distinguished perk.":stars+" guaranteed ★ Distinguished "+(stars===1?"perk.":"perks.")}</p>
+   {cards.map(key=>{
+     const full=replacements(u,key).length>0
+     return <button className={isGold(key)?'gold-perk':undefined} key={key}
+       onClick={()=>full?inspect(key):choose({key})}>
+       <span className="legend-option">
+         <b>{isGold(key)&&<span aria-label="Distinguished">★ </span>}{key}
+           {fitsRole(u,key)&&<span className="role-fit">{exclusiveRole(key)?roles[role(u)].name:'Class fit'}</span>}
+         </b>
+         {abilityText(key)}
+         {full&&<span className="replace-hint">Replace a {isGold(key)?'gold':'regular'} perk ›</span>}
+       </span>
+     </button>
+   })}
+   <div className="perk-tools">
+    {canReroll?<button type="button" className="perk-reroll" disabled={again} onClick={reroll}>
+      <Shuffle size={15}/>{again?'Reroll used':'Reroll · 1 free'}
+    </button>:<span>All eligible perks shown</span>}
+    <button onClick={()=>choose('keep')}>Keep current perks</button>
+   </div>
+  </>}
+ </fieldset>
+}
+
+function Training({b,u,levels,draft={},change}:{
+ b:Battle,u:Squad,levels:Promotion[],draft?:Decision,change:(fields:Decision)=>void
+}){
+ const sections=[]
+ let trained=u
+ const picks:Decision['picks']={}
+ for(const level of levels){
+   const prior={...picks}
+   const pick=draft.picks?.[level]
+   const next=pick&&applyPick(b,trained,level,pick,draft.rerolled?.[level])
+   if(!next||!pick){
+     sections.push(<PerkHand key={level} b={b} u={trained} level={level} again={!!draft.rerolled?.[level]}
+       reroll={()=>change({rerolled:{...draft.rerolled,[level]:true}})}
+       choose={value=>change({picks:{...prior,[level]:value}})}/>)
+     break
+   }
+   const keep=pick==='keep'
+   sections.push(<Locked key={level} label={rank(level).name+' · '+level+' XP'} value={keep?'Current perks':pick.key}
+     description={keep?'No change.':(pick.replace?'Replaces '+pick.replace+'. ':'')+abilityText(pick.key)}
+     undo={()=>change({picks:prior})}/>)
+   picks[level]=pick
+   trained=next
+ }
+ return <>{sections}</>
 }
 
 export function BattleReport({state,original,cancel,finish}:{state:State,original:number,cancel:()=>void,finish:(s:State)=>void}){
@@ -93,11 +148,8 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
     {(Object.keys(outcomes) as (keyof typeof outcomes)[]).map(k=><button key={k} onClick={()=>choose(k)}>{outcomes[k]}</button>)}</>:<>
    {!outcome&&cost.gold>0&&<p>Pay {cost.gold} gold and {cost.supplies} supplies. This company loses all remaining movement this turn.</p>}
    {!outcome&&<p>Survivors keep their XP. {b.practice?'Destroyed units are lost permanently.':'Losses and movement spent will stand. '+(b.force?'Enemy losses persist.':'The defenders will recover.')}</p>}
-   {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue,legendDue,secondDue})=>{
+   {rows.map(({u,gains,earned,xp,current,previous,nameDue,choiceDue,perkDue})=>{
      const draft=decisions[u.id],specialty=draft?.specialty
-     const name=draft?.nickname||squadName(u)
-     const reroll=(level:Promotion)=>draft?.rerolled?.[level]?undefined:
-       ()=>change(u.id,{rerolled:{...draft?.rerolled,[level]:true}})
      return <article key={u.id}>
       <div className="xp-line"><b>{squadName(u)} · {roles[role(u)].name} · {u.hp} HP</b><strong>+{earned} XP</strong></div>
       <div className="xp-line"><span><RankBadge name={current.name}/>{current.name}</span><span>{xp} XP total</span></div>
@@ -112,20 +164,12 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
         </div>
         {u.nickname&&<button onClick={()=>change(u.id,{nickname:u.nickname})}>Keep {u.nickname}</button>}
       </div>}
-      {choiceDue&&<PromotionChoice name={draft?.nickname||squadName(u)} label="Specialization" options={specialties}
-        selected={specialty} choose={value=>change(u.id,{specialty:value})}/>}
-      {perkDue.map((level,i)=>{
-        if(i&&!draft?.picks?.[150])return null
-        return <PromotionChoice key={level} name={name} label={level+' XP perk'} options={perks}
-          offer={regularOffer(b,u,level,draft)} recommended={key=>fitsRole(u,key)} reroll={reroll(level)}
-          selected={draft?.picks?.[level]} choose={value=>change(u.id,{picks:level===150?{150:value}:{...draft?.picks,250:value}})}/>
-      })}
-      {legendDue&&<PromotionChoice name={name} label="Legendary perk" options={legendaryPerks}
-        offer={legendOffer(b,u,200,draft)} recommended={key=>fitsRole(u,key)} reroll={reroll(200)}
-        selected={draft?.legend} choose={value=>change(u.id,{legend:value,secondLegend:undefined})}/>}
-      {secondDue&&(!legendDue||draft?.legend)&&<PromotionChoice name={name} label="second Legendary perk" options={legendaryPerks}
-        offer={legendOffer(b,u,500,draft)} exhausted={remainingLegends(u,500,draft).length<=3} recommended={key=>fitsRole(u,key)} reroll={reroll(500)}
-        selected={draft?.secondLegend} choose={value=>change(u.id,{secondLegend:value})}/>}
+      {choiceDue&&(specialty?<Locked label="Specialization" value={specialty} description={specialties[specialty]} undo={()=>change(u.id,{specialty:undefined})}/>:
+        <fieldset><legend>Choose a specialization</legend>
+         {(Object.keys(specialties) as (keyof typeof specialties)[]).map(key=>
+           <button key={key} onClick={()=>change(u.id,{specialty:key})}>{key} · {specialties[key]}</button>)}
+        </fieldset>)}
+      <Training b={b} u={u} levels={perkDue} draft={draft} change={fields=>change(u.id,fields)}/>
      </article>
    })}
    {b.practice&&outcome!=='Defeat'&&<p>Continue with surviving units at full HP. Refreshing resets practice progress.</p>}

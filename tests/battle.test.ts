@@ -45,7 +45,7 @@ it('can finish a complete battle, choose spoils and preserve casualties',()=>{
    b=nextRound(b)
  }
  expect(result(b)).toBe('Victory')
- const ended=resolveBattle({...s,battle:b},'Raided')
+ const ended=resolveBattle({...s,battle:b},'Raided',Object.fromEntries(b.squads.map(u=>[u.id,{picks:{25:'keep'}}])))
  expect(ended.realm.gold).toBe(175)
  expect(ended.realm.villages[b.target].raidTurns).toBe(10)
  expect(ended.troops).toBe(remaining(b))
