@@ -2,7 +2,7 @@ import {deployed} from './reserves'
 import {reserveStart} from './reserves'
 import {startCombat} from '../src/deployment'
 import {describe,it,expect} from 'vitest'
-import {initialState,endTurn,serialize,deserialize,startJob,blocked,income,power,setCouncilOrder,councilPlan,approveAdvice,world,facility,restart,groundRoutes,CAPITAL,distance,type State} from '../src/game'
+import {initialState,endTurn,serialize,deserialize,startJob,blocked,income,setCouncilOrder,councilPlan,approveAdvice,world,facility,restart,groundRoutes,CAPITAL,distance,type State} from '../src/game'
 import {saveCard,releaseCard,advanceResearch,technologies,disciplines,technology,eligible,drawResearch,researchContext,discoveryWeight,researchChoices,researchRate,startDiscovery,cancelDiscovery,hasTechnology,runOperation,refitCompany} from '../src/research'
 import {assemble} from '../src/assembly'
 import {buildFarm,buildMarket,splitCompany,assignCommander,strength,march,recoverTroops} from '../src/realm'
@@ -16,11 +16,11 @@ function finish(s:State){for(let i=0;s.research.active&&i<1000;i++)s=endTurn(s,'
 function offer(s:State,id:string){s.research.offers=[id,...eligible(s.research).map(t=>t.id).filter(x=>x!==id)].slice(0,3);return s}
 
 describe('five-discipline research cycle',()=>{
- it('has 36 breakthroughs and ten independent upgrades and no prerequisite cycles',()=>{
-  expect(technologies).toHaveLength(46);expect(new Set(technologies.map(t=>t.id)).size).toBe(46)
+ it('has 35 breakthroughs and ten independent upgrades and no prerequisite cycles',()=>{
+  expect(technologies).toHaveLength(45);expect(new Set(technologies.map(t=>t.id)).size).toBe(45)
   for(const d of Object.keys(disciplines))expect(technologies.filter(t=>t.discipline===d&&t.kind==='breakthrough').length).toBeGreaterThanOrEqual(6)
   const reached=new Set<string>();for(let i=0;i<technologies.length;i++)for(const t of technologies)if(t.requires.every(id=>reached.has(id)))reached.add(t.id)
-  expect(reached.size).toBe(46);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
+  expect(reached.size).toBe(45);expect(technologies.every(t=>t.points>0&&t.unlock.length>10)).toBe(true)
  })
  it('starts any offered card at zero and finishes Agriculture on the fourth turn end',()=>{
   const s=initialState(42)
@@ -100,7 +100,7 @@ describe('five-discipline research cycle',()=>{
     const id=researchChoices(s)[0];expect(id).toBeTruthy();s=startDiscovery(s,id);for(let tick=0;s.research.active&&tick<1000;tick++){s.turn++;advanceResearch(s,[])}
     expect(s.research.active).toBeUndefined();expect(deserialize(serialize(s))).toEqual(s)
    }
-   expect(s.research.completed).toHaveLength(46);expect(researchChoices(s)).toEqual([])
+   expect(s.research.completed).toHaveLength(45);expect(researchChoices(s)).toEqual([])
   }
  },15000)
 })

@@ -215,12 +215,12 @@ function ElevatedBuilding({name,level}:{name:string,level:number}){
   {name==='Sky market'&&<g><Spire x={-38} y={-6} size={.8}/><Spire x={38} y={-6} size={.8}/><path d="M-37 -66Q0 -42 37 -66" fill="none" stroke="#ffd483" strokeWidth="4" strokeDasharray="4 3"/></g>}
  </>
 }
-export function Townscape({powered,c,plans,plots,layout,selected,choose,workers,local,view,upper,raised,raising}:{powered:boolean,upper:boolean,raised:boolean,raising:boolean,view:boolean,c:Site,plans:readonly Plan[],plots:number[],layout:number[],selected:number,choose:(plot:number)=>void,workers:number,local:boolean}){
+export function Townscape({c,plans,plots,layout,selected,choose,workers,local,view,upper,raised,raising}:{upper:boolean,raised:boolean,raising:boolean,view:boolean,c:Site,plans:readonly Plan[],plots:number[],layout:number[],selected:number,choose:(plot:number)=>void,workers:number,local:boolean}){
  const order=buildQueue(c),current=floorOf(selected)
  const buildings=layout.filter(i=>i>=0&&levelAt(c,plans,i))
  const finished=buildings.map(i=>planAt(c,plans,i)[0])
  const growth=buildings.reduce((sum,i)=>sum+levelAt(c,plans,i),0)
- return <div className={'town-view'+(powered?' electrified':'')+(upper?' high-city':'')} role="group" aria-label={upper?'Level '+(current+1)+' plots':'Building plots'}>
+ return <div className={'town-view'+(upper?' high-city':'')} role="group" aria-label={upper?'Level '+(current+1)+' plots':'Building plots'}>
  {upper?<HighCity platforms={plots.filter(p=>floorOf(p)===current)} streets={layout.filter((_,j)=>floorOf(plots[j])===current-1&&!isCenter(plots[j])).map(i=>({name:planAt(c,plans,i)[0],level:levelAt(c,plans,i)}))}/>:
  <Valley buildings={finished.join()} growth={growth} population={Math.min(12,workers)} local={local}/>}
  {!upper&&(raised||raising)&&<svg className="skyline-works" viewBox="0 0 820 428" aria-hidden="true">
@@ -242,11 +242,7 @@ export function Townscape({powered,c,plans,plots,layout,selected,choose,workers,
  <svg viewBox="-96 -110 192 158" aria-hidden="true">
  {!view&&<path className="lot-face" d="M-86 0L0 -38L86 0L0 38Z"/>}
  {i<0?<g><circle r="16" fill="#162f2a" stroke="#ffde91" strokeWidth="2"/><path fill="none" d="M-9 0H9M0 -9V9" stroke="#ffe4a6" strokeWidth="4"/></g>:level?isCenter(plot)?<ElevatedBuilding name={name} level={level}/>:<Building name={name} level={level}/>:<Scaffold progress={c.progress[i]/planAt(c,plans,i)[1]}/>}
- {powered&&level>0&&<g className="electric-lamp" transform="translate(-54 9)">
-   <path stroke="#332920" strokeWidth="4" d="M0 0v-28h8"/>
-   <path stroke="#ffd47b" strokeWidth="1.3" d="M0 0v-28h8"/>
-   <circle cx="8" cy="-25" r="4" fill="#abfffa" stroke="#307981"/>
- </g>}
+
  {active&&level>0&&<g transform="translate(49 -10) scale(.64)"><Scaffold progress={0}/></g>}
  </svg>
  {!view&&isCenter(plot)&&i<0&&<span>Center</span>}

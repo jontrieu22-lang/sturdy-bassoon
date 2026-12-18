@@ -1,3 +1,4 @@
+import {FoodSale} from './FoodSale'
 import {ResourceBrowser,ResourcePanel} from './ResourcePanel'
 import {claimReason,claimPrice,siteTypes,type SiteKind} from './resourceSites'
 import {DutySelect} from './MarshalRoster'
@@ -47,7 +48,7 @@ import { Factory, Cpu, Users, Zap, Box, Droplets, Flag, X, Plus, Check, Save, Ro
 import { WorldMap, type MapCommand } from './Map';
 import { CouncilPanel } from './CouncilPanel';
 import {bounds,formats,type WorldFormat} from './worldSize'
-import { newWorld,pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, jobTitle, district, availableBuildings, cityPlans, built, priorities, initialState, tileById, CAPITAL, influence, income, power, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
+import { newWorld,pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, jobTitle, district, availableBuildings, cityPlans, built, priorities, initialState, tileById, CAPITAL, influence, income, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
@@ -60,10 +61,10 @@ const demo=new URLSearchParams(window.location.search).has("battle")
 const firstPlay = demo|| new URLSearchParams(window.location.search).get('fresh') === '1';
 function loadCampaign(){if(demo&&new URLSearchParams(window.location.search).get("battle")==="automata")return {state:automataExercise(initialState(42),crypto.getRandomValues(new Uint32Array(1))[0]),message:''};if(demo)return {state:exercise(initialState(42),new URLSearchParams(window.location.search).get("battle")==="2",crypto.getRandomValues(new Uint32Array(1))[0],true),message:''};if(firstPlay)return {state:newWorld(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:''};return {state:newWorld(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:newWorld(),message:'The saved world could not be loaded. A new world has been generated.'};}}
 const icons={materials:Box,supplies:Droplets,data:Cpu};
-const jobIcons={factory:Factory,research:Cpu,recruit:Users,generator:Zap,outpost:Flag,extractor:Pickaxe};
+const jobIcons={factory:Factory,research:Cpu,recruit:Users,outpost:Flag,extractor:Pickaxe};
 function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:string;onStart:(kind:JobKind,tile?:string)=>void}){
   const Icon=jobIcons[kind],reason=blocked(state,kind,tile),{cost,turns}=quote(state,kind);
-  const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Level 3 adds 1 training point. Requires 15 power.',research:'+10 yield per powered extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',generator:'+80 power capacity for new industry.',outpost:'Controls adjacent tiles. Connected checkpoints grant +10% strength and normal wages. Costs 4 gold per turn.',extractor:`+${15+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn. Requires 5 power.`};
+  const descriptions:Record<JobKind,string>={factory:'+20 materials per turn. Level 3 adds 1 training point.',research:'+10 yield per extractor. Unlock three levels.',recruit:'Train 25 villagers. Adds 2–3 food upkeep per turn.',outpost:'Controls adjacent tiles. Connected checkpoints grant +10% strength and normal wages. Costs 4 gold per turn.',extractor:`+${15+state.tech*10} ${tile?tileById(tile,state)?.resource:'resources'} per turn.`};
   return <article className="project"><div className={`project-art ${kind}`}><Icon size={32} strokeWidth={1}/></div><div className="project-body"><div className="project-heading"><h3>{titles[kind]}</h3><small>{turns} turns</small></div><p>{descriptions[kind]}</p><div className="project-bottom"><div className="costs">{!!cost.gold&&<span title="Gold"><Coins size={15}/>{cost.gold} gold</span>}{(['materials','supplies','data'] as const).filter(k=>cost[k]>0).map(k=>{const I=icons[k];return <span key={k} title={names[k]}><I size={15}/>{cost[k]} <span className="sr-only">{names[k]}</span></span>;})}</div><button className="add-project" disabled={!!reason} aria-label={titles[kind]} title={reason||titles[kind]} onClick={()=>onStart(kind,tile)}><Plus size={18}/></button></div>{!reason&&<Forecast s={state} next={startJob(state,kind,tile)} full/>}{reason&&<span className="reason">{reason}</span>}</div></article>;
 }
 function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose?:()=>void;wide?:boolean}){
@@ -178,10 +179,9 @@ function App(){
    const boosted=Math.min(s.campaign.machinery,Math.ceil(remaining/d.production))
    return boosted+Math.ceil(Math.max(0,remaining-boosted*d.production)/d.normalProduction)
  }
- const grid=power(s)
- const sparePower=grid.capacity-grid.used-grid.reserved
+
  const upgradeWorkshop=workshopReady(s)&&s.factory<4
- const needGenerator=sparePower<(upgradeWorkshop?15:5)
+
  const upgradeFarm=hasTechnology(s,'agriculture')&&r.farm<4
  const market=!r.market&&hasTechnology(s,'steam')
  const idle=active<0&&availableBuildings(s).length>0
@@ -458,13 +458,13 @@ function App(){
   {r.cities.length>0&&<><h3>Captured capitals</h3>{r.cities.map(key=><button key={key} onClick={()=>{select(key);open('Town')}}>{tileById(key,s)?.name} · {r.captured[key].active<0?'Idle':'Building'}</button>)}</>}
   {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level&&v.status==='Claimed').map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
  <button onClick={()=>open('Orders')}>Work orders & turn history</button></div>:tab==='Army Assembler'?assembler:<>
+ {resourceTab==='supplies'&&<FoodSale s={s} commit={commit}/>}
  <ResourceBrowser s={s} kind={resourceTab} select={setResourceTab} center={center}/>
  {header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}
  <p>Food · {rate.supplies} net harvest · {growthRate(s,rate.supplies)} growth after taxes · {storedFood(rate.supplies)} to stores</p>
  {!!(d.labs||d.foundries||s.outposts.length)&&<p>{d.labs} labs · +{d.labKnowledge} knowledge &nbsp; {d.foundries} foundries · +{d.foundryProduction} production &nbsp; {s.outposts.length} checkpoints · −{maintenance*s.outposts.length} gold / turn</p>}
- {(upgradeWorkshop||needGenerator||upgradeFarm||market)&&<h3>Available upgrades</h3>}
- {(workshopReady(s)||needGenerator||s.extractors.length>0)&&<p>Power · {grid.used}/{grid.capacity}{grid.reserved?' · '+grid.reserved+' reserved':''}</p>}
- {needGenerator&&project('generator')}
+ {(upgradeWorkshop||upgradeFarm||market)&&<h3>Available upgrades</h3>}
+
  {upgradeWorkshop&&project('factory')}
  {upgradeFarm&&<div className="line">Farmland {r.farm}/4 · +15 food and +2 growth per turn<Forecast s={s} next={buildFarm(s)}/><button disabled={r.gold<40} onClick={()=>commit(buildFarm(s))}>Improve · 40 gold</button></div>}
  {market&&<div className="line">Market · +8 gold per turn<Forecast s={s} next={buildMarket(s)}/><button disabled={r.gold<80} onClick={()=>commit(buildMarket(s))}>Build · 80 gold</button></div>}

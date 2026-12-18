@@ -1,7 +1,7 @@
+import {FoodSale} from './FoodSale'
 import {balance,plans,resources,resourceName,target,type Goal} from './economy'
 import {turnsToSave} from './forecast'
 import {storedFood,growthRate} from './game'
-import {tradeCaravan} from './expeditions'
 import {councilPreview,income as production,type State} from './game'
 import {goldLead} from './resourceSites'
 import {goldRate,ledger} from './realm'
@@ -44,13 +44,7 @@ export function Treasury({s,commit}:{s:State,commit:(n:State)=>void}){
     <p>Food surplus {signed(rates.supplies)} · {signed(storedFood(rates.supplies))} to stores · {growthRate(projected,rates.supplies)} growth after taxes</p>
     <small>Before repairs, discoveries, raids or other world events.</small>
   </details>
-  {s.campaign.caravan>0&&<section className="relic">
-    <b>Merchant caravan · {s.campaign.caravan} turns left</b>
-    <p>One trade each turn · {s.stock.supplies} food available</p>
-    <button disabled={s.stock.supplies<40||s.campaign.traded===s.turn} onClick={()=>commit(tradeCaravan(s))}>
-      {s.campaign.traded===s.turn?'Traded this turn':'Sell 40 food for 20 gold'}
-    </button>
-  </section>}
+  <FoodSale s={s} commit={commit}/>
   <div className="accounts">
    <section><h3>Income</h3>{rows(income,1)}</section>
    <section><h3>Expenses</h3>{rows(costs,-1)}

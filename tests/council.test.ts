@@ -58,11 +58,11 @@ describe('economic priorities',()=>{
    s.council.steward.priority='power'
    expect(deserialize(serialize(s)).council.steward.priority).toBe('balanced')
  })
- it('adds power only when a planned project needs it',()=>{
+ it('can keep building extractors at factory level four',()=>{
    const s=enabled('steward')
    s.factory=3
    expect(councilPlan(s,'steward').kind).toBe('extractor')
    s.factory=4
-   expect(councilPlan(s,'steward').kind).toBe('generator')
+   expect(councilPlan(s,'steward').kind).toBe('extractor')
  })
 })

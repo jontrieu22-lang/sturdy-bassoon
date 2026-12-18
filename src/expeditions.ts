@@ -81,3 +81,15 @@ export function tradeCaravan(s:State){
  n.realm.gold+=20
  return n
 }
+
+// Local buyers share the caravan's once-per-turn trade allowance.
+export function sellFood(s:State,amount:number){
+ if(s.battle||s.incoming?.length||s.campaign.result||s.campaign.traded===s.turn||
+    !Number.isSafeInteger(amount)||amount<40||amount%40||amount>s.stock.supplies)return s
+ const n=structuredClone(s)
+ n.stock.supplies-=amount
+ n.realm.gold+=amount/5
+ n.campaign.traded=n.turn
+ n.log=['Sold '+amount+' food for '+amount/5+' gold.',...n.log].slice(0,30)
+ return n
+}

@@ -152,7 +152,7 @@ Each new world starts with 180 civilians and 20 troops at Ironhaven. Company 1 s
 - **Deal with a village.** Trade, negotiate protection, or march next door to fight. A roaming Automata patrol can contest a nearby materials deposit during turns 2–4. Defeating it yields 90 materials and 25 gold. A neutral village requesting protection also opens trade for free. Early rival scouts can be intercepted before they locate Ironhaven.
 - **Develop.** Select a plot in Ironhaven and choose a building. A Granary grows the population and unlocks Barracks. A Workshop boosts materials and production, unlocking the Archive and then the Survey office. A Trading Post earns five gold per turn and unlocks the Exchange. The first building usually takes three or four turns at the default citizen priority. Switching projects preserves progress. Research runs independently of construction.
 
-City upgrades appear under **Economy** when relevant. Finish a Workshop to upgrade industry, discover Agriculture to improve farmland, or research Steam Power to build a Market. Generators appear when there is too little spare power for another upgrade or extractor. Find extraction refinements under **Research** after building an extractor.
+City upgrades appear under **Economy** when relevant. Finish a Workshop to upgrade industry, discover Agriculture to improve farmland, or research Steam Power to build a Market. Find extraction refinements under **Research** after building an extractor.
 
 Expeditions can rescue 45 civilians, recover 70 materials and 20 gold, deploy one Musketeer unit, or bank 18 research points. Recovered machinery adds five base production for three turns. A merchant caravan buys 40 food for 20 gold once per turn in the Treasury for three turns, including the turn it arrives.
 
@@ -250,7 +250,9 @@ In practice you have 200 resources. Musketeers cost 25 each. Couriers, Sappers a
 
 ## Research
 
-Open **Research** for 36 breakthroughs and 10 upgrades across Industry, Military Doctrine, Civilization, Engineering and Lost Technology. The [catalog and play guide](docs/research-mvp.md) lists every prerequisite, cost and effect.
+Sell stored food from **Food** or **Gold**. Local buyers pay 8 gold per lot of 40 food. Visiting caravans pay 20 gold for a single lot. Choose one sale per turn.
+
+Open **Research** for 35 breakthroughs and 10 upgrades across Industry, Military Doctrine, Civilization, Engineering and Lost Technology. The [catalog and play guide](docs/research-mvp.md) lists every prerequisite, cost and effect.
 
 - **Discoveries** draws three cards. Specializing encourages follow-ups, while investing across disciplines opens joint projects. Pay 10 gold to keep one random card through redraws. Agriculture stays until completed and Ironsides is an extra choice from turn 10.
 - **Upgrades** stay available once unlocked. Studying one uses your research team and keeps your current cards.

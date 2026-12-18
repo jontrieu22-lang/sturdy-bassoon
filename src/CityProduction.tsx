@@ -167,7 +167,7 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    <span><b>{rate} production / turn</b><small>{population} residents · +{populationWork(population)} production</small></span>
    <span>{workers-staff.length} crews {home?'on land':'building'} · {staff.length} assigned<small>Next +1 at {(populationWork(population)+1)*residentsPerPoint} residents</small></span>
  </div>
- <Townscape powered={hasTechnology(s,'electricity')} {...{plans,c,local:!home,workers,plots,layout,upper,raised,raising,selected:plot,view,choose:place}}/>
+ <Townscape {...{plans,c,local:!home,workers,plots,layout,upper,raised,raising,selected:plot,view,choose:place}}/>
  <div className="town-status">
  {act?<button onClick={()=>place(active===deck?nextCenter:plots[layout.indexOf(active)])}><b>{planAt(c,plans,active)[0]}{act.level?' upgrade':''} · {turns(act.total-act.done)}</b><progress value={act.done} max={act.total}/></button>:
  <b>{view?layout.filter(j=>j>=0&&levelAt(c,plans,j)).length+' / '+plots.length+' buildings':!full?isCenter(plot)&&!occupied?'Choose one central industry':'Choose a plot, then a building':'Select a building to upgrade or staff'}</b>}

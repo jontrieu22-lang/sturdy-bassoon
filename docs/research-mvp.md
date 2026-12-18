@@ -1,5 +1,7 @@
 # Research in Steel and Alloy
 
+Idle turns bank knowledge output for later research. Starting a project automatically applies banked points up to its cost, including immediate completion. Excess stays banked. Extraction work occupies the same team. Cancelling loses committed progress.
+
 Choose one project at a time. Every turn contributes the empire’s knowledge production. Caches cover the remaining cost first and keep any excess. The Scholar gets 25% more progress when delegated. Personal Scholar focus reduces a manual project's cost by 5%. Stored knowledge funds operations and stays separate from project progress.
 
 ## How to shape the next draw
@@ -62,7 +64,7 @@ Choose one project at a time. Every turn contributes the empire’s knowledge pr
 | All-terrain Drives | Draw | Mechanical Cavalry | 65 | Companies cross ridges for 1 movement instead of 2. |
 | Imperial Railways | Joint | Mechanical Cavalry + Road Networks | 105 | Transfer an entire company between connected towns in one turn. Gain march speed across the empire. |
 | Mobile Bridges | Draw | All-terrain Drives + Metallurgy | 125 | Pioneers and companies can cross water. |
-| Armored Walkers | Joint | Ironsides + Electrification | 195 | Train armored, 18 HP Walkers or refit a company for 100 materials. Refits double wages and slow marches. |
+| Armored Walkers | Joint | Ironsides + Steam Power | 195 | Train armored, 18 HP Walkers or refit a company for 100 materials. Refits double wages and slow marches. |
 
 ### Lost Technology
 
@@ -70,10 +72,9 @@ Choose one project at a time. Every turn contributes the empire’s knowledge pr
 |---|---|---|---:|---|
 | Ancient Data Recovery | Draw | None | 40 | Restart laboratories to recover blueprints. Gain 8 knowledge per turn. |
 | Biochemistry | Draw | Ancient Data Recovery + Agriculture | 65 | Gain 15 food per turn and +1 HP healing at settlements. Convert 30 knowledge into 50 food. |
-| Electrification | Draw | Ancient Data Recovery + Steam Power | 105 | Gain 3 base production at Ironhaven, plus 3 for each working foundry or laboratory. |
 | Computing | Draw | Ancient Data Recovery | 120 | Survey a radius of five around the Pioneer for 30 knowledge. Gain 20 knowledge per turn. |
 | Autonomous Machinery | Draw | Computing + Mass Production | 180 | Automated military works gain 2 training points. Automated logistics halve field wage surcharges. |
-| Recovered AI | Blueprint | Autonomous Machinery + Electrification | 300 | Double training at every production center. Restore one unit’s AP once per battle without refreshing attacks. Gain 40 gold per turn. |
+| Recovered AI | Blueprint | Autonomous Machinery | 300 | Double training at every production center. Restore one unit’s AP once per battle without refreshing attacks. Gain 40 gold per turn. |
 | Combat Automata | Blueprint | Cadet Academies + Ancient Data Recovery | 95 | Train fast, short-range Clockwork Guards from recovered designs. |
 | Ancient War Machines | Blueprint | Ironsides + Ancient Data Recovery | 145 | Walkers and Clockwork Guards absorb 1 more damage and gain 1 tactical move per AP. |
 | AI Administration | Blueprint | Civil Service + Computing | 150 | Remove administration costs and gain 1 training point in each developed town. |
@@ -98,7 +99,7 @@ Choose one project at a time. Every turn contributes the empire’s knowledge pr
 - Reclaim alloy, synthesize provisions, automate provisioning, export materials, drone survey and resettlement share one operation per turn. Resettlement leaves at least 30 residents at the origin.
 - Armor refits require a friendly settlement. Field repairs work anywhere. Both consume the company's turn. Damage absorption caps at 3. Repair only heals survivors.
 - Armored Walkers cost 85 gold, 220 materials, 10 food and 5 training points (3 with a working foundry link). They absorb 2 damage. Clockwork Guards cost 45 gold, 115 materials, 10 food and 1 training point. Both are recruitable units with individual HP and XP. The 100-material Walker company refit is a separate equipment choice.
-- Steam Power adds 2 construction per staffed Workshop slot in Ironhaven. Autonomous Factories run those slots at full staffing and release crews for other work. Electrification lights town buildings and adds 3 base production at Ironhaven plus 3 per working lab or foundry.
+- Steam Power adds 2 construction per staffed Workshop slot in Ironhaven. Autonomous Factories run those slots at full staffing and release crews for other work.
 
 ## Save compatibility
 
