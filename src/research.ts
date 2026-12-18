@@ -22,7 +22,7 @@ export const technologies:Technology[]=[
  t('field-medicine','Field Medicine','military',['militia'],60,['infantry','growth'],'Double base healing for wounded units at friendly settlements.'),
  t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Each township gets a second training point, including existing townships.'),
  t('roads','Road Networks','civilization',['townships'],60,['logistics','mobility'],'Develop empty land beside cities and townships. Connect resource sites and towns by road for +25% local output.'),
- t('commerce','Commerce','civilization',['roads','steam'],105,['logistics','trade'],'Develop industrial towns. Linked towns each earn 4 extra gold per turn. Export 40 materials for 25 gold.'),
+ t('commerce','Commerce','civilization',['roads','steam'],105,['logistics','trade'],'Upgrade all Trading Posts to Exchanges (+10 gold instead of +5). Develop industrial towns. Linked towns each earn 4 extra gold per turn. Export 40 materials for 25 gold.'),
  t('civil-service','Civil Service','civilization',['townships','mathematics'],75,['growth','knowledge'],'Choose town focuses and halve the administration penalty for expanding.'),
  t('frontier-charter','Frontier Charters','civilization',['roads'],100,['exploration','logistics'],'Build checkpoints within five hexes of an established settlement.'),
  t('relief','Resettlement','civilization',['civil-service','agriculture'],95,['growth','food'],'Move 30 residents between developed settlements for 30 food.'),

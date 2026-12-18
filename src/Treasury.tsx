@@ -1,3 +1,4 @@
+import {exchangesOpen} from './game'
 import {FoodSale} from './FoodSale'
 import {balance,plans,resources,resourceName,target,type Goal} from './economy'
 import {turnsToSave} from './forecast'
@@ -21,7 +22,7 @@ export function Treasury({s,commit}:{s:State,commit:(n:State)=>void}){
   <div className="balance"><strong>{s.realm.gold} gold</strong><b>{signed(net)} per turn</b></div>
   <p>Income {Object.values(income).reduce((a,b)=>a+b,0)} · Expenses {Object.values(costs).reduce((a,b)=>a+b,0)} per turn</p>
   {net<0&&<p>At this rate you can cover {Math.floor(s.realm.gold/-net)} more full turns of upkeep.</p>}
-  {net<10&&<p>{goldLead(s)} A Trading Post earns +5 gold per turn and costs only construction work.</p>}
+  {net<10&&<p>{goldLead(s)} {exchangesOpen(s)?'An Exchange earns +10 gold per turn.':'A Trading Post earns +5 gold per turn. Commerce upgrades every post to an Exchange.'}</p>}
   <div className="savings-plan">
     <label>Save for<select aria-label="Savings goal" value={s.saving??''} onChange={e=>{
       const next={...s}

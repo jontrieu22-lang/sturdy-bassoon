@@ -10,7 +10,7 @@ import {claimStores,initiative,conquerCapital,breakPact,commander,friendlyTerrit
 import {controller,garrison,capitalHeld,type Installation} from './provinces'
 import {localEconomy,localTowns} from './townCity'
 import {unitLabel,healUnits,effectiveness,kinds,companyUnits,companyRoster,damageCompany,lossLabel} from './roster'
-import {cityPlans,maintenance,built,CAPITAL,distance,tileById,world,discover,type State} from './game'
+import {capitalPlans,exchangesOpen,maintenance,built,CAPITAL,distance,tileById,world,discover,type State} from './game'
 export const stages=['Village','Township','Industrial city','Metropolis','Imperial capital']
 export type Army={duty?:Duty,honors?:(import("./experience").Honors|null)[],wounds?:number[],squadNames?:Partial<Record<import("./battle").Role,string[]>>,walker?:boolean,commander?:number,experience?:number[],roadMove?:number,marchCredit?:number,roster?:import("./battle").Role[],id:number,tile:string,count:number,spent:number,heavy:boolean,leader:boolean}
 export function realm(){return {villages:{} as Record<string,Village>,captured:{} as Record<string,import("./townCity").TownCity>,frontier:{} as Record<string,string>,gold:100,farm:0,market:false,levels:[0,0,0],cities:[] as string[],armies:[] as Army[],serial:1}}
@@ -23,12 +23,13 @@ export function ledger(s:State){
    'Population taxes':assessment(s).gold,
    'Capital revenue':12,
    'Gold mines':claimIncome(s).gold,
-   'District commerce':output(s.city,cityPlans,Math.floor(s.civilians/90)).gold,
+   'District commerce':output(s.city,capitalPlans(s),Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
    'Village tribute':6*villages.filter(v=>v.status==='Subjugated').length,
    'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'?localEconomy(v).gold:0),0),
-   'Exchange and market':(built(s,4)?10:0)+8*Number(s.realm.market),
-   'Trading Post':built(s,5)?5:0,
+   'Market':8*Number(s.realm.market),
+   'Exchanges':10*Number(built(s,4))+10*Number(built(s,5)&&exchangesOpen(s)),
+   'Trading Post':built(s,5)&&!exchangesOpen(s)?5:0,
    'Captured capitals':20*s.realm.cities.length,
    'Brasswatch customs':capitalHeld(s,1)?8:0,
    'Technology':30*Number(hasTechnology(s,'automation'))+40*Number(hasTechnology(s,'ai'))

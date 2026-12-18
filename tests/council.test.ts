@@ -26,9 +26,9 @@ describe('perks and personal command',()=>{
 });
 
 describe('economic priorities',()=>{
- it('starts the Trading Post before the Exchange and leaves active work alone',()=>{
+ it('builds a single trade building and leaves active work alone',()=>{
    const s=setCouncilOrder(enabled('steward'),'steward',{priority:'gold'})
-   expect(councilPreview(s).state.city.active).toBe(5);s.city.progress[5]=civicPlans[5][1];expect(councilPreview(s).state.city.active).toBe(4)
+   expect(councilPreview(s).state.city.active).toBe(5);s.city.progress[5]=civicPlans[5][1];expect(councilPreview(s).state.city.active).toBe(-1)
    s.city.active=2;s.realm.levels[0]=3
    expect(councilPreview(s).state.city.active).toBe(2)
    expect(councilPlan(s,'steward').status).toBe('held')

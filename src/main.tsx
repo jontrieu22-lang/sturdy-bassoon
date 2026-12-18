@@ -48,7 +48,7 @@ import { Factory, Cpu, Users, Zap, Box, Droplets, Flag, X, Plus, Check, Save, Ro
 import { WorldMap, type MapCommand } from './Map';
 import { CouncilPanel } from './CouncilPanel';
 import {bounds,formats,type WorldFormat} from './worldSize'
-import { newWorld,pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, jobTitle, district, availableBuildings, cityPlans, built, priorities, initialState, tileById, CAPITAL, influence, income, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
+import { capitalPlans,newWorld,pioneerMoves, workshopReady, checkpointBuilder, maintenance, facility, jobTitle, district, availableBuildings, cityPlans, built, priorities, initialState, tileById, CAPITAL, influence, income, quote, blocked, startJob, cancelJob, endTurn, serialize, deserialize, titles, moveScout, scoutBlocked, type State, type JobKind, type Resource } from './game';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
@@ -432,7 +432,7 @@ function App(){
  <nav>{[Castle,Compass,Swords,Book].map((I,i)=><button key={i} title={i===3?researchStatus:undefined} onClick={()=>{if(i===0)city();else if(i===1)locatePioneer();else open(['Ironhaven','','Armies','Research'][i])}}><I size={20}/>{[stages[skyline(s)],workers.length>1?'Pioneers · '+workers.length:'Pioneer · '+s.scout.moves,'Armies','Research'][i]}{i===2&&s.mobilization.queue.length>0&&<em className="auto-count">{s.mobilization.queue.length} queued</em>}{i===3&&(discovery||available>0)&&<em className="auto-count">{discovery?Math.floor(100*discovery.progress/discovery.total)+'%':available}</em>}</button>)}</nav>
  <button className="turn" onClick={()=>s.campaign.result?open('Realm'):end()}>{s.campaign.result||'End turn · '+s.turn}</button>
  {panel!=='Sector'&&<button className="orders" onClick={city}>
- <strong>{idle?'Build in town →':active>=0?planAt(c,cityPlans,active)[0]+(built(s,active)?' upgrade':'')+' · '+turns(active)+(turns(active)===1?' turn':' turns'):'Manage Ironhaven'}</strong>
+ <strong>{idle?'Build in town →':active>=0?planAt(c,capitalPlans(s),active)[0]+(built(s,active)?' upgrade':'')+' · '+turns(active)+(turns(active)===1?' turn':' turns'):'Manage Ironhaven'}</strong>
  {idle?'Ironhaven has idle builders':active>=0&&s.turn<6?'Send the Pioneer and company out':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
  {pending&&pendingCompany&&confirmEncounter(pending.target,pendingCompany)}
@@ -448,7 +448,7 @@ function App(){
  {tab==='City'?<div className="civic">
  <CityProduction s={s} commit={commit} end={end}/>
  <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold} <progress value={c.growth} max={d.threshold}/>{growthRate(s,rate.supplies)>0?Math.max(1,Math.ceil((d.threshold-c.growth)/growthRate(s,rate.supplies)))+' turns to +90 villagers':'More food needed'}</span>
- <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':planAt(c,cityPlans,active)[0]}</span>
+ <span>Production<strong>{d.production} / turn</strong>{active<0?'Idle':planAt(c,capitalPlans(s),active)[0]}</span>
  <span>Worked tiles<strong>{d.worked.length} / {d.workers}</strong>One per 90 villagers</span></div>
  {s.campaign.machinery>0&&<p>Recovered machinery · +5 production for {s.campaign.machinery} turns</p>}
  <details><summary>Citizen priority · {priorities[c.focus]}</summary>

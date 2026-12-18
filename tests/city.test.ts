@@ -39,7 +39,7 @@ it('offers one project per path and replaces each completed choice with its foll
  const names=()=>availableBuildings(s).map(i=>civicPlans[i][0])
  expect(names()).toEqual(['Granary','Workshop','Trading Post'])
  expect(startBuilding(s,3)).toBe(s)
- for(const i of [0,1,5,2,6,3,4]){
+ for(const i of [0,1,5,2,6,3]){
    expect(availableBuildings(s)).toContain(i)
    s=startBuilding(s,i)
    for(let t=0;t<10&&!built(s,i);t++)s=endTurn(s,'auto')

@@ -307,10 +307,10 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
     n.civilians+=90
     messages.push('Ironhaven grew by 90 villagers. Another crew can work the land.')
   }
-  for(const {name,index} of advanceConstruction(c,cityPlans,d.production)){
+  for(const {name,index} of advanceConstruction(c,capitalPlans(n),d.production)){
     messages.push(name+' complete.')
     const lot=c.development.lots[index]
-    const benefit=lot?.copyOf===watchtower?'Two fixed towers · '+towerMax(lot.level)+' max HP each':planAt(c,cityPlans,index)[2]
+    const benefit=lot?.copyOf===watchtower?'Two fixed towers · '+towerMax(lot.level)+' max HP each':planAt(c,capitalPlans(n),index)[2]
     remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+benefit})
   }
   for(const v of towns){
@@ -742,15 +742,15 @@ function civicPlan(s:State,role:'steward'|'scholar'):CouncilPlan{
   const c=s.council[role]
   const held=(summary:string,reason:string):CouncilPlan=>({role,status:'held',summary,reason,cost:emptyStock()})
   if(role==='steward'){
-    const civic=c.priority==='gold'?(!hasCivic(s,5)&&!hasCivic(s,4)?5:4):c.priority==='supplies'?0:c.priority==='materials'?1:undefined
+    const civic=c.priority==='gold'?(hasCivic(s,4)?4:5):c.priority==='supplies'?0:c.priority==='materials'?1:undefined
     if(civic!==undefined&&s.city.active===-1&&availableBuildings(s).includes(civic)){
-      const [name,total,benefit]=civicPlans[civic]
+      const [name,total,benefit]=capitalPlans(s)[civic]
       const cost={...emptyStock(),materials:civicCost(s,civic)},limit=allowance(s,role,cost)
       if(limit)return held(name+' needs '+cost.materials+' materials',limit)
       return {role,status:'ready',civic,summary:'Start '+name,reason:benefit+'. Uses '+(total-s.city.progress[civic])+' city production.',cost}
     }
     if(c.priority==='gold'){
-      if(civic!==undefined&&!hasCivic(s,civic))return held(s.city.active===civic?civicPlans[civic][0]+' underway':'Waiting for idle production',civicPlans[civic][2]+'. Current production stays in place.')
+      if(civic!==undefined&&!hasCivic(s,civic))return held(s.city.active===civic?capitalPlans(s)[civic][0]+' underway':'Waiting for idle production',capitalPlans(s)[civic][2]+'. Current production stays in place.')
       if(!s.realm.market&&hasTechnology(s,'steam')){
         if((c.budget.gold??80)<80)return held('Market needs 80 gold','Raise the gold turn cap to 80.')
         const keep=c.reserve.gold??40
@@ -759,13 +759,13 @@ function civicPlan(s:State,role:'steward'|'scholar'):CouncilPlan{
         if(limit)return held('Market held',limit)
         return {role,status:'ready',market:true,summary:'Build Market',reason:'+8 gold per turn.',cost:{...emptyStock(),gold:80}}
       }
-      return s.realm.market?held('Gold buildings complete','Exchange and Market provide +18 gold per turn.'):held('Market locked','Research Steam power under Industry to unlock +8 gold per turn.')
+      return s.realm.market?held('Gold buildings complete','Trade buildings and the Market are operating.'):held('Market locked','Research Steam power under Industry to unlock +8 gold per turn.')
     }
   }
   if(role==='steward'&&c.priority==='balanced'&&s.city.active===-1&&s.turn>1){
     const order=goldRate(s)<6?[5,4,0,1,2,3,6]:income(s).supplies<20?[0,1,5,2,3,4,6]:[1,5,0,2,4,6,3]
     const civic=order.find(i=>availableBuildings(s).includes(i)&&!allowance(s,role,{...emptyStock(),materials:civicCost(s,i)}))
-    if(civic!==undefined)return {role,status:'ready',civic,summary:'Start '+civicPlans[civic][0],reason:civicPlans[civic][2],cost:{...emptyStock(),materials:civicCost(s,civic)}}
+    if(civic!==undefined)return {role,status:'ready',civic,summary:'Start '+capitalPlans(s)[civic][0],reason:capitalPlans(s)[civic][2],cost:{...emptyStock(),materials:civicCost(s,civic)}}
   }
   if(role==='scholar'&&c.priority==='conserve')return held('Conserving knowledge','Research spending is paused by your priority.');
   if(role==='scholar'&&c.priority!=='extraction'){
@@ -849,7 +849,13 @@ export const civicPlans = [
   ['Barracks', 54, '+1 training per turn. The 20% recruitment discount applies once.'],
 ] as const
 export const cityPlans=catalog(civicPlans)
-export const buildingPaths=[[0,6],[1,2,3],[5,4]]
+// Slot 4 remains valid for Exchanges in older saves. Slot 5 keeps each
+// post's original construction cost and progress, even after conversion.
+const upgradedPlans=cityPlans.map(plan=>plan[0]==='Trading Post'
+  ? ['Exchange',plan[1],'+10 gold each turn'] as const : plan)
+export const exchangesOpen=(s:State)=>hasTechnology(s,'commerce')||hasCivic(s,4)
+export const capitalPlans=(s:State)=>exchangesOpen(s)?upgradedPlans:cityPlans
+export const buildingPaths=[[0,6],[1,2,3],[5]]
 export const hasCivic=(s:State,i:number)=>buildingCount(s.city,civicPlans,i)>0
 // The player may repeat any unlocked recipe. Automated orders still prioritize
 // missing buildings and never fill the remaining plots with duplicates.
@@ -859,7 +865,7 @@ export function unlockedBuildings(s:State){
 }
 export function availableBuildings(s:State):number[]{
   const layout=plotLayout(s.city,capitalPlots)
-  return unlockedBuildings(s).filter(i=>!hasCivic(s,i)&&(layout.includes(-1)||layout.includes(i)))
+  return unlockedBuildings(s).filter(i=>!(i===5&&hasCivic(s,4))&&!hasCivic(s,i)&&(layout.includes(-1)||layout.includes(i)))
 }
 export const buildingMaterials=[0,0,140,200,180,0,135]
 export function civicCost(s:State,index:number,plot?:number){
@@ -867,7 +873,8 @@ export function civicCost(s:State,index:number,plot?:number){
   return s.city.funded.includes(index)||s.city.progress[index]>0?0:buildingMaterials[index]
 }
 export function startBuilding(s:State,index:number,plot?:number){
-  if(s.battle||s.campaign.result||!unlockedBuildings(s).includes(index))return s
+  const resume=index===4&&s.city.progress[4]>0&&!built(s,4)&&(plot===undefined||plotLayout(s.city,capitalPlots)[plot]===4)
+  if(s.battle||s.campaign.result||(!resume&&!unlockedBuildings(s).includes(index)))return s
   const materials=civicCost(s,index,plot)
   if(materials>s.stock.materials)return s
   const n=structuredClone(s)
@@ -900,7 +907,7 @@ export function district(s:State){
   })
   plots.sort((a,b)=>b.score-a.score||distance(home,a.t)-distance(home,b.t))
   const workers=Math.floor(s.civilians/90)
-  const extra=output(s.city,cityPlans,workers,hasTechnology(s,'automation'))
+  const extra=output(s.city,capitalPlans(s),workers,hasTechnology(s,'automation'))
   const worked=plots.slice(0,workers-extra.staff.length)
   const online=s.city.online.filter(id=>workingSite(s,id))
   let labs=0,labKnowledge=0,foundryProduction=0
