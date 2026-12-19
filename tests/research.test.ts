@@ -8,7 +8,7 @@ import {assemble} from '../src/assembly'
 import {buildFarm,buildMarket,splitCompany,assignCommander,strength,march,recoverTroops} from '../src/realm'
 import {townQuote,buildTown} from '../src/towns'
 import {armyRoutes} from '../src/movement'
-import {exercise,beginBattle,researchAbility,roles,role} from '../src/battle'
+import {act,exercise,beginBattle,researchAbility,roles,role} from '../src/battle'
 import {resettle} from '../src/transit'
 import {learn} from './researchFixtures'
 function rich(seed=42){const s=reserveStart(seed);s.stock={materials:100000,supplies:100000,data:100000};s.realm.gold=100000;return s}
@@ -176,7 +176,7 @@ describe('technology unlocks change playable capabilities',()=>{
   const next=endTurn(n),settled=resettle(next,CAPITAL,id);expect(settled.civilians).toBe(next.civilians-30);expect(settled.realm.villages[id].city!.population).toBe(90);expect(settled.stock.supplies).toBe(next.stock.supplies-30)
   s.stock.data=29;expect(runOperation(s,'synthesis')).toBe(s)
  })
- it('unlocks one-use tactical abilities without refreshing spent attacks',()=>{
+ it('unlocks wall attacks alongside one-use tactical abilities and saves the gap',()=>{
   const s=learn(rich(),'combined-arms','siegecraft','ai'),demo=exercise(s)
   const target=demo.battle!.target;delete demo.battle;demo.realm.armies[0].spent=0
   const campaign=beginBattle(demo,target,demo.realm.armies[0].id),b=startCombat(campaign.battle!)
@@ -185,7 +185,10 @@ describe('technology unlocks change playable capabilities',()=>{
   const rally=researchAbility(b,'combined-arms');expect(rally.squads.find(u=>u.id===first.id)!.ap).toBe(1);expect(researchAbility(rally,'combined-arms')).toBe(rally)
   const override=researchAbility(rally,'ai',first.id);expect(override.squads.find(u=>u.id===first.id)!.ap).toBe(roles[role(first)].ap);expect(override.squads.find(u=>u.id===first.id)!.attacked).toBe(true)
   override.walls=[ally.pos+1,...override.walls.filter(p=>p!==ally.pos+1)];
-  const breach=researchAbility(override,'siegecraft',ally.id,ally.pos+1);expect(breach.walls).toHaveLength(override.walls.length-1);expect(researchAbility(breach,'siegecraft')).toBe(breach)
+  expect(override.researchAbilities).not.toContain('siegecraft')
+  const breach=act(override,ally.id,ally.pos+1)
+  expect(breach.walls).toHaveLength(override.walls.length-1)
+  expect(breach.usedResearchAbilities).toEqual(['combined-arms','ai'])
   expect(deserialize(serialize({...campaign,battle:breach})).battle).toEqual(breach)
   const locked=exercise(initialState(42)).battle!;expect(researchAbility(locked,'ai')).toBe(locked)
  })

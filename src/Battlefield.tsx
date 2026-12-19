@@ -8,11 +8,11 @@ import {AutoResolvePreview,FinishBattleDialog} from './AutoResolvePreview'
 import {deploymentWidth,canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage,openLayouts,differentLayout,terrainNotes,type OpenLayout} from './battleMap'
 import {kinds,companyUnits,unitLabel} from './roster'
-import {minimumRange,overclock,buildsFullCover,claimPathfinder,barrageTargets,apAfterMove,movementAP,commandTargets,grantMove,practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,squadName,renameSquad,isVeteran,toggleHold,canAct,practiceMap,chooseDemoRoster,researchAbilityReason,researchAbilities,researchAbility} from './battle'
+import {isAttackBeat,canBreach,minimumRange,overclock,buildsFullCover,claimPathfinder,barrageTargets,apAfterMove,movementAP,commandTargets,grantMove,practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,squadName,renameSquad,isVeteran,toggleHold,canAct,practiceMap,chooseDemoRoster,researchAbilityReason,researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useLayoutEffect,useRef,useState} from 'react'
-import {FastForward,Shield,ShieldHalf,Mountain,Waves,Flag,Shuffle,ChevronRight} from 'lucide-react'
+import {Crosshair,FastForward,Shield,ShieldHalf,Mountain,Waves,Flag,Shuffle,ChevronRight} from 'lucide-react'
 import {arrivalTiles,fieldLimit,reinforce,reserveChoices,retreatCost,skipReserves,swapReserve,withdrawUnit,fortifiedCell,columns,maxRange,type Squad,maxHP,artilleryDeadZone,forecast,inRange,role,roles,stride,type Role,act,cells,nextRound,moveCosts,unitsLeft,unitMax,result,type Battle} from './battle'
 import {BattleReport} from './BattleReport'
 import {hasLegend,legendaryPerks,legendOf,rank,nextReward,perks,xpOf,total,specialties} from './experience'
@@ -44,9 +44,8 @@ function movePreview(u:Squad,cost:number){
 }
 
 function AttackPreview({battle,attacker,target,cancel,attack}:{
- battle:Battle,attacker:Squad,target:Squad,cancel:()=>void,attack:(barrage?:boolean)=>void
+ battle:Battle,attacker:Squad,target:Squad|{pos:number,wall:true},cancel:()=>void,attack:(barrage?:boolean)=>void
 }){
- const splash=barrageTargets(battle,attacker,target.pos)
  const row=Math.floor(target.pos/columns)
  const center=(target.pos%columns+.5)*100/columns
  const below=row<5||(row===5&&attacker.pos<target.pos-columns+1)
@@ -55,12 +54,27 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
    panel.current?.focus({preventScroll:true})
    panel.current?.scrollIntoView({block:'nearest'})
  },[target.pos])
- const {crossfire,classBonus,charge,ambush,hunter,screenText,ignoresCover,base,multiplier,condition,power,counter,screen,screenLoss,sharpshooter,veteran,standard,drop,cover,coverChange,fort,armor,loss}=forecast(battle,attacker,target)
- const moveBonus=Number(!attacker.moved&&hasLegend(attacker,'Quickstep'))+Number(role(attacker)==='rider')+Number(!attacker.firstAttackSpent&&attacker.perks?.includes('Skirmisher'))+2*Number(hasLegend(attacker,'Unstoppable')&&loss===target.hp)
- const adjusted=power-screenLoss-drop-cover-fort-armor
  return <div ref={panel} className={'attack-preview '+(below?'below':'above')} role="group" tabIndex={-1} aria-label="Attack preview"
   style={{left:'clamp(0px, calc('+center+'% - 112px), 100% - 224px)',
     ...(below?{top:(row+1)*100/columns+'%'}:{bottom:(columns-row)*100/columns+'%'})}}>
+  {'wall' in target?<><div className="attack-result"><b>Wall</b><strong>Clears tile</strong></div>
+   <div>Spend {attacker.ap} AP to open a path for movement and fire.</div>
+  </>:<UnitAttackDetails battle={battle} attacker={attacker} target={target} attack={attack}/>}
+  <div className="lesson-actions">
+   <button onClick={cancel}>Cancel</button>
+   <button onClick={()=>attack()}>Attack</button>
+  </div>
+ </div>
+}
+
+function UnitAttackDetails({battle,attacker,target,attack}:{
+ battle:Battle,attacker:Squad,target:Squad,attack:(barrage?:boolean)=>void
+}){
+ const splash=barrageTargets(battle,attacker,target.pos)
+ const {crossfire,classBonus,charge,ambush,hunter,screenText,ignoresCover,base,multiplier,condition,power,counter,screen,screenLoss,sharpshooter,veteran,standard,drop,cover,coverChange,fort,armor,loss}=forecast(battle,attacker,target)
+ const moveBonus=Number(!attacker.moved&&hasLegend(attacker,'Quickstep'))+Number(role(attacker)==='rider')+Number(!attacker.firstAttackSpent&&attacker.perks?.includes('Skirmisher'))+2*Number(hasLegend(attacker,'Unstoppable')&&loss===target.hp)
+ const adjusted=power-screenLoss-drop-cover-fort-armor
+ return <>
   <div className="attack-result"><b>{squadName(target)}</b><strong>−{loss} damage</strong></div>
   <div>Enemy HP <b>{target.hp} → {target.hp-loss}</b></div>
   {screen!==undefined&&<div className="screen-note">{screenText}</div>}
@@ -95,11 +109,7 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
   </dl>
   </details>
   {!!splash.length&&<button className="legend-option" onClick={()=>attack(true)}>Thunderous Barrage · 2 damage to {splash.length} adjacent {splash.length===1?'enemy':'enemies'} · once per battle</button>}
-  <div className="lesson-actions">
-   <button onClick={cancel}>Cancel</button>
-   <button onClick={()=>attack()}>Attack</button>
-  </div>
- </div>
+ </>
 }
 
 function Experience({unit}:{unit:Squad}){
@@ -213,7 +223,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const start=active?ours.indexOf(active)+1:0
  const nextSquad=[...ours.slice(start),...ours.slice(0,start)].find(u=>u!==active&&canAct(b,u))
  const [building,setBuilding]=useState(false)
- const [breachWall,setBreachWall]=useState(-1)
+ const tactics=b.researchAbilities?.filter((id):id is keyof typeof researchAbilities=>Object.hasOwn(researchAbilities,id))??[]
  const nameDialog=useRef<HTMLDialogElement>(null)
  const [draft,setDraft]=useState('')
  function editName(u:Squad){
@@ -245,14 +255,16 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const moves=active&&!deploying&&!building?moveCosts(b,active):new Map()
  const spec=active&&(active.towerMax?{...roles.line,name:'Fixed watchtower',tip:'Fires like a Musketeer on high ground. Damage lasts until repaired.'}:roles[role(active)])
  const targets=active&&!deploying&&!building?b.squads.filter(v=>v.enemy&&inRange(b,active,v.pos)):[]
+ const walls=active&&!deploying&&!building&&!outcome&&canBreach(b,active)?b.walls.filter(p=>inRange(b,active,p)):[]
  const [hover,point]=useState(-1)
  const [targetPos,setTargetPos]=useState(-1)
- const target=targets.find(v=>v.pos===targetPos)
+ const target=walls.includes(targetPos)?{pos:targetPos,wall:true as const}:targets.find(v=>v.pos===targetPos)
  function dismissAttack(){
    setTargetPos(-1)
    board.current?.querySelector<HTMLButtonElement>('.aimed')?.focus({preventScroll:true})
  }
- const preview=target??targets.find(v=>v.pos===hover)
+ const aimingAtWall=target?'wall' in target:walls.includes(hover)
+ const preview=target?('wall' in target?undefined:target):targets.find(v=>v.pos===hover)
  const prediction=active&&preview?forecast(b,active,preview):undefined
  const original=b.initialUnits??companyUnits(state.realm.armies.find(a=>a.id===b.company)!).length
  const update=(next:Battle)=>{confirm(false);commit({...state,battle:next})}
@@ -352,15 +364,16 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    const tooClose=!deploying&&active&&role(active)==='battery'&&i!==active.pos&&artilleryDeadZone(active.pos,i,active)
    const zone=!sampleArtillery&&!building&&!deploying&&active&&inRange(b,active,i)
    const hit=active&&u?.enemy&&zone?forecast(b,active,u).loss:0
+   const breach=!sampleArtillery&&wall&&walls.includes(i)
    const name=String.fromCharCode(65+i%columns)+(1+Math.floor(i/columns))
    const promotion=u&&!u.enemy&&!u.towerMax?rank(xpOf(u)).name:undefined
    const hill=b.hills.includes(i),trough=b.troughs.includes(i)
    const effect=terrain(b,i,u??active)
    const Icon=full?Shield:cover?ShieldHalf:hill?Mountain:Waves
-   const action=buildHere?(cover?'Upgrade to full cover':instantCover?'Build full cover':'Build half cover'):deployTile&&!u?'Deploy selected unit':hit?'Preview attack · '+hit+' HP lost':moves.has(i)&&active?movePreview(active,moves.get(i)!):wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' '+squadName(u)+' · '+u.hp+' HP':'Out of reach'
+   const action=buildHere?(cover?'Upgrade to full cover':instantCover?'Build full cover':'Build half cover'):deployTile&&!u?'Deploy selected unit':breach?'Preview wall attack · Clears tile':hit?'Preview attack · '+hit+' HP lost':moves.has(i)&&active?movePreview(active,moves.get(i)!):wall?'Wall · Blocked':u?(u.enemy?'Enemy':'Select')+' '+squadName(u)+' · '+u.hp+' HP':'Out of reach'
    const spot=tour==='deploy'?deployTile:tour==='unit'?i===student?.pos:tour==='move'?moves.has(i)||i===active?.pos:
      tour==='attack'?zone||i===active?.pos||!!u?.enemy:tour==='artillery'&&artilleryDeadZone(artilleryOrigin,i,battery)
-   return <button key={i} data-screen={prediction?.screen===i||undefined} data-spot={spot||undefined} data-cost={cost} data-move-only={moveOnly||undefined} disabled={reinforcing?!deployTile:wall&&b.researchAbilities?.includes('siegecraft')&&!deploying&&!outcome?false:building?!buildHere:deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy))}
+   return <button key={i} data-screen={prediction?.screen===i||undefined} data-spot={spot||undefined} data-cost={cost} data-move-only={moveOnly||undefined} disabled={reinforcing?!deployTile:building?!buildHere:deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&!breach&&(!u||u.enemy))}
     onPointerDown={e=>{touch.current=e.pointerType==='touch'}}
     onPointerEnter={e=>{
       if(e.pointerType==='touch')return
@@ -371,10 +384,10 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
       showOrders(!tour&&!target&&!building&&!!active&&i===active.pos)
     }}
     onFocus={()=>point(i)} title={moves.has(i)?undefined:name+' · '+(u?squadName(u)+' · '+(promotion?promotion+' · ':'')+u.hp+'/'+unitMax(u)+' HP · '+(tooClose?'Too close for artillery · ':''):'')+action+(effect?' · '+effect:'')} aria-label={name+' '+(promotion?promotion+' ':'')+(u?(u.enemy||u.towerMax?squadName(u):roles[role(u)].name)+' ':'')+action+(effect?' · '+effect:'')}
-    className={['square',wall&&breachWall===i?'aimed':'',tooClose?'dead-zone':'',target?.pos===i?'aimed':'',buildHere?'build-here':'',full?'full-cover':'',deployTile&&'deploy-tile',fortifiedCell(b,i)?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',cost!==undefined?'walk':'',hit?'strike':'',!sampleArtillery&&u&&active?.id===u.id?'chosen':''].join(' ')}
+    className={['square',tooClose?'dead-zone':'',target?.pos===i?'aimed':'',buildHere?'build-here':'',full?'full-cover':'',deployTile&&'deploy-tile',fortifiedCell(b,i)?'fortified':'',actor&&actor.pos===i?'acting':'',beat?.path.at(-1)===i?'destination':'',cover?'shelter':'',wall?'barrier':'',zone?'zone':'',cost!==undefined?'walk':'',hit||breach?'strike':'',!sampleArtillery&&u&&active?.id===u.id?'chosen':''].join(' ')}
     onClick={()=>{if(reinforcing){
        update(reinforce(b,reserveIndex,i));setReserveIndex(0);selectSquad(b.serial)
-     }else if(wall&&b.researchAbilities?.includes('siegecraft')&&!deploying){setBreachWall(i)}else if(tour==='unit'&&u&&!u.enemy){
+     }else if(tour==='unit'&&u&&!u.enemy){
        inspect(u)
      }else if(buildHere&&active){
        update(buildCover(b,active.id,i))
@@ -385,7 +398,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
        if(tour&&!deploying&&u.id!==active?.id)teach('move')
        showOrders(!deploying&&(!tour||u.id===active?.id)&&(!touch.current||u.id===active?.id))
      }else if(active&&deploying)update(place(b,active.id,i))
-     else if(hit){showOrders(false);previewMove(-1);setTargetPos(targetPos===i?-1:i)}
+     else if(hit||breach){showOrders(false);previewMove(-1);setTargetPos(targetPos===i?-1:i)}
      else if(active){
        showOrders(false)
        if(touch.current&&pendingMove!==i){point(i);previewMove(i)}
@@ -395,6 +408,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {(hill||trough)&&<span className={hill?'rise':'hollow'}/>}
     {effect&&<span className={'ground-mark '+(cover?'guard':hill?'peak':'dip')}><Icon/>{u&&<b>{cover?(full?'1':'½'):hill?(role(u)==='rider'||hasLegend(u,'Eagle Eye')?'':'+1'):u.perks?.includes('Pathfinder')?'':'+1'}</b>}</span>}
     {wall&&<Piece name={i%2?'boiler':'ruin'} flip={i%3===0}/>}
+    {breach&&<Crosshair aria-hidden="true" className="wall-target"/>}
     {cover&&<span className={'barricade'+(u?' occupied':'')}><Piece name="crates" flip={i%2===0}/></span>}
     {u&&<span data-squad={u.id} className={'counter '+(xpOf(u)>=200?'legend ':'')+(u.enemy?'foe':canAct(b,u)?'ally':'tired')}>
     <UnitArt unit={u}/>
@@ -402,8 +416,8 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
     {hasLegend(u,'Standard Bearer')&&<Flag className="legend-standard" aria-label="Legendary standard"/>}
     <UnitHealth hp={u.hp} max={unitMax(u)}/>
     {u.holding&&<em>Hold</em>}</span>}
-    {beat&&(beat.loss>0||beat.lastStand||beat.blocked)&&actor&&role(actor)!=='rider'&&i===beat.path[0]&&<span className="pulse"/>}
-    {beat&&(beat.loss>0||beat.lastStand||beat.blocked)&&i===beat.path[1]&&<strong className="hit-loss" key={beat.actor}>{beat.blocked?'Blocked':beat.lastStand?'Saved':'−'+beat.loss}</strong>}
+    {beat&&isAttackBeat(beat)&&actor&&role(actor)!=='rider'&&i===beat.path[0]&&<span className="pulse"/>}
+    {beat&&isAttackBeat(beat)&&i===beat.path[1]&&<strong className="hit-loss" key={beat.actor}>{beat.wall?'Breach':beat.blocked?'Blocked':beat.lastStand?'Saved':'−'+beat.loss}</strong>}
     {cost!==undefined&&<MoveMarks cost={cost} moveOnly={moveOnly}/>}
     {moves.has(i)&&hover===i&&!target&&!orders&&<span className={'move-price'+(i<columns?' below':'')}>{pendingMove===i?'Tap to move · ':''}{moves.get(i)} AP</span>}
     {buildHere&&<span className="build-mark">{cover?'↑': '+'}</span>}
@@ -416,7 +430,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    <span className={artilleryOrigin<columns?'below':''}
      data-align={artilleryColumn<3?'left':artilleryColumn>=columns-3?'right':'center'}>{sampleArtillery?'Example artillery':'Arc artillery'} · Stripes are too close</span>
  </div>}
- {active&&target&&!outcome&&<AttackPreview key={target.id} battle={b} attacker={active} target={target}
+ {active&&target&&!outcome&&<AttackPreview key={target.pos} battle={b} attacker={active} target={target}
    cancel={dismissAttack} attack={barrage=>{setTargetPos(-1);animate(target.pos,barrage)}}/>}
  {active&&!deploying&&!outcome&&orders&&
   <div role="group" aria-label="Unit actions" className="unit-menu"
@@ -432,12 +446,12 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
   </div>}
  </div>
  {tour&&student&&<FieldTour step={tour} unit={student} price={price} sample={!battery}
-   canFire={tour==='move'?(!student.attacked&&apAfterMove(student,price??0)>=(role(student)==='rider'?0:role(student)==='battery'?2:1)):!!targets.length}
+   canFire={tour==='move'?(!student.attacked&&apAfterMove(student,price??0)>=(role(student)==='rider'?0:role(student)==='battery'?2:1)):!!(targets.length||walls.length)}
    skip={endTour} advance={advanceTour}/>}
  </div>
  {!reinforcing&&!deploying&&!beat&&<div className="board-help">Hover or tap the selected unit for orders · <span className="mouse-help">Hover to preview movement</span><span className="touch-help">Tap a tile to preview, then tap again to move</span></div>}
- <div className="prediction" aria-live="polite">{reinforcing?<b>Place {choices[reserveIndex]?.name||roles[choices[reserveIndex]?.kind]?.name} on a teal tile. {choices[reserveIndex]?.relief?'Can attack on arrival.':'Move only this round.'}</b>:building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:prediction&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-prediction.loss}</b> {prediction.detail}</>:active?<b>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
- <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
+ <div className="prediction" aria-live="polite">{reinforcing?<b>Place {choices[reserveIndex]?.name||roles[choices[reserveIndex]?.kind]?.name} on a teal tile. {choices[reserveIndex]?.relief?'Can attack on arrival.':'Move only this round.'}</b>:building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:aimingAtWall?<b>Wall · One shot clears this tile.</b>:prediction&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-prediction.loss}</b> {prediction.detail}</>:active?<b>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
+ <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span>{walls.length?<span><Crosshair/> Attackable wall</span>:<span>Ruins · blocked</span>}<span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
  <RankKey/>
  </div>
  <aside aria-label="Unit orders">
@@ -494,6 +508,8 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <p>{active.towerMax?'Fixed position · Repair in town after battle.':movementAP(active)?`Move up to ${stride(b,active)} ${stride(b,active)===1?'tile':'tiles'} per AP on open ground.`:'No movement left this round.'}</p>
  <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'Sappers resist the ×1.5 charge. Spend 1 AP if available, then gain 1 movement AP immediately.'}</p>
  {!active.attacked&&(role(active)==='rider'||active.ap>=(role(active)==='battery'?2:1))&&<span>{targets.length?`${targets.length} ${targets.length===1?'enemy is':'enemies are'} in range. Select a marked enemy to preview damage.`:'No enemy in attack range from here.'}</span>}
+ {!!walls.length&&<span>Select a marked wall to clear it with this unit’s attack.</span>}
+ {!!b.walls.length&&(role(active)==='battery'||role(active)==='sapper')&&!canBreach(b,active)&&<span>Research Siegecraft to attack walls.</span>}
  {!active.towerMax&&role(active)==='line'&&active.ap===2&&!active.commandMove&&!active.attacked&&<span>Move for 1 AP to keep a shot. Moving for 2 AP leaves no shot.</span>}
  {role(active)==='battery'&&<span>Striped tiles are too close. The {active.perks?.includes('Close Support')?'3×3':'5×5'} blind spot includes diagonals.</span>}
  </>}
@@ -503,7 +519,11 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
 
  <p aria-live="polite">{ready.length?ready.length+' of '+ours.length+' units can still act.': 'All units are done. Choose End round when ready.'}</p>
  <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span><RankBadge name={rank(xpOf(u)).name}/>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
- <div className="research-tactics">{b.researchAbilities?.includes('siegecraft')&&<label>Breach target (or click a wall)<select aria-label="Breach target" value={breachWall} onChange={e=>setBreachWall(Number(e.target.value))}><option value={-1}>Choose wall</option>{b.walls.map(p=><option key={p} value={p}>Wall · column {p%columns+1}, row {Math.floor(p/columns)+1}</option>)}</select></label>}{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilityReason(b,key,active?.id,breachWall)||researchAbilities[key].description} disabled={!!researchAbilityReason(b,key,active?.id,breachWall)} onClick={()=>update(researchAbility(b,key,active?.id,breachWall))}>{researchAbilities[key].name} · once per battle</button>})}</div>
+ {!!tactics.length&&<div className="research-tactics">{tactics.map(key=>{
+   const reason=researchAbilityReason(b,key,active?.id)
+   return <button key={key} title={reason||researchAbilities[key].description} disabled={!!reason}
+     onClick={()=>update(researchAbility(b,key,active?.id))}>{researchAbilities[key].name} · once per battle</button>
+ })}</div>}
  {active&&<div className="order-buttons">
    {(active.holding||canAct(b,active))&&<button onClick={()=>hold(active)}>{active.holding?'Undo hold':'Hold position'}</button>}
    {nextSquad&&<button onClick={()=>selectSquad(nextSquad.id)}>Next unit</button>}

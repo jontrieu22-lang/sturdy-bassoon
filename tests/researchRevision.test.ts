@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest'
 import {initialState,serialize,deserialize,district,CAPITAL,world,tileById,distance} from '../src/game'
 import {startCombat} from '../src/deployment'
-import {exercise,damage,armorValue,buildCover,coverLevel,stride,researchAbility,researchAbilityReason} from '../src/battle'
+import {exercise,damage,armorValue,buildCover,coverLevel,stride,researchAbility,act,inRange,moveCosts,nextRound,simulateBattle,type Beat} from '../src/battle'
 import {learn} from './researchFixtures'
 import {technologies,refitCompany} from '../src/research'
 import {recoverTroops,strength} from '../src/realm'
@@ -11,7 +11,7 @@ function field(){
  const b=startCombat(exercise(initialState(42)).battle!)
  b.walls=[];b.cover=[];b.fullCover=[];b.hills=[];b.troughs=[];b.bonus=1
  b.squads=[{id:1,pos:22,hp:10,ap:2,enemy:false,role:'line'},{id:2,pos:23,hp:15,ap:2,enemy:false,role:'sapper'},{id:3,pos:26,hp:10,ap:2,enemy:true,role:'line'}]
- b.researchAbilities=['combined-arms','siegecraft','ai'];b.usedResearchAbilities=[]
+ b.doctrines=['siegecraft'];b.researchAbilities=['combined-arms','ai'];b.usedResearchAbilities=[]
  return b
 }
 it('armor reduces incoming damage rather than increasing tactical attack',()=>{
@@ -36,15 +36,91 @@ it('combined arms requires adjacent different roles and AI targets one unit with
  expect(ai.squads[0].ap).toBe(2);expect(ai.squads[1].ap).toBe(1);expect(ai.squads[0].attacked).toBe(true)
  expect(researchAbility(ai,'ai',2)).toBe(ai)
 })
-it('breaching requires a capable unit, range, AP and an explicitly selected wall',()=>{
- const b=field();b.walls=[99,24]
- expect(researchAbility(b,'siegecraft',1,24)).toBe(b)
- expect(researchAbility(b,'siegecraft',2,99)).toBe(b)
- expect(researchAbility(b,'siegecraft',2)).toBe(b)
- expect(researchAbilityReason(b,'siegecraft',2,24)).toBe('')
- const breached=researchAbility(b,'siegecraft',2,24)
- expect(breached.walls).toEqual([99]);expect(breached.squads[1].ap).toBe(0);expect(breached.squads[1].attacked).toBe(true)
- expect(researchAbility(breached,'siegecraft',2,99)).toBe(breached)
+it('lets a Sapper shoot a wall and immediately opens the tile to movement and fire',()=>{
+ const b=field(),[line,sapper,enemy]=b.squads
+ b.walls=[24,34];sapper.ap=1
+ const beats:Beat[]=[]
+ expect(inRange(b,line,enemy.pos)).toBe(false)
+ expect(moveCosts(b,sapper).has(24)).toBe(false)
+ expect(act(b,line.id,24)).toBe(b)
+ const n=act(b,sapper.id,24,beats)
+ expect(n.walls).toEqual([34])
+ expect(b.walls).toEqual([24,34])
+ expect(n.squads[1]).toMatchObject({pos:23,ap:0,attacked:true})
+ expect(n.squads[1].gains).toBeUndefined()
+ expect(beats).toMatchObject([{actor:2,path:[23,24],loss:0,wall:true}])
+ expect(beats[0].before.walls).toContain(24)
+ expect(inRange(n,line,enemy.pos)).toBe(true)
+ expect(moveCosts(n,{...n.squads[1],ap:2}).has(24)).toBe(true)
+ n.squads[1].ap=2
+ expect(act(n,2,34)).toBe(n)
+ const next=nextRound(n)
+ expect(act(next,2,34).walls).toEqual([])
+})
+it('uses the remaining AP after a move without granting kill rewards for a wall',()=>{
+ const b=field(),sapper=b.squads[1]
+ sapper.legend='Unstoppable';sapper.secondLegend='Chain Charge'
+ b.walls=[36]
+ const moved=act(b,2,34)
+ expect(moved.squads[1]).toMatchObject({pos:34,ap:1})
+ const hit=act(moved,2,36)
+ expect(hit.walls).toEqual([])
+ expect(hit.squads[1]).toMatchObject({pos:34,ap:0,attacked:true,chainReady:false})
+ expect(hit.squads[1].gains).toBeUndefined()
+})
+it('uses artillery range, high ground, the blind spot and AP for wall attacks',()=>{
+ const b=field(),gun=b.squads[1]
+ gun.role='battery'
+ b.walls=[24,25,29,30,47]
+ expect(act(b,2,25)).toBe(b)
+ expect(act(b,2,47)).toBe(b)
+ expect(act(b,2,30)).toBe(b)
+ gun.ap=1
+ expect(act(b,2,29)).toBe(b)
+ gun.ap=2
+ const n=act(b,2,29)
+ expect(n.walls).toEqual([24,25,30,47])
+ expect(n.squads[1]).toMatchObject({pos:23,attacked:true,ap:0})
+ expect(n.squads[2]).toEqual(b.squads[2])
+ b.hills=[23]
+ expect(act(b,2,30).walls).not.toContain(30)
+ gun.perks=['Close Support']
+ expect(act(b,2,25).walls).not.toContain(25)
+})
+it('requires Siegecraft outside practice and respects the firing line and combat phase',()=>{
+ const b=field()
+ b.walls=[24,25]
+ b.doctrines=[]
+ expect(act(b,2,24)).toBe(b)
+ b.practice=true
+ expect(act(b,2,24).walls).toEqual([25])
+ expect(act(b,2,25)).toBe(b)
+ for(const patch of [{deploying:true},{reinforcing:true},{autoResolved:true}]){
+   const paused={...b,...patch}
+   expect(act(paused,2,24)).toBe(paused)
+ }
+ b.squads[1].holding=true
+ expect(act(b,2,24)).toBe(b)
+ b.squads[1].holding=false
+ b.squads[1].ap=0;b.squads[1].commandMove=true
+ expect(act(b,2,24)).toBe(b)
+})
+it('allows two units to clear different tiles even in a saved battle with the old Siegecraft button',()=>{
+ const b=field()
+ b.doctrines=[];b.researchAbilities=['siegecraft'];b.usedResearchAbilities=['siegecraft']
+ b.squads[0].role='battery'
+ b.walls=[24,27]
+ const first=act(b,2,24)
+ expect(act(first,1,27).walls).toEqual([])
+})
+it('can open a blocked firing lane on auto-resolve without spending shots on unrelated walls',()=>{
+ const b=field()
+ b.squads[0].ap=0
+ b.squads[1].ap=1
+ b.walls=[24,34]
+ const n=simulateBattle(b)
+ expect(n.walls).not.toContain(24)
+ expect(n.walls).toContain(34)
 })
 it('Sapper training builds full cover once per activation',()=>{
  const b=field();b.doctrines=['fortifications']

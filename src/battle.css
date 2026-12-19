@@ -49,6 +49,7 @@
 .piece.sapper{background-image:url('./art/sappers.webp');background-size:200% 96%;background-position:left center}
 .piece.red-sapper{background-position:right center}
 .barrier>.piece{inset:3% 4% 6%}
+.barrier .wall-target{position:absolute;right:4%;bottom:4%;width:42%;height:42%;padding:2px;border-radius:50%;background:#541c10;color:#ffdfae;pointer-events:none}
 .barricade{position:absolute;inset:5% 7% 13%}
 .barricade.occupied{inset:38% 0 3% 36%}
 .square .counter{container-type:inline-size;position:absolute;inset:0;pointer-events:none;--team:#6bc9ff;--cloth:#133757}

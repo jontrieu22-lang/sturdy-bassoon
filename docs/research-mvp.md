@@ -49,7 +49,7 @@ After your first breakthrough, select a specialization to preview its projects a
 | Professional Armies | Draw | Cadet Academies | 60 | Assign a Marshal to one company for +20% strength. Recruits now start Seasoned at 25 XP. |
 | Field Artillery | Draw | Cadet Academies + Metallurgy | 90 | Recruit Arc artillery units with indirect fire. |
 | Combined Arms | Draw | Professional Armies | 120 | Once per battle, restore 1 AP to units beside a different friendly unit type. |
-| Siegecraft | Draw | Field Artillery | 130 | A selected Sapper or artillery unit spends 2 AP to breach a chosen wall within 3 tiles, once per battle. |
+| Siegecraft | Draw | Field Artillery | 130 | Sappers and Arc artillery can attack walls at their normal range. One shot clears a tile and opens a firing lane. |
 | Field Medicine | Draw | Cadet Academies | 60 | Double base healing for wounded units at friendly settlements. |
 | Mechanized Cavalry Corps | Joint | Mechanical Cavalry + Professional Armies | 105 | Companies made only of Couriers gain 2 extra march AP per turn. |
 
