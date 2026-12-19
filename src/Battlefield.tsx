@@ -1,4 +1,4 @@
-import {RankBadge} from './RankBadge'
+import {RankBadge,RankKey} from './RankBadge'
 import {AutomatonPiece,AutomataRoster} from './AutomataRoster'
 import type {Automaton} from './automata'
 import {Piece} from './Piece'
@@ -8,7 +8,7 @@ import {AutoResolvePreview,FinishBattleDialog} from './AutoResolvePreview'
 import {deploymentWidth,canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage,openLayouts,differentLayout,terrainNotes,type OpenLayout} from './battleMap'
 import {kinds,companyUnits,unitLabel} from './roster'
-import {buildsFullCover,claimPathfinder,barrageTargets,apAfterMove,movementAP,commandTargets,grantMove,practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,squadName,renameSquad,isVeteran,toggleHold,canAct,practiceMap,chooseDemoRoster,researchAbilityReason,researchAbilities,researchAbility} from './battle'
+import {minimumRange,overclock,buildsFullCover,claimPathfinder,barrageTargets,apAfterMove,movementAP,commandTargets,grantMove,practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,squadName,renameSquad,isVeteran,toggleHold,canAct,practiceMap,chooseDemoRoster,researchAbilityReason,researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useLayoutEffect,useRef,useState} from 'react'
@@ -30,7 +30,8 @@ function terrain(b:Battle,i:number,u?:Squad){
 
 function attackAvailability(u:Squad,ap=u.ap){
  if(u.arrived&&u.attacked)return 'Reinforcement · Attack next round.'
- if(u.built)return 'Cover built. Attack spent this round.'
+ if(u.chainReady)return 'Chain Charge · One more strike at half damage.'
+ if(u.built&&u.attacked)return 'Cover built. Attack spent this round.'
  if(u.attacked&&ap>0)return role(u)==='rider'?'Ride back · Move again this turn. No second strike.':'Movement only. Attack spent.'
  if(u.attacked)return 'Attack already used this round.'
  if(role(u)==='rider')return 'One adjacent strike available, even at 0 AP.'
@@ -54,8 +55,8 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
    panel.current?.focus({preventScroll:true})
    panel.current?.scrollIntoView({block:'nearest'})
  },[target.pos])
- const {charge,ambush,hunter,screenText,ignoresCover,base,multiplier,condition,power,counter,screen,screenLoss,sharpshooter,veteran,standard,drop,cover,coverChange,fort,armor,loss}=forecast(battle,attacker,target)
- const moveBonus=Number(role(attacker)==='rider')+Number(!attacker.firstAttackSpent&&attacker.perks?.includes('Skirmisher'))+2*Number(hasLegend(attacker,'Unstoppable')&&loss===target.hp)
+ const {crossfire,classBonus,charge,ambush,hunter,screenText,ignoresCover,base,multiplier,condition,power,counter,screen,screenLoss,sharpshooter,veteran,standard,drop,cover,coverChange,fort,armor,loss}=forecast(battle,attacker,target)
+ const moveBonus=Number(!attacker.moved&&hasLegend(attacker,'Quickstep'))+Number(role(attacker)==='rider')+Number(!attacker.firstAttackSpent&&attacker.perks?.includes('Skirmisher'))+2*Number(hasLegend(attacker,'Unstoppable')&&loss===target.hp)
  const adjusted=power-screenLoss-drop-cover-fort-armor
  return <div ref={panel} className={'attack-preview '+(below?'below':'above')} role="group" tabIndex={-1} aria-label="Attack preview"
   style={{left:'clamp(0px, calc('+center+'% - 112px), 100% - 224px)',
@@ -64,17 +65,21 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
   <div>Enemy HP <b>{target.hp} → {target.hp-loss}</b></div>
   {screen!==undefined&&<div className="screen-note">{screenText}</div>}
   {coverChange&&<div>After impact · <b>{coverChange}</b></div>}
+  {hasLegend(attacker,'Chain Charge')&&!attacker.chainUsed&&loss===target.hp&&<div>Chain Charge · Strike again at half damage</div>}
   {moveBonus>0&&<div>+{moveBonus} movement AP after striking</div>}
   <details>
   <summary>Damage breakdown</summary>
   <dl className="damage-rows">
    <div><dt>Base damage</dt><dd>{base}</dd></div>
    {multiplier>1&&<div><dt>Cavalry bonus</dt><dd>{base} × 1.5 = {Math.round(base*multiplier)}</dd></div>}
-   {condition<1&&<div><dt>Wounded</dt><dd>{Math.round(condition*100)}% → {power-veteran-standard-counter-charge-ambush-hunter}</dd></div>}
+   {condition<1&&<div><dt>Wounded</dt><dd>{Math.round(condition*100)}% → {power-veteran-standard-counter-charge-ambush-hunter-crossfire-Number(!!classBonus)}</dd></div>}
    {role(attacker)==='rider'&&role(target)==='sapper'&&<div><dt>Charge resisted</dt><dd>No bonus</dd></div>}
    {!!veteran&&<div><dt>Veteran</dt><dd>+1</dd></div>}
    {!!charge&&<div><dt>Veteran II charge</dt><dd>+1</dd></div>}
    {!!ambush&&<div><dt>Ambusher</dt><dd>+2</dd></div>}
+   {!!crossfire&&<div><dt>Crossfire</dt><dd>+1</dd></div>}
+   {classBonus&&<div><dt>{classBonus}</dt><dd>+1</dd></div>}
+   {attacker.chainReady&&<div><dt>Chain Charge</dt><dd>Half damage</dd></div>}
    {!!hunter&&<div><dt>Hunter</dt><dd>+1</dd></div>}
    {ignoresCover&&<div><dt>Sharpshooter</dt><dd>Half cover ignored</dd></div>}
    {!!standard&&<div><dt>Legendary standard</dt><dd>+1</dd></div>}
@@ -85,7 +90,7 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
    {!!cover&&<div><dt>{cover===2?'Full':'Half'} cover</dt><dd>−{cover}</dd></div>}
    {!!fort&&<div><dt>City defense</dt><dd>−1</dd></div>}
    {adjusted<1&&<div><dt>Minimum damage</dt><dd>1</dd></div>}
-   {adjusted>target.hp&&<div><dt>Limited by remaining HP</dt><dd>{target.hp}</dd></div>}
+   {(attacker.chainReady?Math.ceil(adjusted/2):adjusted)>target.hp&&<div><dt>Limited by remaining HP</dt><dd>{target.hp}</dd></div>}
    <div className="damage-total"><dt>Final damage</dt><dd>{loss}</dd></div>
   </dl>
   </details>
@@ -107,7 +112,7 @@ function Experience({unit}:{unit:Squad}){
    {xp>=75&&<div>Veteran II · {role(unit)==='rider'?'+1 damage at 0 AP':'Full damage at base maximum range'}</div>}
    {unit.specialty&&<div>{unit.specialty} · {specialties[unit.specialty]}</div>}
    {unit.perks?.map(p=><div key={p}>{p} · {perks[p]}</div>)}
-   {[legend,unit.secondLegend].map(key=>key&&<div key={key} className="legend-info"><b>{key}</b> · {legendaryPerks[key]}
+   {[legend,unit.secondLegend,...(unit.additionalLegends??[])].map(key=>key&&<div key={key} className="legend-info"><b>★ {key}</b> · {legendaryPerks[key]}
      {key==='Field Commander'&&unit.commandUsed&&' Recharging.'}
      {((key==='Last Stand'&&unit.standUsed)||(key==='Thunderous Barrage'&&unit.barrageUsed)||(key==='Juggernaut'&&unit.shieldUsed))&&' Used this battle.'}</div>)}
  </div>
@@ -331,7 +336,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <div className="field">
  <div className="balance"><span>{b.defending?b.name:'Ironhaven'} · {ours.length-towerCount}/{fieldLimit(b)} deployed{towerCount>0&&' + '+towerCount+' tower'+(towerCount===1?'':'s')} {b.reserve>0&&'('+(unitsLeft(b)-ours.length)+' reserve)'}</span><span>{b.automata?'Automata':b.name==='Scout'?'Scout':b.force?'Field force':b.city?'Empire':'Village'} · {unitLabel(unitsLeft(b,true))} {b.reinforcements>0&&'('+Math.ceil(b.reinforcements/5)+' reserve)'}</span></div>
  <div className="battle-perk">{b.practice?'Practice · Standard AP for both sides':advantage(b.fortified??b.city,b.defending,b.round)}</div>
- {building&&<div className="build-hint">Choose your tile or an adjacent tile. + builds {instantCover?'full':'half'} cover. ↑ upgrades to full. Uses your attack. {buildButton}</div>}
+ {building&&<div className="build-hint">Choose your tile or an adjacent tile. + builds {instantCover?'full':'half'} cover. ↑ upgrades to full. {active?.perks?.includes('Rapid Construction')?'Keeps your attack.':'Uses your attack.'} {buildButton}</div>}
  <div className="training-board" data-tour={tour} data-dock={tour==='unit'&&student&&student.pos%columns>=4||undefined}>
  <div className="gridfield" inert={sampleArtillery} data-district={b.layout} ref={board}
   onPointerLeave={()=>{if(!touch.current){showOrders(false);point(-1)}}}
@@ -344,17 +349,17 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    const moveOnly=!!active&&cost!==undefined&&(active.attacked||apAfterMove(active,cost)<attackCost)
    const buildHere=building&&active&&canBuild(b,active,i)
    const full=coverLevel(b,i)===2
-   const tooClose=!deploying&&active&&role(active)==='battery'&&i!==active.pos&&artilleryDeadZone(active.pos,i)
+   const tooClose=!deploying&&active&&role(active)==='battery'&&i!==active.pos&&artilleryDeadZone(active.pos,i,active)
    const zone=!sampleArtillery&&!building&&!deploying&&active&&inRange(b,active,i)
    const hit=active&&u?.enemy&&zone?forecast(b,active,u).loss:0
    const name=String.fromCharCode(65+i%columns)+(1+Math.floor(i/columns))
-   const promotion=u&&isVeteran(u)?rank(xpOf(u)).name:undefined
+   const promotion=u&&!u.enemy&&!u.towerMax?rank(xpOf(u)).name:undefined
    const hill=b.hills.includes(i),trough=b.troughs.includes(i)
    const effect=terrain(b,i,u??active)
    const Icon=full?Shield:cover?ShieldHalf:hill?Mountain:Waves
    const action=buildHere?(cover?'Upgrade to full cover':instantCover?'Build full cover':'Build half cover'):deployTile&&!u?'Deploy selected unit':hit?'Preview attack · '+hit+' HP lost':moves.has(i)&&active?movePreview(active,moves.get(i)!):wall?'Blocked':u?(u.enemy?'Enemy':'Select')+' '+squadName(u)+' · '+u.hp+' HP':'Out of reach'
    const spot=tour==='deploy'?deployTile:tour==='unit'?i===student?.pos:tour==='move'?moves.has(i)||i===active?.pos:
-     tour==='attack'?zone||i===active?.pos||!!u?.enemy:tour==='artillery'&&artilleryDeadZone(artilleryOrigin,i)
+     tour==='attack'?zone||i===active?.pos||!!u?.enemy:tour==='artillery'&&artilleryDeadZone(artilleryOrigin,i,battery)
    return <button key={i} data-screen={prediction?.screen===i||undefined} data-spot={spot||undefined} data-cost={cost} data-move-only={moveOnly||undefined} disabled={reinforcing?!deployTile:wall&&b.researchAbilities?.includes('siegecraft')&&!deploying&&!outcome?false:building?!buildHere:deploying?!deployTile:!!outcome||(!moves.has(i)&&!hit&&(!u||u.enemy))}
     onPointerDown={e=>{touch.current=e.pointerType==='touch'}}
     onPointerEnter={e=>{
@@ -431,8 +436,9 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
    skip={endTour} advance={advanceTour}/>}
  </div>
  {!reinforcing&&!deploying&&!beat&&<div className="board-help">Hover or tap the selected unit for orders · <span className="mouse-help">Hover to preview movement</span><span className="touch-help">Tap a tile to preview, then tap again to move</span></div>}
- <div className="prediction" aria-live="polite">{reinforcing?<b>Place {choices[reserveIndex]?.name||roles[choices[reserveIndex]?.kind]?.name} on a teal tile. {choices[reserveIndex]?.relief?'Relief Force · Can attack now.':'Move only this round.'}</b>:building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:prediction&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-prediction.loss}</b> {prediction.detail}</>:active?<b>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
- <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span>{b.squads.some(isVeteran)&&<span><RankBadge name="Veteran"/>Veteran <RankBadge name="Elite"/>Elite <RankBadge name="Legendary"/>Legendary <RankBadge name="Immortal"/>Immortal</span>}<span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
+ <div className="prediction" aria-live="polite">{reinforcing?<b>Place {choices[reserveIndex]?.name||roles[choices[reserveIndex]?.kind]?.name} on a teal tile. {choices[reserveIndex]?.relief?'Can attack on arrival.':'Move only this round.'}</b>:building?<b>Sandbags · Half cover −1 · Full cover −2</b>:deploying?<b>Select a unit, then a highlighted tile · Free placement</b>:beat?<b>{caption}</b>:active?.holding?<b>Holding position · Undo hold to use this unit again.</b>:active&&!target&&moves.has(hover)?<><b>{movePreview(active,moves.get(hover)!)}</b><span>{terrain(b,hover,active)||'Open ground'}{!active.attacked&&' · Attack still needs a target in range.'}</span></>:prediction&&preview?<><b>{squadName(preview)} · Enemy HP {preview.hp} → {preview.hp-prediction.loss}</b> {prediction.detail}</>:active?<b>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left · {attackAvailability(active)}</b>:<span>Select a blue unit to see its orders.</span>}</div>
+ <div className="fieldkey"><span>1 mark = 1 AP</span><span>● Can still attack</span><span>◇ Move only</span><span>Gold · attack range</span><span>Red −3 · enemy loses 3 HP</span><span>Bars · health</span><span>Ruins · blocked</span><span><ShieldHalf/> Half cover −1</span><span><Shield/> Full cover −2</span><span><Mountain/> Hill +1 ranged reach</span><span><Waves/> {active?.perks?.includes('Pathfinder')?'Pathfinder · no trough penalty':'Trough +1 AP to enter'}</span></div>
+ <RankKey/>
  </div>
  <aside aria-label="Unit orders">
  {!reinforcing&&!beat&&!outcome&&<>
@@ -442,9 +448,9 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  {reinforcing?<div className="deployment">
  <small>RESERVES · {fieldLimit(b)-ours.length+towerCount} OPEN</small>
  <h2>Choose reinforcements</h2>
- <p>Select a reserve, then a teal tile. New arrivals can move now and attack next round. Relief Force can attack immediately.</p>
+ <p>Select a reserve, then a teal tile. New arrivals can move now and attack next round. Veteran II and higher can attack immediately.</p>
  <div className="squadlist">{choices.map((u,i)=><button key={i} aria-pressed={reserveIndex===i} onClick={()=>setReserveIndex(i)}>
- <span>{u.name||roles[u.kind].name} · {u.hp} HP{u.relief&&" · Relief Force"}</span><span>{roles[u.kind].name} · {u.xp} XP</span></button>)}</div>
+ <span><RankBadge name={rank(u.xp).name}/>{u.name||roles[u.kind].name} · {u.hp} HP{u.relief&&" · Can attack now"}</span><span>{roles[u.kind].name} · {u.xp} XP</span></button>)}</div>
  <button className="advance" disabled={!ours.length} onClick={()=>{setReserveIndex(0);update(skipReserves(b))}}>Finish reinforcements</button>
  </div>:deploying?<div className="deployment">
  <small>DEPLOYMENT · A–{String.fromCharCode(64+deploymentWidth(b,active))}</small>
@@ -458,7 +464,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <div className="formations">{formations.map(shape=><button key={shape} onClick={()=>update(formation(b,shape))}>{shape}</button>)}</div>
  {active&&<p>{squadName(active)} · {spec?.name} {isVeteran(active)&&<button onClick={()=>editName(active)}>Rename</button>}</p>}
  {active&&!active.towerMax&&<Experience unit={active}/>}
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{u.towerMax?'Fixed · Range 5':roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={active?.id===u.id} onClick={()=>selectSquad(u.id)}><span><RankBadge name={rank(xpOf(u)).name}/>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{u.towerMax?'Fixed · Range 5':roles[role(u)].name} · {!u.ap&&canAct(b,u)?'Strike':u.ap+' AP'}</span></button>)}</div>
  {active&&!active.towerMax&&choices.length>0&&<label>Swap {squadName(active)} with a reserve
  <select className="reserve-swap" value="" onChange={e=>{
    const next=swapReserve(b,active.id,Number(e.target.value))
@@ -472,6 +478,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <h2>{spec?.name??'Orders complete'}</h2>
  {active&&spec&&<>
  {!active.towerMax&&<Experience unit={active}/>}
+ {hasLegend(active,'Overclock')&&!active.overclockUsed&&<button disabled={active.hp<=2||active.attacked||active.holding} onClick={()=>update(overclock(b,active.id))}>Overclock · −2 HP for +2 AP</button>}
  {active.perks?.includes('Pathfinder')&&!active.pathfinderUsed&&<button disabled={active.holding||active.commandMove} onClick={()=>update(claimPathfinder(b,active.id))}>Pathfinder · +1 movement AP once</button>}
  {hasLegend(active,'Overwatch')&&!active.attacked&&(active.holding||canAct(b,active))&&<p>{active.holding?'Overwatch ready':'Hold position to arm Overwatch'}</p>}
  {active.perks?.includes('Entrenched')&&!active.moved&&<p>Entrenched · Stay here for half cover.</p>}
@@ -480,7 +487,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
      update(grantMove(b,active.id,ally.id));selectSquad(ally.id)
    }}>Give {squadName(ally)} +1 movement AP</button>):<p>Move next to an available ally to give an order.</p>}
  </div>}
- {buildButton&&<div className="sandbag-orders">{buildButton}<p>Build or upgrade cover instead of attacking. Use your tile or an adjacent flat tile.</p></div>}
+ {buildButton&&<div className="sandbag-orders">{buildButton}<p>{active.perks?.includes('Rapid Construction')?'Build once and keep your attack.':'Build or upgrade cover instead of attacking.'} Use your tile or an adjacent flat tile.</p></div>}
  <div className="order-status" aria-live="polite">
  {active.holding?<><strong>Holding position</strong><p>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left. Undo hold to resume orders this round.</p></>:<>
  <strong>{active.ap} AP{active.commandMove&&' + 1 movement AP'} left</strong>
@@ -488,14 +495,14 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'Sappers resist the ×1.5 charge. Spend 1 AP if available, then gain 1 movement AP immediately.'}</p>
  {!active.attacked&&(role(active)==='rider'||active.ap>=(role(active)==='battery'?2:1))&&<span>{targets.length?`${targets.length} ${targets.length===1?'enemy is':'enemies are'} in range. Select a marked enemy to preview damage.`:'No enemy in attack range from here.'}</span>}
  {!active.towerMax&&role(active)==='line'&&active.ap===2&&!active.commandMove&&!active.attacked&&<span>Move for 1 AP to keep a shot. Moving for 2 AP leaves no shot.</span>}
- {role(active)==='battery'&&<span>Striped tiles are too close. The 5×5 blind spot includes diagonals.</span>}
+ {role(active)==='battery'&&<span>Striped tiles are too close. The {active.perks?.includes('Close Support')?'3×3':'5×5'} blind spot includes diagonals.</span>}
  </>}
  </div>
- <div className="stats">Attack range: {spec.min===spec.max?spec.max:spec.min+'–'+maxRange(b,active)} {maxRange(b,active)===1?'tile':'tiles'}<br/>{active.hp}/{unitMax(active)} HP{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
+ <div className="stats">Attack range: {spec.min===spec.max?spec.max:minimumRange(active)+'–'+maxRange(b,active)} {maxRange(b,active)===1?'tile':'tiles'}<br/>{active.hp}/{unitMax(active)} HP{terrain(b,active.pos)&&<div>{terrain(b,active.pos,active)}</div>}</div>
  </>}
 
  <p aria-live="polite">{ready.length?ready.length+' of '+ours.length+' units can still act.': 'All units are done. Choose End round when ready.'}</p>
- <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
+ <div className="squadlist">{ours.map(u=><button key={u.id} aria-pressed={u.id===active?.id} onClick={()=>selectSquad(u.id)}><span><RankBadge name={rank(xpOf(u)).name}/>{b.defending&&!u.towerMax&&((u.source??0)<-1?'Watchtower · ':u.source===-1?'Militia · ':u.source?'Co. '+u.source+' · ':'Reserve · ')}{squadName(u)} · {u.hp}/{unitMax(u)} HP</span> <span>{roles[role(u)].name} · {u.holding?'Holding':!u.ap?canAct(b,u)?'Strike':'Done':u.ap+' AP'+(u.commandMove?' + 1 move':'')+' left'}</span></button>)}</div>
  <div className="research-tactics">{b.researchAbilities?.includes('siegecraft')&&<label>Breach target (or click a wall)<select aria-label="Breach target" value={breachWall} onChange={e=>setBreachWall(Number(e.target.value))}><option value={-1}>Choose wall</option>{b.walls.map(p=><option key={p} value={p}>Wall · column {p%columns+1}, row {Math.floor(p/columns)+1}</option>)}</select></label>}{(b.researchAbilities??[]).filter(id=>id in researchAbilities).map(id=>{const key=id as keyof typeof researchAbilities;return <button key={key} title={researchAbilityReason(b,key,active?.id,breachWall)||researchAbilities[key].description} disabled={!!researchAbilityReason(b,key,active?.id,breachWall)} onClick={()=>update(researchAbility(b,key,active?.id,breachWall))}>{researchAbilities[key].name} · once per battle</button>})}</div>
  {active&&<div className="order-buttons">
    {(active.holding||canAct(b,active))&&<button onClick={()=>hold(active)}>{active.holding?'Undo hold':'Hold position'}</button>}

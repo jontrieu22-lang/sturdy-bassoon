@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest'
-import {claimPathfinder,reinforce,withdrawUnit,toggleHold,act,grantMove,inRange,maxRange,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
-import {graduate,nextReward,serviceRecord,xpOf} from '../src/experience'
+import {armorValue,overclock,claimPathfinder,reinforce,withdrawUnit,toggleHold,act,grantMove,inRange,maxRange,moveCosts,route,buildCover,chooseDemoRoster,continuePractice,exercise,forecast,nextRound,resolveBattle,stride,unitMax} from '../src/battle'
+import {hasLegend,applyPick,promotionOffer,goldCount,isGold,exclusiveRole,learned,type Promotion,type Decision,eligibleLegends,fitsRole,graduate,nextReward,serviceRecord,xpOf} from '../src/experience'
 import {canPlace,place,startCombat} from '../src/deployment'
 import {deserialize,initialState,serialize} from '../src/game'
 import {companyUnits} from '../src/roster'
@@ -48,7 +48,7 @@ it('applies rank rewards only on exit and blocks missing names and specializatio
  state.battle=act(b,first.id,enemy.pos)
  expect(forecast(state.battle,state.battle.squads[0],enemy).veteran).toBe(0)
  expect(resolveBattle(state,'Retreat')).toBe(state)
- const choices={ [first.id]:{nickname:'  Riveters  '},[second.id]:{specialty:'Scout' as const} }
+ const choices={ [first.id]:{nickname:'  Riveters  ',picks:{50:'keep' as const}},[second.id]:{specialty:'Scout' as const} }
  expect(graduate(state.battle,false,{...choices,[first.id]:{nickname:'   '}})).toBeUndefined()
  const retreated=deserialize(serialize(resolveBattle(state,'Retreat',choices)))
  const units=companyUnits(retreated.realm.armies[0])
@@ -62,16 +62,19 @@ it('carries promotions into fresh practice maps and resets action and contributi
  a.xp=[23];a.gains={Hit:2};a.attacked=true
  c.xp=[99];c.nickname='Masons';c.gains={Construction:2}
  d.xp=[198];d.nickname='Rooks';d.specialty='Sentinel';d.gains={Hit:2}
- const next=continuePractice(state,{[c.id]:{specialty:'Scout'},[d.id]:{legend:'Standard Bearer',picks:{150:'Courier'}}},43).battle!
+ const perk=promotionOffer(b,d,150).first.find(k=>!isGold(k))!
+ const legend=promotionOffer(b,applyPick(b,d,150,{key:perk})!,200).first.find(isGold)!
+ const next=continuePractice(state,{[a.id]:{picks:{25:'keep'}},[c.id]:{specialty:'Scout',picks:{100:'keep'}},[d.id]:{picks:{150:{key:perk},200:{key:legend}}}},43).battle!
  const [line,sapper,rider]=next.squads
  expect(unitMax(line)).toBe(11)
  expect(line.hp).toBe(11)
  expect(line.gains).toBeUndefined()
  expect(line.attacked).toBeFalsy()
  expect(stride(next,sapper)).toBe(3)
- expect(rider.perks).toEqual(['Courier'])
+ expect(rider.perks).toEqual([perk])
+ expect(rider.legend).toBe(legend)
  expect(xpOf(rider)).toBe(200)
- rider.pos=55;line.pos=56
+ rider.legend='Standard Bearer';rider.pos=55;line.pos=56
  const enemy=next.squads.find(u=>u.enemy)!
  expect(forecast(next,line,enemy).standard).toBe(1)
  expect(forecast(next,enemy,rider).armor).toBe(1)
@@ -88,20 +91,25 @@ it('migrates legacy victories once for armies and current battles',()=>{
  expect(restored.realm.armies[0].experience?.[0]).toBe(100)
  expect(restored.battle!.squads[0]).toMatchObject({hp:11,xp:Array(5).fill(50)})
 })
-it('offers missed perks to existing Elites, caps choices and keeps them through campaign saves',()=>{
+it('offers missed perks to existing Elites, rejects repeats and keeps them through campaign saves',()=>{
  const {state,b,first,enemy}=arena()
  first.xp=[450];first.nickname='Fox';first.specialty='Sentinel'
- const picks={150:'Courier',250:'Mentor',350:'Pathfinder'} as const
- expect(serviceRecord(b,first).perkDue).toEqual([150,250,350])
- expect(graduate(b,false,{[first.id]:{picks:{150:'Courier'}}})).toBeUndefined()
- expect(graduate(b,false,{[first.id]:{picks:{...picks,350:'Courier'}}})).toBeUndefined()
- const decisions={[first.id]:{legend:'Master Tactician' as const,picks,specialty:'Scout' as const}}
+ const perk=promotionOffer(b,first,150).first.find(k=>!isGold(k))!
+ const after=applyPick(b,first,150,{key:perk})!
+ const legend=promotionOffer(b,after,200).first.find(isGold)!
+ const next=applyPick(b,after,200,{key:legend})!
+ const second=promotionOffer(b,next,250).first.find(k=>!isGold(k))!
+ const picks={150:{key:perk},200:{key:legend},250:{key:second}}
+ expect(serviceRecord(b,first).perkDue).toEqual([150,200,250])
+ expect(graduate(b,false,{[first.id]:{picks:{150:{key:perk}}}})).toBeUndefined()
+ expect(graduate(b,false,{[first.id]:{picks:{...picks,250:{key:perk}}}})).toBeUndefined()
+ const decisions={[first.id]:{picks,specialty:'Scout' as const}}
  const unit=graduate(b,false,decisions)![0]
  expect(nextReward(unit)?.xp).toBe(500)
  expect(unitMax(unit)).toBe(12)
  expect(forecast(b,enemy,unit).armor).toBe(1)
  const saved=deserialize(serialize(resolveBattle(state,'Retreat',decisions)))
- expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({specialty:'Sentinel',legend:'Master Tactician',perks:Object.values(picks)})
+ expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({specialty:'Sentinel',legend,perks:[perk,second]})
 })
 it('allows Courier transit but never occupation, with Pathfinder waiving only the trough cost',()=>{
  const {b,first,second,enemy}=arena()
@@ -142,19 +150,19 @@ it('grants Mentor XP once on victory to allies below Elite and shows the next re
  second.xp=[100]
  expect(serviceRecord(b,second).earned).toBe(5)
 })
-it('requires exactly one Legendary choice at 200, independent of the Elite perks',()=>{
+it('offers one gold at 200 and never grants a free standard after a regular pick',()=>{
  const {b,first,second,enemy}=arena()
  Object.assign(first,{xp:[198],gains:{Hit:2},nickname:'Old Guard',specialty:'Scout',perks:['Courier']})
  expect(graduate(b,false,{})).toBeUndefined()
- expect(graduate(b,false,{[first.id]:{legend:'Courier' as never}})).toBeUndefined()
- expect(forecast(b,second,enemy).standard).toBe(0)
- const unit=graduate(b,false,{[first.id]:{legend:'Last Stand'}})![0]
+ const hand=promotionOffer(b,first,200).first
+ expect(hand.filter(isGold)).toHaveLength(1)
+ const key=hand.find(k=>!isGold(k))!
+ const unit=graduate(b,false,{[first.id]:{picks:{200:{key}}}})![0]
  b.squads[0]=unit
  expect(forecast(b,second,enemy).standard).toBe(0)
- expect(graduate(b,false,{[unit.id]:{legend:'Standard Bearer'}})![0].legend).toBe('Last Stand')
- delete unit.legend
+ delete unit.reviewedXP
  expect(forecast(b,second,enemy).standard).toBe(1)
- expect(serviceRecord(b,unit).legendDue).toBe(true)
+ expect(serviceRecord(b,unit).perkDue).toEqual([200])
 })
 it('grants movement only once in a round, without restoring attacks or spending normal AP first',()=>{
  const {b,first,second,enemy}=arena()
@@ -230,22 +238,22 @@ it.each([['line',4],['sapper',3],['battery',6]] as const)('extends %s range by o
 it('only allows ranged Legends to choose Eagle Eye',()=>{
  const {b,first}=arena()
  first.xp=[200];first.nickname='Owls';first.perks=['Courier'];first.specialty='Scout'
- const picks={[first.id]:{legend:'Eagle Eye' as const}}
+ const picks={[first.id]:{picks:{200:{key:'Eagle Eye' as const}}}}
  first.role='rider'
  expect(graduate(b,false,picks)).toBeUndefined()
  expect(maxRange(b,{...first,legend:'Eagle Eye'})).toBe(1)
  first.role='line'
- expect(graduate(b,false,picks)?.[0].legend).toBe('Eagle Eye')
+ expect(eligibleLegends(first)).toContain('Eagle Eye')
 })
 it('offers Sharpshooter only to Legendary ranged units',()=>{
  const {b,first}=arena()
  first.nickname='Lanterns';first.specialty='Scout';first.perks=['Mentor'];first.xp=[200]
- const choices={[first.id]:{legend:'Sharpshooter' as const}}
+ const choices={[first.id]:{picks:{200:{key:'Sharpshooter' as const}}}}
  first.role='rider'
  expect(graduate(b,false,choices)).toBeUndefined()
  for(const role of ['line','sapper','battery'] as const){
    first.role=role
-   expect(graduate(b,false,choices)?.[0].legend).toBe('Sharpshooter')
+   expect(eligibleLegends(first)).toContain('Sharpshooter')
  }
 })
 
@@ -268,13 +276,14 @@ it('requires a distinct legal second legend at 500 and preserves both across sav
  Object.assign(first,{xp:[497],nickname:'Storm',specialty:'Scout',legend:'Eagle Eye',perks:['Hunter','Guardian','Mentor'],gains:{Hit:3}})
  expect(graduate(b,false,{})).toBeUndefined()
  for(const secondLegend of ['Eagle Eye','Juggernaut','Unstoppable','Thunderous Barrage','Fortress Engineer'] as const)
-   expect(graduate(b,false,{[first.id]:{secondLegend}})).toBeUndefined()
- const decisions={[first.id]:{secondLegend:'Overwatch' as const}}
+   expect(graduate(b,false,{[first.id]:{picks:{500:{key:secondLegend}}}})).toBeUndefined()
+ const secondLegend=promotionOffer(b,first,500).first[0]
+ const decisions={[first.id]:{picks:{500:{key:secondLegend}}}}
  const unit=graduate(b,false,decisions)![0]
  expect(nextReward(unit)).toBeUndefined()
  expect(maxRange(b,unit)).toBe(5)
  const saved=deserialize(serialize(resolveBattle(state,'Retreat',decisions)))
- expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({legend:'Eagle Eye',secondLegend:'Overwatch',xp:500,max:12})
+ expect(companyUnits(saved.realm.armies[0])[0]).toMatchObject({legend:'Eagle Eye',secondLegend,xp:500,max:12,perks:['Hunter','Guardian','Mentor']})
 })
 it('Vanguard and Pathfinder grant movement only, and Courier discounts the first friendly tile',()=>{
  const {b,first,enemy}=arena()
@@ -368,4 +377,165 @@ it('refreshes Field Commander every other round',()=>{
  expect(grantMove(once,first.id,second.id)).toBe(once)
  const twice=nextRound(once)
  expect(grantMove(twice,first.id,second.id)).not.toBe(twice)
+})
+
+it('matches every probability boundary and guarantees the same rarity on reroll',()=>{
+ for(const [level,percent] of [[25,2],[50,5],[75,10],[100,20],[150,40]] as const){
+   expect(Array.from({length:100},(_,i)=>goldCount(level,(i+.5)/100)).filter(Boolean)).toHaveLength(percent)
+ }
+ const {b,first}=arena()
+ for(const role of ['line','sapper','battery','rider','walker','guard'] as const){
+   const u={...first,role,perks:['Guardian','Vanguard'] as typeof first.perks}
+   for(const level of [25,50,75,100,150,200,250,350,500] as const){
+     const {first:hand,other}=promotionOffer(b,u,level)
+     expect(other.filter(isGold)).toHaveLength(hand.filter(isGold).length)
+     for(const cards of [hand,other]){
+       expect(new Set(cards).size).toBe(3)
+       expect(cards.some(k=>fitsRole(u,k))).toBe(true)
+       expect(cards.every(k=>!learned(u).includes(k)&&(!exclusiveRole(k)||exclusiveRole(k)===role))).toBe(true)
+       if(level>=200)expect(cards.filter(isGold)).toHaveLength(level===200?1:level===250?2:3)
+     }
+   }
+ }
+})
+it('preserves offers after reload and rejects unoffered, retired or discarded choices',()=>{
+ const {state,b,first}=arena()
+ Object.assign(first,{xp:[149],gains:{Hit:3},specialty:'Scout',nickname:'Fog'})
+ const {first:hand,other}=promotionOffer(b,first,150)
+ const saved=deserialize(serialize(state)).battle!
+ expect(promotionOffer(saved,saved.squads[0],150)).toEqual({first:hand,other,canReroll:true})
+ const rerolled={150:true} as const
+ for(const key of ['Hunter','Mentor','Courier','Relief Force','Rear Guard',other.find(k=>!hand.includes(k))!] as const){
+   expect(graduate(b,false,{[first.id]:{picks:{150:{key}}}})).toBeUndefined()
+ }
+ expect(graduate(b,false,{[first.id]:{picks:{150:{key:hand.find(k=>!other.includes(k))!}},rerolled}})).toBeUndefined()
+ expect(learned(graduate(b,false,{[first.id]:{picks:{150:{key:other[0]}},rerolled}})![0])).toContain(other[0])
+})
+it('retains previously earned retired perks and legends across campaign saves',()=>{
+ const {state,first}=arena()
+ const honors={nickname:'Old Guard',specialty:'Sentinel',perks:['Courier','Rear Guard','Hunter'],legend:'Master Tactician',secondLegend:'Inspiring Presence'}
+ Object.assign(first,honors,{xp:[500]})
+ const returned=deserialize(serialize(resolveBattle(state,'Retreat')))
+ expect(companyUnits(returned.realm.armies[0])[0]).toMatchObject(honors)
+})
+it('allows Veteran II reinforcements to fire and folds Courier transit into Pathfinder',()=>{
+ const {b,first,second,enemy}=arena()
+ first.perks=['Pathfinder'];first.ap=1;enemy.pos=60
+ expect(moveCosts(b,first).get(58)).toBe(1)
+ expect(moveCosts(b,first).has(second.pos)).toBe(false)
+ b.reinforcing=true;b.reserve=5;b.waiting=Array(5).fill('line')
+ for(const xp of [74,75,200]){
+   b.waitingXP=Array(5).fill(xp)
+   const n=reinforce(b,0,45)
+   expect(inRange(n,n.squads.at(-1)!,46)).toBe(xp>=75)
+ }
+})
+it('activates lucky gold immediately and saves it before the naming milestone',()=>{
+ const {state,b,first}=arena()
+ first.xp=[23];first.gains={Hit:3}
+ for(let id=1;id<=5000;id++){
+   first.regiment=id
+   if(promotionOffer(b,first,25).first.includes('Eagle Eye'))break
+ }
+ const deferred=graduate(b,false,{},true)![0]
+ expect(serviceRecord(b,{...deferred,gains:{}},false).perkDue).toEqual([25])
+ const choices={[first.id]:{picks:{25:{key:'Eagle Eye'}}}} as const
+ const trained=graduate(b,false,choices)![0]
+ expect(maxRange(b,trained)).toBe(maxRange(b,first)+1)
+ const n=deserialize(serialize(resolveBattle(state,'Retreat',choices)))
+ const unit=companyUnits(n.realm.armies[0]).find(u=>u.legend==='Eagle Eye')
+ expect(unit).toMatchObject({xp:26,reviewedXP:26})
+ expect(unit?.nickname).toBeFalsy()
+})
+it('offers three distinct choices through nine lucky promotions for every role',()=>{
+ for(const role of ['line','sapper','battery','rider','walker','guard'] as const){
+   const {state,b,first}=arena()
+   first.role=role
+   let unit=first
+   const levels=[25,50,75,100,150,200,250,350,500] as const
+   for(const level of levels){
+     // Vary the battlefield between promotions to exercise the rare all-gold path.
+     for(let i=0;i<2000;i++){
+       b.hills=[i%121,Math.floor(i/121)]
+       if(promotionOffer(b,unit,level).first.some(isGold))break
+     }
+     const {first:hand,other}=promotionOffer(b,unit,level)
+     for(const cards of [hand,other]){
+       expect(new Set(cards).size).toBe(3)
+       expect(cards.every(k=>!learned(unit).includes(k))).toBe(true)
+     }
+     const key=hand.find(isGold)!
+     expect(key).toBeDefined()
+     unit=applyPick(b,unit,level,{key})!
+     expect(applyPick(b,unit,level,{key})).toBeUndefined()
+   }
+   expect(new Set(learned(unit)).size).toBe(9)
+   for(const key of learned(unit))expect(isGold(key)&&hasLegend(unit,key)).toBe(true)
+   Object.assign(first,unit,{xp:[500],reviewedXP:500,nickname:'Falcon',specialty:'Scout'})
+   const saved=deserialize(serialize(resolveBattle(state,'Retreat')))
+   expect(learned(companyUnits(saved.realm.armies[0]).find(u=>u.nickname==='Falcon')!)).toEqual(learned(unit))
+ }
+})
+it('adds a fifth regular perk without losing any prior abilities',()=>{
+ const {b,first}=arena()
+ first.perks=['Ambusher','Guardian','Vanguard','Resilient']
+ first.legend='Eagle Eye';first.secondLegend='Last Stand'
+ const key=promotionOffer(b,first,150).first.find(k=>!isGold(k))!
+ const next=applyPick(b,first,150,{key})!
+ expect(next.perks).toEqual([...first.perks,key])
+ expect(learned(next)).toEqual(expect.arrayContaining(learned(first)))
+})
+it('combines new support and combat perks beyond the old slot limit',()=>{
+ const {b,first,second,enemy}=arena()
+ first.legend='Steady Nerves';first.secondLegend='Crossfire'
+ first.additionalLegends=['Breach','Rally','Quickstep','Second Wind']
+ first.hp=2;enemy.hp=1;enemy.contributors=[second.id];b.cover=[57]
+ expect(forecast(b,first,enemy)).toMatchObject({condition:1,crossfire:1,stripsCover:true})
+ const n=act(b,first.id,57)
+ expect(n.cover).toEqual([])
+ expect(n.squads[0].ap).toBe(1)
+ expect(n.squads[1].commandMove).toBe(true)
+ enemy.pos=65;enemy.ap=0
+ expect(nextRound(b).squads[0].commandMove).toBe(true)
+})
+it('checks stationary perks and the reduced artillery blind spot',()=>{
+ const {b,first,enemy}=arena()
+ first.perks=['Marksman']
+ expect(forecast(b,first,enemy).power).toBe(forecast(b,{...first,moved:true},enemy).power+1)
+ first.role='walker';first.perks=['Anchored']
+ expect(armorValue(b,first)).toBe(3)
+ expect(armorValue(b,{...first,moved:true})).toBe(2)
+ first.role='battery';first.perks=['Close Support']
+ expect(inRange(b,first,57)).toBe(true)
+ expect(inRange(b,first,56)).toBe(false)
+})
+it('lets guards coordinate and trade health for AP once',()=>{
+ const {b,first,second,enemy}=arena()
+ first.role=second.role='guard';first.perks=['Swarm Tactics'];first.legend='Overclock'
+ expect(forecast(b,first,enemy).classBonus).toBe('Swarm Tactics')
+ const n=overclock(b,first.id)
+ expect(n.squads[0]).toMatchObject({hp:first.hp-2,ap:first.ap+2})
+ expect(overclock(n,first.id)).toBe(n)
+})
+it('builds flanking cover and retains one attack without a second construction',()=>{
+ const {b,second,enemy}=arena()
+ second.role='sapper';second.perks=['Rapid Construction'];second.legend='Field Architect'
+ const n=buildCover(b,second.id,56)
+ expect(n.cover).toEqual(expect.arrayContaining([45,56,67]))
+ expect(buildCover(n,second.id,56)).toBe(n)
+ expect(act(n,second.id,enemy.pos).squads[2].hp).toBeLessThan(enemy.hp)
+})
+it('rewards a long cavalry charge and allows one half-strength follow-up',()=>{
+ const {b,first,second,enemy}=arena()
+ first.role='rider';first.ap=3;first.perks=['Shock Cavalry'];first.legend='Chain Charge'
+ second.enemy=true;second.pos=60;second.hp=1;enemy.pos=61
+ const moved=act(b,first.id,59)
+ expect(forecast(moved,moved.squads[0],second).classBonus).toBe('Shock Cavalry')
+ const follow=act(act(moved,first.id,60),first.id,60)
+ const rider=follow.squads[0]
+ expect(rider.chainReady).toBe(true)
+ const full=forecast(follow,{...rider,chainReady:false},enemy).uncapped
+ const after=act(follow,first.id,61)
+ expect(after.squads[0].attacked).toBe(true)
+ expect(after.squads.find(u=>u.id===enemy.id)?.hp).toBe(enemy.hp-Math.ceil(full/2))
 })

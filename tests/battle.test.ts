@@ -45,7 +45,7 @@ it('automatically claims the village after a manual victory and preserves casual
    b=nextRound(b)
  }
  expect(result(b)).toBe('Victory')
- const ended=resolveBattle({...s,battle:b})
+ const ended=resolveBattle({...s,battle:b},undefined,Object.fromEntries(b.squads.map(u=>[u.id,{picks:{25:'keep'}}])))
  expect(ended.realm.gold).toBe(s.realm.gold+25)
  expect(ended.stock.materials).toBe(s.stock.materials+60)
  expect(ended.realm.villages[b.target].status).toBe('Claimed')

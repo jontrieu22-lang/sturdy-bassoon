@@ -44,7 +44,7 @@ export function numberRecruits(s:State,a:Army){
    s.nextRegiment??=1
    const regiment=prior??s.nextRegiment++
    seen.add(regiment)
-   const veteran=history.find(h=>h?.nickname||h?.specialty)
+   const veteran=history.find(h=>h?.nickname||h?.specialty||h?.reviewedXP!==undefined||h?.legend||h?.perks?.length)
    for(let i=start;i<end;i++)honors[i]={...veteran,regiment}
  }
 }

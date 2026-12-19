@@ -11,7 +11,7 @@ import {newTown} from '../src/townCity'
 import type {Force} from '../src/campaign'
 
 function namesFor(s:State){
- return Object.fromEntries(s.battle!.squads.filter(u=>!u.enemy).map(u=>[u.id,{nickname:'Guard '+u.id}]))
+ return Object.fromEntries(s.battle!.squads.filter(u=>!u.enemy).map(u=>[u.id,{nickname:'Guard '+u.id,picks:{25:'keep',50:'keep',75:'keep'} as const}]))
 }
 function village(){
  const s=initialState(42),id=Object.keys(s.realm.villages)[0]
@@ -82,7 +82,7 @@ it('awards patrol salvage once and preserves promotion choices',()=>{
  s.realm.armies[0].experience=Array(15).fill(45)
  const report=autoAttack(beginBattle(s,f.tile,1))
  expect(resolveBattle(report)).toBe(report)
- const names=Object.fromEntries(report.battle!.squads.map(u=>[u.id,{nickname:'Guard '+u.id}]))
+ const names=Object.fromEntries(report.battle!.squads.map(u=>[u.id,{nickname:'Guard '+u.id,picks:{25:'keep',50:'keep',75:'keep'} as const}]))
  const n=resolveBattle(report,undefined,names)
  expect(n.realm.gold-s.realm.gold).toBe(25)
  expect(n.stock.materials-s.stock.materials).toBe(90)
@@ -165,7 +165,7 @@ it('protects undeployed reserves and keeps wounds on the individual regiments hi
  const report=deserialize(serialize(autoAttack(p))),hits=report.battle!.received!
  expect(hits.length).toBeGreaterThan(1)
  expect(woundedUnits(report.battle!)).toBe(hits.length+1)
- const n=deserialize(serialize(resolveBattle(report))),army=n.realm.armies[0]
+ const n=deserialize(serialize(resolveBattle(report,undefined,namesFor(report)))),army=n.realm.armies[0]
  expect(army.count).toBe(50)
  const units=companyUnits(army)
  for(const r of hits){
@@ -210,7 +210,7 @@ it('matches a manual exchange including cover, prior wounds, XP and later healin
  expect(report.battle!.received).toEqual(manual.received)
  expect(hpLost(manual)).toBeGreaterThan(0)
  expect(manual.received).toEqual([expect.objectContaining({before:8,after:manual.squads[0].hp})])
- const n=deserialize(serialize(resolveBattle(report)))
+ const n=deserialize(serialize(resolveBattle(report,undefined,namesFor(report))))
  expect(n.realm.armies).toEqual(resolveBattle({...p,battle:manual}).realm.armies)
  expect(n.realm.armies).toEqual(resolveBattle({...mid,battle:preview.battle}).realm.armies)
  const survivor=companyUnits(n.realm.armies[0])[0]
@@ -229,7 +229,7 @@ it('shows defensive damage by source, keeping garrison hits separate from compan
  const hits=report.battle!.received!
  expect(hits.some(r=>r.source===1)).toBe(true)
  expect(hits.some(r=>r.source!==undefined&&r.source<=0)).toBe(true)
- const n=deserialize(serialize(resolveBattle(report)))
+ const n=deserialize(serialize(resolveBattle(report,undefined,namesFor(report))))
  expect(n.incoming).toBeUndefined()
  const wounds=companyUnits(n.realm.armies[0]).reduce((total,u)=>total+u.max-u.hp,0)
  expect(wounds).toBe(hits.filter(r=>r.source===1).reduce((sum,r)=>sum+r.before-r.after,0))

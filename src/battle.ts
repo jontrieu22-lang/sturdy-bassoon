@@ -16,6 +16,7 @@ export {rotation,squadSize,maxHP}
 import {range,battlefield,columns,cells,differentLayout,type OpenLayout} from './battleMap'
 export {range,columns,cells}
 export type Squad=Honors & {
+ tilesMoved?:number,chainReady?:boolean,chainUsed?:boolean,overclockUsed?:boolean,architectUsed?:boolean,
  towerMax?:number,
  moved?:boolean,courierUsed?:boolean,pathfinderUsed?:boolean,firstAttackSpent?:boolean,
  recovered?:boolean,shieldUsed?:boolean,barrageUsed?:boolean,commandRound?:number,
@@ -114,7 +115,7 @@ export function reserveChoices(b:Battle){
    const honors=b.waitingHonors?.slice(start,start+size).find(Boolean)
    const xp=score(b.waitingXP?.slice(start,start+size))
    const hp=unitHP(kind,b.waitingWounds?.slice(start,start+size)??[],xp)
-   return {start,size,kind,hp,xp,relief:honors?.perks?.includes('Relief Force'),name:(b.waitingSources?.[start]??0)<-1?'Watchtower':honors?.nickname||honors?.regiment&&regimentLabel(kind,honors.regiment)}
+   return {start,size,kind,hp,xp,relief:xp>=75||honors?.perks?.includes('Relief Force'),name:(b.waitingSources?.[start]??0)<-1?'Watchtower':honors?.nickname||honors?.regiment&&regimentLabel(kind,honors.regiment)}
  })
 }
 function takeReserve(b:Battle,group:ReturnType<typeof reserveChoices>[number],pos:number){
@@ -137,7 +138,7 @@ export function swapReserve(b:Battle,id:number,index:number){
  const incoming=takeReserve(n,group,old.pos)
  if(n.squads.some(u=>!u.enemy&&!u.towerMax&&!canPlace(n,u.pos,u)))return b
  incoming.ap=roles[group.kind].ap+(b.defending?0:1)
- const {regiment,nickname,specialty,perks,legend,secondLegend}=old
+ const {regiment,nickname,specialty,perks,legend,secondLegend,additionalLegends,reviewedXP}=old
  n.waitingHonors??=Array(n.reserve).fill(null)
  n.waitingWounds??=Array(n.reserve).fill(0)
  n.waitingXP??=Array(n.reserve).fill(0)
@@ -145,7 +146,7 @@ export function swapReserve(b:Battle,id:number,index:number){
    n.waiting!.push(role(old))
    n.waitingXP.push(old.xp?.[i]??0)
    n.waitingSources?.push(old.source!)
-   n.waitingHonors.push({regiment,nickname,specialty,perks,legend,secondLegend})
+   n.waitingHonors.push({regiment,nickname,specialty,perks,legend,secondLegend,additionalLegends,reviewedXP})
    n.waitingWounds.push(unitMax(old)-old.hp)
    n.reserve++
  }
@@ -256,12 +257,13 @@ export function fortifiedCell(b:Battle,pos:number){
 }
 // Movement follows open grid paths.
 // A trough adds a whole AP (one stride) to the normal walking distance.
+const canPassAllies=(u:Squad)=>u.perks?.includes('Pathfinder')||u.perks?.includes('Courier')
 function paths(b:Battle,origin:number,limit:number,movement=true){
  const seen=new Map([[origin,0]]),previous=new Map<number,number>()
  const blocked=new Set(b.walls)
  const unit=b.squads.find(u=>u.pos===origin)
  const extra=movement&&unit&&!unit.perks?.includes('Pathfinder')?stride(b,unit):0
- const passAllies=movement&&unit?.perks?.includes('Courier')
+ const passAllies=movement&&unit&&canPassAllies(unit)
  if(movement)for(const u of b.squads)if(!passAllies||u.enemy!==unit?.enemy)blocked.add(u.pos)
  const freeTransit=passAllies&&!unit?.courierUsed?new Set(b.squads.filter(a=>a!==unit&&a.enemy===unit?.enemy).map(a=>a.pos)):undefined
  const discounted=new Set<number>()
@@ -321,7 +323,8 @@ function ancientBonus(b:Battle,u:Squad){
 }
 export function armorValue(b:Battle,u:Squad){
  const equipment=u.enemy?0:b.commands?.[u.source??0]?.armor??b.equipmentArmor??0
- return Math.min(3,2*Number(role(u)==='walker')+ancientBonus(b,u)+Number(role(u)==='sapper')+Number(u.specialty==='Sentinel')+equipment+Number(equipment>0&&doctrine(b,'armor-1')))
+ const anchored=Number(!u.moved&&!!u.perks?.includes('Anchored'))
+ return Math.min(3,anchored+2*Number(role(u)==='walker')+ancientBonus(b,u)+Number(role(u)==='sapper')+Number(u.specialty==='Sentinel')+equipment+Number(equipment>0&&doctrine(b,'armor-1')))
 }
 export function stride(b:Battle,u:Squad){return u.towerMax?0:Math.max(1,roles[role(u)].move+ancientBonus(b,u)+Number(!u.enemy&&(role(u)==='rider'&&doctrine(b,'cavalry-drill')||role(u)==='battery'&&doctrine(b,'artillery-deployment')))+Number(u.specialty==='Scout')-(u.enemy?0:3-(b.commands?.[u.source??0]?.stride??b.stride)))}
 function shotPath(p:number,q:number){
@@ -339,14 +342,17 @@ export function maxRange(b:Battle,u:Squad){
  const extended=kind!=='rider'&&(b.hills.includes(u.pos)||hasLegend(u,'Eagle Eye'))
  return roles[kind].max+Number(extended)
 }
-export function artilleryDeadZone(origin:number,pos:number){
+export function minimumRange(u:Squad){
+ return u.perks?.includes('Close Support')?2:roles[role(u)].min
+}
+export function artilleryDeadZone(origin:number,pos:number,u?:Squad){
  const dx=Math.abs(origin%columns-pos%columns)
  const dy=Math.abs(Math.floor(origin/columns)-Math.floor(pos/columns))
- return Math.max(dx,dy)<roles.battery.min
+ return Math.max(dx,dy)<(u?minimumRange(u):roles.battery.min)
 }
 export function inRange(b:Battle,u:Squad,pos:number){
  const kind=role(u),spec=roles[kind],d=range(u.pos,pos)
- return !u.holding&&!u.attacked&&u.ap>=(kind==='battery'?2:kind==='rider'?0:1)&&d>=spec.min&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'?!artilleryDeadZone(u.pos,pos):!shotPath(u.pos,pos).some(tile=>b.walls.includes(tile)))
+ return !u.holding&&!u.attacked&&u.ap>=(kind==='battery'?2:kind==='rider'?0:1)&&d>=minimumRange(u)&&d<=maxRange(b,u)&&!b.walls.includes(pos)&&(kind==='battery'?!artilleryDeadZone(u.pos,pos,u):!shotPath(u.pos,pos).some(tile=>b.walls.includes(tile)))
 }
 export function canAct(b:Battle,u:Squad){
  if(u.holding)return false
@@ -369,10 +375,14 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const ignoresCover=terrainCover===1&&hasLegend(u,'Sharpshooter')
  const cover=ignoresCover?0:entrenched?1:terrainCover
  const fort=Number(v.enemy!==!!b.defending&&fortifiedCell(b,v.pos))
- const condition=effectiveness(u.hp,unitMax(u))
+ const condition=hasLegend(u,'Steady Nerves')?1:effectiveness(u.hp,unitMax(u))
+ const crossfire=Number(hasLegend(u,'Crossfire')&&!!v.contributors?.some(id=>id!==u.id))
  const ambush=!u.firstAttackSpent&&u.perks?.includes('Ambusher')?2:0
  const hunter=v.hp*2<unitMax(v)&&u.perks?.includes('Hunter')?1:0
- const power=Math.round(base*multiplier*condition)+veteran+standard+counter+charge+ambush+hunter
+ const classBonus=!u.moved&&u.perks?.includes('Marksman')?'Marksman':
+   (u.tilesMoved??0)>=4&&u.perks?.includes('Shock Cavalry')?'Shock Cavalry':
+   u.perks?.includes('Swarm Tactics')&&b.squads.some(a=>a.enemy===u.enemy&&a.id!==u.id&&role(a)==='guard'&&range(a.pos,v.pos)===1)?'Swarm Tactics':undefined
+ const power=Math.round(base*multiplier*condition)+veteran+standard+counter+charge+ambush+hunter+crossfire+Number(!!classBonus)
  // Use the sight line for both teams. A simulated move leaves the shooter's old tile empty.
  const screens=kind==='rider'?[]:shotPath(u.pos,v.pos).map(tile=>b.squads.find(a=>a.pos===tile&&a.hp>0&&a.id!==u.id))
  const guardian=screens.find(a=>a?.enemy===v.enemy&&a.perks?.includes('Guardian'))
@@ -380,15 +390,15 @@ export function forecast(b:Battle,u:Squad,v:Squad){
  const sharpshooter=screen!==undefined&&hasLegend(u,'Sharpshooter')
  const screenLoss=screen!==undefined&&!sharpshooter?power-Math.round(power*(guardian ? 0.6 : 0.75)):0
  const uncapped=Math.max(1,power-screenLoss-drop-cover-fort-armor)
- const rawLoss=Math.min(v.hp,uncapped)
+ const rawLoss=Math.min(v.hp,u.chainReady?Math.ceil(uncapped/2):uncapped)
  const blocked=!v.shieldUsed&&hasLegend(v,'Juggernaut')
  const lastStand=!blocked&&rawLoss>=v.hp&&!v.standUsed&&hasLegend(v,'Last Stand')
  const loss=blocked?0:lastStand?v.hp-1:rawLoss
- const stripsCover=kind==='battery'&&terrainCover>0
+ const stripsCover=(kind==='battery'||hasLegend(u,'Breach'))&&terrainCover>0
  const coverChange=stripsCover?(terrainCover===2?'Full → half cover':'Half cover removed'):''
  const screenText=sharpshooter?'Sharpshooter · screen ignored':guardian?'Guardian · −40% power':'Unit in line · −25% power'
- const detail=[ambush&&'+2 Ambusher',hunter&&'+1 Hunter',charge&&'+1 Veteran II',blocked&&'Juggernaut · hit blocked',ignoresCover&&'Sharpshooter · half cover ignored',entrenched&&'Entrenched',lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',screen!==undefined&&screenText,counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(hasLegend(u,'Eagle Eye')?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense',coverChange].filter(Boolean).join(' · ')
- return {uncapped,charge,ambush,hunter,ignoresCover,terrainCover,entrenched,screenText,blocked,loss,screen,screenLoss,sharpshooter,counter,lastStand,stripsCover,coverChange,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
+ const detail=[crossfire&&'+1 Crossfire',classBonus&&'+1 '+classBonus,u.chainReady&&'Chain Charge · half damage',ambush&&'+2 Ambusher',hunter&&'+1 Hunter',charge&&'+1 Veteran II',blocked&&'Juggernaut · hit blocked',ignoresCover&&'Sharpshooter · half cover ignored',entrenched&&'Entrenched',lastStand&&'Last Stand · survives at 1 HP',d+(d===1?' tile':' tiles'),kind==='battery'&&'Arc',base+' base',screen!==undefined&&screenText,counter&&'+2 counter-battery',multiplier>1&&'×1.5 cavalry',condition<1&&Math.round(condition*100)+'% strength',drop&&'−1 distance',maxRange(b,u)>roles[kind].max&&(hasLegend(u,'Eagle Eye')?'+1 range (Eagle Eye)':'+1 range (hill)'),veteran&&'+1 veteran',standard&&'+1 standard',armor&&'−'+armor+' armor',cover===2?'−2 full cover':cover&&'−1 half cover',fort&&'−1 city defense',coverChange].filter(Boolean).join(' · ')
+ return {crossfire,classBonus,uncapped,charge,ambush,hunter,ignoresCover,terrainCover,entrenched,screenText,blocked,loss,screen,screenLoss,sharpshooter,counter,lastStand,stripsCover,coverChange,detail,condition,veteran,standard,base,multiplier,power,drop,cover,fort,armor}
 }
 export function damage(b:Battle,u:Squad,v:Squad){return forecast(b,u,v).loss}
 export type Beat={before:Battle,actor:number,path:number[],loss:number,blocked?:boolean,lastStand?:boolean}
@@ -409,8 +419,11 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[],mode:'normal'|'overwatch'
    u.ap=role(u)==='rider'?Math.max(0,u.ap-1)+1:0
    if(!u.firstAttackSpent&&u.perks?.includes('Skirmisher'))u.ap++
    if(loss===v.hp&&hasLegend(u,'Unstoppable'))u.ap+=2
+   if(mode==='normal'&&!u.moved&&hasLegend(u,'Quickstep'))u.ap++
    u.firstAttackSpent=true
-   u.attacked=true
+   u.chainReady=loss===v.hp&&!u.chainUsed&&hasLegend(u,'Chain Charge')
+   if(u.chainReady)u.chainUsed=true
+   u.attacked=!u.chainReady
  }
  if(blocked)v.shieldUsed=true
  if(u.enemy&&!blocked&&!lastStand){
@@ -421,6 +434,9 @@ function strike(b:Battle,u:Squad,v:Squad,beats?:Beat[],mode:'normal'|'overwatch'
  if(!u.enemy&&loss){
    earn(u,'Hit')
    if(loss===v.hp){
+     if(!u.gains?.Elimination&&hasLegend(u,'Rally')){
+       for(const ally of b.squads)if(!ally.enemy&&!ally.towerMax&&range(ally.pos,u.pos)===1)ally.commandMove=true
+     }
      earn(u,'Elimination')
      for(const ally of b.squads)if(!ally.enemy&&ally!==u&&v.contributors?.includes(ally.id))earn(ally,'Assist')
      if(unitsLeft(b,true)===1&&!b.force)b.captor=u.id
@@ -468,6 +484,18 @@ export function grantMove(b:Battle,id:number,target:number):Battle{
  if(!leader||!commandTargets(b,leader).some(u=>u.id===target))return b
  return {...b,squads:b.squads.map(u=>u.id===id?{...u,commandUsed:true,commandRound:b.round}:u.id===target?{...u,commandMove:true}:u)}
 }
+export function overclock(b:Battle,id:number):Battle{
+ const u=b.squads.find(x=>x.id===id)
+ if(!u||u.enemy||u.hp<=2||u.attacked||u.overclockUsed||u.holding||b.deploying||b.reinforcing||result(b)||!hasLegend(u,'Overclock'))return b
+ const next=structuredClone(b),guard=next.squads.find(x=>x.id===id)!
+ guard.overclockUsed=true
+ guard.ap+=2
+ guard.hp-=2
+ const entries=next.received??=[],hit=entries.find(r=>r.id===id)
+ if(hit)hit.after=guard.hp
+ else entries.push({id,name:squadName(u),source:u.source,before:u.hp,after:guard.hp})
+ return next
+}
 export function claimPathfinder(b:Battle,id:number):Battle{
  const u=b.squads.find(a=>a.id===id)
  if(!u||u.enemy||u.holding||b.deploying||b.reinforcing||result(b)||!u.perks?.includes('Pathfinder')||u.pathfinderUsed||u.commandMove)return b
@@ -482,8 +510,9 @@ export function moveCosts(b:Battle,u:Squad){
 }
 function walk(b:Battle,u:Squad,p:number,beats?:Beat[],cost=1){
  const path=route(b,u.pos,p)
- if(u.perks?.includes('Courier')&&path.slice(1).some(pos=>b.squads.some(a=>a.pos===pos)))u.courierUsed=true
+ if(canPassAllies(u)&&path.slice(1).some(pos=>b.squads.some(a=>a.pos===pos)))u.courierUsed=true
  u.moved=true
+ u.tilesMoved=(u.tilesMoved??0)+path.length-1
  // Interrupt movement at the first tile inside an armed unit's firing arc.
  const watchers=u.enemy?b.squads.filter(a=>!a.enemy&&a.holding&&!a.attacked&&hasLegend(a,'Overwatch')):[]
  let start=0
@@ -532,7 +561,7 @@ export function coverLevel(b:Battle,pos:number){
  return b.fullCover?.includes(pos)?2:b.cover.includes(pos)?1:0
 }
 export function canBuild(b:Battle,u:Squad,pos:number){
- return !b.reinforcing&&!b.deploying&&!u.enemy&&role(u)==='sapper'&&!u.attacked&&!u.holding&&u.ap>=1&&
+ return !b.reinforcing&&!b.deploying&&!u.enemy&&role(u)==='sapper'&&!u.built&&!u.attacked&&!u.holding&&u.ap>=1&&
    Number.isInteger(pos)&&pos>=0&&pos<cells&&range(u.pos,pos)<=1&&coverLevel(b,pos)<2&&
    !b.walls.includes(pos)&&!b.troughs.includes(pos)&&!b.hills.includes(pos)&&
    !b.squads.some(v=>v.enemy&&v.pos===pos)&&!result(b)
@@ -556,7 +585,15 @@ export function buildCover(b:Battle,id:number,pos:number):Battle{
    earn(builder,upgrade?'Upgrade':'Construction')
  }
  builder.ap--
- builder.attacked=true
+ if(!upgrade&&!builder.architectUsed&&hasLegend(builder,'Field Architect')){
+   builder.architectUsed=true
+   for(const p of [pos-columns,pos+columns]){
+     if(p<0||p>=cells||coverLevel(n,p)||n.hills.includes(p)||n.troughs.includes(p)||n.walls.includes(p)||n.squads.some(x=>x.enemy&&x.pos===p))continue
+     n.cover.push(p)
+     n.builders![p]=[id]
+   }
+ }
+ builder.attacked=!builder.perks?.includes('Rapid Construction')
  builder.built=true
  n.log=[squadName(u)+(upgrade?' upgraded sandbags to full cover.':trained?' built full cover.':' built half cover.'),...n.log].slice(0,8)
  return n
@@ -583,7 +620,7 @@ function playSide(n:Battle,enemy:boolean,beats?:Beat[]){
    for(const [pos,cost] of options){
      // Keep the usual one-stride approach, paying the surcharge for a trough.
      if(cost>(enemy===!!n.defending&&n.round===1?2:1)&&role(u)!=='rider'&&!n.troughs.includes(pos))continue
-     const probe={...u,pos,ap:apAfterMove(u,cost)}
+     const probe={...u,pos,ap:apAfterMove(u,cost),moved:u.moved||cost>0,tilesMoved:(u.tilesMoved??0)+range(u.pos,pos)}
      for(const v of opponents){
        const hit=inRange(n,probe,v.pos)
        if(!hit&&cost>1&&!n.troughs.includes(pos))continue
@@ -638,7 +675,8 @@ export function nextRound(b:Battle,beats?:Beat[]){
    u.ap=roles[role(u)].ap
    u.attacked=false
    if(u.commandUsed&&n.round>=(u.commandRound??1)+2)delete u.commandUsed
-   delete u.moved;delete u.courierUsed;delete u.arrived;delete u.commandMove;delete u.holding;delete u.built
+   delete u.tilesMoved;delete u.chainReady;delete u.moved;delete u.courierUsed;delete u.arrived;delete u.commandMove;delete u.holding;delete u.built
+   if(u.hp*2<unitMax(u)&&hasLegend(u,'Second Wind'))u.commandMove=true
  }
  n.log=[(b.defending?'Attackers':'Defenders')+' acted · '+unitLabel(before-unitsLeft(n))+' lost.',...n.log].slice(0,8)
  return n
@@ -705,7 +743,7 @@ export function resolveBattle(s:State,action?:'Retreat',decisions:Decisions={},d
  const roster=survivorRoster(b)
  const members=survivors.flatMap(u=>{
    const original=roster.find(x=>x.id===u.id)!
-   const honors:Honors|null=u.regiment||u.nickname||u.specialty?{regiment:u.regiment,nickname:u.nickname,specialty:u.specialty,perks:u.perks,legend:u.legend,secondLegend:u.secondLegend}:null
+   const honors:Honors|null=u.regiment||u.nickname||u.specialty||u.reviewedXP!==undefined?{regiment:u.regiment,nickname:u.nickname,specialty:u.specialty,perks:u.perks,legend:u.legend,secondLegend:u.secondLegend,additionalLegends:u.additionalLegends,reviewedXP:u.reviewedXP}:null
    return Array.from({length:u.crew??squadSize},()=>({source:u.source,kind:role(u),wound:unitMax(original)-u.hp,xp:xpOf(u),honors}))
  })
  members.push(...waiting.map((kind,i)=>({source:b.waitingSources?.[i],kind,wound:b.waitingWounds?.[i]??0,xp:b.waitingXP?.[i]??0,honors:b.waitingHonors?.[i]??null})))
@@ -940,8 +978,8 @@ export function continuePractice(s:State,decisions:Decisions,seed:number){
  let index=0
  for(const unit of next.battle!.squads){
    if(unit.enemy)continue
-   const {xp,nickname,specialty,perks,legend,secondLegend,regiment,id}=survivors[index++]
-   Object.assign(unit,{xp,nickname,specialty,perks,legend,secondLegend,regiment:regiment??id})
+   const {xp,nickname,specialty,perks,legend,secondLegend,additionalLegends,reviewedXP,regiment,id}=survivors[index++]
+   Object.assign(unit,{xp,nickname,specialty,perks,legend,secondLegend,additionalLegends,reviewedXP,regiment:regiment??id})
    unit.hp=unitMax(unit)
  }
  return next
