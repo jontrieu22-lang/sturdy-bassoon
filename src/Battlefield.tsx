@@ -8,7 +8,7 @@ import {AutoResolvePreview,FinishBattleDialog} from './AutoResolvePreview'
 import {deploymentWidth,canPlace,place,formation,formations,startCombat} from './deployment'
 import {advantage,openLayouts,differentLayout,terrainNotes,type OpenLayout} from './battleMap'
 import {kinds,companyUnits,unitLabel} from './roster'
-import {isAttackBeat,canBreach,minimumRange,overclock,buildsFullCover,claimPathfinder,barrageTargets,apAfterMove,movementAP,commandTargets,grantMove,practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,squadName,renameSquad,isVeteran,toggleHold,canAct,practiceMap,chooseDemoRoster,researchAbilityReason,researchAbilities,researchAbility} from './battle'
+import {isAttackBeat,doctrine,minimumRange,overclock,buildsFullCover,claimPathfinder,barrageTargets,apAfterMove,movementAP,commandTargets,grantMove,practiceBudget,squadCosts,resourcesLeft,buildCover,canBuild,coverLevel,squadName,renameSquad,isVeteran,toggleHold,canAct,practiceMap,chooseDemoRoster,researchAbilityReason,researchAbilities,researchAbility} from './battle'
 import {usePlayback} from './usePlayback'
 import type {Beat} from './battle'
 import {useLayoutEffect,useRef,useState} from 'react'
@@ -59,6 +59,7 @@ function AttackPreview({battle,attacker,target,cancel,attack}:{
     ...(below?{top:(row+1)*100/columns+'%'}:{bottom:(columns-row)*100/columns+'%'})}}>
   {'wall' in target?<><div className="attack-result"><b>Wall</b><strong>Clears tile</strong></div>
    <div>Spend {attacker.ap} AP to open a path for movement and fire.</div>
+   {doctrine(battle,'siegecraft')&&<div>Siegecraft · +1 movement AP after breaching</div>}
   </>:<UnitAttackDetails battle={battle} attacker={attacker} target={target} attack={attack}/>}
   <div className="lesson-actions">
    <button onClick={cancel}>Cancel</button>
@@ -255,7 +256,7 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  const moves=active&&!deploying&&!building?moveCosts(b,active):new Map()
  const spec=active&&(active.towerMax?{...roles.line,name:'Fixed watchtower',tip:'Fires like a Musketeer on high ground. Damage lasts until repaired.'}:roles[role(active)])
  const targets=active&&!deploying&&!building?b.squads.filter(v=>v.enemy&&inRange(b,active,v.pos)):[]
- const walls=active&&!deploying&&!building&&!outcome&&canBreach(b,active)?b.walls.filter(p=>inRange(b,active,p)):[]
+ const walls=active&&!building?b.walls.filter(p=>inRange(b,active,p)):[]
  const [hover,point]=useState(-1)
  const [targetPos,setTargetPos]=useState(-1)
  const target=walls.includes(targetPos)?{pos:targetPos,wall:true as const}:targets.find(v=>v.pos===targetPos)
@@ -509,7 +510,6 @@ export function Battlefield({state,commit,demo=false}:{demo?:boolean,state:State
  <p><b>{attackAvailability(active)}</b> {role(active)==='rider'&&!active.attacked&&'Sappers resist the ×1.5 charge. Spend 1 AP if available, then gain 1 movement AP immediately.'}</p>
  {!active.attacked&&(role(active)==='rider'||active.ap>=(role(active)==='battery'?2:1))&&<span>{targets.length?`${targets.length} ${targets.length===1?'enemy is':'enemies are'} in range. Select a marked enemy to preview damage.`:'No enemy in attack range from here.'}</span>}
  {!!walls.length&&<span>Select a marked wall to clear it with this unit’s attack.</span>}
- {!!b.walls.length&&(role(active)==='battery'||role(active)==='sapper')&&!canBreach(b,active)&&<span>Research Siegecraft to attack walls.</span>}
  {!active.towerMax&&role(active)==='line'&&active.ap===2&&!active.commandMove&&!active.attacked&&<span>Move for 1 AP to keep a shot. Moving for 2 AP leaves no shot.</span>}
  {role(active)==='battery'&&<span>Striped tiles are too close. The {active.perks?.includes('Close Support')?'3×3':'5×5'} blind spot includes diagonals.</span>}
  </>}

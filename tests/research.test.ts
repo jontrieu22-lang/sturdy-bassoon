@@ -189,6 +189,7 @@ describe('technology unlocks change playable capabilities',()=>{
   const breach=act(override,ally.id,ally.pos+1)
   expect(breach.walls).toHaveLength(override.walls.length-1)
   expect(breach.usedResearchAbilities).toEqual(['combined-arms','ai'])
+  expect(breach.squads.find(u=>u.id===ally.id)).toMatchObject({ap:1,attacked:true})
   expect(deserialize(serialize({...campaign,battle:breach})).battle).toEqual(breach)
   const locked=exercise(initialState(42)).battle!;expect(researchAbility(locked,'ai')).toBe(locked)
  })

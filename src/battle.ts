@@ -293,10 +293,10 @@ export type Role='line'|'rider'|'battery'|'sapper'|'walker'|'guard'
 export const roles={
  line:{power:4,name:'Laser musketeers',symbol:'M',min:1,max:4,ap:2,move:2,tip:'A volley ends your turn. Less damage at 4+ tiles.'},
  rider:{power:4,name:'Iron Couriers',symbol:'C',min:1,max:1,ap:3,move:2,tip:'Strike once, even after moving at full range. Gain 1 movement AP immediately after paying the strike cost. ×1.5 damage except against armored Sappers.'},
- sapper:{power:4,name:'Sappers',symbol:'S',min:1,max:3,ap:2,move:2,tip:'Armor absorbs 1 damage and cancels the cavalry bonus. Firing ends activation. Builds checkpoints on the world map.'},
+ sapper:{power:4,name:'Sappers',symbol:'S',min:1,max:3,ap:2,move:2,tip:'Armor absorbs 1 damage and cancels the cavalry bonus. Destroys walls in battle. Builds checkpoints on the world map.'},
  walker:{power:5,name:'Armored Walker',symbol:'W',min:1,max:3,ap:2,move:1,tip:'Armored chassis absorbs 2 damage. Slow stride. Attacking ends activation.'},
  guard:{power:4,name:'Clockwork Guard',symbol:'G',min:1,max:2,ap:2,move:3,tip:'Rapid short-range automaton. Attacking ends activation.'},
- battery:{power:6,name:'Arc artillery',symbol:'A',min:3,max:6,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins. Strips one layer of cover after each hit. Needs 2 AP. −1 damage at 6+ tiles.'}
+ battery:{power:6,name:'Arc artillery',symbol:'A',min:3,max:6,ap:2,move:1,tip:'Cannot attack inside its 5×5 square. Fires over ruins or destroys them directly. Strips one layer of cover after each hit. Needs 2 AP. −1 damage at 6+ tiles.'}
 }
 export function role(u:Squad){return u.role??'line'}
 const callsigns=['Kestrel','Hearth','Falcon','Forge','Ember','Rook','Copper','Storm']
@@ -352,7 +352,7 @@ export function artilleryDeadZone(origin:number,pos:number,u?:Squad){
 }
 export function canBreach(b:Battle,u:Squad){
  return !u.enemy&&!u.towerMax&&(role(u)==='sapper'||role(u)==='battery')&&
-   (b.practice||doctrine(b,'siegecraft')||!!b.researchAbilities?.includes('siegecraft'))
+   !b.deploying&&!b.reinforcing&&!result(b)
 }
 export function inRange(b:Battle,u:Squad,pos:number){
  const kind=role(u),d=range(u.pos,pos)
@@ -429,6 +429,7 @@ function spendAttack(u:Squad,kill:boolean,overwatch=false){
 function attackWall(b:Battle,u:Squad,pos:number,beats?:Beat[]){
  beats?.push({before:structuredClone(b),actor:u.id,path:[u.pos,pos],loss:0,wall:true})
  spendAttack(u,false)
+ if(doctrine(b,'siegecraft'))u.ap++
  b.walls=b.walls.filter(p=>p!==pos)
  b.log=[squadName(u)+' breached the wall at '+String.fromCharCode(65+pos%columns)+(1+Math.floor(pos/columns))+'.',...b.log].slice(0,8)
 }

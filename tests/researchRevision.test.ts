@@ -11,7 +11,7 @@ function field(){
  const b=startCombat(exercise(initialState(42)).battle!)
  b.walls=[];b.cover=[];b.fullCover=[];b.hills=[];b.troughs=[];b.bonus=1
  b.squads=[{id:1,pos:22,hp:10,ap:2,enemy:false,role:'line'},{id:2,pos:23,hp:15,ap:2,enemy:false,role:'sapper'},{id:3,pos:26,hp:10,ap:2,enemy:true,role:'line'}]
- b.doctrines=['siegecraft'];b.researchAbilities=['combined-arms','ai'];b.usedResearchAbilities=[]
+ b.researchAbilities=['combined-arms','ai'];b.usedResearchAbilities=[]
  return b
 }
 it('armor reduces incoming damage rather than increasing tactical attack',()=>{
@@ -87,11 +87,25 @@ it('uses artillery range, high ground, the blind spot and AP for wall attacks',(
  gun.perks=['Close Support']
  expect(act(b,2,25).walls).not.toContain(25)
 })
-it('requires Siegecraft outside practice and respects the firing line and combat phase',()=>{
+it.each(['sapper','battery'] as const)('lets a %s breach from turn one and Siegecraft adds only a move',role=>{
+ const b=field(),unit=b.squads[1]
+ unit.role=role
+ b.squads[2].pos=28
+ b.walls=[26,27]
+ expect(b.practice).toBeFalsy()
+ expect(b.doctrines).not.toContain('siegecraft')
+ const basic=act(b,2,26)
+ expect(basic.walls).toEqual([27])
+ expect(basic.squads[1]).toMatchObject({ap:0,attacked:true})
+ const upgraded=act({...b,doctrines:['siegecraft']},2,26)
+ expect(upgraded.walls).toEqual([27])
+ expect(upgraded.squads[1]).toMatchObject({ap:1,attacked:true})
+ expect(act(upgraded,2,27)).toBe(upgraded)
+ expect(act(upgraded,2,24).squads[1]).toMatchObject({pos:24,ap:0,attacked:true})
+})
+it('respects the firing line and combat phase in practice',()=>{
  const b=field()
  b.walls=[24,25]
- b.doctrines=[]
- expect(act(b,2,24)).toBe(b)
  b.practice=true
  expect(act(b,2,24).walls).toEqual([25])
  expect(act(b,2,25)).toBe(b)

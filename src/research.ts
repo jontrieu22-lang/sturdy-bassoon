@@ -19,7 +19,7 @@ export const technologies:Technology[]=[
  t('professional','Professional Armies','military',['militia'],60,['infantry','command'],'Assign a field officer to one company for +20% strength. Recruits now start Seasoned at 25 XP.'),
  t('artillery','Field Artillery','military',['militia','metallurgy'],90,['artillery','manufacturing'],'Recruit Arc artillery units with indirect fire.'),
  t('combined-arms','Combined Arms','military',['professional'],120,['command','mobility'],'Once per battle, restore 1 AP to units beside a different friendly unit type.'),
- t('siegecraft','Siegecraft','military',['artillery'],130,['artillery','engineering'],'Sappers and Arc artillery can attack walls at their normal range. One shot clears a tile and opens a firing lane.'),
+ t('siegecraft','Siegecraft','military',['artillery'],130,['artillery','engineering'],'Sappers and Arc artillery gain 1 movement AP after destroying a wall.'),
  t('field-medicine','Field Medicine','military',['militia'],60,['infantry','growth'],'Double base healing for wounded units at friendly settlements.'),
  t('townships','Township Charters','civilization',[],40,['growth','logistics'],'Each township gets a second training point, including existing townships.'),
  t('roads','Road Networks','civilization',['townships'],60,['logistics','mobility'],'Develop empty land beside cities and townships. Connect resource sites and towns by road for +25% local output.'),

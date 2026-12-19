@@ -247,7 +247,7 @@ You can also select a visible rival scout and choose **Attack scout**. A company
 | Sappers | 15 | 2 | 1–3 | Resists the Courier damage bonus. Build cover in battle and connected checkpoints on the map. |
 | Arc artillery | 8 | 2 | 3–6 | Fires over ruins. Requires two AP. Cannot fire inside its 5×5 blind spot. Deals 6 base damage. Each hit removes one layer of cover after damage. |
 
-**Wall attacks.** Research Siegecraft in the campaign, or try it immediately in practice. Select a Sapper or Arc artillery, choose a wall marked with a crosshair and confirm **Attack**. One shot clears that tile for the rest of the battle. Normal AP, range and firing restrictions apply. Other units can move or shoot through the gap immediately.
+**Wall attacks.** Sappers and Arc artillery can breach walls from their first battle. Select either unit, choose a wall marked with a crosshair and confirm **Attack**. One shot clears that tile for the rest of the battle. Normal AP, range and firing restrictions apply. Other units can move or shoot through the gap immediately. Siegecraft grants the unit that destroyed the wall 1 movement AP afterward. Its attack stays spent.
 
 Any friendly or enemy unit between a ranged attacker and its target screens the shot, including artillery fire. Reduce attack power by 25% once, round to the nearest whole point, then apply distance and defenses. The intervening unit takes no damage. Legendary Sharpshooters ignore screening.
 
