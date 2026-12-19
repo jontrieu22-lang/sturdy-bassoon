@@ -21,7 +21,7 @@ it('grows borders in two stages and applies the network multiplier once',()=>{
  }
  expect(buildTown(second,id,'grow')).toBe(second)
  const connected=buildTown(second,id,'road')
- expect(yields(connected.realm.villages[id])).toEqual({food:35,materials:20})
+ expect(yields(connected,connected.realm.villages[id])).toEqual({food:35,materials:20})
  expect(income(connected).materials-income(second).materials).toBe(4)
  expect(buildTown(connected,id,'road')).toBe(connected)
  expect(deserialize(serialize(connected))).toEqual(connected)
@@ -93,5 +93,5 @@ it('runs independent town production, growth, treasury income and upgrades',()=>
  const next=buildTown(n,id,'grow')
  expect(next.realm.villages[id].level).toBe(2)
  expect(next.realm.villages[id].city).toEqual(n.realm.villages[id].city)
- expect(localEconomy(next.realm.villages[id]).gold).toBe(10)
+ expect(localEconomy(next,next.realm.villages[id]).gold).toBe(10)
 })

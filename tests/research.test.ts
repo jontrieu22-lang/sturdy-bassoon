@@ -137,10 +137,14 @@ describe('technology unlocks change playable capabilities',()=>{
   expect(buildFarm(s).realm.farm).toBe(1);expect(buildMarket(s).realm.market).toBe(true)
   expect(splitCompany(s,1).realm.armies).toHaveLength(2);expect(assignCommander(s,1).realm.armies[0].leader).toBe(true)
  })
- it('starts with township development and unlocks roads, trade towns and a fifth crew',()=>{
+ it('starts with township development and roads, then unlocks trade towns and a fifth crew',()=>{
   const s=rich(),id=Object.keys(s.realm.villages)[0];s.realm.villages[id].status='Claimed'
   expect(townQuote(s,id,'grow')).toBeDefined();learn(s,'townships');const town=buildTown(s,id,'grow');expect(town.realm.villages[id].level).toBe(1)
-  expect(townQuote(town,id,'road')).toBeUndefined();learn(town,'roads','commerce');expect(townQuote(town,id,'road')).toBeDefined();expect(buildTown(town,id,'grow').realm.villages[id].level).toBe(2)
+  expect(townQuote(town,id,'road')?.benefit).toContain('+10%')
+  expect(buildTown(town,id,'grow')).toBe(town)
+  learn(town,'roads','commerce')
+  expect(townQuote(town,id,'road')?.benefit).toContain('+25%')
+  expect(buildTown(town,id,'grow').realm.villages[id].level).toBe(2)
   let crews=rich();for(let i=0;i<4;i++)crews=startJob(crews,'recruit');expect(startJob(crews,'recruit')).toBe(crews);learn(crews,'mass-production');expect(startJob(crews,'recruit').jobs).toHaveLength(5)
  })
  it('supports armor and walker refits with costs, movement and battle effects',()=>{
@@ -162,7 +166,8 @@ describe('technology unlocks change playable capabilities',()=>{
  })
  it('enables remote facility recovery and persistent drone surveys',()=>{
   const s=rich(),lab=world(s).find(t=>facility(t)==='Laboratory'&&s.explored.includes(t.id))!
-  expect(restart(s,lab.id)).toBe(s);learn(s,'mathematics')
+  expect(restart(s,lab.id).city.online).toContain(lab.id)
+  learn(s,'mathematics')
   const restarted=restart(s,lab.id);expect(restarted.city.online).toContain(lab.id)
   learn(s,'computing')
   const seen=s.explored.length,n=runOperation(s,'survey');expect(n.explored.length).toBeGreaterThan(seen);expect(n.stock.data).toBe(s.stock.data-30);expect(runOperation(n,'survey')).toBe(n)

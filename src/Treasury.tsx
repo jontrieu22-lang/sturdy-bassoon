@@ -1,4 +1,5 @@
 import {exchangesOpen} from './game'
+import {MaterialSale} from './EconomicOperations'
 import {FoodSale} from './FoodSale'
 import {balance,plans,resources,resourceName,target,type Goal} from './economy'
 import {turnsToSave} from './forecast'
@@ -46,6 +47,7 @@ export function Treasury({s,commit}:{s:State,commit:(n:State)=>void}){
     <small>Before repairs, discoveries, raids or other world events.</small>
   </details>
   <FoodSale s={s} commit={commit}/>
+  <MaterialSale s={s} commit={commit}/>
   <div className="accounts">
    <section><h3>Income</h3>{rows(income,1)}</section>
    <section><h3>Expenses</h3>{rows(costs,-1)}

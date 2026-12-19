@@ -93,8 +93,8 @@ it('counts each local Workshop toward industrial training and town output',()=>{
  const before=capacityAt(s,id).points
  s=reload(develop(develop(s,id,1,'build',0),id,1,'build',6))
  advanceConstruction(s.realm.villages[id].city!,localPlans,64)
- const economy=localEconomy(reload(s).realm.villages[id])
- expect(economy.materials).toBe(localEconomy(v).materials+16)
- expect(economy.production).toBe(localEconomy(v).production+6)
+ const economy=localEconomy(s,reload(s).realm.villages[id])
+ expect(economy.materials).toBe(localEconomy(s,v).materials+16)
+ expect(economy.production).toBe(localEconomy(s,v).production+6)
  expect(capacityAt(s,id).points).toBe(before+2)
 })

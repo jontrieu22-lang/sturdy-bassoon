@@ -4,17 +4,19 @@ import {CityProduction} from './CityProduction'
 import {Assembler} from './Assembler'
 import {Forecast} from './Forecast'
 import {adjusted} from './tax'
-import {hasTechnology} from './research'
+import {roadPercent} from './resourceSites'
+import {Resettlement} from './EconomicOperations'
 import {specialtyBenefits,roadImpact,connected,specialties,specialReason,specialize} from './campaign'
 import {useState} from 'react'
 import type {State} from './game'
 import {townNames} from './towns'
-import {focuses,localEconomy,manageTown,newTown,localPlans,townAt} from './townCity'
+import {focuses,focusBonuses,localEconomy,manageTown,newTown,localPlans,townAt} from './townCity'
 import {VillageDevelopment} from './VillageDevelopment'
 
 export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,commit:(n:State)=>void}){
  const [tab,setTab]=useState('City')
- const v=townAt(s,id),c=v.city??newTown(),linked=connected(s,id),d=localEconomy(linked?v:{...v,road:undefined},s.tax.index)
+ const v=townAt(s,id),c=v.city??newTown(),linked=connected(s,id),d=localEconomy(s,linked?v:{...v,road:undefined})
+ const bonus=focusBonuses(s)
  const growth=adjusted(d.growthFood,'growth',s.tax.index),gold=d.gold+(v.captured?20:0)
  return <>
  <div className="capital-summary">{v.captured?'Captured capital':townNames[v.level!]} · {c.population} residents · {v.captured?'Network hub':linked?'Connected by road':v.road?'Road disrupted':'No road'}</div>
@@ -26,15 +28,16 @@ export function TownPanel({s,id,commit,end}:{end:()=>void,s:State,id:string,comm
  <CityProduction key={id} id={id} s={s} commit={commit} end={end}/>
  <div className="yieldrow"><span>Growth · {c.growth}/{d.threshold}<progress value={c.growth} max={d.threshold}/>{growth?Math.ceil((d.threshold-c.growth)/growth)+' turns to +60 residents':'More food needed'}</span>
  <span>Production<strong>{d.production} / turn</strong>{c.active<0?'Idle':planAt(c,localPlans,c.active)[0]}</span>
- <span>{v.captured?<>Capital revenue<strong>20 gold / turn</strong>Network hub</>:<>Influence<strong>{v.level} hex radius</strong>{linked?'+25% food and materials':'Build a road for +25%'}</>}</span></div>
+ <span>{v.captured?<>Capital revenue<strong>20 gold / turn</strong>Network hub</>:<>Influence<strong>{v.level} hex radius</strong>{linked?'+'+roadPercent(s)+'% food and materials':v.road?'Road blocked':'Build a road for +'+roadPercent(s)+'%'}</>}</span></div>
  <h3>Citizen priority</h3>
- <div className="council-tabs">{focuses.map((name,i)=><button key={name} disabled={i>0&&!hasTechnology(s,'civil-service')} title="Specialized focuses require Civil Service" className={c.focus===i?'active':''} aria-pressed={c.focus===i} onClick={()=>commit(manageTown(s,id,'focus',i))}>{name}</button>)}</div>
- <small>{[v.captured?"Balanced · +1 production":"Balanced · +1 production and +1 knowledge","Growth · +8 food","Construction · +3 production","Discovery · +4 knowledge"][c.focus]}</small>
+ <div className="council-tabs">{focuses.map((name,i)=><button key={name} className={c.focus===i?'active':''} aria-pressed={c.focus===i} onClick={()=>commit(manageTown(s,id,'focus',i))}>{name}</button>)}</div>
+ <small>{[v.captured?"Balanced · +1 production":"Balanced · +1 production and +1 knowledge","Growth · +"+bonus.food+" food","Construction · +"+bonus.production+" production","Discovery · +"+bonus.knowledge+" knowledge"][c.focus]}</small>
  <p>+{d.food} food · +{d.materials} materials · +{gold} gold · +{d.knowledge} knowledge per turn</p>
  </>:tab==='Economy'?<>
  <h3>Local income per turn</h3>
  {Object.entries({Food:d.food,Materials:d.materials,Gold:gold,Knowledge:d.knowledge}).map(([name,value])=><div className="line" key={name}>{name}<b>+{value}</b></div>)}
  <p>After residents eat, {d.growthFood} food goes to growth and {d.exports} to Ironhaven. Every 60 residents add 1 construction point and provide one crew. Each unassigned crew adds another point.</p>
+ <Resettlement key={id} s={s} commit={commit} destination={id}/>
  </>:<section className="relic"><h3>Specialization · {specialties[v.specialization??-1]??'Choose once'}</h3>
  {v.specialization!==undefined&&<p>{specialtyBenefits[v.specialization]} / turn</p>}
  {v.specialization===undefined&&specialties.map((name,k)=>{

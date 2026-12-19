@@ -69,7 +69,10 @@ it.each(siteKinds)('collects %s from a distant site without a checkpoint, power 
 
 it('keeps roads optional and removes only the bonus when a route is cut',()=>{
  const {claimed,id}=opening()
- expect(buildSiteRoad(claimed,id)).toBe(claimed)
+ const early=deserialize(serialize(buildSiteRoad(claimed,id)))
+ expect(income(early).materials-income(claimed).materials).toBe(1)
+ learn(early,'roads')
+ expect(income(early).materials-income(claimed).materials).toBe(3)
  const s=learn(claimed,'roads'),q=siteRoadQuote(s,id)!
  expect(q.path).toHaveLength(3)
  expect(q.materials).toBe(40)
@@ -95,7 +98,7 @@ it.each(['Laboratory','Foundry'] as const)('allows a paid restart outside border
  s.explored=world(s).map(t=>t.id)
  expect(restart(s,t.id)).toBe(s)
  s.scout.tile=t.id
- if(kind==='Laboratory')expect(restartReason(s,t.id)).toMatch(/Recovery/)
+ expect(restartReason(s,t.id)).toBeNull()
  learn(s,'roads','mathematics')
  s.stock.materials=5000
  const active=restart(s,t.id)

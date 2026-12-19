@@ -1,3 +1,4 @@
+import {roadPercent} from './resourceSites'
 import {Forecast} from './Forecast'
 import {priceText} from './economy'
 import {hasTechnology} from './research'
@@ -7,7 +8,7 @@ import type {State} from './game'
 
 export function VillageDevelopment({s,id,commit,manage}:{manage?:()=>void;s:State,id:string,commit:(n:State)=>void}){
  const v=s.realm.villages[id]
- const disrupted=v.road&&!connected(s,id),output=yields(disrupted?{...v,road:undefined}:v)
+ const disrupted=v.road&&!connected(s,id),output=yields(s,disrupted?{...v,road:undefined}:v)
  if(v.status!=='Claimed'&&v.status!=='Neutral')return null
  return <>
  {v.status==='Claimed'&&<p><b>Healing</b> · End a turn here to restore about 20% HP. Destroyed units are lost permanently.</p>}
@@ -18,11 +19,11 @@ export function VillageDevelopment({s,id,commit,manage}:{manage?:()=>void;s:Stat
  </details>}
  {manage&&v.road&&<p>{roadImpact(s,id)}</p>}
  {v.status==='Claimed'&&<>
- {!v.level&&!v.road?<p>+{output.food} food / turn</p>:<p>+{output.food} food · +{output.materials} materials / turn<br/>{disrupted?'Road blocked':v.road?'Road connected · +25% included':'No road'} · Radius {v.level??0}</p>}
+ {!v.level&&!v.road?<p>+{output.food} food / turn</p>:<p>+{output.food} food · +{output.materials} materials / turn<br/>{disrupted?'Road blocked':v.road?'Road connected · +'+roadPercent(s)+'% included':'No road'} · Radius {v.level??0}</p>}
  {manage&&!!v.level?<button className="crop" onClick={manage}>Manage {v.name} →<small>Buildings, training and growth</small></button>:(['grow','road'] as const).map(work=>{
    if(work==='road'?(!v.level||v.road):v.level===2)return null
    const q=townQuote(s,id,work)
-   if(work==='road'?!hasTechnology(s,'roads'):v.level&&!hasTechnology(s,'commerce'))return <p key={work}>Requires {work==='road'?'Road Networks':'Commerce'} research.</p>
+   if(work==='grow'&&v.level&&!hasTechnology(s,'commerce'))return <p key={work}>Requires Commerce research.</p>
    if(!q)return work==='road'?<p key={work}>Scout a land route to Ironhaven or a connected town.</p>:null
    return <button key={work} className="crop" disabled={s.realm.gold<q.gold||s.stock.materials<q.materials||s.stock.supplies<q.supplies} onClick={()=>{commit(buildTown(s,id,work));if(work==='grow')manage?.()}}>{q.title} · {priceText(q)}<small>{q.benefit}</small><Forecast s={s} next={buildTown(s,id,work)} full/></button>
  })}

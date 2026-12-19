@@ -9,7 +9,7 @@ import {watchtower,watchtowers,repairPerHP,towerMaterials,planAt,buildingType,re
 export function production(s:State,id:string,population=civiliansAt(s,id)){
  if(id===CAPITAL)return district({...s,civilians:population}).production
  const v=townAt(s,id)
- return localEconomy({...v,city:{...(v.city??newTown()),population}},s.tax.index).production
+ return localEconomy(s,{...v,city:{...(v.city??newTown()),population}}).production
 }
 export function enlistmentImpact(s:State,id:string,count:number){
  const population=civiliansAt(s,id)

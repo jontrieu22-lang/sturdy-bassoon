@@ -2,7 +2,6 @@ import {settlement} from './construction'
 import {buildingType,floorOf,isCenter,levelAt,ringStart,upgradeCosts} from './development'
 import {CAPITAL,allowance,income,type CouncilPlan,type State} from './game'
 import {goldRate} from './realm'
-import {hasTechnology} from './research'
 import {townAt,townBuildings} from './townCity'
 import {townNames,townQuote} from './towns'
 
@@ -28,7 +27,7 @@ function localProject(s:State,id:string):CouncilPlan{
      if(work==='road'?(!v.level||v.road):v.level===2)continue
      const q=townQuote(s,id,work,true)
      if(!q){
-       reason=work==='road'?(hasTechnology(s,'roads')?'Scout a clear route to a connected town.':'Research Road Networks first.'):'Research Commerce first.'
+       reason=work==='road'?'Scout a clear route to a connected town.':'Research Commerce first.'
        continue
      }
      const cost={gold:q.gold,materials:q.materials,supplies:q.supplies,data:0}

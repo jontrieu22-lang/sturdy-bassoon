@@ -717,12 +717,12 @@ export function repair(s:State){
  return n
 }
 export const specialties=['Breadbasket','Manufacturing','Research','Trading depot','Garrison'] as const
-export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +15 with a working road','+12 gold from trade while the road is connected','+1 HP healed per wounded unit here']
+export const specialtyBenefits=['+20 food','+16 materials','+12 knowledge, +13 with a road or +15 with Road Networks and a road','+12 gold from trade while the road is connected','+1 HP healed per wounded unit here']
 export function roadImpact(s:State,id:string){
  const v=s.realm.villages[id]
  if(!v?.road)return ''
- const linked=localEconomy(v),base=localEconomy({...v,road:undefined})
- return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+((v.specialization===3?15:3)+(hasTechnology(s,'commerce')?4:0))+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials'+(v.specialization===2?', 3 knowledge':'')+' and friendly road support.'
+ const linked=localEconomy(s,v),base=localEconomy(s,{...v,road:undefined})
+ return (connected(s,id)?'Road provides ':'Road blocked · Missing ')+((v.specialization===3?15:3)+(hasTechnology(s,'commerce')?4:0))+' gold, '+(linked.food-base.food)+' food, '+(linked.materials-base.materials)+' materials'+(v.specialization===2?', '+(linked.knowledge-base.knowledge)+' knowledge':'')+' and friendly road support.'
 }
 export function siteRequirement(s:State,id:string,k:number){
  const resource=s.realm.villages[id]?.installation

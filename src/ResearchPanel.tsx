@@ -1,11 +1,9 @@
 import {choosePath,nextProject,paths,pathKeys,pathBonus,specialized,type Path} from './strategy'
 import {useState} from 'react'
 import {BookOpen,Factory,Shield,Landmark,Cog,CircuitBoard,LockKeyhole} from 'lucide-react'
-import {CAPITAL,setCouncilOrder,type State} from './game'
-import {centers,siteName} from './mobilization'
-import {civiliansAt} from './manpower'
-import {resettle,resettlementReason} from './transit'
-import {localOpportunity,saveCard,releaseCard,saveCardCost,technologies,technology,disciplines,researchChoices,researchBlocked,researchTarget,researchTurns,researchRate,startDiscovery,cancelDiscovery,hasTechnology,researchContext,operations,operationReason,runOperation,archives,jointProjects,upgradeChoices,type Technology} from './research'
+import {setCouncilOrder,type State} from './game'
+import {Resettlement} from './EconomicOperations'
+import {localOpportunity,saveCard,releaseCard,saveCardCost,technologies,technology,disciplines,researchChoices,researchBlocked,researchTarget,researchTurns,researchRate,startDiscovery,cancelDiscovery,hasTechnology,researchContext,operations,operationBenefit,operationReason,runOperation,archives,jointProjects,upgradeChoices,type Technology} from './research'
 
 type Props={s:State;commit:(s:State)=>void}
 const icons={industry:Factory,military:Shield,civilization:Landmark,engineering:Cog,lost:CircuitBoard}
@@ -71,33 +69,18 @@ function Project({s,commit,id}:{id:string}&Props){
  </article>
 }
 
-function Resettlement({s,commit}:Props){
- const sites=centers(s)
- const [origin,setOrigin]=useState(CAPITAL),[target,setTarget]=useState('')
- const from=sites.includes(origin)?origin:CAPITAL
- const to=sites.includes(target)&&target!==from?target:sites.find(id=>id!==from)??''
- const reason=resettlementReason(s,from,to)
- const option=(id:string)=><option key={id} value={id}>{siteName(s,id)} · {civiliansAt(s,id)} residents</option>
- return <article className="discovery-card">
- <h3>Resettlement</h3>
- <label>From<select value={from} onChange={e=>setOrigin(e.target.value)}>{sites.map(option)}</select></label>
- <label>To<select value={to} onChange={e=>setTarget(e.target.value)}>{sites.filter(id=>id!==from).map(option)}</select></label>
- <button disabled={!!reason} onClick={()=>commit(resettle(s,from,to))}>Move 30 residents · 30 food</button>
- {reason&&<small>{reason}</small>}
- </article>
-}
-
 function Operations({s,commit}:Props){
- const available=(Object.keys(operations) as (keyof typeof operations)[]).filter(key=>hasTechnology(s,operations[key].tech))
- const migration=hasTechnology(s,'relief')
- if(!available.length&&!migration)return null
+ const available=(Object.keys(operations) as (keyof typeof operations)[]).filter(key=>{
+   const {tech}=operations[key]
+   return !tech||hasTechnology(s,tech)
+ })
  return <section><h3>Operations</h3>
- <p>Use one operation per turn. Your {s.stock.data} stored knowledge pays for operations independently of research progress.</p>
+ <p>Choose one operation each turn. Exports and population transfers use the same allowance. Spending stored knowledge ({s.stock.data}) leaves research progress intact.</p>
  <div className="discovery-grid">
- {migration&&<Resettlement s={s} commit={commit}/>}
+ <Resettlement s={s} commit={commit}/>
  {available.map(key=>{
    const op=operations[key],reason=operationReason(s,key)
-   return <article className="discovery-card" key={key}><h3>{op.name}</h3><p>{op.benefit}</p>
+   return <article className="discovery-card" key={key}><h3>{op.name}</h3><p>{operationBenefit(s,key)}</p>
    <button disabled={!!reason} onClick={()=>commit(runOperation(s,key))}>{op.name} · {Object.entries(op.cost).map(([k,v])=>v+' '+goods[k as keyof typeof goods]).join(', ')}</button>
    {reason&&<small>{reason}</small>}</article>
  })}
@@ -140,7 +123,7 @@ export function ResearchPanel({s,commit}:Props){
    {upgrades.length?grid(upgrades):<p>{technologies.filter(t=>t.kind==='improvement').every(t=>hasTechnology(s,t.id))?'All upgrades completed.':'Research Cadet Academies or Mechanical Cavalry to unlock your first upgrades.'}</p>}
  </>}
  {view==='Lost Technology'&&<>
-   <p>Restart a lab, explore an anomaly, clear an Automaton camp or capture a rival capital to recover a blueprint. Your designs stay here until you research them.</p>
+   <p>Ancient Data Recovery decodes blueprints from existing and future labs. You can also explore anomalies, clear Automaton camps or capture rival capitals. Your designs stay here until you research them.</p>
    <h3>{archives.filter(id=>r.blueprints?.includes(id)||hasTechnology(s,id)).length} / {archives.length} designs recovered</h3>
    {recovered.length?grid(recovered):<p>All recovered designs researched.</p>}
  </>}

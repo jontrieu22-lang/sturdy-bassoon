@@ -9,7 +9,7 @@ Choose one project at a time. Every turn contributes the empire’s knowledge pr
 - Finish a breakthrough to draw up to three distinct discoveries. Your recent discoveries, shared interests and Scholar priority affect the odds. Foundries favor Industry and Engineering. Laboratories favor Lost Technology. Joint breakthroughs get additional weight once all prerequisites are met.
 - Agriculture holds one slot until researched. Ironsides appears outside the draw from turn 10. Reserve one random discovery for 10 gold. It keeps one slot and the Scholar leaves it for you. Releasing it gives no refund.
 - Choose an unlocked upgrade at any time the research team is free. Finishing it leaves every discovery in place. Cancelling any project discards progress without rerolling.
-- The Lost Technology discipline includes discoveries drawn normally and four recovered designs. The Lost Technology tab holds the latter. The first restart of a laboratory favors AI Administration, an anomaly favors Ancient War Machines, an Automaton camp favors Combat Automata and a conquered capital favors Recovered AI. Repeated sources yield different missing designs. Only the Pioneer can explore anomalies. Either outcome at a relic grants a design while any remain.
+- The Lost Technology discipline includes discoveries drawn normally and four recovered designs. The Lost Technology tab holds the latter. Ancient Data Recovery decodes one blueprint per restarted lab while designs remain, including labs restarted before the discovery. The first lab favors AI Administration, an anomaly favors Ancient War Machines, an Automaton camp favors Combat Automata and a conquered capital favors Recovered AI. Repeated sources yield different missing designs. Only the Pioneer can explore anomalies. Either outcome at a relic grants a design while any remain.
 
 ## Specializations
 
@@ -37,7 +37,7 @@ After your first breakthrough, select a specialization to preview its projects a
 | Metallurgy | Draw | None | 50 | Reclaim alloy from stored knowledge. Gain 12 materials per turn. |
 | Steam Power | Draw | Metallurgy | 75 | Open the Market and steam-powered Workshops. Gain 5 materials per factory and 2 production per staffed capital Workshop. |
 | Mass Production | Draw | Steam Power | 120 | Unlock military works, add a fifth project crew and produce 25 more materials per turn. |
-| Modular Fabrication | Draw | Metallurgy | 80 | Add 3 production at Ironhaven. Repair two damaged units anywhere for 20 materials and the company’s turn. |
+| Modular Fabrication | Draw | Metallurgy | 80 | Gain 3 production at Ironhaven. Field repairs restore up to two units instead of one for the same 20 materials and full turn. |
 | Autonomous Factories | Joint | Mass Production + Computing | 210 | Capital Workshops work without staff. Convert materials to food and earn 30 gold per turn. |
 | Mechanized Mass Production | Joint | Mass Production + Professional Armies | 145 | Double the training points from Barracks and military works. |
 
@@ -58,11 +58,11 @@ After your first breakthrough, select a specialization to preview its projects a
 | Project | Access | Prerequisites | Knowledge | Effect |
 |---|---|---|---:|---|
 | Township Charters | Draw | None | 40 | Each township gets a second training point, including existing townships. |
-| Road Networks | Draw | Township Charters | 60 | Connect towns by road for +25% local output. |
-| Commerce | Draw | Road Networks + Steam Power | 105 | Upgrade all Trading Posts to Exchanges (+10 gold instead of +5). Develop industrial towns. Linked towns each earn 4 extra gold per turn. Export 40 materials for 25 gold. |
-| Civil Service | Draw | Township Charters + Ancient Data Recovery | 75 | Choose town focuses and halve the administration penalty for expanding. |
+| Road Networks | Draw | Township Charters | 60 | Roads boost local output by 25% instead of 10%. Companies starting on a road gain 1 AP. Develop empty land beside cities and townships. |
+| Commerce | Draw | Road Networks + Steam Power | 105 | Upgrade all Trading Posts to Exchanges (+10 gold instead of +5). Develop industrial towns. Linked towns each earn 4 extra gold per turn. Export 40 materials for 25 gold instead of 10. |
+| Civil Service | Draw | Township Charters + Ancient Data Recovery | 75 | Raise town focus bonuses to 8 food, 3 production or 4 knowledge. Halve the administration penalty for expanding. |
 | Frontier Charters | Draw | Road Networks | 100 | Build checkpoints within five hexes of an established settlement. |
-| Resettlement | Draw | Civil Service + Agriculture | 95 | Move 30 residents between developed settlements for 30 food. |
+| Resettlement | Draw | Civil Service + Agriculture | 95 | Move 30 or 60 residents per operation. Food cost falls from 2 to 1 per resident. |
 | Metropolitan Manufacturing | Joint | Steam Power + Civil Service | 115 | Linked town Workshops add 1 training point each, even before industrialization. |
 
 ### Engineering
@@ -80,7 +80,7 @@ After your first breakthrough, select a specialization to preview its projects a
 
 | Project | Access | Prerequisites | Knowledge | Effect |
 |---|---|---|---:|---|
-| Ancient Data Recovery | Draw | None | 40 | Restart laboratories to recover blueprints. Gain 8 knowledge per turn. |
+| Ancient Data Recovery | Draw | None | 40 | Gain 8 knowledge per turn. Laboratories produce 15 instead of 8 and reveal blueprints, including labs already online. |
 | Biochemistry | Draw | Ancient Data Recovery + Agriculture | 65 | Gain 15 food per turn and +1 HP healing at settlements. Convert 30 knowledge into 50 food. |
 | Computing | Draw | Ancient Data Recovery | 120 | Survey a radius of five around the Pioneer for 30 knowledge. Gain 20 knowledge per turn. |
 | Autonomous Machinery | Draw | Computing + Mass Production | 180 | Automated military works gain 2 training points. Automated logistics halve field wage surcharges. |
@@ -103,6 +103,17 @@ After your first breakthrough, select a specialization to preview its projects a
 | Composite Armor Linings | Upgrade | Ironsides | 45 | Armored companies gain 1 additional damage absorption. Total armor caps at 3. |
 | Factory Efficiency I | Upgrade | Steam Power | 35 | Each factory produces 5 additional materials per turn. |
 | Trauma Care | Upgrade | Field Medicine | 35 | Friendly settlements heal 1 extra HP per wounded unit each turn. |
+
+## Available without research
+
+| Action | Starting effect | Research upgrade |
+|---|---|---|
+| Connect a working site or township by road | +10% output, rounded to whole units with a minimum bonus of 1 | Road Networks raises this to 25% and adds march AP |
+| Restart a laboratory | 60 gold and 120 materials for 8 knowledge per turn | Ancient Data Recovery raises output to 15 and decodes blueprints |
+| Set a town’s citizen priority | Growth adds 4 food, Construction adds 2 production or Discovery adds 2 knowledge | Civil Service raises these bonuses to 8, 3 and 4 |
+| Export 40 materials | Receive 10 gold | Commerce raises this to 25 gold |
+| Move residents | Transfer 30 for 60 food between developed settlements | Resettlement moves 30 or 60 for 1 food per person |
+| Field repair | Spend the company's entire turn and 20 materials to fully heal the survivor missing the most HP | Modular Fabrication repairs up to two for the same price |
 
 ## Operations and costs
 

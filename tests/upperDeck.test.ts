@@ -95,13 +95,13 @@ it('builds independently in a township, pauses under occupation and activates a 
  for(let i=0;i<16&&!settlement(n,id).raised;i++)n=reload(endTurn(n,'auto'))
  expect(settlement(n,id).raised).toBe(true)
  expect(settlement(n,CAPITAL).raised).toBe(false)
- const before=localEconomy(n.realm.villages[id]).materials
+ const before=localEconomy(n,n.realm.villages[id]).materials
  expect(settlement(n,id).plots).toHaveLength(9)
  n=develop(n,id,ringStart(deck)+1,'build',upperPlot(2))
  for(let i=0;i<10&&n.realm.villages[id].city!.active>=0;i++)n=reload(endTurn(n,'auto'))
- expect(localEconomy(n.realm.villages[id]).materials).toBe(before+8)
+ expect(localEconomy(n,n.realm.villages[id]).materials).toBe(before+8)
  n=reload(develop(n,id,ringStart(deck)+1,'assign'))
- expect(localEconomy(n.realm.villages[id]).materials).toBe(before+24)
+ expect(localEconomy(n,n.realm.villages[id]).materials).toBe(before+24)
 })
 
 it('Commerce upgrades duplicate posts and queued work without consuming another plot',()=>{

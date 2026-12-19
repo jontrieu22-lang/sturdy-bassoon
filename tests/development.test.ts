@@ -82,7 +82,7 @@ it('maintains distinct town layouts and pauses local development during occupati
  expect(settlement(n,CAPITAL).layout[2]).toBe(0)
  for(let i=0;i<7;i++)n=endTurn(n,'auto')
  const local=develop(n,id,1,'assign')
- expect(localEconomy(local.realm.villages[id]).materials-localEconomy(n.realm.villages[id]).materials).toBe(16)
+ expect(localEconomy(local,local.realm.villages[id]).materials-localEconomy(n,n.realm.villages[id]).materials).toBe(16)
  const upgrade=develop(local,id,1,'upgrade'),town=upgrade.realm.villages[id]
  town.status='Occupied'
  expect(develop(upgrade,id,1,'release')).toBe(upgrade)
@@ -103,13 +103,13 @@ it('uses local civilians for construction even when no new crew is available',()
  const s=rich(),id=Object.keys(s.realm.villages)[0],v=s.realm.villages[id]
  Object.assign(v,{level:1,status:'Claimed',city:newTown()})
  s.civilians=119
- const before=district(s),local=localEconomy(v)
+ const before=district(s),local=localEconomy(s,v)
  s.civilians++
  expect(district(s).workers).toBe(before.workers)
  expect(district(s).production).toBe(before.production+1)
- expect(localEconomy(v).production).toBe(local.production)
+ expect(localEconomy(s,v).production).toBe(local.production)
  v.city!.population+=60
- expect(localEconomy(v).production).toBe(local.production+2)
+ expect(localEconomy(s,v).production).toBe(local.production+2)
 })
 it('uses surplus work on the next order in each settlement while training continues',()=>{
  let s=rich()

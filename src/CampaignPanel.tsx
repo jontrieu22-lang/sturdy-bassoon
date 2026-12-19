@@ -1,7 +1,7 @@
 import {skirmishLimit,skirmishDamage} from './autoAttack'
 import {railStops,transferByRail} from './transit'
 import {siteName} from './mobilization'
-import {hasTechnology} from './research'
+import {hasTechnology,refitCompany,repairCapacity,repairCost} from './research'
 import {raidSize,raidTarget} from './raids'
 import {coalition,leadingEmpire} from './rivalWars'
 import {counterattacks,garrison,siegeLimit,empires} from './provinces'
@@ -19,7 +19,7 @@ import {workingSite} from './mobilization'
 import {resourceLabels,siteProduction,siteRate} from './resourceSites'
 import {CAPITAL,distance,facility,tileById,type State} from './game'
 import {forceLabel,campBounty,trucePrice,roadImpact,type Force,mergedCompany,repair,commander,expenses,fieldNames,ownerName,reorganize,upkeepText,truce,visibleForce,connected} from './campaign'
-import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits} from './roster'
+import {deployedUnits,equipmentUpkeep,squadSize,kinds,unitLabel,companyRoster,companyUnits,repairTargets} from './roster'
 import {roles} from './battle'
 import {mobility,pace,type Army} from './realm'
 
@@ -148,7 +148,7 @@ export function CampaignPanel({s,commit,center,council}:{council:()=>void,center
  <p>Station a company on a rival frontier deposit to stop its output. Truces pay the rival, restore deposits and pause invasions and training for eight turns. Occupied towns need a separate withdrawal. Each repeat treaty costs 40 more gold. Attacking breaks the pact.</p>
  </>:tab==='Milestones'?<Milestones s={s}/>:tab==='Logistics'?<>
  <p>Per turn · +{e.trade} trade · −{e.wages} wages · −{e.field} field surcharge · −{equipmentUpkeep(deployedUnits(s.realm.armies))} materials for field equipment · −{e.administration} administration · −{s.outposts.length*4} checkpoints</p>
- <p>Friendly territory grants +10% strength at normal wages. Neutral ground adds 25% to wages and enemy land adds 50%, rounded per company. Unpaid wages cause attrition. Settlements, connected checkpoints and working roads extend friendly support. Start a turn on a working road for +1 AP.</p>
+ <p>Friendly territory grants +10% strength at normal wages. Neutral ground adds 25% to wages and enemy land adds 50%, rounded per company. Unpaid wages cause attrition. Settlements, connected checkpoints and working roads extend friendly support. With Road Networks, companies gain +1 AP when starting a turn on a working road.</p>
  <p>Garrison a ridge for +40% defense. Protect road tiles to keep trade flowing. Each linked settlement adds 3 gold per turn. A Trading depot adds 12 more while its road is connected. Township specialties depend on nearby terrain.</p>
  {Object.entries(s.realm.villages).filter(([,v])=>v.road).map(([id,v])=><button key={id} onClick={()=>center(id)}>{v.name} · {roadImpact(s,id)}</button>)}
  {s.realm.armies.map(a=><div key={a.id} className="line"><span>Company {a.id} · {upkeepText(s,a)}</span> <button onClick={()=>center(a.tile)}>Locate</button></div>)}
@@ -187,10 +187,12 @@ export function MergeCompanies({s,companies,preferred,onMerge}:{
 
 export function CompanyTools({s,a,commit}:Props&{a:Army}){
  const roster=companyRoster(a),health=companyHealth(a)
+ const injured=repairTargets(health.units,repairCapacity(s))
+ const repaired=injured.length?refitCompany(s,a.id,'repair'):s
  const battles=s.legacy?.events.filter(e=>e.company===a.id)??[]
  const others=s.realm.armies.filter(u=>u.tile===a.tile&&u.id!==a.id)
  return <div className="company-tools">
- <p>{fieldNames[commander(a)]} · {['+1 extra AP on working roads','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
+ <p>{fieldNames[commander(a)]} · {['+1 extra AP on working roads after Road Networks','+15% strength','Heavy units keep full battlefield movement'][commander(a)]}</p>
  <p>{upkeepText(s,a)}</p>
  {hasTechnology(s,'logistics')&&<div className="rail-orders">
  <small>Imperial Railways · Start at a connected town with no moves spent. Travel ends this company's turn.</small>
@@ -198,7 +200,7 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
  </div>}
  {battles.length>0&&<details><summary>Service history · {battles.length}</summary>{battles.map((e,i)=><p key={i}>Turn {e.turn} · {e.title}<br/>{e.detail}</p>)}</details>}
  <details><summary>Unit health & promotions · {health.hp}/{health.max} HP</summary>
- <p>Destroyed units are lost permanently. End a turn in a claimed village or friendly city to heal 20% of each unit’s max HP for free, rounded to the nearest point. Field Medicine doubles base healing. Biochemistry, Trauma Care and Garrisons each add 1 HP. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
+ <p>Destroyed units are lost permanently. A field repair restores the most damaged survivors first. End a turn in a claimed village or friendly city to heal 20% of each unit’s max HP for free, rounded to the nearest point. Field Medicine doubles base healing. Biochemistry, Trauma Care and Garrisons each add 1 HP. Survivors earn XP from combat and support. Veterans earn a name and +1 damage at 50 XP.</p>
  {health.units.map(unit=>{
    const {kind,start,hp,max,nickname,rank,veteran,specialty}=unit
    return <p key={start}>{nickname||unit.designation} · {roles[kind].name} · {hp}/{max} HP · {veteran&&'★ '}{rank} {specialty}
@@ -206,6 +208,12 @@ export function CompanyTools({s,a,commit}:Props&{a:Army}){
    </p>
  })}
  </details>
+ {!!injured.length&&<button disabled={repaired===s} onClick={()=>commit(repaired)}>
+   Field repair · Fully heal {injured.length===1?'one unit':'two units'} · {repairCost} materials · Full turn
+   <small>{injured.map(u=>(u.nickname||u.designation)+' +'+(u.max-u.hp)+' HP').join(' · ')}</small>
+   {!!a.spent?<small>Requires a fresh turn</small>:s.stock.materials<repairCost&&<small>Need {repairCost-s.stock.materials} more materials</small>}
+   <Forecast s={s} next={repaired}/>
+ </button>}
  {others.map(b=><section key={b.id}><p>To Company {b.id} · Individual transfers require two unspent companies.</p>
  <button onClick={()=>commit(reorganize(s,a.id,b.id))}>Merge into Company {b.id}</button>
  {kinds.filter(k=>roster.includes(k)).map(k=><button key={k} disabled={!!(a.spent||b.spent)} onClick={()=>commit(reorganize(s,a.id,b.id,k))}>Transfer {roles[k].name}</button>)}</section>)}

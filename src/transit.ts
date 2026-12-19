@@ -2,25 +2,29 @@ import {connected} from './campaign'
 import {CAPITAL,discover,type State} from './game'
 import {civiliansAt,changePopulation} from './manpower'
 import {centers,siteName} from './mobilization'
-import {hasTechnology} from './research'
+import {hasTechnology,operationLimit} from './research'
 import type {Army} from './realm'
 
-export function resettlementReason(s:State,from:string,to:string){
- if(!hasTechnology(s,'relief')||s.battle||s.incoming?.length||s.campaign.result)return 'Resettlement unavailable'
+export const transferSizes=(s:State)=>hasTechnology(s,'relief')?[30,60]:[30]
+export const transferFood=(s:State,amount:number)=>amount*(hasTechnology(s,'relief')?1:2)
+export function resettlementReason(s:State,from:string,to:string,amount=30){
+ const limit=operationLimit(s)
+ if(limit)return limit
+ if(!transferSizes(s).includes(amount))return 'Choose a valid transfer size'
  const sites=centers(s)
  if(!sites.includes(from)||!sites.includes(to)||from===to)return 'Choose two different developed settlements'
- if(s.research.operationTurn===s.turn)return 'One research operation per turn'
- if(s.stock.supplies<30)return 'Need 30 food'
- if(civiliansAt(s,from)<60)return 'Leave at least 30 residents behind'
+ const food=transferFood(s,amount)
+ if(s.stock.supplies<food)return 'Need '+food+' food'
+ if(civiliansAt(s,from)<amount+30)return 'Leave at least 30 residents behind'
 }
-export function resettle(s:State,from:string,to:string){
- if(resettlementReason(s,from,to))return s
+export function resettle(s:State,from:string,to:string,amount=30){
+ if(resettlementReason(s,from,to,amount))return s
  const n=structuredClone(s)
- changePopulation(n,from,-30)
- changePopulation(n,to,30)
- n.stock.supplies-=30
+ changePopulation(n,from,-amount)
+ changePopulation(n,to,amount)
+ n.stock.supplies-=transferFood(s,amount)
  n.research.operationTurn=n.turn
- n.log=['30 residents moved from '+siteName(s,from)+' to '+siteName(s,to),...n.log].slice(0,30)
+ n.log=[amount+' residents moved from '+siteName(s,from)+' to '+siteName(s,to),...n.log].slice(0,30)
  return n
 }
 

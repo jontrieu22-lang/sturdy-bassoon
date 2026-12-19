@@ -114,12 +114,14 @@ export function developPlot(s:State,id:string,kind:SiteKind){
 }
 
 export const extractionRate=(s:State)=>15+10*s.tech
-export const facilityRates={Laboratory:15,Foundry:5}
-export const roadIncrease=(base:number)=>Math.round(base/4)
+export const facilityRate=(s:State,kind:'Laboratory'|'Foundry')=>kind==='Foundry'?5:hasTechnology(s,'mathematics')?15:8
+export const roadPercent=(s:State)=>hasTechnology(s,'roads')?25:10
+// Pay whole resources. Even a small gold mine should benefit from its first road.
+export const roadIncrease=(s:State,base:number)=>base>0?Math.max(1,Math.round(base*roadPercent(s)/100)):0
 
 // A road crossing the site counts too. Cutting it only removes the bonus.
 export function siteRate(s:State,id:string,base:number){
- return base+(roadBonus(s,id)?roadIncrease(base):0)
+ return base+(roadBonus(s,id)?roadIncrease(s,base):0)
 }
 export function claimIncome(s:State){
  const income={materials:0,supplies:0,gold:0,data:0}
@@ -135,6 +137,6 @@ export function siteProduction(s:State,id:string){
  const lines:{name:string,resource:SiteKind|'production',base:number}[]=[]
  if(poi&&s.claims.includes(id))lines.push({...siteTypes[poi],resource:poi})
  if(t.resource&&s.extractors.includes(id))lines.push({name:improvements[t.resource],resource:t.resource,base:extractionRate(s)})
- if(kind&&s.city.online.includes(id))lines.push({name:kind,resource:kind==='Laboratory'?'data':'production',base:facilityRates[kind]})
+ if(kind&&s.city.online.includes(id))lines.push({name:kind,resource:kind==='Laboratory'?'data':'production',base:facilityRate(s,kind)})
  return lines
 }

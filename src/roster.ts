@@ -65,10 +65,13 @@ export const rotation:Role[]=['line','line','rider','battery']
 export function companyRoster(a:Army){
  return a.roster??Array.from({length:a.count},(_,i)=>rotation[Math.floor(i/squadSize)%rotation.length])
 }
+export function repairTargets<T extends {max:number,hp:number}>(units:T[],limit:number){
+ return units.filter(u=>u.hp<u.max).sort((x,y)=>(y.max-y.hp)-(x.max-x.hp)).slice(0,limit)
+}
 // Each unit has one HP value, mirrored across its strategic manpower slots.
-export function healUnits(a:Army,{bonus=0,double=false,repair=false}:{bonus?:number,double?:boolean,repair?:boolean}){
- const injured=companyUnits(a).filter(u=>u.hp<u.max)
- if(repair)injured.sort((x,y)=>(y.max-y.hp)-(x.max-x.hp)).splice(2)
+export function healUnits(a:Army,{bonus=0,double=false,repair=0}:{bonus?:number,double?:boolean,repair?:number}){
+ const units=companyUnits(a)
+ const injured=repair?repairTargets(units,repair):units.filter(u=>u.hp<u.max)
  let hp=0
  for(const u of injured){
    const missing=u.max-u.hp

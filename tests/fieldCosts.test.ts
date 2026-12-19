@@ -1,3 +1,4 @@
+import {learn} from './researchFixtures'
 import {expect,it} from 'vitest'
 import {campaignTurn,upkeep} from '../src/campaign'
 import {CAPITAL,deserialize,initialState,serialize,visibleTiles} from '../src/game'
@@ -24,6 +25,9 @@ it('makes a working road extend support and gives the quartermaster an extra roa
  const s=initialState(42),id=Object.keys(s.realm.villages)[0],a=s.realm.armies[0]
  Object.assign(s.realm.villages[id],{status:'Claimed',level:1,road:[id,'27,25','26,25',CAPITAL]})
  a.tile='27,25'
+ refreshMarch(s,a)
+ expect(a.roadMove).toBe(0)
+ learn(s,'roads')
  refreshMarch(s,a)
  expect(a.roadMove).toBe(2)
  a.commander=1;refreshMarch(s,a)

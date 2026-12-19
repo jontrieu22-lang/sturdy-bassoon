@@ -107,7 +107,7 @@ it('allocates surplus once, charges deficits in full and rewards connected towns
  expect(storedFood(-20)).toBe(-20)
  const v=Object.values(s.realm.villages)[0]
  v.level=1;v.status='Claimed';v.specialization=2
- const d=localEconomy(v)
+ const d=localEconomy(s,v)
  expect(d.exports+d.growthFood+4).toBe(d.food)
- expect(localEconomy({...v,road:['linked']}).knowledge-d.knowledge).toBe(3)
+ expect(localEconomy(s,{...v,road:['linked']}).knowledge-d.knowledge).toBe(1)
 })

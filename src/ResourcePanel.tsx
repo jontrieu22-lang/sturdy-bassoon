@@ -7,7 +7,7 @@ import {workingSite} from './mobilization'
 import {armyRoutes} from './movement'
 import {pioneerName,pioneers} from './pioneers'
 import {hasTechnology} from './research'
-import {goldLead,claimPrice,claimReason,claimSite,developPlot,developmentPrice,extractionRate,improvements,openPlot,resourceLabels,roadIncrease,siteDefenders,siteKinds,siteProduction,siteRate,siteTypes,type SiteKind} from './resourceSites'
+import {goldLead,claimPrice,claimReason,claimSite,developPlot,developmentPrice,extractionRate,improvements,openPlot,resourceLabels,facilityRate,roadPercent,roadIncrease,siteDefenders,siteKinds,siteProduction,siteRate,siteTypes,type SiteKind} from './resourceSites'
 import {buildSiteRoad,siteRoadQuote} from './towns'
 
 type Props={s:State,t:Tile,commit:(s:State)=>void,send:(unit:number)=>void,blueprint:ReactNode}
@@ -50,7 +50,7 @@ export function ResourceBrowser({s,kind,select,center}:BrowserProps){
  return <section className="resource-browser">
    <h3>Resource sites</h3>
    <div className="council-tabs">{siteKinds.map(k=><button key={k} aria-pressed={kind===k} className={kind===k?'active':''} onClick={()=>select(k)}>{resourceLabels[k]}</button>)}</div>
-   <p>Send a Pioneer or a company with Sappers to claim a neutral site for {claimPrice} gold. A working road adds 25%.</p>
+   <p>Send a Pioneer or a company with Sappers to claim a neutral site for {claimPrice} gold. A working road adds {roadPercent(s)}% to output, rounded to at least 1.</p>
    <div className="front-grid">{sites.map(({id})=>{
      const owned=s.claims.includes(id),rival=s.realm.frontier[id]
      const occupied=owned&&!workingSite(s,id)
@@ -87,7 +87,7 @@ export function ResourcePanel(props:Props&{preferred:SiteKind}){
  if(!influence(s,t)&&(!kind||rivalLand(s,t)))return null
  const active=siteProduction(s,id),working=workingSite(s,id)
  const linked=!!roadBonus(s,id),road=active.length?siteRoadQuote(s,id):undefined
- const bonus=active.map(line=>'+'+roadIncrease(line.base)+' '+resourceLabels[line.resource]).join(', ')
+ const bonus=active.map(line=>'+'+roadIncrease(s,line.base)+' '+resourceLabels[line.resource]).join(', ')
  const job=s.jobs.find(j=>j.tile===id)
  const build=!poi&&resource&&influence(s,t)&&!s.extractors.includes(id)&&!job&&(!kind||s.city.online.includes(id)||resource==='materials')
  const reason=build&&blocked(s,'extractor',id)
@@ -96,6 +96,7 @@ export function ResourcePanel(props:Props&{preferred:SiteKind}){
  const repair=offline&&restartReason(s,id)
  return <section className="relic resource-site">
    {active.map(line=><b key={line.name}>{line.name} · {working?'+'+siteRate(s,id,line.base)+' '+resourceLabels[line.resource]+'/turn':'Production suspended'}</b>)}
+   {kind==='Laboratory'&&!offline&&!hasTechnology(s,'mathematics')&&blueprint}
    {kind==='Foundry'&&!offline&&working&&<p>Faster cavalry and artillery training.</p>}
 
    {build&&resource&&<>
@@ -107,14 +108,13 @@ export function ResourcePanel(props:Props&{preferred:SiteKind}){
    </>}
    {job?.kind==='extractor'&&resource&&<b>{improvements[resource]} under construction · {job.remaining} turn left</b>}
    {offline&&kind&&<>
-     <p>Dormant {kind.toLowerCase()} · {facilities[kind].benefit}</p>
+     <p>Dormant {kind.toLowerCase()} · +{siteRate(s,id,facilityRate(s,kind))} {kind==='Laboratory'?'knowledge per turn':'city production and faster cavalry and artillery training'}</p>
      {kind==='Laboratory'&&blueprint}
      <button className="crop" disabled={!!repair} onClick={()=>commit(restart(s,id))}>{influence(s,t)?'Restart':'Claim & restart'} · {facilities[kind].cost} gold · {facilities[kind].materials} materials</button>
      {repair?<small>{repair}</small>:<Forecast s={s} next={restart(s,id)} full/>}
    </>}
    {!!active.length&&working&&(linked?<p>Road connected · Includes {bonus}/turn.</p>
      :s.siteRoads[id]?<p>Road blocked · Base output continues.</p>
-     :!hasTechnology(s,'roads')?<p>Optional · Research Road Networks for {bonus}/turn.</p>
      :road?<><button className="crop" disabled={s.stock.materials<road.materials} onClick={()=>commit(buildSiteRoad(s,id))}>
         <Route size={15}/> <b>Build road · {road.materials} materials</b>
         <small>To {road.destination} · {bonus}/turn</small>

@@ -1,3 +1,4 @@
+import {roadIncrease} from './resourceSites'
 import {estate} from './provinces'
 import {catalog,populationWork,buildQueue,queueBuilding,advanceConstruction,townPlots,output,reservePlot,emptyDevelopment} from './development'
 import {adjusted} from './tax'
@@ -33,30 +34,34 @@ export function localTowns(s:State){
  return [...Object.values(s.realm.villages),...Object.keys(s.realm.captured).map(id=>townAt(s,id))]
 }
 
-export function localEconomy(v:Village,index=1){
+export const focusBonuses=(s:State)=>hasTechnology(s,'civil-service')
+ ?{food:8,production:3,knowledge:4}
+ :{food:4,production:2,knowledge:2}
+
+export function localEconomy(s:State,v:Village){
+ const bonus=focusBonuses(s)
  const c=v.city??newTown(),level=v.level??0
  const done=(i:number)=>c.progress[i]>=townBuildings[i][1]
  const workers=Math.floor(c.population/60)
  const extra=output(c,localPlans,workers)
- const boost=v.road?1.25:1
+ const boost=(base:number)=>v.road?base+roadIncrease(s,base):base
  const asset=v.status==='Claimed'?estate(v):undefined
  // The existing 20 gold reward covers the original residents' subsistence.
- const food=(extra.food+(v.captured?8:12+8*level)+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?8:0))*boost
+ const food=boost(extra.food+(v.captured?8:12+8*level)+(v.specialization===0?20:0)+(done(0)?12:0)+(c.focus===1?bonus.food:0))
  const net=food-(level?workers*4:0)
  const growthFood=level?Math.ceil(Math.max(0,net)/2):0
  return {
    food,exports:net-growthFood,growthFood,
-   extra,materials:(extra.materials+(asset?.materials??0)+(v.captured?0:8*level)+(v.specialization===1?16:0)+(done(1)?8:0))*boost,
+   extra,materials:boost(extra.materials+(asset?.materials??0)+(v.captured?0:8*level)+(v.specialization===1?16:0)+(done(1)?8:0)),
    gold:extra.gold+(asset?.gold??0)+(done(3)?10:0),
-   knowledge:extra.knowledge+(asset?.knowledge??0)+(v.specialization===2?(v.road?15:12):0)+(done(2)?8:0)+(c.focus===3?4:level&&!v.captured&&c.focus===0?1:0),
-   production:adjusted(1+populationWork(c.population)+workers-extra.staff.length+extra.production+level+(done(1)?3:0)+(c.focus===2?3:c.focus===0?1:0),'production',index),
+   knowledge:extra.knowledge+(asset?.knowledge??0)+(v.specialization===2?boost(12):0)+(done(2)?8:0)+(c.focus===3?bonus.knowledge:level&&!v.captured&&c.focus===0?1:0),
+   production:adjusted(1+populationWork(c.population)+workers-extra.staff.length+extra.production+level+(done(1)?3:0)+(c.focus===2?bonus.production:c.focus===0?1:0),'production',s.tax.index),
    threshold:120+workers*60
  }
 }
 export function manageTown(s:State,id:string,action:'focus'|'active',index:number,plot?:number){
  const v=townAt(s,id)
- if(s.battle||v?.status!=='Claimed'||!v.level||!Number.isInteger(index))return s
- if(action==='focus'&&index>0&&!hasTechnology(s,'civil-service'))return s
+ if(s.battle||s.incoming?.length||s.campaign.result||v?.status!=='Claimed'||!v.level||!Number.isInteger(index))return s
  const city=v.city??newTown()
  if(action==='focus'?!focuses[index]:!townBuildings[index])return s
  const n=structuredClone(s),town=townAt(n,id)
@@ -68,10 +73,10 @@ export function manageTown(s:State,id:string,action:'focus'|'active',index:numbe
  }else town.city.focus=index
  return n
 }
-export function advanceTown(v:Village,messages:string[],blocked=false,index=1){
+export function advanceTown(s:State,v:Village,messages:string[],blocked=false){
  if(v.status!=='Claimed'||!v.level)return
- const c=v.city??=newTown(),d=localEconomy(blocked?{...v,road:undefined}:v,index)
- c.growth+=adjusted(d.growthFood,'growth',index)
+ const c=v.city??=newTown(),d=localEconomy(s,blocked?{...v,road:undefined}:v)
+ c.growth+=adjusted(d.growthFood,'growth',s.tax.index)
  if(c.growth>=d.threshold){
    c.growth-=d.threshold
    c.population+=60

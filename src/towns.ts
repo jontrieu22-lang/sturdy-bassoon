@@ -6,13 +6,13 @@ import {connected,forceAt,roadBonus} from './campaign'
 import {estate} from './provinces'
 import {townBuildings,localEconomy,newTown} from './townCity'
 import {workingSite} from './mobilization'
-import {siteProduction} from './resourceSites'
+import {roadPercent,roadIncrease,siteProduction} from './resourceSites'
 import {CAPITAL,distance,tileById,discover,rivalLand,type State} from './game'
 import type {Village} from './realm'
 
 export const townNames=['Village','Township','Industrial town']
-export function yields(v:Village){
- const {food,materials}=localEconomy(v)
+export function yields(s:State,v:Village){
+ const {food,materials}=localEconomy(s,v)
  return {food,materials}
 }
 export function roads(s:State){
@@ -36,7 +36,7 @@ function link(s:State,id:string,avoidForces=false){
 const roadPrice=(steps:number,s:State,delegated=false)=>Math.ceil(20*steps*(delegated?.9:s.personalFocus==='steward'?.95:1))
 
 export function siteRoadQuote(s:State,id:string){
- if(s.battle||s.incoming?.length||s.campaign.result||!hasTechnology(s,'roads')||s.siteRoads[id]||!s.explored.includes(id))return
+ if(s.battle||s.incoming?.length||s.campaign.result||s.siteRoads[id]||!s.explored.includes(id))return
  if(!siteProduction(s,id).length||!workingSite(s,id)||roadBonus(s,id)||forceAt(s,id))return
  const path=link(s,id,true)
  if(!path||path.length<2)return
@@ -51,7 +51,7 @@ export function buildSiteRoad(s:State,id:string){
  n.stock.materials-=q.materials
  n.siteRoads[id]=q.path
  n.focusLocked=true
- n.log=['Road from '+id+' to '+q.destination+' complete. Site output +25%.',...n.log].slice(0,30)
+ n.log=['Road from '+id+' to '+q.destination+' complete. Site output +'+roadPercent(s)+'%.',...n.log].slice(0,30)
  return n
 }
 
@@ -84,7 +84,7 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const v=s.realm.villages[id]
  if(v?.status!=='Claimed')return
  const level=v.level??0
- if(work==='road'?!hasTechnology(s,'roads'):level&&!hasTechnology(s,'commerce'))return
+ if(work==='grow'&&level&&!hasTechnology(s,'commerce'))return
  if(work==='road'?!level||v.road:level>=2)return
  const road=work==='road'?link(s,id):undefined
  if(work==='road'&&(!road||road.some(tile=>forceAt(s,tile))))return
@@ -95,14 +95,14 @@ export function townQuote(s:State,id:string,work:TownWork,delegated=false){
  const materials=road?roadPrice(road.length-1,s,delegated):Math.ceil(price.materials*(delegated?.9:s.personalFocus==='steward'?.95:1))
  const supplies=road?0:Math.ceil(price.supplies*(!delegated&&s.personalFocus==="steward"?.95:1))
  const current=v.road&&!connected(s,id)?{...v,road:undefined}:v
- const before=yields(current),after=yields(road?{...v,road}:developTown(current))
+ const before=yields(s,current),after=yields(s,road?{...v,road}:developTown(current))
  const asset=!level&&estate(v)
- const benefit=(road?'Local output +25%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road?'':level?' · Unlock training bonuses':' · '+(asset&&asset.training?2:1)+' training/turn')+(road&&v.specialization===2?' · +3 knowledge/turn':'')+(road?' · +'+(3+(hasTechnology(s,'commerce')?4:0))+' gold/turn':hasTechnology(s,'administration')?'':' · +2 gold upkeep/turn')+(asset?' · Includes '+townBuildings[asset.building][0]:'')
+ const benefit=(road?'Local output +'+roadPercent(s)+'%':'Control radius '+(level+1))+' · +'+(after.food-before.food)+' food, +'+(after.materials-before.materials)+' materials/turn'+(road?'':level?' · Unlock training bonuses':' · '+(asset&&asset.training?2:1)+' training/turn')+(road&&v.specialization===2?' · +'+roadIncrease(s,12)+' knowledge/turn':'')+(road?' · +'+(3+(hasTechnology(s,'commerce')?4:0))+' gold/turn':hasTechnology(s,'administration')?'':' · +2 gold upkeep/turn')+(asset?' · Includes '+townBuildings[asset.building][0]:'')
  return {title,benefit,gold,materials,supplies,road}
 }
 export function buildTown(s:State,id:string,work:TownWork,delegated=false){
  const q=townQuote(s,id,work,delegated)
- if(!q||s.battle||q.gold>s.realm.gold||q.materials>s.stock.materials||q.supplies>s.stock.supplies)return s
+ if(!q||s.battle||s.incoming?.length||s.campaign.result||q.gold>s.realm.gold||q.materials>s.stock.materials||q.supplies>s.stock.supplies)return s
  const n=structuredClone(s),v=n.realm.villages[id]
  n.realm.gold-=q.gold
  if(!q.road)consumeGoal(n,v.level?'industrial':'township')

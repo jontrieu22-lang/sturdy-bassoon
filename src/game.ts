@@ -3,7 +3,7 @@ import {bounds,onMap,type WorldFormat} from './worldSize'
 import {develop} from './construction'
 import {developmentPlan} from './stewardTowns'
 import {stewardRoute,validAssignment} from './stewardPioneers'
-import {claimPrice,claimSite,extractionRate,facilityRates,improvements,seedResourceSites,siteTypes,claimIncome,siteRate,type SiteKind} from './resourceSites'
+import {claimPrice,claimSite,extractionRate,facilityRate,improvements,seedResourceSites,siteTypes,claimIncome,siteRate,type SiteKind} from './resourceSites'
 import {loadAutomata} from './automata'
 import {recordMilestones} from './milestones'
 import {armyDuty,duties} from './assignments'
@@ -198,7 +198,7 @@ export function income(s: State): Stock {
   for (const id of s.extractors) { const t = tileById(id,s)!; if (t.resource && workingSite(s,id)) rate[t.resource] += siteRate(s,id,extractionRate(s)); }
   const learned=(id:string)=>hasTechnology(s,id)
   for(const v of localTowns(s))if(v.status==='Claimed'){
-    const output=localEconomy(v.road&&!connected(s,v.road[0])?{...v,road:undefined}:v)
+    const output=localEconomy(s,v.road&&!connected(s,v.road[0])?{...v,road:undefined}:v)
     rate.data+=output.knowledge
     rate.supplies+=output.exports
     rate.materials+=output.materials
@@ -315,7 +315,7 @@ export function endTurn(s: State, defense:'ask'|'auto'='ask'): State {
     remember(n,{tile:CAPITAL,title:name+' completed',detail:'Ironhaven · '+benefit})
   }
   for(const v of towns){
-    advanceTown(v,messages,!!v.road&&!connected(n,v.road[0]),n.tax.index)
+    advanceTown(n,v,messages,!!v.road&&!connected(n,v.road[0]))
   }
   if(n.campaign.machinery)n.campaign.machinery--
   if(n.campaign.caravan)n.campaign.caravan--
@@ -916,7 +916,7 @@ export function district(s:State){
   let labs=0,labKnowledge=0,foundryProduction=0
   for(const id of online){
     const kind=facility(tileById(id,s)!)!
-    const amount=siteRate(s,id,facilityRates[kind])
+    const amount=siteRate(s,id,facilityRate(s,kind))
     if(kind==='Laboratory'){labs++;labKnowledge+=amount}
     else foundryProduction+=amount
   }
@@ -930,8 +930,8 @@ export function district(s:State){
 }
 
 export const facilities={
-  Laboratory:{cost:plans.lab.gold,materials:plans.lab.materials,benefit:'+15 knowledge per turn'},
-  Foundry:{cost:plans.foundry.gold,materials:plans.foundry.materials,benefit:'+5 city production and faster cavalry and artillery training'}
+  Laboratory:{cost:plans.lab.gold,materials:plans.lab.materials},
+  Foundry:{cost:plans.foundry.gold,materials:plans.foundry.materials}
 }
 export function facility(t:Tile){
   if(t.terrain!=='ruins')return
@@ -945,7 +945,6 @@ export function restartReason(s:State,id:string){
   if(!influence(s,t)&&(rivalLand(s,t)||!checkpointBuilder(s,id)))return 'Bring a Pioneer or a company with Sappers here to claim and restart this facility.'
   if(s.battle||s.incoming?.length||s.campaign.result||s.realm.villages[id])return 'Unavailable'
   if(forceAt(s,id)||s.campaign.camps[id]||s.campaign.forces.some(f=>f.patrol&&f.goal===id))return 'Clear the defenders first.'
-  if(kind==='Laboratory'&&!hasTechnology(s,'mathematics'))return 'Requires Ancient Data Recovery to restart laboratories.'
   if(s.stock.materials<facilities[kind].materials)return 'Save more materials to restart.'
   if(s.realm.gold<facilities[kind].cost)return 'Save more gold to restart.'
   return null
@@ -958,7 +957,7 @@ export function restart(s:State,id:string){
   consumeGoal(n,kind==='Foundry'?'foundry':'lab')
   if(!influence(s,tileById(id,s)!))n.claims.push(id)
   n.city.online.push(id)
-  if(kind==='Laboratory'){
+  if(kind==='Laboratory'&&hasTechnology(n,'mathematics')){
     const find=recoverBlueprint(n,'lab')
     if(find)n.log=['Laboratory online'+find,...n.log].slice(0,30)
   }

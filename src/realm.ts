@@ -26,7 +26,7 @@ export function ledger(s:State){
    'Gold mines':claimIncome(s).gold,
    'District commerce':output(s.city,capitalPlans(s),Math.floor(s.civilians/90)).gold,
    'Trade routes':trade,
-   'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'?localEconomy(v).gold:0),0),
+   'Town commerce':villages.reduce((sum,v)=>sum+(v.status==='Claimed'?localEconomy(s,v).gold:0),0),
    'Market':8*Number(s.realm.market),
    'Exchanges':10*Number(built(s,4))+10*Number(built(s,5)&&exchangesOpen(s)),
    'Trading Post':built(s,5)&&!exchangesOpen(s)?5:0,
@@ -72,7 +72,7 @@ export function refreshMarch(s:State,a:Army){
  const rate=marchRate(s,a)
  if(rate<=6)a.marchCredit=Math.min(12,Math.max(0,credit(s,a)-6*a.spent)+rate)
  else delete a.marchCredit
- a.roadMove=roadBonus(s,a.tile)*(commander(a)===0?2:1)
+ a.roadMove=hasTechnology(s,'roads')?roadBonus(s,a.tile)*(commander(a)===0?2:1):0
  a.spent=0
 }
 export function mobility(s:State,a:Army){

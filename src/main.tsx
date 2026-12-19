@@ -1,3 +1,4 @@
+import {MaterialSale} from './EconomicOperations'
 import {FoodSale} from './FoodSale'
 import {ResourceBrowser,ResourcePanel} from './ResourcePanel'
 import {claimReason,claimPrice,siteTypes,type SiteKind} from './resourceSites'
@@ -191,6 +192,7 @@ function App(){
  const header=[['Gold',r.gold,goldRate(s),Coins],['Food',s.stock.supplies,storedFood(rate.supplies),Wheat],['Materials',s.stock.materials,rate.materials,Box],['Knowledge',s.stock.data,rate.data,Book]] as const
  const blueprintHint=(source:BlueprintSource)=>{
    const id=nextBlueprint(s,source)
+   if(id&&source==='lab'&&!hasTechnology(s,'mathematics'))return <small>Ancient Data Recovery will decode this lab’s blueprint.</small>
    return id?<small>Recover blueprint · {technology(id)!.name}</small>:null
  }
  const discovery=s.research.active
@@ -471,6 +473,7 @@ function App(){
   {r.cities.length>0&&<><h3>Captured capitals</h3>{r.cities.map(key=><button key={key} onClick={()=>{select(key);open('Town')}}>{tileById(key,s)?.name} · {r.captured[key].active<0?'Idle':'Building'}</button>)}</>}
   {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level&&v.status==='Claimed').map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
  <button onClick={()=>open('Orders')}>Work orders & turn history</button></div>:tab==='Army Assembler'?assembler:<>
+ {resourceTab==='materials'&&<MaterialSale s={s} commit={commit}/>}
  {resourceTab==='supplies'&&<FoodSale s={s} commit={commit}/>}
  <ResourceBrowser s={s} kind={resourceTab} select={setResourceTab} center={center}/>
  {header.map(([key,v,d])=><div className="line" key={key}>{key} · {v} <span>{d} per turn</span></div>)}
@@ -494,17 +497,16 @@ function App(){
 
  {u.roster&&<p>{kinds.filter(k=>u.roster!.includes(k)).map(k=>roles[k].name+" × "+companyUnits(u).filter(unit=>unit.kind===k).length).join(" · ")}</p>}
  <button onClick={()=>{choose(u.tile,u.id);focus('selection')}}>Command on map</button>
- <p>{u.walker?'Walker chassis · absorbs 2 damage, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · absorbs 1 damage, slower movement':'Light equipment'}{(hasTechnology(s,'ironsides')||hasTechnology(s,'modular'))&&' · Armor refits require a settlement. Field repairs and refits consume the turn.'}</p>
+ <p>{u.walker?'Walker chassis · absorbs 2 damage, heavy strategic pace, normal tactical stride':u.heavy?'Ironside armor · absorbs 1 damage, slower movement':'Light equipment'}{hasTechnology(s,'ironsides')&&' · Armor refits require a settlement and a full turn.'}</p>
  {hasTechnology(s,'ironsides')&&<button disabled={!!u.spent||!canRecover(s,u)} onClick={()=>commit(refitCompany(s,u.id,u.heavy?'light':'heavy'))}>{u.heavy?'Remove heavy equipment':'Fit Ironside armor · double wages'}<Forecast s={s} next={refitCompany(s,u.id,u.heavy?'light':'heavy')}/></button>}
  {hasTechnology(s,'walkers')&&<button disabled={!!u.spent||!canRecover(s,u)||!!u.walker||s.stock.materials<100} onClick={()=>commit(refitCompany(s,u.id,'walker'))}>Walker refit · 100 materials · double wages<Forecast s={s} next={refitCompany(s,u.id,'walker')}/></button>}
- {hasTechnology(s,'modular')&&<button disabled={refitCompany(s,u.id,'repair')===s} onClick={()=>commit(refitCompany(s,u.id,'repair'))}>Field repair · Heal up to two units · 20 materials<Forecast s={s} next={refitCompany(s,u.id,'repair')}/></button>}
  <button disabled={companyUnits(u).length<2} onClick={()=>commit(splitCompany(s,u.id))}>Split</button>
  <button disabled={!hasTechnology(s,'professional')} onClick={()=>commit(assignCommander(s,u.id))}>{u.leader?'Field officer assigned':!hasTechnology(s,'professional')?'Needs Professional Armies':'Assign field officer · +20%'}</button>
  {u.tile===CAPITAL&&!u.spent&&<button onClick={()=>mutate(n=>n.realm.armies=n.realm.armies.filter(v=>v.id!==u.id))}>Return to garrison</button>}</div>)}
  <button onClick={()=>{pick(0);close()}}>Release command</button></>}
  {panel==='Council'&&<>{suggestion&&<div className="line">Claim the site at {suggestion} for {claimPrice} gold.<button onClick={()=>center(suggestion)}>Review site</button></div>}<CouncilPanel state={s} selected={id} onChange={commit}/></>}
  {panel==='Orders'&&<><TrainingQueue s={s} commit={commit}/><p>{s.jobs.length}/{hasTechnology(s,'mass-production')?5:4} crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
- {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, rivals and milestones</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · Build your company</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>window.open('?battle=automata','_blank','noopener')}>Practice · Automata cyborgs</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Move a Pioneer onto a neutral resource site. Pay {claimPrice} gold to start production. Open Economy to find sites. Roads boost output by 25%.</p><p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Attack rival capitals from an adjacent hex.{s.compact&&' Capture all three to win. Check Realm → Rivals for scouting directions.'}</p><p>{map.name} · {map.size} × {map.size} · Seed {s.seed} · {s.explored.length}/{map.size*map.size} charted · {firstPlay?'Temporary':'Autosave enabled'}</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
+ {panel==='Menu'&&<><button onClick={()=>open('Realm')}>Realm · Frontier, rivals and milestones</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · Build your company</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>window.open('?battle=automata','_blank','noopener')}>Practice · Automata cyborgs</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Move a Pioneer onto a neutral resource site. Pay {claimPrice} gold to start production. Open Economy to find sites. Roads boost output by 10%, rising to 25% with Road Networks.</p><p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Attack rival capitals from an adjacent hex.{s.compact&&' Capture all three to win. Check Realm → Rivals for scouting directions.'}</p><p>{map.name} · {map.size} × {map.size} · Seed {s.seed} · {s.explored.length}/{map.size*map.size} charted · {firstPlay?'Temporary':'Autosave enabled'}</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
  {panel==='New world'&&<WorldPicker start={format=>{commit(newWorld(format));pick(0);select(CAPITAL);focus('home');close()}}/>}
  {panel==='Conquest victory'&&<>
    <p>You captured all three rival capitals on turn {s.campaign.milestones.conquest}. Ironhaven rules the frontier.</p>
