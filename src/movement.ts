@@ -5,7 +5,7 @@ import {distance,groundRoutes,moveScout,tileById,type State} from './game'
 import {march,speed,type Army} from './realm'
 import {occupants,type Settlement} from './markers'
 
-export type Controls={onSettlement:(id:string,panel:Settlement['panel'])=>void;targets:Map<string,string>;onToken:(id:string,pioneer:boolean)=>void}
+export type Controls={quiet?:boolean;objective?:string;march?:boolean;onSettlement:(id:string,panel:Settlement['panel'])=>void;targets:Map<string,string>;onToken:(id:string,pioneer:boolean)=>void}
 export function tokenUnit(s:State,id:string,pioneer:boolean){
  const group=occupants(s,id)
  if(pioneer)return group.workers.length===1?group.workers[0].unit:undefined

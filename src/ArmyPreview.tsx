@@ -30,9 +30,9 @@ export function FormationButton({s,a,selected,choose}:{s:State;a:Army;selected:b
  </button>
 }
 
-type PreviewProps={s:State;a:Army;companies:Army[];select:(unit:number)=>void}
-export function ArmyPreview({s,a,companies,select}:PreviewProps){
- const [folded,fold]=useState(false)
+type PreviewProps={initiallyFolded?:boolean;s:State;a:Army;companies:Army[];select:(unit:number)=>void}
+export function ArmyPreview({s,a,companies,select,initiallyFolded=false}:PreviewProps){
+ const [folded,fold]=useState(initiallyFolded)
  const {hp,max,units,wounded,closest}=companyHealth(a)
  const last=s.legacy?.events.find(e=>e.company===a.id)
  const {zone,effect,total}=upkeep(s,a)

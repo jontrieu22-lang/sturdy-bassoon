@@ -14,6 +14,17 @@ function button(label:string,click:()=>void){
  return node
 }
 
+// Both maps project the same keyboard-accessible tutorial button.
+export function objectiveButton(id:string,move:boolean,march:boolean,select:(id:string)=>void){
+ const node=button(march?'Move company beside village':move?'Move Pioneer to alloy mine':'Select Pioneer for alloy mine',()=>select(id))
+ node.className='guide-marker'
+ node.dataset.tile=id
+ const caption=document.createElement('span')
+ caption.textContent=move?'Move here':'Alloy mine'
+ node.append(caption)
+ return node
+}
+
 // Both maps use the same independent targets. Settlement clicks never issue a march.
 export function settlementButton(id:string,place:NonNullable<Marks['settlement']>,open:Controls['onSettlement']){
  const label=(place.panel==='Sector'?'Inspect ':'Manage ')+place.name

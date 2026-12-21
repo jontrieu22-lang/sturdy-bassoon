@@ -1,5 +1,5 @@
 import {visibleDecks} from './development'
-import {formationBadge,settlementButton} from './mapButtons'
+import {formationBadge,objectiveButton,settlementButton} from './mapButtons'
 import {isAnomaly} from './expeditions'
 import {visibleForce} from './campaign'
 import {roads} from './towns'
@@ -13,7 +13,7 @@ import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
 import {bounds} from './worldSize'
 import { facility,CAPITAL, world, tileById, influence, distance, type State, type Tile } from './game';
-export type MapCommand = { action: 'home' | 'scout' | 'in' | 'out' | 'selection'; sequence: number };
+export type MapCommand = { action: 'home' | 'scout' | 'in' | 'out' | 'selection' | 'objective'; sequence: number };
 const R = 36, DX = Math.sqrt(3)*R, DY = R*1.5, PAD = 100;
 const position = (t: Tile) => ({ x: PAD + DX*(t.q+t.r/2), y: PAD+DY*t.r });
 function hexAt(x: number, y: number) {
@@ -38,7 +38,8 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
       scene.current=this; this.ink=this.add.graphics();
       const {size,min}=bounds(latest.current.state)
       this.cameras.main.setBounds(DX*min*1.5,DY*min,DX*size*1.5+PAD*2,DY*size+PAD*2);
-      this.cameras.main.setZoom(1.34); this.focus(CAPITAL); this.paint();
+      const zoom=latest.current.quiet?Phaser.Math.Clamp((this.cameras.main.width-84)/(4*DX),.9,1.34):1.34
+      this.cameras.main.setZoom(zoom); this.focus(CAPITAL); this.paint();
       this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{ if(latest.current.disabled)return; this.dragging=true; this.dragStart={x:p.x,y:p.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY}; });
       this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{ if(!this.dragging || latest.current.disabled)return; const c=this.cameras.main; c.setScroll(this.dragStart.scrollX-(p.x-this.dragStart.x)/c.zoom,this.dragStart.scrollY-(p.y-this.dragStart.y)/c.zoom); this.dirty=true; });
       this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{const was=this.dragging;this.dragging=false;if(!was || latest.current.disabled)return;if(Math.hypot(p.x-this.dragStart.x,p.y-this.dragStart.y)>7)return;const pos=this.cameras.main.getWorldPoint(p.x,p.y);const id=hexAt(pos.x,pos.y);if(tileById(id,latest.current.state)){latest.current.onSelect(id);}});
@@ -46,7 +47,19 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
       this.input.on('wheel',(_p:Phaser.Input.Pointer,_o:unknown,_dx:number,dy:number)=>{if(!latest.current.disabled)this.zoom(dy>0?-.15:.15);});
       this.scale.on('resize',()=>{this.dirty=true;});
     }
-    focus(id:string) {const t=tileById(id,latest.current.state);if(t){const p=position(t);this.cameras.main.centerOn(p.x,p.y);this.dirty=true;}}
+    focus(id:string) {
+      const {state,objective}=latest.current
+      const t=tileById(id,state)
+      if(!t)return
+      const p=position(t)
+      if(id===CAPITAL&&objective&&(host.current?.parentElement?.clientHeight??this.cameras.main.height)<=720){
+        const target=position(tileById(objective,state)!)
+        p.x+=(target.x-p.x)*.6
+        p.y+=(target.y-p.y)*.6
+      }
+      this.cameras.main.centerOn(p.x,p.y)
+      this.dirty=true
+    }
     zoom(delta:number) {const c=this.cameras.main; const p=c.getWorldPoint(c.width/2,c.height/2);c.setZoom(Phaser.Math.Clamp(c.zoom+delta,.35,1.8));c.centerOn(p.x,p.y);this.dirty=true;}
     update(){if(this.dirty){this.dirty=false;this.paint();}}
     paint() {
@@ -206,16 +219,28 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
             node.style.top=(y+offset-up-2*R)*c.zoom+'px'
             host.current?.append(node)
           }
-          if(marks.settlement){
+          if(t.id===latest.current.objective){
+            g.lineStyle(4,0xffc34c);g.strokePoints(polygon(x,y,R-2),true)
+            place(objectiveButton(t.id,latest.current.targets.has(t.id),!!latest.current.march,key=>latest.current.onSelect(key)),0)
+          }else if(marks.settlement){
             place(settlementButton(t.id,marks.settlement,(key,panel)=>latest.current.onSettlement(key,panel)),18)
-          }else if(marks.base&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
+          }else if(marks.base&&(!latest.current.quiet||hostile||s.claims.includes(t.id)||s.turn>1&&s.realm.villages[t.id])&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)
           if(marks.units)place(formationBadge(t.id,marks,(key,worker)=>latest.current.onToken(key,worker)),marks.base||latest.current.targets.has(t.id)?-18:0)
         }
         const cost=latest.current.targets.get(t.id)
-        if(cost){
+        if(cost&&t.id!==latest.current.objective){
           const attack=cost==='Encounter'||cost.startsWith('Capture')
           g.lineStyle(3,attack?0xd03915:0x057e72);g.strokePoints(polygon(x,y,R-3),true)
-          text(x,y,cost==='Encounter'?'⚔':attack?'−10':cost.split(' ')[0],true)
+          if(cost==='Encounter'){
+            const node=document.createElement('button')
+            node.className='flat-handle move-cost attack'
+            node.setAttribute('aria-label','Engage at '+t.id)
+            node.textContent='⚔'
+            node.style.left=(x-left-2*R)*c.zoom+'px'
+            node.style.top=(y-up-2*R)*c.zoom+'px'
+            node.onclick=()=>latest.current.onSelect(t.id)
+            host.current?.append(node)
+          }else text(x,y,attack?'−10':cost.split(' ')[0],true)
         }
         if(t.id===selected){g.lineStyle(3,0xa0291b);g.strokePoints(polygon(x,y,R-3),true);}
 
@@ -231,7 +256,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
     const game=new Phaser.Game({type:Phaser.AUTO,parent:host.current!,backgroundColor:'#9a916d',scale:{mode:Phaser.Scale.RESIZE,width:host.current!.clientWidth,height:host.current!.clientHeight},scene:Frontier,render:{antialias:true},banner:false,audio:{noAudio:true}});
     return()=>{scene.current=null;game.destroy(true);};
   },[]);
-  useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected,controls.targets]);
-  useEffect(()=>{const sc=scene.current;if(!sc)return;if(command.action==='home')sc.focus(CAPITAL);if(command.action==='scout')sc.focus(latest.current.state.scout.tile);if(command.action==='selection')sc.focus(latest.current.selected);if(command.action==='in')sc.zoom(.2);if(command.action==='out')sc.zoom(-.2);},[command]);
+  useEffect(()=>{if(scene.current)scene.current.dirty=true;},[state,selected,controls.targets,controls.objective,controls.quiet,controls.march]);
+  useEffect(()=>{const sc=scene.current;if(!sc)return;if(command.action==='objective'&&latest.current.objective)sc.focus(latest.current.objective);if(command.action==='home')sc.focus(CAPITAL);if(command.action==='scout')sc.focus(latest.current.state.scout.tile);if(command.action==='selection')sc.focus(latest.current.selected);if(command.action==='in')sc.zoom(.2);if(command.action==='out')sc.zoom(-.2);},[command]);
   return <div className="map-canvas" ref={host} role="group" aria-label={`Scrollable ${bounds(state).size} by ${bounds(state).size} hex world with fog of war. Drag to pan and scroll to zoom. Use sector coordinates and the scout controls for keyboard navigation.`}/>;
 }

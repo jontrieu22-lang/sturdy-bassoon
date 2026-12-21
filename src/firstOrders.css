@@ -1,0 +1,200 @@
+/* Keep the lesson and map side by side. The canvas still fills the viewport
+   when panning past the edges of the chart. */
+.board.learning .map-canvas{right:-19vw}
+.board.learning:not(.tools-open) :is(.tools,.tilt,.mini,.territory-key){display:none}
+.board.learning .map-options{
+  position:absolute;z-index:4;right:20px;top:83px;display:flex;gap:8px;align-items:center;
+  padding:9px 13px;font:600 14px Barlow;color:#26372e;background:#f4dfadf2;
+  border:1px solid #826642;border-radius:5px;box-shadow:0 2px 6px #59462230;
+}
+.board.learning .map-options[aria-pressed=true]{color:#ffe6ac;background:#1a3936}
+.learning .tools{left:auto;right:20px;top:135px}
+.learning .tilt{top:135px;right:80px}
+.learning .people svg,.learning .auto-count{display:none}
+.learning .people span{display:inline}
+.learning .people{font-weight:600}
+.learning header{box-shadow:0 3px 12px #4f331236}
+.learning :is(nav,.turn){border-radius:6px;bottom:22px}
+.learning nav{gap:0;padding:4px 8px;border:1px solid #957649}
+.learning nav button{padding:14px 19px;gap:8px;font:600 16px Barlow}
+.learning nav button+button{border-left:1px solid #d6c08033}
+.learning nav svg{color:#edc97f;stroke-width:1.7}
+.learning .turn{padding:16px 22px;font:600 17px Barlow}
+.learning:not([data-order=end]) .turn{background:#1d3532;color:#f5e8c6;border:1px solid #aa8d58}
+.learning[data-order=end] .turn{outline:3px solid #fff0b9;outline-offset:2px}
+.learning[data-order=build] nav button:first-child,.learning[data-order=research] nav button:last-child,
+.learning[data-order=command] nav button:nth-child(3){background:#ffdc8b1a;color:#fff5ce}
+.first-orders{
+  position:absolute;left:24px;top:90px;width:310px;z-index:4;
+  padding:15px 19px 19px;color:#fff2ce;background:linear-gradient(138deg,#23423d,#132a29 68%);
+  border:1px solid #544124;box-shadow:0 9px 24px #38240e50,inset 0 0 0 2px #132725,inset 0 0 0 3px #b19960;
+  border-radius:8px;line-height:1.4;
+}
+.guide-heading,.guide-actions,.guide-direction,.guide-copy small,.guide-actions button{display:flex;align-items:center;gap:7px}
+.guide-heading{font:600 14px 'Barlow Condensed';letter-spacing:2px;text-transform:uppercase;color:#f4ce84}
+.guide-count{letter-spacing:1px;color:#d0d1b6}
+.first-orders button{font:600 15px Barlow;color:#fff1ce;background:transparent;border:0}
+.guide-heading button{margin-left:auto;color:#c6d5c7;padding:6px 1px;font:500 14px Barlow}
+.guide-heading button:hover{text-decoration:underline}
+.guide-track{display:flex;gap:5px;margin:6px 0 18px}
+.guide-track span{height:3px;background:#48625b;flex:1;border-radius:2px}
+.guide-track .lit{background:#e6bd71}
+.guide-copy{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:11px}
+.guide-seal{
+  position:relative;display:grid;place-items:center;color:#f7d495;width:44px;height:44px;
+  border:1px solid #d7b376;border-radius:50%;box-shadow:0 0 0 3px #d5b67321;
+  background:radial-gradient(#122524 62%,transparent 65%),repeating-conic-gradient(#be9e644d 0 4deg,#192f2e 4deg 15deg);
+}
+.guide-copy h2{font:normal 25px/1.09 Georgia,serif;letter-spacing:-.6px;margin:0;color:#ffedc3}
+.guide-copy small{color:#a9dfbd;font:600 13px Barlow;margin-bottom:4px}
+.guide-copy p,.guide-copy strong{grid-column:1/-1;margin:1px 0;color:#e4e7d8;font:400 16px/1.45 Barlow}
+.guide-copy strong{font-size:14px;color:#f6d391;font-weight:600}
+.guide-actions,.guide-direction{margin-top:17px}
+.guide-actions button{padding:10px 13px;justify-content:center;border:1px solid #ad986e;border-radius:4px}
+.guide-actions .guide-locate{flex:1}
+.guide-actions .guide-go{
+  width:100%;justify-content:space-between;color:#302517;padding:12px 15px;font-size:16px;
+  background:linear-gradient(#ffdf98,#dbab5d);border:1px solid #f6db9d;box-shadow:0 2px 6px #070f0c77;
+}
+.guide-actions button:hover{filter:brightness(1.12)}
+.guide-direction{font-weight:600;color:#f4cd7e}
+.learning button:focus-visible,.modal .starter-plan:focus-visible{outline:3px solid #fff1ac;outline-offset:3px}
+
+/* Real buttons anchored to the projected tile in the relief and flat maps. */
+.board .map-canvas .guide-marker{
+  position:absolute;transform:translate(-50%,-50%);z-index:3;pointer-events:auto;
+  width:62px;height:60px;padding:0;background:none;border:0;border-radius:50%;
+  box-shadow:0 0 0 3px #ffdf83,0 0 0 5px #5c381ddb,0 0 14px 6px #ffcb57c4;
+}
+.board .guide-marker::before{
+  content:"";position:absolute;left:50%;top:-24px;width:17px;height:17px;
+  background:#ffdf83;box-shadow:2px 2px #54361d;transform:translateX(-50%) rotate(45deg);
+  clip-path:polygon(100% 0,100% 100%,0 100%,0 85%,85% 0);
+}
+.guide-marker span{
+  position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);
+  white-space:nowrap;padding:3px 9px;border:1px solid #674320;border-radius:3px;
+  background:#ffdf8b;color:#2a2418;font:700 14px Barlow;box-shadow:0 2px 6px #301b0e50;
+}
+@media(prefers-reduced-motion:no-preference){
+  .guide-marker:before{animation:guide-pointer 1.4s ease-in-out infinite}
+  @keyframes guide-pointer{50%{translate:0 6px}}
+}
+.board .guide-marker:hover{filter:brightness(1.12)}
+.modal a.practice-link{display:block;color:#ffda8f;padding:12px 4px}
+.modal:has(.starter-build,.starter-research){width:min(930px,96vw);padding:28px;background:linear-gradient(138deg,#203c37,#112724);border:1px solid #c8a46a;border-radius:9px}
+.modal:has(.starter-build,.starter-research)>small{font:600 14px 'Barlow Condensed';color:#e7bf75}
+.modal:has(.starter-build,.starter-research)>h2{margin:8px 0}
+.modal :is(.starter-build,.starter-research)>p{margin:0 0 18px;line-height:1.45;font-size:16px;color:#e2e4d2}
+.starter-build>div,.starter-research>div,.starter-plans{display:grid;gap:12px}
+.starter-build>div{grid-template-columns:1.5fr 1fr;align-items:center;gap:20px}
+.starter-plans h3{font:21px Georgia;margin:0;color:#f7db9c}
+.starter-build .town-view{grid-area:auto;width:100%}
+.starter-research>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+.modal button.starter-plan:not(.close-modal){
+  border:1px solid #99885d;background:#0a1b1c69;border-radius:6px;
+  display:grid;grid-template-columns:auto 1fr;text-align:left;align-content:start;
+  gap:6px 12px;line-height:1.4;padding:15px;margin:0;color:#d6e0d1;font-size:15px;
+}
+.modal button.starter-plan:hover{background:#355847;border-color:#f2d393}
+.starter-plan svg{color:#e7c178}
+.starter-plan b{display:block;font:19px/1.3 Georgia;color:#f9dda6;margin-bottom:5px}
+.starter-plan strong{color:#a8dcb4;font-size:14px;grid-column:2;display:flex;align-items:center;gap:6px}
+.modal .starter-research button.starter-plan{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
+.starter-research .starter-plan strong{grid-column:auto;margin-top:12px}
+.modal button.guide-more:not(.close-modal){background:none;border:0;color:#f1d093;margin:4px 0 0;padding:10px 0;text-align:left}
+@media(max-width:1000px) and (min-width:761px){
+  .first-orders{width:275px;left:14px;top:74px;padding:12px 15px 16px}
+  .board.learning .map-canvas{right:-28vw}
+  .learning nav{left:18px;transform:none}
+  .learning nav button{padding:11px 15px}
+  .learning .mini,.learning .territory-key{bottom:95px}
+  .learning .territory-key{bottom:185px}
+}
+@media(max-width:760px){
+  .board header{flex-wrap:nowrap;justify-content:space-between;padding:4px 9px;gap:2px}
+  .board header button.stock{padding:5px 2px}
+  .board header .people svg{width:20px}
+  .board header .people{gap:0}
+  .board :is(nav,.turn){bottom:10px;height:62px}
+  .board nav{left:8px;right:calc(23% + 12px);transform:none;gap:0;padding:2px;display:grid;grid-template-columns:repeat(4,1fr);border-width:1px}
+  .board nav button{position:relative;padding:6px 1px;font:600 13px/1 Barlow;gap:6px;flex-direction:column;white-space:normal;min-width:0;line-height:1}
+  .board nav .auto-count{position:absolute;right:0;top:0;line-height:1.2;font-size:11px}
+  .board .turn{width:23%;right:7px;font:600 15px/1.2 Barlow;padding:4px 5px}
+  .board .orders{bottom:83px;right:8px}
+  .board .tools,.board .tilt{top:63px}
+  .board .war-status{top:111px;max-width:76vw;font-size:13px}
+  .board .move-hint{top:117px}
+  .board .mini{bottom:85px;left:9px}
+  .board .territory-key{bottom:157px;left:9px}
+  .board.learning .map-canvas{right:0;top:-165px}
+  .board.learning .map-options{top:64px;right:12px;font-size:13px}
+  .learning .tools{top:110px;left:auto;right:12px}
+  .learning .tilt{top:110px;right:68px}
+  .learning .mini{bottom:305px}
+  .learning .territory-key{bottom:378px}
+  .learning .war-status.alert{top:65px;left:8px;transform:none;max-width:60vw}
+  .first-orders{width:auto;left:8px;right:8px;top:auto;bottom:82px;padding:8px 15px 14px}
+  .guide-track{margin:2px 0 11px}
+  .guide-seal{width:33px;height:33px}
+  .guide-seal svg{width:20px}
+  .guide-copy{gap:6px 11px}
+  .guide-copy h2{font-size:22px}
+  .guide-copy p,.guide-copy strong{font-size:15px;line-height:1.3}
+  .guide-actions,.guide-direction{margin-top:9px}
+  .guide-actions .guide-go{padding:10px 12px}
+  .modal:has(.starter-build,.starter-research){padding:17px 14px}
+  .starter-build>div,.starter-research>div{grid-template-columns:1fr;gap:12px}
+  .starter-plans{gap:8px}
+  .modal button.starter-plan:not(.close-modal){gap:4px 7px;padding:9px}
+  .modal .starter-research button.starter-plan{grid-template-columns:auto 1fr;grid-template-rows:auto auto}
+  .starter-research .starter-plan strong{grid-column:2;margin:0}
+  .starter-plan b{font-size:17px;margin:0}
+}
+@media(max-width:480px){
+  .board header .people{max-width:44px}
+  .board header .people svg+svg{display:none}
+  .learning header .people{display:none}
+  .board header .stock{font-size:11px}
+  .board header .stock strong{font-size:14px}
+  .board nav button{font-size:12px}
+}
+@media(max-height:560px) and (orientation:landscape){
+  .board.learning .map-canvas{right:-32vw;top:0}
+  .first-orders{width:244px;left:8px;right:auto;top:60px;bottom:auto;max-height:calc(100dvh - 147px);overflow:auto;padding:9px 13px 12px}
+  .guide-copy p{font-size:14px}
+  .guide-copy h2{font-size:20px}
+  .guide-track{margin:3px 0 10px}
+  .guide-actions{margin-top:8px}
+}
+.guide-choice{display:flex;gap:10px;align-items:center;padding:5px 0 12px}
+.guide-choice input{width:18px;height:18px;accent-color:#d1ac65}
+.guide-gains{grid-column:1/-1;font-size:14px;display:grid;gap:4px;padding:8px 0;color:#bfe3c6;border-block:1px solid #b5cda233}
+.guide-gains span{display:flex;align-items:center;gap:8px}
+.guide-gains b{margin-left:auto}
+@media(max-width:700px){
+  .board:has(.army-preview) .army-preview{bottom:82px}
+}
+@media(max-width:385px), (max-height:660px){
+  .board .map-canvas .guide-marker{width:45px;height:45px}
+  .guide-marker span{font-size:12px;padding:3px 5px}
+}
+@media(max-height:680px) and (orientation:portrait){
+  .first-orders{padding:5px 12px 10px;bottom:77px}
+  .guide-copy p,.guide-copy strong,.guide-actions button,.guide-actions .guide-go{font-size:14px}
+  .guide-copy{gap:5px}
+  .guide-copy h2{font-size:19px}
+  .guide-seal{width:27px;height:27px}
+  .guide-heading button,.guide-gains,.guide-actions button,.guide-actions .guide-go{padding-block:6px}
+  .guide-track{margin-bottom:7px}
+  .board.learning .map-canvas{top:-138px}
+}
+/* On short phones keep chart controls clear of the northernmost mine. */
+@media(max-width:480px) and (max-height:680px) and (orientation:portrait){
+  .learning header button[aria-label=Menu]{margin-left:34px;padding-inline:5px}
+  .board.learning .map-options{
+    top:7px;right:46px;padding:8px;gap:0;font-size:0;line-height:0;
+    color:#f5dfae;background:#19302d;border-color:#86784e;box-shadow:none;
+  }
+  .board.learning .map-options[aria-pressed=true]{color:#1b2e2b;background:#e9c581}
+}

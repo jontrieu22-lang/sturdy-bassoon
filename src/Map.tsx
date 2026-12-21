@@ -1,7 +1,7 @@
 import {bounds} from './worldSize'
 import {pioneers} from './pioneers'
 import {visibleDecks} from './development'
-import {formationBadge,settlementButton} from './mapButtons'
+import {formationBadge,objectiveButton,settlementButton} from './mapButtons'
 import {skyline,isRelic} from './legacy'
 import {isAnomaly} from './expeditions'
 import {visibleForce} from './campaign'
@@ -41,7 +41,8 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
  const meshes=new Map<Shape,T.InstancedMesh>()
  const dummy=new T.Object3D(),color=new T.Color()
  const ids:string[]=[],labels:{node:HTMLElement;at:T.Vector3}[]=[]
- let scale=58,tilt=.94
+ // Fit both outer cells of the two-move opening radius on a narrow display.
+ let scale=latest.current.quiet?Math.max(33,Math.min(58,(host.clientWidth-84)/(4*Math.sqrt(3)))):58,tilt=.94
  function add(k:Shape,x:number,y:number,z:number,w:number,h:number,d:number,tint:number,rot=0,lean=0){
    let mesh=meshes.get(k)
    if(!mesh||mesh.count===mesh.instanceMatrix.count){
@@ -364,11 +365,16 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          labels.push({node,at:new T.Vector3(x,.33,z+offset)})
          return node
        }
-       if(marks.settlement){
+       if(t.id===latest.current.objective){
+         const node=objectiveButton(t.id,latest.current.targets.has(t.id),!!latest.current.march,key=>latest.current.onSelect(key))
+         host.append(node)
+         labels.push({node,at:new T.Vector3(x,y+.12,z)})
+         add('rim',x,y+.06,z,.98,1,.98,0xffcb53)
+       }else if(marks.settlement){
          const node=settlementButton(t.id,marks.settlement,(key,panel)=>latest.current.onSettlement(key,panel))
          host.append(node)
          labels.push({node,at:new T.Vector3(x,.21,z+.66)})
-       }else if(marks.base){
+       }else if(marks.base&&(!latest.current.quiet||hostile||s.claims.includes(t.id)||s.turn>1&&s.realm.villages[t.id])){
          const node=badge(hostile?.kind==='Scout'?'scout':marks.important?'landmark':'deposit',.51)
          if(hostile?.kind==='Scout'){
            node.setAttribute('aria-label','Inspect enemy scout at '+t.id)
@@ -393,7 +399,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
      }
 
      const cost=latest.current.targets.get(t.id)
-     if(cost){
+     if(cost&&t.id!==latest.current.objective){
        const attack=cost==='Encounter'||cost.startsWith('Capture')
        add('rim',x,y+.048,z,.92,1,.92,attack?0xff692b:0x65ffea)
        const node=document.createElement(cost==='Encounter'?'button':'span')
@@ -444,7 +450,16 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
  const observer=new ResizeObserver(resize);observer.observe(host);resize();rebuild()
  return {rebuild,command({action}:MapCommand){
    if(action==='in'||action==='out')return zoom(action==='in'?8:-8)
-   const {state,selected}=latest.current
+   const {state,selected,objective}=latest.current
+   if(action==='home'&&objective&&(host.parentElement?.clientHeight??host.clientHeight)<=720){
+     target.copy(pos(tileById(CAPITAL,state)!)).lerp(pos(tileById(objective,state)!),.6)
+     draw();return
+   }
+   if(action==='objective'&&objective){
+     target.copy(pos(tileById(objective,state)!))
+     if(host.clientWidth>520&&host.clientHeight>560&&!latest.current.march)target.lerp(pos(tileById(state.scout.tile,state)!),.5)
+     draw();return
+   }
    target.copy(pos(tileById(action==='selection'?selected:action==='scout'?state.scout.tile:CAPITAL,state)!));draw()
  },angle(){tilt=tilt<1?1.32:.94;draw()},destroy(){
    borders.remove();observer.disconnect();meshes.forEach(m=>m.dispose());Object.values(shapes).forEach(g=>g.dispose());material.dispose();renderer.dispose();canvas.remove();labels.forEach(l=>l.node.remove())
@@ -461,7 +476,7 @@ export function WorldMap(props:Props){
    view.current=terrain(host.current!,renderer,latest)
    return()=>{view.current?.destroy();view.current=null}
  },[flat])
- useEffect(()=>view.current?.rebuild(),[props.state,props.selected,props.targets])
+ useEffect(()=>view.current?.rebuild(),[props.state,props.selected,props.targets,props.objective,props.quiet,props.march])
  useEffect(()=>view.current?.command(props.command),[props.command])
  if(flat)return <Suspense fallback="Loading atlas…"><Atlas {...props}/></Suspense>
  return <><div ref={host} className="map-canvas relief"/><button className="tilt" onClick={()=>{view.current?.angle();setHigh(!high)}}>{high?'Angled view':'Overhead view'}</button></>

@@ -10,7 +10,7 @@ import {changeConstruction,repairTower,develop,settlement,production} from './co
 import {Townscape} from './Townscape'
 
 const icons=[Wheat,Factory,BookOpen,Compass,Store,Coins,Shield]
-type Props={s:State;id?:string;commit:(n:State)=>void;end:()=>void}
+type Props={s:State;id?:string;full?:()=>void;commit:(n:State)=>void;end:()=>void}
 function changes(s:State,n:State,id:string){
  const before=income(s),after=income(n)
  const deltas={food:after.supplies-before.supplies,materials:after.materials-before.materials,
@@ -18,7 +18,7 @@ function changes(s:State,n:State,id:string){
    production:production(n,id)-production(s,id),training:capacityAt(n,id).points-capacityAt(s,id).points}
  return Object.entries(deltas).filter(([,d])=>d).map(([k,d])=>(d>0?'+':'')+d+' '+k).join(' · ')
 }
-export function CityProduction({s,id=CAPITAL,commit,end}:Props){
+export function CityProduction({s,id=CAPITAL,commit,end,full:showAll}:Props){
  const {home,plans,plots,floors,capacity,cost:deckCost,ground,deck,raised,filled,required,layout,c,workers,population}=settlement(s,id)
  const [view,toggle]=useState(false)
  const [picked,select]=useState<number>()
@@ -70,6 +70,10 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
    const next=develop(s,id,j,'build',plot)
    const path=home?buildingPaths.find(line=>line.includes(kind)):undefined
    const unlock=path?.[path.indexOf(kind)+1]
+   if(showAll)return <button key={j} className="starter-plan" disabled={s===next} onClick={()=>modal(next)}>
+     <Icon size={24}/><span><b>{name}</b>{benefitFor(j,true)}</span>
+     <strong>{turns(cost)}{materials?' · '+materials+' materials':''}</strong>
+   </button>
    return <button key={j} disabled={s===next} onClick={()=>modal(next)}>
     <b><Icon size={18}/>{name}{placed>0&&<em>{placed} placed</em>}</b><span>{benefitFor(j,true)}</span>
     {j===watchtower&&<small>{cost} production · Damage persists until repaired{count(watchtower)>=4?' · Eight towers fit on the field. Extra towers fill vacant slots in future battles.':''}</small>}
@@ -124,6 +128,17 @@ export function CityProduction({s,id=CAPITAL,commit,end}:Props){
     {!level&&!queue.includes(i)&&<span>{done} / {total} production · Paused<progress value={done} max={total}/></span>}
    </div>
  }
+ if(showAll)return <section className="starter-build">
+   <p>Pick any open plot, then choose what to build. Your builders work automatically at the end of each turn.</p>
+   <div>
+     <Townscape {...{plans,c,local:false,workers,plots,layout,upper,raised,raising,selected:plot,view,choose:place}}/>
+     <div className="starter-plans">
+       <h3>{area.name}</h3>
+       {[1,0].map(plan)}
+       <button className="guide-more" onClick={showAll}>All buildings and city controls →</button>
+     </div>
+   </div>
+ </section>
  return <>
  <div className="town-toolbar"><span>{s.realm.gold} gold · {s.stock.materials} materials</span>
  <button aria-pressed={view} onClick={()=>toggle(!view)}>{view?'Show plots':'View town'}</button></div>
