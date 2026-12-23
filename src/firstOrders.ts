@@ -9,7 +9,7 @@ import {researchBlocked} from './research'
 // building, discovery or neutral site counts, even through the full menus.
 export type Order =
  | {step:'pioneer'|'claim',mine:string}
- | {step:'build'|'research'|'end'}
+ | {step:'economy'|'build'|'research'|'end'}
  | {step:'command',approach?:Approach}
 
 export type Approach={tile:string,village:string,name:string,company:number}
@@ -31,8 +31,13 @@ function villageApproach(s:State):Approach|undefined{
  }
 }
 
-export function firstOrder(s:State):Order{
- if(s.turn>1)return {step:'command',approach:villageApproach(s)}
+export function firstOrder(s:State,economySeen=false):Order{
+ const canStudy=!s.research.completed.length&&s.research.offers.some(id=>!researchBlocked(s,id))
+ if(s.turn>1){
+   if(s.turn===2&&!economySeen)return {step:'economy'}
+   if(s.turn===2&&canStudy)return {step:'research'}
+   return {step:'command',approach:villageApproach(s)}
+ }
  if(!s.claims.some(id=>s.resourceSites[id])&&s.realm.gold>=claimPrice){
    const routes=groundRoutes(s)
    let nearest:string|undefined,cost=Infinity
@@ -44,8 +49,9 @@ export function firstOrder(s:State):Order{
    }
    if(nearest)return {step:'pioneer',mine:nearest}
  }
+ if(!economySeen)return {step:'economy'}
  if(s.city.active<0&&!s.city.progress.some(Boolean))return {step:'build'}
- if(!s.research.completed.length&&s.research.offers.some(id=>!researchBlocked(s,id)))return {step:'research'}
+ if(canStudy)return {step:'research'}
  return {step:'end'}
 }
 
@@ -55,9 +61,12 @@ export function resumeGuide(s:State,practice:boolean,hasSave:boolean){
  if(practice)return true
  try{
    const saved=localStorage.getItem(preference)
-   return saved===String(s.seed)||(!hasSave&&saved===null)
+   return saved===String(s.seed)||saved===s.seed+':economy'||(!hasSave&&saved===null)
  }catch{return !hasSave}
 }
-export function rememberGuide(s:State,enabled:boolean){
- try{localStorage.setItem(preference,enabled?String(s.seed):'off')}catch{/* Session-only play */}
+export function reviewedEconomy(s:State,practice:boolean){
+ try{return !practice&&localStorage.getItem(preference)===s.seed+':economy'}catch{return false}
+}
+export function rememberGuide(s:State,enabled:boolean,economySeen=false){
+ try{localStorage.setItem(preference,enabled?s.seed+(economySeen?':economy':''):'off')}catch{/* Session-only play */}
 }

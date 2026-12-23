@@ -1,6 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {CAPITAL,deserialize,endTurn,newWorld,serialize} from '../src/game'
-import {firstOrder,rememberGuide,resumeGuide} from '../src/firstOrders'
+import {firstOrder,rememberGuide,resumeGuide,reviewedEconomy} from '../src/firstOrders'
 import {claimPrice,claimSite} from '../src/resourceSites'
 import {destinations,moveUnit} from '../src/movement'
 import {develop,settlement} from '../src/construction'
@@ -27,14 +27,15 @@ it('follows real actions and resumes midway without changing campaign state',()=
  expect(firstOrder(arrived).step).toBe('claim')
  const owned=claimSite(arrived,order.mine)
  expect(owned.realm.gold).toBe(s.realm.gold-claimPrice)
- expect(firstOrder(owned).step).toBe('build')
+ expect(firstOrder(owned).step).toBe('economy')
+ expect(firstOrder(owned,true).step).toBe('build')
  const plot=settlement(owned,CAPITAL).plots[2]
  const building=develop(owned,CAPITAL,1,'build',plot)
- expect(firstOrder(building).step).toBe('research')
+ expect(firstOrder(building,true).step).toBe('research')
  const ready=startDiscovery(building,building.research.offers[1])
- expect(firstOrder(ready).step).toBe('end')
+ expect(firstOrder(ready,true).step).toBe('end')
  const next=deserialize(serialize(endTurn(ready)))
- expect(firstOrder(next).step).toBe('command')
+ expect(firstOrder(next,true).step).toBe('command')
  expect(next.city.progress[1]).toBeGreaterThan(0)
  expect(next.research.active?.progress).toBeGreaterThan(0)
 })
@@ -42,13 +43,13 @@ it('follows real actions and resumes midway without changing campaign state',()=
 it('accepts alternate plans and never directs a stranded or broke Pioneer to claim',()=>{
  const s=newWorld('quick',42)
  const any=startDiscovery(s,s.research.offers[2])
- expect(firstOrder(any).step).toBe('pioneer')
+ expect(firstOrder(any,true).step).toBe('pioneer')
  any.scout.moves=0
- expect(firstOrder(any).step).toBe('build')
+ expect(firstOrder(any,true).step).toBe('build')
  const n=develop(any,CAPITAL,5,'build',settlement(any,CAPITAL).plots[4])
- expect(firstOrder(n).step).toBe('end')
+ expect(firstOrder(n,true).step).toBe('end')
  s.realm.gold=claimPrice-1
- expect(firstOrder(s).step).toBe('build')
+ expect(firstOrder(s,true).step).toBe('build')
 })
 
 afterEach(()=>vi.unstubAllGlobals())
@@ -61,6 +62,12 @@ it('keeps the guide preference separate from prior saves and temporary games',()
  rememberGuide(s,true)
  expect(resumeGuide(s,false,true)).toBe(true)
  expect(resumeGuide(newWorld('quick',43),false,true)).toBe(false)
+ expect(reviewedEconomy(s,false)).toBe(false)
+ rememberGuide(s,true,true)
+ expect(resumeGuide(s,false,true)).toBe(true)
+ expect(reviewedEconomy(s,false)).toBe(true)
+ expect(reviewedEconomy(s,true)).toBe(false)
+ expect(reviewedEconomy(newWorld('grand',43),false)).toBe(false)
  rememberGuide(s,false)
  expect(resumeGuide(s,false,true)).toBe(false)
  expect(resumeGuide(s,true,true)).toBe(true)
@@ -69,8 +76,9 @@ it('keeps the guide preference separate from prior saves and temporary games',()
 })
 
 it('suggests a charted village approach with movement left and never commits a battle',()=>{
- const s=endTurn(newWorld('quick',42))
- const order=firstOrder(s)
+ const start=newWorld('quick',42)
+ const s=endTurn(startDiscovery(start,start.research.offers[0]))
+ const order=firstOrder(s,true)
  if(order.step!=='command'||!order.approach)throw Error('Expected a village in reach')
  const {tile,village,company}=order.approach
  expect(s.explored).toContain(village)
@@ -79,5 +87,13 @@ it('suggests a charted village approach with movement left and never commits a b
  expect(destinations(moved,company).get(village)).toBe('Encounter')
  expect(moved.battle).toBeUndefined()
  s.explored=s.explored.filter(id=>!s.realm.villages[id])
- expect(firstOrder(s)).toEqual({step:'command',approach:undefined})
+ expect(firstOrder(s,true)).toEqual({step:'command',approach:undefined})
+})
+
+it('still offers the economy and research lessons after an early end turn',()=>{
+ const s=endTurn(newWorld('quick',42))
+ expect(firstOrder(s).step).toBe('economy')
+ expect(firstOrder(s,true).step).toBe('research')
+ const started=startDiscovery(s,s.research.offers[0])
+ expect(firstOrder(started,true).step).toBe('command')
 })

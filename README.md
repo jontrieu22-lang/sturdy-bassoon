@@ -32,9 +32,14 @@ Production files are emitted to `dist/` and can be served by any static host.
 
 [Practice the opening](https://steel-and-alloy-combat.vercel.app/?fresh=1) in a temporary world. Reloading this link starts a new game and leaves your saved world untouched.
 
-**First orders** introduces one decision at a time. Select the Pioneer and the gold marker to move, then claim the alloy mine. Choose a plot and building in Ironhaven, start one of the offered discoveries, and end the turn. Review construction and research progress before leading a company toward a neutral village. You decide whether to fight.
+**First orders** introduces one decision at a time. Select the Pioneer and the gold marker to move, then claim the alloy mine. Compare taxes, choose a plot and building in Ironhaven, preview a discovery, start it, and end the turn. Review construction and research progress before leading a company toward a neutral village. You decide whether to fight.
 
 The guide uses the live map, costs and queues. Other choices count too. **Map tools** reveals the full chart and labels. **Skip guide** restores the usual controls. Use **Menu** to resume during the first turn or open a temporary practice game later. Existing saves keep their normal interface. The **New world** screen also offers a guide checkbox.
+
+Open **Economy** or **Research** directly from the first guide card, or use **Menu** in any saved world to replay either lesson. If you end the first turn early, the guide still offers unfinished lessons on turn two. You can also find them in Treasury, City → Economy, and Research. The two links below use temporary worlds.
+
+- [Economy tutorial](https://steel-and-alloy-combat.vercel.app/?fresh=1&tutorial=economy) explains the resource bar and army wages. Preview how taxes affect growth, production and net income. Only applying a new policy starts the five-turn lock.
+- [Research tutorial](https://steel-and-alloy-combat.vercel.app/?fresh=1&tutorial=research) previews banked points and the next turn’s progress. It also explains stored knowledge, saving cards and new draws. With an active project, the lesson uses your current progress.
 
 ## First 30 turns
 

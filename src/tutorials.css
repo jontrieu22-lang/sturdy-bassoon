@@ -1,0 +1,71 @@
+.modal:has(.lesson){
+  width:min(690px,96vw);padding:24px 28px;
+  background:linear-gradient(138deg,#203c37,#112724);border:1px solid #c8a46a;border-radius:9px
+}
+.modal:has(.lesson)>small{font:600 14px 'Barlow Condensed';color:#e7bf75}
+.modal:has(.lesson)>h2{margin:8px 0 16px}
+.tutorial-picker{display:flex;flex-wrap:wrap;margin-bottom:10px;gap:8px}
+.modal button.lesson-link:not(.close-modal){
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;border-color:#ae915d;
+  border-radius:5px;color:#ffdb93;background:#102a27;font:600 16px Barlow,sans-serif
+}
+.modal .tutorial-picker button.lesson-link{flex:auto;margin:0}
+.modal .lesson{color:#e1e6d8;font:16px/1.42 Barlow,sans-serif}
+.modal .lesson h3{margin:0;color:#ffda99;font:21px/1.2 Georgia}
+.modal .lesson p{margin:8px 0 14px;font:inherit;color:inherit}
+.modal .lesson small{display:block;margin:12px 0 0;color:#bbccc0;font:14px/1.4 Barlow,sans-serif}
+.modal .lesson button:not(.close-modal){
+  margin:0;min-height:42px;border-radius:5px;padding:10px;
+  color:#f6deb0;font:600 16px/1.25 Barlow,sans-serif;background:#102a27;text-transform:none;letter-spacing:normal
+}
+.modal .lesson button.lesson-action{
+  width:100%;display:flex;justify-content:center;align-items:center;gap:6px;
+  background:#efc47b;color:#182923;font-weight:700;padding:13px
+}
+.modal .lesson button.lesson-quiet{width:100%;margin-top:7px}
+.modal .lesson button:hover,.modal button.lesson-link:hover{filter:brightness(1.18);border-color:#ffda99}
+.lesson-stocks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
+.lesson-stocks>div,.lesson-meter,.lesson-bank{
+  border:1px solid #68857377;border-radius:6px;background:#0c201f8c;padding:14px
+}
+.lesson-stocks dt,.lesson-bank,.lesson-meter div{display:flex;align-items:center;gap:7px;color:#f1d191;font-weight:600}
+.lesson-stocks dt svg{width:20px;height:20px}
+.lesson-stocks strong,.lesson-meter b{margin-left:auto;color:#ffefd3;font-variant-numeric:tabular-nums}
+.lesson-stocks em,.lesson-meter b,.lesson table td:last-child{color:#afe6bc;font-style:normal}
+.lesson-stocks dd{margin:5px 0 0;font-size:15px}
+.lesson-rates{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.modal .lesson-rates button[aria-pressed=true]{background:#325e4e;border-color:#ffd388;box-shadow:inset 0 0 0 1px #ffd388}
+.lesson table{width:100%;margin:12px 0;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.lesson th,.lesson td{text-align:right;border-bottom:1px solid #6082747d;padding:7px}
+.lesson th:first-child{text-align:left}
+.lesson thead{color:#ffda99}
+.lesson tbody th{font-weight:400}
+.lesson-meter{margin:12px 0}
+.lesson-meter progress{display:block;width:100%;height:11px;margin:6px 0 14px;accent-color:#e7be79;border:none}
+.lesson-meter progress::-webkit-progress-bar{background:#40584f;border-radius:3px}
+.lesson-meter progress::-webkit-progress-value{background:#e7be79;border-radius:3px}
+.lesson-meter progress:last-child{margin-bottom:0}
+.lesson details{margin:0 0 14px}
+.lesson summary{color:#f5d294;cursor:pointer}
+.lesson-cards{display:grid;gap:8px}
+.modal .lesson-cards button:not(.close-modal){
+  display:grid;grid-template-columns:1fr auto;text-align:left;gap:5px 10px;padding:12px 14px
+}
+.lesson-cards b{font:18px/1.2 Georgia}
+.lesson-cards span{grid-column:1/-1;font:15px/1.35 Barlow,sans-serif;color:#e1e6d8}
+.lesson-cards strong{color:#afdebc;font-size:15px}
+.lesson-links{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:8px}
+.modal .lesson .lesson-links button{padding:6px 0;margin:0;border:none;background:transparent;color:#f1cd93}
+.lesson-links :only-child{margin-left:auto!important}
+@media(max-width:650px){
+  .modal:has(.lesson){padding:16px 14px;max-height:94dvh}
+  .modal:has(.lesson)>h2{font-size:25px;margin-bottom:12px}
+  .modal .lesson{font-size:15px}
+  .lesson-stocks{grid-template-columns:1fr;gap:6px;margin-bottom:10px}
+  .lesson-stocks>div,.modal .lesson-cards button:not(.close-modal),.lesson-meter,.lesson-bank{padding:10px}
+  .lesson-stocks dd{font-size:14px;margin-top:3px}
+  .modal .lesson .lesson-rates button,.modal .lesson .lesson-links button{font-size:14px;padding:6px 2px}
+  .lesson-cards b{font-size:16px}
+  .lesson-cards strong{font-size:14px}
+  .lesson th,.lesson td{padding:6px 3px}
+}

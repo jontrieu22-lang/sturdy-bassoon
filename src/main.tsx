@@ -1,5 +1,7 @@
 import {FirstTurnGuide} from './FirstTurnGuide'
-import {firstOrder,rememberGuide,resumeGuide,type Approach} from './firstOrders'
+import {EconomyTutorial,ResearchTutorial,LessonLink} from './Lessons'
+import {lessons,practiceLesson,type Lesson} from './tutorials'
+import {firstOrder,rememberGuide,resumeGuide,reviewedEconomy,type Approach} from './firstOrders'
 import {Map as MapIcon} from 'lucide-react'
 import {MaterialSale} from './EconomicOperations'
 import {FoodSale} from './FoodSale'
@@ -63,6 +65,7 @@ import './style.css';
 const KEY='ashfall-save-v2';
 const demo=new URLSearchParams(window.location.search).has("battle")
 const firstPlay = demo|| new URLSearchParams(window.location.search).get('fresh') === '1';
+const practiceTopic=practiceLesson(new URLSearchParams(window.location.search))
 function loadCampaign(){if(demo&&new URLSearchParams(window.location.search).get("battle")==="automata")return {state:automataExercise(initialState(42),crypto.getRandomValues(new Uint32Array(1))[0]),message:''};if(demo)return {state:exercise(initialState(42),new URLSearchParams(window.location.search).get("battle")==="2",crypto.getRandomValues(new Uint32Array(1))[0],true),message:''};if(firstPlay)return {state:newWorld(),message:''};try{const raw=localStorage.getItem(KEY);if(raw)return {state:deserialize(raw),message:'',saved:true};return {state:newWorld(),message:localStorage.getItem('ashfall-save-v1')?'Welcome to the new world update. Your earlier prototype save is retained separately.':''};}catch{return {state:newWorld(),message:'The saved world could not be loaded. A new world has been generated.'};}}
 const icons={materials:Box,supplies:Droplets,data:Cpu};
 const jobIcons={factory:Factory,research:Cpu,recruit:Users,outpost:Flag,extractor:Pickaxe};
@@ -74,7 +77,7 @@ function ProjectCard({state,kind,tile,onStart}:{state:State;kind:JobKind;tile?:s
 function Modal({title,children,onClose,wide=false}:{title:string;children:React.ReactNode;onClose?:()=>void;wide?:boolean}){
   const ref=useRef<HTMLElement>(null);
   useEffect(()=>{const prior=document.activeElement as HTMLElement|null;ref.current?.querySelector<HTMLButtonElement>(onClose?'button':'[data-primary]')?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();onClose?.()}if(e.key==='Tab'){const nodes=Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select,input,summary,[tabindex="0"]')||[]);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};document.addEventListener('keydown',handler);return()=>{document.removeEventListener('keydown',handler);prior?.focus();};},[]);
-  return <div className="modal-backdrop"><section ref={ref} className={`modal ${wide?'village-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{onClose&&<button className="close-modal" onClick={onClose} aria-label="Close window"><X/></button>}<small>STEEL AND ALLOY · {onClose?title.startsWith('First ')?'FIRST ORDERS':'COUNCIL CHAMBERS':'INCOMING ATTACK'}</small><h2 id="dialog-title">{title}</h2>{children}</section></div>;
+  return <div className="modal-backdrop"><section ref={ref} className={`modal ${wide?'village-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{onClose&&<button className="close-modal" onClick={onClose} aria-label="Close window"><X/></button>}<small>STEEL AND ALLOY · {onClose?title.endsWith('tutorial')?'FIELD GUIDE':title.startsWith('First ')?'FIRST ORDERS':'COUNCIL CHAMBERS':'INCOMING ATTACK'}</small><h2 id="dialog-title">{title}</h2>{children}</section></div>;
 }
 import {canRecover,stages,goldRate,mobility,pace,speed,strength,reserve} from './realm'
 import {Coins,Wheat,Book,Menu,Castle,Swords} from 'lucide-react'
@@ -104,13 +107,14 @@ function WorldPicker({start,initialGuide}:{start:(format:WorldFormat,showGuide:b
 
 function App(){
  const [loaded]=useState(loadCampaign),[s,set]=useState(loaded.state),[note,tell]=useState(loaded.message)
+ const [economySeen,setEconomySeen]=useState(()=>reviewedEconomy(loaded.state,firstPlay))
  const [guided,guide]=useState(()=>!demo&&resumeGuide(loaded.state,firstPlay,'saved' in loaded))
  const [mapTools,setMapTools]=useState(false)
  const [firstMarch,setFirstMarch]=useState<Approach>()
- const order=React.useMemo(()=>guided&&s.turn<=2&&!s.campaign.result?firstOrder(s):null,[guided,s])
+ const order=React.useMemo(()=>guided&&s.turn<=2&&!s.campaign.result?firstOrder(s,economySeen):null,[guided,s,economySeen])
  const [resourceTab,setResourceTab]=useState<SiteKind>('materials')
  function showResources(kind:SiteKind){setResourceTab(kind);show('Economy');open('Ironhaven')}
- const [panel,open]=useState(''),[tab,show]=useState('City'),[id,select]=useState(CAPITAL),[army,pick]=useState(0)
+ const [panel,open]=useState<string>(practiceTopic?lessons[practiceTopic]:''),[tab,show]=useState('City'),[id,select]=useState(CAPITAL),[army,pick]=useState(0)
  const [command,send]=useState<MapCommand>({action:'home',sequence:0})
  const focus=(action:MapCommand['action'])=>send(c=>({action,sequence:c.sequence+1}))
  const [moving,aim]=useState<number|null>(null)
@@ -120,8 +124,8 @@ function App(){
  const marked=teaching?.step==='pioneer'?teaching.mine:approach?.tile
  const guiding=!!order
  useEffect(()=>{
-   if(!demo&&!firstPlay)rememberGuide(s,guiding)
- },[s.seed,guiding])
+   if(!demo&&!firstPlay)rememberGuide(s,guiding,economySeen)
+ },[s.seed,guiding,economySeen])
  function leaveGuide(){
    guide(false);setMapTools(false)
  }
@@ -207,7 +211,13 @@ function App(){
  const market=!r.market&&hasTechnology(s,'steam')
  const idle=active<0&&availableBuildings(s).length>0
  const city=()=>{show('City');open(order?.step==='build'?'First building':'Ironhaven')}
- const research=()=>open(order?.step==='research'?'First discovery':'Research')
+ function showLesson(topic:Lesson){open(lessons[topic])}
+ function finishLesson(next:State){
+   if(panel===lessons.economy)setEconomySeen(true)
+   if(next!==s)commit(next)
+   close()
+ }
+ const research=()=>open(order?.step==='research'?lessons.research:'Research')
  const guidedProject=(next:State)=>{
    if(next===s)return
    commit(next);close();focus('home')
@@ -220,6 +230,7 @@ function App(){
        focus('objective')
        break
      case 'claim':guidedProject(claimSite(s,order.mine));break
+     case 'economy':showLesson('economy');break
      case 'build':city();break
      case 'research':research();break
      case 'command':{
@@ -390,7 +401,7 @@ function App(){
    else choose(key,unit)
  }} selected={id} command={command} disabled={windowOpen} onSelect={clickTile}/>
  {teaching&&<>
-   <FirstTurnGuide s={s} order={teaching} selected={moving===0} skip={leaveGuide} act={takeOrder} cancelMove={()=>aim(null)}/>
+   <FirstTurnGuide s={s} order={teaching} selected={moving===0} skip={leaveGuide} act={takeOrder} showLesson={showLesson} cancelMove={()=>aim(null)}/>
    <button className="map-options" aria-pressed={mapTools} onClick={()=>setMapTools(!mapTools)}><MapIcon size={16}/>{mapTools?'Hide tools':'Map tools'}</button>
  </>}
  {moving!==null&&!teaching&&<div className="move-hint"><b>{moving>0&&a?'Company '+moving+' · '+mobility(s,a):pioneerName(s,moving)+' · '+pioneer(s,moving)?.moves+'/'+pioneerMoves(s)+' moves'}</b>
@@ -508,13 +519,14 @@ function App(){
  {idle?'Ironhaven has idle builders':active>=0&&s.turn<6?'Send the Pioneer and company out':active>=0?'Select Pioneer, then a tile':'Grow your territory'}</button>}
  </main>
  {pending&&pendingCompany&&confirmEncounter(pending.target,pendingCompany)}
- {panel&&panel!=='Sector'&&<Modal title={panel==='Town'?village?.name??t.name??panel:panel} wide onClose={close}>
+ {panel&&panel!=='Sector'&&<Modal key={panel} title={panel==='Town'?village?.name??t.name??panel:panel} wide onClose={close}>
  {panel==='First building'&&<CityProduction s={s} commit={guidedProject} end={end} full={()=>open('Ironhaven')}/>}
- {panel==='First discovery'&&<ResearchPanel s={s} commit={guidedProject} full={()=>open('Research')}/>}
+ {panel===lessons.economy&&<EconomyTutorial s={s} finish={finishLesson} full={()=>{setEconomySeen(true);open('Treasury')}}/>}
+ {panel===lessons.research&&<ResearchTutorial s={s} finish={finishLesson} full={()=>open('Research')}/>}
  {panel==='Pioneers'&&<PioneerRoster s={s} selected={id} commit={commit} council={()=>open('Council')} locate={unit=>{
    choose(pioneer(s,unit)!.tile,unit);focus('selection')
  }}/>}
- {panel==='Treasury'&&<><button onClick={()=>showResources('gold')}>Gold sites</button><Treasury s={s} commit={commit}/></>}
+ {panel==='Treasury'&&<><LessonLink topic="economy" show={showLesson}/><button onClick={()=>showResources('gold')}>Gold sites</button><Treasury s={s} commit={commit}/></>}
  {panel==='Realm'&&<><CampaignPanel council={()=>open('Council')} s={s} commit={commit} center={center}/>{s.campaign.result&&<button onClick={()=>open('New world')}>Start a new world</button>}</>}
  {panel==='Town'&&(r.captured[id]||village?.status==='Claimed'&&!!village.level)&&<TownPanel end={end} s={s} id={id} commit={commit}/>}
  {panel==='Ironhaven'&&<><div className="capital-summary"><Castle size={18}/>{stages[skyline(s)]} · {s.civilians} villagers · {s.troops} troops</div>
@@ -532,6 +544,7 @@ function App(){
   {r.cities.length>0&&<><h3>Captured capitals</h3>{r.cities.map(key=><button key={key} onClick={()=>{select(key);open('Town')}}>{tileById(key,s)?.name} · {r.captured[key].active<0?'Idle':'Building'}</button>)}</>}
   {Object.entries(r.villages).some(([,v])=>v.level)&&<><h3>Manage towns</h3>{Object.entries(r.villages).filter(([,v])=>v.level&&v.status==='Claimed').map(([key,v])=><button key={key} onClick={()=>{select(key);open('Town')}}>{v.name} · {(v.city?.active??-1)<0?'Idle':'Building'}</button>)}</>}
  <button onClick={()=>open('Orders')}>Work orders & turn history</button></div>:tab==='Army Assembler'?assembler:<>
+ <LessonLink topic="economy" show={showLesson}/>
  {resourceTab==='materials'&&<MaterialSale s={s} commit={commit}/>}
  {resourceTab==='supplies'&&<FoodSale s={s} commit={commit}/>}
  <ResourceBrowser s={s} kind={resourceTab} select={setResourceTab} center={center}/>
@@ -545,7 +558,7 @@ function App(){
  {market&&<div className="line">Market · +8 gold per turn<Forecast s={s} next={buildMarket(s)}/><button disabled={r.gold<80} onClick={()=>commit(buildMarket(s))}>Build · 80 gold</button></div>}
  </>}
  {orders}</>}
- {panel==='Research'&&<><button onClick={()=>showResources('data')}>Knowledge sites</button><ResearchPanel s={s} commit={commit}/>{s.extractors.length>0&&s.tech<3&&<><h3>Extraction refinements</h3>{project('research')}</>}{orders}</>}
+ {panel==='Research'&&<><LessonLink topic="research" show={showLesson}/><button onClick={()=>showResources('data')}>Knowledge sites</button><ResearchPanel s={s} commit={commit}/>{s.extractors.length>0&&s.tech<3&&<><h3>Extraction refinements</h3>{project('research')}</>}{orders}</>}
  {panel==='Armies'&&<>
  {s.turn<=5&&s.frontierMap&&r.armies[0]?.id===1&&<div className="relic"><b>Expeditionary company</b><p>Move alongside a village to engage. Sappers can also claim sites, restart facilities and build checkpoints.</p>
  <button onClick={()=>{const u=r.armies[0];choose(u.tile,u.id);focus('selection')}}>Command Company {r.armies[0].id}</button></div>}
@@ -566,11 +579,12 @@ function App(){
  {panel==='Council'&&<>{suggestion&&<div className="line">Claim the site at {suggestion} for {claimPrice} gold.<button onClick={()=>center(suggestion)}>Review site</button></div>}<CouncilPanel state={s} selected={id} onChange={commit}/></>}
  {panel==='Orders'&&<><TrainingQueue s={s} commit={commit}/><p>{s.jobs.length}/{hasTechnology(s,'mass-production')?5:4} crews working. Select a visible deposit to build. Click the Pioneer, then a highlighted hex.</p>{orders}<button onClick={()=>open('Council')}>Review council orders</button>{s.log.slice(0,5).map((l,i)=><p key={i}>{l}</p>)}</>}
  {panel==='Menu'&&<>
+ <div className="tutorial-picker"><LessonLink topic="economy" show={showLesson}/><LessonLink topic="research" show={showLesson}/></div>
  {order?<button onClick={()=>{leaveGuide();close()}}>Skip first turn guide</button>:
    s.turn===1&&!s.campaign.result&&<button onClick={()=>{guide(true);close();focus('home')}}>Show first turn guide</button>}
  <a className="practice-link" href="?fresh=1" target="_blank" rel="noopener">Practice the first turn · Opens a temporary game</a>
  <button onClick={()=>open('Realm')}>Realm · Frontier, rivals and milestones</button><button onClick={()=>window.open('?battle=1','_blank','noopener')}>Practice battle · Build your company</button><button onClick={()=>window.open('?battle=2','_blank','noopener')}>Practice · Ironbridge</button><button onClick={()=>window.open('?battle=automata','_blank','noopener')}>Practice · Automata cyborgs</button><button onClick={()=>open('Council')}>Advisor settings · {enabled.length} of 3 automated</button>{firstPlay&&<p>First-play preview · Refresh to restart. <a href="/">Return to saved world</a></p>}<p>Move a Pioneer onto a neutral resource site. Pay {claimPrice} gold to start production. Open Economy to find sites. Roads boost output by 10%, rising to 25% with Road Networks.</p><p>Drag terrain to pan, scroll to zoom. Click a unit, then a highlighted tile. Tap a stack to choose a company. Escape cancels movement. Click Ironhaven to build or recruit. Use the Pioneer to reveal land. A Pioneer or a company with Sappers can establish checkpoints within three hexes of a settlement. Attack rival capitals from an adjacent hex.{s.compact&&' Capture all three to win. Check Realm → Rivals for scouting directions.'}</p><p>{map.name} · {map.size} × {map.size} · Seed {s.seed} · {s.explored.length}/{map.size*map.size} charted · {firstPlay?'Temporary':'Autosave enabled'}</p><button onClick={()=>{commit(s);close()}}>Save world</button><button onClick={()=>open('New world')}>New world</button></>}
- {panel==='New world'&&<WorldPicker initialGuide={!!order} start={(format,showGuide)=>{guide(showGuide);commit(newWorld(format));pick(0);select(CAPITAL);focus('home');close()}}/>}
+ {panel==='New world'&&<WorldPicker initialGuide={!!order} start={(format,showGuide)=>{guide(showGuide);setEconomySeen(false);commit(newWorld(format));pick(0);select(CAPITAL);focus('home');close()}}/>}
  {panel==='Conquest victory'&&<>
    <p>You captured all three rival capitals on turn {s.campaign.milestones.conquest}. Ironhaven rules the frontier.</p>
    <button onClick={close}>Keep playing</button><button onClick={()=>open('New world')}>New world</button>

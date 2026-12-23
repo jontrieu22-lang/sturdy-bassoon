@@ -1,17 +1,18 @@
-import {ArrowRight,Check,ChevronRight,Compass,Factory,Flag,BookOpen,Swords,Sunrise,LocateFixed} from 'lucide-react'
+import {ArrowRight,Check,ChevronRight,Compass,Coins,Factory,Flag,BookOpen,Swords,Sunrise,LocateFixed} from 'lucide-react'
 import {capitalPlans,type State} from './game'
 import {planAt,workOrder} from './development'
 import {technology} from './research'
 import {claimPrice,siteTypes} from './resourceSites'
+import type {Lesson} from './tutorials'
 import type {Order} from './firstOrders'
 
-const stages={pioneer:1,claim:1,build:2,research:3,end:4,command:4}
-const icons={pioneer:Compass,claim:Flag,build:Factory,research:BookOpen,end:Sunrise,command:Swords}
+const stages={pioneer:1,claim:1,economy:2,build:3,research:4,end:5,command:5}
+const icons={pioneer:Compass,claim:Flag,economy:Coins,build:Factory,research:BookOpen,end:Sunrise,command:Swords}
 
 type Props={
- s:State;order:Order;selected:boolean;skip:()=>void;act:()=>void;cancelMove:()=>void
+ s:State;order:Order;selected:boolean;skip:()=>void;act:()=>void;cancelMove:()=>void;showLesson:(topic:Lesson)=>void
 }
-export function FirstTurnGuide({s,order,selected,skip,act,cancelMove}:Props){
+export function FirstTurnGuide({s,order,selected,skip,act,cancelMove,showLesson}:Props){
  const {step}=order,number=stages[step],Icon=icons[step]
  const mine=s.claims.some(id=>s.resourceSites[id]==='materials')
  const building=s.city.active>=0?planAt(s.city,capitalPlans(s),s.city.active)[0]:null
@@ -27,19 +28,20 @@ export function FirstTurnGuide({s,order,selected,skip,act,cancelMove}:Props){
      ['Move to the mine','Select the gold marker. Numbers on nearby tiles show how many moves they cost.','Center on mine']:
      ['Secure an alloy mine','Send your Pioneer to the marked mine. It supplies '+production+' for your army.','Select Pioneer'],
    claim:['Claim the mine','Pay once for '+production+'. Your Pioneer can leave and the mine will keep producing.','Claim for '+claimPrice+' gold'],
+   economy:['Run your economy','See what you earn, what your army costs and how taxes affect your town.','Economy tutorial'],
    build:['Build in Ironhaven','Choose a plot for your first building. A Workshop speeds up construction. A Granary helps your town grow.','Choose a building'],
-   research:['Choose a discovery','Pick a technology now. Each turn, your knowledge goes toward that discovery automatically.','See discoveries'],
+   research:['Plan your research','Preview a discovery and see how knowledge advances it each turn.','Research tutorial'],
    end:['Advance time','End your turn to collect income, advance projects and refresh your units. Rivals will move too.',''],
    command:['Lead your army',village?'Move to the marked tile beside '+village+'. Select the crossed swords to review the battle. Win to claim the village.':company?'Move next to a neutral village, then select the crossed swords. Win the battle to claim it.':'Open Armies to train a company for your first conquest.',company?'Select Company '+company.id:'Open Armies']
  }[step]
- const confirmation=step==='build'&&mine?'Mine secured':step==='research'&&building?building+' queued':ready&&discovery?discovery+' started':''
+ const confirmation=step==='economy'&&mine?'Mine secured':step==='research'&&building?building+' queued':ready&&discovery?discovery+' started':''
  return <aside className="first-orders" aria-label="First turn guide">
    <div className="guide-heading">
      <span>{done?'First turn complete':'First orders'}</span>
-     {!done&&<span className="guide-count">{number} / 4</span>}
+     {!done&&<span className="guide-count">{number} / 5</span>}
      <button type="button" onClick={skip}>{done?'Finish':'Skip guide'}</button>
    </div>
-   <div className="guide-track" aria-hidden="true">{[1,2,3,4].map(n=><span key={n} className={n<=number?'lit':''}/>)}</div>
+   <div className="guide-track" aria-hidden="true">{[1,2,3,4,5].map(n=><span key={n} className={n<=number?'lit':''}/>)}</div>
    <div className="guide-copy" aria-live="polite" aria-atomic="true">
      <div className="guide-seal"><Icon size={26} strokeWidth={1.6}/></div>
      <div>
@@ -58,5 +60,10 @@ export function FirstTurnGuide({s,order,selected,skip,act,cancelMove}:Props){
        {selected&&<button type="button" onClick={cancelMove}>Cancel</button>}
        <button type="button" className={selected?'guide-locate':'guide-go'} onClick={act}>{action}{selected?<LocateFixed size={16}/>:<ArrowRight size={18}/>}</button>
      </div>}
+   {step==='pioneer'&&!selected&&<div className="guide-lessons">
+     Tutorials
+     <button type="button" onClick={()=>showLesson('economy')} aria-label="Economy tutorial">Economy</button>
+     <button type="button" onClick={()=>showLesson('research')} aria-label="Research tutorial">Research</button>
+   </div>}
  </aside>
 }

@@ -87,7 +87,7 @@ function Operations({s,commit}:Props){
  </div></section>
 }
 
-export function ResearchPanel({s,commit,full}:Props&{full?:()=>void}){
+export function ResearchPanel({s,commit}:Props){
  const [view,setView]=useState<typeof pages[number]>('Discoveries')
  const r=s.research,a=r.active,context=researchContext(s)
  const choices=researchChoices(s),upgrades=upgradeChoices(r)
@@ -95,18 +95,6 @@ export function ResearchPanel({s,commit,full}:Props&{full?:()=>void}){
  const recovered=archives.filter(id=>!r.completed.includes(id)).sort((a,b)=>Number(choices.includes(b))-Number(choices.includes(a)))
  const counts=[cards.length,upgrades.length,recovered.filter(id=>choices.includes(id)).length,r.completed.length]
  const grid=(ids:string[])=><div className="discovery-grid">{ids.map(id=><Project key={id} id={id} s={s} commit={commit}/>)}</div>
- if(full)return <section className="starter-research">
-   <p>Choose one project. You produce <b>{researchRate(s)} knowledge each turn</b>. Research starts immediately, even with no knowledge saved.</p>
-   <div>{r.offers.map(id=>{
-     const t=technology(id)!,Icon=icons[t.discipline]
-     return <button key={id} className="starter-plan" disabled={!!researchBlocked(s,id)} onClick={()=>commit(startDiscovery(s,id))}>
-       <Icon size={25}/>
-       <span><b>{t.name}</b>{t.unlock}</span>
-       <strong><BookOpen size={15}/>{researchTarget(s,id)} knowledge</strong>
-     </button>
-   })}</div>
-   <button className="guide-more" onClick={full}>All research and operations →</button>
- </section>
  return <div className="research-hall">
  <p><strong>{s.research.bank??0} banked research points</strong> · Idle turns save your knowledge output. Starting a project spends only what it needs. Cancelling loses committed points.</p>
  <div className="research-strip">
