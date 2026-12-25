@@ -221,7 +221,7 @@ export function WorldMap({state,selected,onSelect,command,disabled,...controls}:
           }
           if(t.id===latest.current.objective){
             g.lineStyle(4,0xffc34c);g.strokePoints(polygon(x,y,R-2),true)
-            place(objectiveButton(t.id,latest.current.targets.has(t.id),!!latest.current.march,key=>latest.current.onSelect(key)),0)
+            place(objectiveButton(t.id,latest.current.targets.get(t.id),!!latest.current.march,key=>latest.current.onSelect(key),s.realm.villages[t.id]?.name),0)
           }else if(marks.settlement){
             place(settlementButton(t.id,marks.settlement,(key,panel)=>latest.current.onSettlement(key,panel)),18)
           }else if(marks.base&&(!latest.current.quiet||hostile||s.claims.includes(t.id)||s.turn>1&&s.realm.villages[t.id])&&c.zoom>(marks.important?.65:.9))text(x,y+18,marks.base)

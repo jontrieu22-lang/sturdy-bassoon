@@ -366,7 +366,7 @@ function terrain(host:HTMLDivElement,renderer:T.WebGLRenderer,latest:{current:Pr
          return node
        }
        if(t.id===latest.current.objective){
-         const node=objectiveButton(t.id,latest.current.targets.has(t.id),!!latest.current.march,key=>latest.current.onSelect(key))
+         const node=objectiveButton(t.id,latest.current.targets.get(t.id),!!latest.current.march,key=>latest.current.onSelect(key),s.realm.villages[t.id]?.name)
          host.append(node)
          labels.push({node,at:new T.Vector3(x,y+.12,z)})
          add('rim',x,y+.06,z,.98,1,.98,0xffcb53)

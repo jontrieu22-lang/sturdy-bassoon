@@ -15,12 +15,18 @@ function button(label:string,click:()=>void){
 }
 
 // Both maps project the same keyboard-accessible tutorial button.
-export function objectiveButton(id:string,move:boolean,march:boolean,select:(id:string)=>void){
- const node=button(march?'Move company beside village':move?'Move Pioneer to alloy mine':'Select Pioneer for alloy mine',()=>select(id))
+export function objectiveButton(id:string,move:string|undefined,march:boolean,select:(id:string)=>void,village?:string){
+ const attack=march&&move==='Encounter'
+ const node=button(attack?'Engage at '+(village??id):march?'Move company beside village':move?'Move Pioneer to alloy mine':'Select Pioneer for alloy mine',()=>select(id))
  node.className='guide-marker'
+ if(attack){
+   const swords=document.createElement('b')
+   swords.textContent='⚔'
+   node.append(swords)
+ }
  node.dataset.tile=id
  const caption=document.createElement('span')
- caption.textContent=move?'Move here':'Alloy mine'
+ caption.textContent=attack?'Review '+(village??'battle'):move?'Move here':'Alloy mine'
  node.append(caption)
  return node
 }

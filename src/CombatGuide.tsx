@@ -1,5 +1,5 @@
 import {Piece} from './Piece'
-import {apAfterMove,artilleryDeadZone,columns,role,roles,squadName,type Squad,practiceBudget,squadCosts} from './battle'
+import {apAfterMove,artilleryDeadZone,columns,role,squadName,type Squad,practiceBudget,squadCosts} from './battle'
 import {useState} from 'react'
 
 const lessons=[
@@ -61,29 +61,28 @@ export function CombatGuide({start=0,campaign=false}:{start?:number,campaign?:bo
  </>
 }
 
-export type TourStep='deploy'|'unit'|'move'|'attack'|'artillery'
+export type TourStep='deploy'|'move'|'attack'|'artillery'
 
-export function FieldTour({step,unit,price,canFire,sample,skip,advance}:{
- step:TourStep,unit:Squad,price?:number,canFire:boolean,sample:boolean,skip:()=>void,advance:()=>void
+export function FieldTour({step,unit,price,canFire,hasBattery,skip,advance}:{
+ step:TourStep,unit:Squad,price?:number,canFire:boolean,hasBattery:boolean,skip:()=>void,advance:()=>void
 }){
- const kind=role(unit),spec=roles[kind]
- const title={deploy:'Order your troops',unit:spec.name,move:'Read your moves',attack:'Find a target',artillery:'Mind the blind spot'}[step]
- const button={deploy:'Confirm positions',unit:'Show moves',move:'Attack range',attack:'Artillery',artillery:'Finish'}[step]
+ const kind=role(unit)
+ const title={deploy:'Order your troops',move:'Move '+squadName(unit),attack:'Find a target',artillery:'Mind the blind spot'}[step]
+ const button={deploy:'Confirm positions',move:'Attack range',attack:hasBattery?'Artillery':'Finish',artillery:'Finish'}[step]
  return <section className={'field-tour tour-'+step} aria-label="Battle walkthrough">
-   <div className="tour-heading"><small>FIELD TRAINING · {['deploy','unit','move','attack','artillery'].indexOf(step)+1}/5</small>
+   <div className="tour-heading"><small>FIELD TRAINING · {['deploy','move','attack','artillery'].indexOf(step)+1}/{hasBattery?4:3}</small>
      {step!=='artillery'&&<button onClick={skip}>Skip</button>}
    </div>
    <div aria-live="polite">
     <h2>{title}</h2>
-    {step==='deploy'&&<p>Select a blue unit, then an empty teal tile. Try a formation or keep your positions. Confirm to start the battle.</p>}
-    {step==='unit'&&<p>Hover over or tap the highlighted unit, <b>{squadName(unit)}</b>. The bars show its {unit.hp} HP. You have {unit.ap} action points (AP).</p>}
+    {step==='deploy'&&<p>You command blue. Defeat all red units. Keep this formation or select a blue unit and a teal tile to reposition it for free.</p>}
     {step==='move'&&<>
-      <p><b>Each mark costs 1 AP.</b> ● keeps an attack available. ◇ means move only.</p>
-      <p>{kind==='rider'?'Cavalry can strike once even at 0 AP, then ride back.':kind==='battery'?'Artillery needs 2 AP to fire. Keep 2 AP after moving to shoot.':'With 2 AP, ● lets you move and shoot. With 3 AP, even ●● leaves a shot.'}</p>
+      <p><b>{unit.hp} HP · {unit.ap} action points (AP).</b> Each mark costs 1 AP. ● leaves an attack. ◇ means move only.</p>
+      <p>{kind==='rider'?'Cavalry can strike once even at 0 AP, then ride back.':kind==='battery'?'Artillery needs 2 AP to fire. Keep 2 AP after moving to shoot.':'Keep 1 AP to fire. A shield marks cover that reduces incoming damage.'}</p>
       <p className="tour-hint">{price===undefined?'Hover or tap once to preview. Click or tap again to move.':price+' AP move · '+(apAfterMove(unit,price))+' left · '+(canFire?'Can attack in range':'Move only')}</p>
     </>}
-    {step==='attack'&&<p>Gold outlines show attack range. {canFire?'':'No target in reach yet. '}A red −3 means 3 HP lost. Firing through a unit costs 25% power. Flank for a clear shot. Select a marked enemy to preview, then Attack to confirm. Hold position ends one unit’s turn. End round lets the enemy act.</p>}
-    {step==='artillery'&&<p>{sample&&<b>This example shows where artillery can’t fire. </b>}{!sample&&unit.perks?.includes('Close Support')?'Close Support shrinks the blind spot to 3×3. Aim at least 2 rows or columns away':'The striped 5×5 area is too close, even diagonally. Aim at least 3 rows or columns away'}, within 6 steps normally or 7 with Eagle Eye or high ground. Keep 2 AP to fire.</p>}
+    {step==='attack'&&<p>Gold outlines show attack range. {canFire?'':'No target in reach yet. '}Select a marked enemy to preview damage. Red −3 means they lose 3 HP. Choose Attack to fire or End round to let the enemy act.</p>}
+    {step==='artillery'&&<p>{unit.perks?.includes('Close Support')?'Close Support shrinks the blind spot to 3×3. Aim at least 2 rows or columns away':'The striped 5×5 area is too close, even diagonally. Aim at least 3 rows or columns away'}, within 6 steps normally or 7 with Eagle Eye or high ground. Keep 2 AP to fire.</p>}
    </div>
    <button className="tour-next" onClick={advance}>{button} {'→'}</button>
  </section>

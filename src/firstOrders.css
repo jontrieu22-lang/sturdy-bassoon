@@ -53,7 +53,7 @@
 .guide-actions button{padding:10px 13px;justify-content:center;border:1px solid #ad986e;border-radius:4px}
 .guide-actions .guide-locate{flex:1}
 .guide-actions .guide-go{
-  width:100%;justify-content:space-between;color:#302517;padding:12px 15px;font-size:16px;
+  width:100%;justify-content:space-between;transition:none;color:#302517;padding:12px 15px;font-size:16px;
   background:linear-gradient(#ffdf98,#dbab5d);border:1px solid #f6db9d;box-shadow:0 2px 6px #070f0c77;
 }
 .guide-actions button:hover{filter:brightness(1.12)}
@@ -73,6 +73,7 @@
   background:#ffdf83;box-shadow:2px 2px #54361d;transform:translateX(-50%) rotate(45deg);
   clip-path:polygon(100% 0,100% 100%,0 100%,0 85%,85% 0);
 }
+.guide-marker b{display:inline-grid;place-items:center;width:35px;height:35px;font:22px/1 Georgia;color:#fff4d5;background:#853725;border-radius:50%;border:1px solid #fdca74}
 .guide-marker span{
   position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);
   white-space:nowrap;padding:3px 9px;border:1px solid #674320;border-radius:3px;

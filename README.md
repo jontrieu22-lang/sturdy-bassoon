@@ -28,13 +28,17 @@ npm run build
 
 Production files are emitted to `dist/` and can be served by any static host.
 
-## First turn guide
+## Opening guide
 
-[Practice the opening](https://steel-and-alloy-combat.vercel.app/?fresh=1) in a temporary world. Reloading this link starts a new game and leaves your saved world untouched.
+[Practice the opening](https://steel-and-alloy-combat.vercel.app/?fresh=1) in a temporary world. Reload to restart without affecting your saved world.
 
-**First orders** introduces one decision at a time. Select the Pioneer and the gold marker to move, then claim the alloy mine. Compare taxes, choose a plot and building in Ironhaven, preview a discovery, start it, and end the turn. Review construction and research progress before leading a company toward a neutral village. You decide whether to fight.
+**Welcome to Ironhaven** explains the goal for your map. Choose **Begin your reign** to follow the guide or **Play without the guide** to start independently. Existing saves resume without the welcome screen.
 
-The guide uses the live map, costs and queues. Other choices count too. **Map tools** reveals the full chart and labels. **Skip guide** restores the usual controls. Use **Menu** to resume during the first turn or open a temporary practice game later. Existing saves keep their normal interface. The **New world** screen also offers a guide checkbox.
+1. Move the Pioneer to the marked alloy mine and claim it.
+2. Train a Laser musketeer or keep your resources. Training uses Ironhaven’s normal queue. The recruit joins your company next turn if it stays in Ironhaven. If you march early, the recruit forms a new company at home.
+3. Choose a building, start research and end the turn. Other choices through the full menus count too.
+4. Move beside a neutral village and select the crossed swords. Through turn ten, compare the current formation, Line, Wedge and Spread. The suggestion favors a win, then fewer units lost and less damage. Both manual and automatic battles use your selection. In an offensive battle report you can save all promotions for the survivors’ next battle before making any picks.
+5. Victory claims the village. Rest there to heal. The guide offers one optional next move through turn ten. Select **Menu** to leave the guide at any time.
 
 Open **Economy** or **Research** directly from the first guide card, or use **Menu** in any saved world to replay either lesson. If you end the first turn early, the guide still offers unfinished lessons on turn two. You can also find them in Treasury, City → Economy, and Research. The two links below use temporary worlds.
 

@@ -1,9 +1,28 @@
 import {armyRoutes} from './movement'
 import {speed} from './realm'
 import {expansionTargets} from './frontierVillages'
-import {distance,groundRoutes,rivalLand,tileById,type State} from './game'
+import {CAPITAL,distance,groundRoutes,rivalLand,tileById,type State} from './game'
 import {claimPrice,claimReason,siteDefenders} from './resourceSites'
 import {researchBlocked} from './research'
+import {assemble,quote,singleUnit} from './assembly'
+import {squadSize} from './roster'
+import {capacityAt,trainingCost} from './mobilization'
+
+// The opening order is a regular, refundable reinforcement. An army that
+// leaves early gets a separate company at home, just like any other batch.
+export function openingRecruit(s:State){
+ const army=s.realm.armies[0]
+ if(s.turn!==1||!army||army.tile!==CAPITAL||army.count+squadSize>40||
+    s.battle||s.campaign.result||s.incoming?.length||s.mobilization.queue.some(b=>b.site===CAPITAL))return
+ const price=quote(s,singleUnit('line'))
+ const {points,fast}=capacityAt(s,CAPITAL)
+ if(price.error||points<trainingCost('line',fast))return
+ return {...price,company:army.id}
+}
+export function trainOpeningRecruit(s:State){
+ const offer=openingRecruit(s)
+ return offer?assemble(s,singleUnit('line'),CAPITAL,offer.company):s
+}
 
 // The tutorial observes the same world as the player. Choosing a different
 // building, discovery or neutral site counts, even through the full menus.
@@ -16,7 +35,7 @@ export type Approach={tile:string,village:string,name:string,company:number}
 
 // Only suggest a charted village when the army can reach a staging tile
 // and still has the action point to engage. The player decides whether to fight.
-function villageApproach(s:State):Approach|undefined{
+export function villageApproach(s:State):Approach|undefined{
  const army=s.realm.armies[0]
  if(!army)return
  const routes=armyRoutes(s,army.id)
@@ -24,10 +43,15 @@ function villageApproach(s:State):Approach|undefined{
  for(const village of expansionTargets(s).found){
    const target=tileById(village.id,s)!
    if(distance(tileById(army.tile,s)!,target)<=1)continue
+   let alternate:Approach|undefined
    for(const [tile,{cost}] of routes){
-     if(cost>=budget||s.campaign.sites[tile]||s.realm.villages[tile]||s.resourceSites[tile]||s.scout.tile===tile)continue
-     if(distance(tileById(tile,s)!,target)===1)return {tile,village:village.id,name:village.name,company:army.id}
+     if(cost>=budget||s.realm.villages[tile]||s.scout.tile===tile||distance(tileById(tile,s)!,target)!==1)continue
+     const approach={tile,village:village.id,name:village.name,company:army.id}
+     // Prefer open ground. Marching onto a charted site doesn't claim it.
+     if(!s.campaign.sites[tile]&&!s.resourceSites[tile])return approach
+     alternate??=approach
    }
+   if(alternate)return alternate
  }
 }
 
@@ -61,12 +85,16 @@ export function resumeGuide(s:State,practice:boolean,hasSave:boolean){
  if(practice)return true
  try{
    const saved=localStorage.getItem(preference)
-   return saved===String(s.seed)||saved===s.seed+':economy'||(!hasSave&&saved===null)
+   return saved===String(s.seed)||saved===s.seed+':economy'||saved===s.seed+':frontier'||(!hasSave&&saved===null)
  }catch{return !hasSave}
 }
 export function reviewedEconomy(s:State,practice:boolean){
  try{return !practice&&localStorage.getItem(preference)===s.seed+':economy'}catch{return false}
 }
-export function rememberGuide(s:State,enabled:boolean,economySeen=false){
- try{localStorage.setItem(preference,enabled?s.seed+(economySeen?':economy':''):'off')}catch{/* Session-only play */}
+export function onFrontier(s:State,practice:boolean){
+ try{return !practice&&localStorage.getItem(preference)===s.seed+':frontier'}catch{return false}
+}
+export function rememberGuide(s:State,enabled:boolean,economySeen=false,frontier=false){
+ const suffix=frontier?':frontier':economySeen?':economy':''
+ try{localStorage.setItem(preference,enabled?s.seed+suffix:'off')}catch{/* Session-only play */}
 }

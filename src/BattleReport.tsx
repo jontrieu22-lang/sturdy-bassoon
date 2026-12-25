@@ -103,6 +103,10 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
  const cost=retreatCost(state),alive=unitsLeft(b)+(b.withdrawn?.length??0)
  const rows=survivorRoster(b).filter(u=>!u.enemy&&(u.source??1)>0).map(u=>serviceRecord(b,u,captured))
  const ready=!!graduate(b,captured,decisions)
+ // Use the same pending honors as unattended battles. Never silently discard
+ // a player's partial choices or rerolls.
+ const canDefer=!!outcome&&!b.practice&&!b.defending&&!ready&&!Object.keys(decisions).length
+ const pendingName=rows.find(row=>row.nameDue&&!decisions[row.u.id]?.nickname?.trim())
  const change=(id:number,fields:Decisions[number])=>set(old=>({...old,[id]:{...old[id],...fields}}))
  function confirm(){
    if(!ready)return
@@ -115,6 +119,10 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
   <p>{unitLabel(alive)} left · {original-alive} lost{wounded>0&&' · '+wounded+' wounded'}
    {enemyLost>0&&<><br/>Enemy lost {unitLabel(enemyLost)}</>}
    {outcome==='Repelled'&&!b.defending&&' · Your survivors withdrew.'}</p>
+   {canDefer&&<div className="review-later">
+     <button onClick={()=>finish(resolveBattle(state,undefined,{},true))}>Return to map · Promote later</button>
+     <p>Keep the XP. Survivors can choose their perks and names after their next battle.</p>
+   </div>}
   {b.received&&<section className="damage-ledger" aria-label="Damage taken">
    <strong>{hpLost(b)} HP taken · {unitLabel(b.received.length)} hit</strong>
    {b.received.map(r=><div key={r.id}>
@@ -160,7 +168,9 @@ export function BattleReport({state,original,cancel,finish}:{state:State,origina
      </article>
    })}
    {b.practice&&outcome!=='Defeat'&&<p>Continue with surviving units at full HP. Refreshing resets practice progress.</p>}
-   {!ready&&<p role="status">Complete each promotion above to continue.</p>}
+   {!ready&&(pendingName?<button onClick={()=>document.getElementById('honor-'+pendingName.u.id)?.focus()}>
+     Name {squadName(pendingName.u)} to continue
+   </button>:<p role="status">Complete each promotion above to continue.</p>)}
    {(!b.practice||outcome!=='Defeat')&&<button className="advance" disabled={!ready} onClick={confirm}>{b.practice?'Continue with company':!outcome?'Withdraw':capture==='liberation'?'Liberate '+b.name:capture==='city'?'Take city':(state.incoming?.length??0)>1?'Continue':'Return to world'}</button>}
    {b.practice&&<button disabled={!ready} onClick={()=>window.location.reload()}>New demo battle</button>}
    {!outcome&&<button onClick={cancel}>Keep fighting</button>}
